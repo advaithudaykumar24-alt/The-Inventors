@@ -24,4 +24,8 @@ return {
 	AirWobble = 0.12, -- per second in the air, for each fighter above the first
 	SteadyRate = 0.5, -- lost per second while standing still
 	WobbleWarning = 0.6, -- the player is told to stop above this
+
+	-- Most fighters one player can own. Drops to 50 unplaced fighters once selling exists,
+	-- because until then a full inventory couldn't be emptied.
+	InventoryLimit = 500,
 }
