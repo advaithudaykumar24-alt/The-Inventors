@@ -223,6 +223,35 @@ local function dressEnd(folder: Folder, at: CFrame)
 	end
 end
 
+-- Draws a turning bar as a painted beam with bands of brass, exactly as big as the bar itself.
+local function dressBar(folder: Folder, bar: BasePart)
+	local look = Instance.new("Folder")
+	look.Name = "SpinnerLook"
+	local t = Brush.tool(look, bar.CFrame, 1, Random.new(4), false)
+	local M = Enum.Material
+	local length, along = bar.Size.X, CFrame.Angles(0, 0, math.pi / 2)
+	local pieces = math.max(6, math.round(length / 1.6))
+	for index = 1, pieces do -- red and white, so everyone sees it turn
+		local color = if index % 2 == 0 then Color3.fromRGB(230, 222, 206) else UiStyle.Colors.Red
+		t.Round(Vector3.new(2.5, length / pieces, 1), CFrame.new((index - 0.5) / pieces * length - length / 2, 0, 0) * along, color, nil, M.Wood)
+	end
+	for _, x in { -length / 2 + 0.2, -0.8, 0.8, length / 2 - 0.2 } do
+		t.Round(Vector3.new(2.54, 0.36, 1.06), CFrame.new(x, 0, 0) * along, Build.Brass, nil, M.Metal)
+	end
+	t.Round(Vector3.new(1.3, 2.7, 1.3), CFrame.identity, Color3.fromRGB(92, 84, 88), nil, M.CorrodedMetal) -- the axle
+	for _, piece in look:GetChildren() do
+		if piece:IsA("BasePart") then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = bar, piece
+			weld.Parent = piece
+			piece.Massless = true
+			piece.Anchored = false
+		end
+	end
+	bar.Transparency = 1
+	look.Parent = folder
+end
+
 -- The course runs in the -Z direction, which is the way players face on spawning.
 local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
 	local course = CourseLayouts.get(level, layout, mirrored)
@@ -254,6 +283,7 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 			local bar = Instance.new("Part")
 			local length = math.min(step.Width, step.Length) - 1
 			setup(bar, folder, "Spinner", Vector3.new(length, 2.5, 1), part.Position + Vector3.new(0, 2.25, 0), UiStyle.Colors.Red)
+			dressBar(folder, bar)
 			addMotion(bar, "Spin", step)
 		end
 		edge -= step.Length

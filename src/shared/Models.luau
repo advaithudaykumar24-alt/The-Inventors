@@ -23,11 +23,8 @@ local Models = {}
 Models.List = {
 	-- A clump of painted leaves. Trees, bushes, ivy, moss and hedges are all made of these.
 	Leaves = { Mesh = 9627184750, Texture = 7941435333, Size = V(1.8225, 1.7813, 1.8249), Shade = RGB(150, 190, 190), SeeThrough = true, By = "WeepersKweepers, picture by RMSPlayz", From = 9813558016 },
-	-- The same, with bigger and more mixed leaves.
-	Foliage = { Mesh = 9627184750, Texture = 9628443858, Size = V(1.8225, 1.7813, 1.8249), Shade = RGB(28, 96, 46), SeeThrough = true, By = "WeepersKweepers", From = 9813558016 },
 	Trunk = { Mesh = 9627183849, Size = V(11.8249, 23.544, 12.1075), By = "WeepersKweepers", From = 9813558016 },
 	TwistedTrunk = { Mesh = 16460201079, Size = V(28.2675, 45.5158, 30.5488), By = "itsMattDev", From = 112325436271860 },
-	SlimTrunk = { Mesh = 16006443837, Size = V(4.1123, 22.5638, 4.5571), By = "eatabler0ck", From = 17118898603 },
 	Palm = { Mesh = 1363109948, Texture = 1363110062, Size = V(2.4678, 2.4764, 3.6), Shade = RGB(104, 122, 92), SeeThrough = true, By = "plainoldbread", From = 1363119903 },
 	Cactus = { Mesh = 8416219417, Size = V(33.0849, 50, 10.1849), By = "TheFruityDev", From = 8416252791 },
 	Flowers = { Mesh = 5547039023, Texture = 5197149333, Size = V(2.1497, 1.6017, 1.7977), Shade = RGB(200, 200, 200), SeeThrough = true, By = "omarllollo", From = 9187115433 },
@@ -38,11 +35,8 @@ Models.List = {
 	Rock4 = { Mesh = 13433891088, Texture = 13433903853, Size = V(5.5337, 5.9633, 5.6027), Shade = RGB(205, 208, 216), By = "robtheidiot", From = 13433995306 },
 	Rock5 = { Mesh = 13433891825, Texture = 13433913417, Size = V(5.253, 3.7854, 5.253), Shade = RGB(205, 208, 216), By = "robtheidiot", From = 13433995306 },
 	Boulder = { Mesh = 5228946347, Texture = 5301258625, Size = V(2.2747, 2.1823, 1.7519), Shade = RGB(88, 88, 100), By = "Shifigacorn", From = 12283225893 },
-	SnowyCliff = { Mesh = 2059651279, Texture = 2059652618, Size = V(60.943, 50, 51.3138), Shade = RGB(190, 195, 205), By = "980246", From = 2547372206 },
 	Cliff = { Mesh = 473211502, Texture = 473212369, Size = V(56.6747, 31.8204, 30.0857), Shade = RGB(110, 108, 106), By = "bearduckmonkey", From = 4113251429 },
 	Peak = { Mesh = 13387951820, Size = V(50, 15.2431, 50), By = "MrBridenFool", From = 16767318246 },
-	Range = { Mesh = 481387250, Texture = 70775403, Size = V(2.0181, 0.4116, 2.047), Shade = RGB(150, 152, 160), By = "John_Doe345357", From = 9403397186 },
-	Cloud = { Mesh = 10020796526, Size = V(33.637, 42.4413, 50), By = "Samuel_Alden", From = 10020901782 },
 } :: { [string]: Model }
 
 -- Rocks to choose from at random.

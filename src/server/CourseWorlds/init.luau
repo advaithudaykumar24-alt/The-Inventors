@@ -1,9 +1,10 @@
 --!strict
 -- The world of each parkour course: Iwagao Village, Bellfall Dunes, Shardmoon, Oddwick and
--- Tidewall. Each has its own script in here. Lanternwood and DaytimeDunes are spare. MapBuilder builds the plain platforms, and this turns them into part of the world,
--- with arches overhead and scenery on both sides. Every piece is walk-through, so it can't
--- block the course or be used to skip it. Anything wider than its platform has to stay well
--- below the top, so that it never looks like a place to land.
+-- Tidewall. Each has its own script in here. Lanternwood and DaytimeDunes are spare. MapBuilder
+-- builds the plain platforms, and this turns them into part of the world, with land below, arches
+-- overhead and scenery on both sides. Every piece is walk-through, so it can't block the course
+-- or be used to skip it. Anything wider than its platform has to stay well below the top, so that
+-- it never looks like a place to land.
 
 local CollectionService = game:GetService("CollectionService")
 
