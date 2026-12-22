@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
@@ -70,7 +71,8 @@ local function getReward(player: Player, delivery: Delivery): number
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
-	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * (if bonus then bonus.Multiplier else 1))
+	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
+	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
 end
 
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
@@ -94,7 +96,7 @@ end
 -- The chance of a modifier if the run ended now.
 local function getLuck(delivery: Delivery): number
 	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
-	return HeroRolls.modifierChance(1 - left / Config.RunTime)
+	return math.min(HeroRolls.modifierChance(1 - left / Config.RunTime) * EventService.getLuck(), 1)
 end
 
 -- Attributes are display copies for the client. The delivery table is the truth.
@@ -215,8 +217,8 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	character:SetAttribute("Ability", first.Class)
 
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
-	-- time has passed. This leaves room for lag, and more for dashing.
-	local allowance = if first.Class == "Swordsman" then 2 else 1.3
+	-- time has passed. This leaves room for lag, dashing and the shortcut.
+	local allowance = 1.3 * Config.Shortcut.Speed
 	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * allowance)
 	showStack(player, current)
 	IslandService.nextFighter(plot)
@@ -321,6 +323,13 @@ function CarryService.start(map: MapBuilder.Map)
 			pickUp(player, plot)
 		end)
 	end
+
+	-- An event can change what a stack is worth.
+	EventService.onChanged(function()
+		for player, delivery in deliveries do
+			showStack(player, delivery)
+		end
+	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do

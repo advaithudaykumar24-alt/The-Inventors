@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #35, plus the festival town (#37) and the not yet merged #36. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #35, plus the festival town (#37), and #36 and the events and shortcuts, which are not merged yet. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -111,6 +111,19 @@ Requested by AsianPo. In the live place, not merged yet.
 - **Tested by Claude in the live place with one player:** all five looks by eye, both portals changing with the level, travelling both ways, and low graphics on, during a level change, and off again. It hid about 11,000 of 14,000 parts and all 436 effects, and put everything back. It ran at 60 frames per second either way on AsianPo's computer. The menu was checked on a simulated iPhone 6 Plus.
 - **Not tested:** two or more players, reduced motion, and a real phone, so nobody knows yet how much faster low graphics is on a slow one.
 
+## How events and shortcuts work
+
+By AsianPo's Claude. In the live place, not merged yet. All numbers are in `Config.Events` and `Config.Shortcut`.
+
+- **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. **Spirit Storm** doubles the modifier chance. **Slippery Course** makes platforms icy, but deliveries pay x1.5.
+- `EventService` picks the event and sets these attributes on Workspace: `Event` (from the countdown to the end), `EventStartsAt`, `EventEndsAt` and `ActiveEvent` (only while it is on). `CarryService` uses it for pay and luck, and `Simulation/PlayerMovement` for jumping and sliding. `Client/EventEffects` shows the banner, tint and what drifts through the air.
+- **Shortcut:** a row of small glowing pads left of every course, from the first step to the end platform. Pads make players 1.5 times faster until 0.7 seconds after they leave one. The gaps are longer than on the main route. Each course's `Shortcut` is in `COURSES` in `MapBuilder`.
+- **Tested by Claude in the live place with one player:**
+  - An automatic runner without a stack, slowed to carrying speed, finished the shortcut on all five levels. Level 1 took 7.9 seconds instead of 9.2, or 10.9 instead of 14.6 at the speed of a heavy stack. Level 2 took 9.5 instead of 14.2.
+  - Real deliveries over the shortcut on Levels 1 and 4, and over the main route of Level 1 during Slippery Course with the x1.5 bonus.
+  - An event started and ended by itself. The banner fits a simulated iPhone 6 Plus, and it ran at 60 frames per second.
+- **Not tested:** people playing the shortcuts, a real stack of five on them, the doubled luck in a delivery, two or more players, lag, and a real phone.
+
 ## How sound and effects work
 
 Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don't exist yet.
@@ -127,6 +140,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Time running out | Player attribute `RunEndsAt`, in server time |
 | Hero abilities | `Ability` on the character (the hero's class), and `AbilityUsed` (double jump, dash) and `AbilityHeld` (glide) on its `HumanoidRootPart` |
 | Portals | Parts tagged `Whirlpool`, and the hold events of `ProximityPromptService` |
+| Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
 
 - If a moment has no signal, ask the owner of that script to add one.
 - **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
@@ -201,6 +215,8 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 **In review (#36):** the Settings button, low graphics mode, portals that match each level, and tidier island text, by AsianPo. See **How settings and portal looks work** for the tests.
 
+**In review:** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
+
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
@@ -221,7 +237,7 @@ Move on when testers retry without being asked.
 ### Next: a reason to come back
 
 5. [x] **SenzTenBoi:** save Yen and progress (#3), then speed, jump and delivery bonus upgrades (#20). Tested in Studio with real saves and one player. Moving between live servers is only simulated. Strength waits until later.
-6. [ ] **ninjaeshan:** a fuller Level 1 parkour course with a risky shortcut.
+6. [ ] **ninjaeshan:** a fuller Level 1 parkour course. The risky shortcut is built on every level by **AsianPo**, covering for ninjaeshan.
    - [x] **AsianPo**, covering for ninjaeshan: 25 original fighters, instead of the planned eight.
 7. [x] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
 8. [x] **AsianPo**, covering for ninjaeshan, built the personal house (the dojo) in five sizes, and **SenzTenBoi** added its Yen earnings.
@@ -250,7 +266,7 @@ Move on when players replay a level to chase a hero, and want to see the next on
 
 ### Finally: variety and launch
 
-13. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Course) with clear warnings.
+13. [x] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Course) with clear warnings. Tested by Claude with one player.
 14. [ ] **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
 15. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
 16. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
@@ -371,7 +387,7 @@ Decided by AsianPo: every level is a parkour course, and each one is harder than
 - **Own course:** each player has their own copy on their own island, at the highest level they have unlocked, or a lower one they choose.
 - **Falling** loses the carried fighters and returns the player to their island.
 - **Time limit:** 30 seconds on Level 1. Later levels can have their own limit, tested the same way.
-- **Two routes (proposed):** a safer main route, and a shorter, riskier one that helps beat the clock.
+- **Two routes (built):** a safer main route, and a faster, riskier one that helps beat the clock.
 - **Fair for everyone:** each level can be finished with one fighter, no boosts and no rare hero. Big stacks and boosts make it a choice, not a requirement.
 - **Jumps shrink with a stack.** One fighter clears about 7 studs and five clear about 4. In a playtest, five cleared a 4.5 stud gap with a 1.5 stud step up only when jumping right at the edge, so treat that as the limit for a full stack.
 

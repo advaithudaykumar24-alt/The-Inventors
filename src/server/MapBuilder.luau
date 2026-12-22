@@ -59,9 +59,18 @@ type Step = {
 	Phase: number?, -- where in the movement it starts, from 0 to 1
 }
 
+-- A riskier route beside the course, from the first step to the end platform. Its small pads
+-- make players faster (Simulation/PlayerMovement), so longer gaps are possible.
+type Shortcut = {
+	X: number, -- clear of everything on the course, also of platforms that slide
+	Width: number,
+	Gap: number, -- about this many studs between pads
+}
+
 type Course = {
 	Steps: { Step },
 	LastGap: number, -- from the last step to the end platform
+	Shortcut: Shortcut,
 }
 
 local GROUND = 60 -- height of the island's surface
@@ -103,6 +112,7 @@ local COURSES: { Course } = {
 			{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
 		},
 		LastGap = 4,
+		Shortcut = { X = -14, Width = 5, Gap = 6.5 },
 	},
 	{ -- Level 2: narrow beams, longer gaps, steps up and down
 		Steps = {
@@ -118,6 +128,7 @@ local COURSES: { Course } = {
 			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
 		},
 		LastGap = 5,
+		Shortcut = { X = -10.5, Width = 5, Gap = 7.5 },
 	},
 	{ -- Level 3: moving platforms
 		Steps = {
@@ -132,6 +143,7 @@ local COURSES: { Course } = {
 			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
 		},
 		LastGap = 4.5,
+		Shortcut = { X = -14, Width = 5, Gap = 8 },
 	},
 	{ -- Level 4: spinning bars and vanishing platforms
 		Steps = {
@@ -145,6 +157,7 @@ local COURSES: { Course } = {
 			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
 		},
 		LastGap = 5,
+		Shortcut = { X = -11, Width = 5, Gap = 8.5 },
 	},
 	{ -- Level 5: everything together, on small platforms
 		Steps = {
@@ -160,6 +173,7 @@ local COURSES: { Course } = {
 			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
 		},
 		LastGap = 5.5,
+		Shortcut = { X = -12.5, Width = 4.5, Gap = 9 },
 	},
 }
 
@@ -215,6 +229,58 @@ local function addMotion(part: BasePart, motion: string, step: Step)
 	CollectionService:AddTag(part, "MovingPart")
 end
 
+local PAD_LENGTH = 6
+local ENTRY_GAP = 3.5 -- the jump sideways from the first step
+
+-- finish is the Z of the end platform's front edge, and finalTop is its height.
+local function buildShortcut(folder: Folder, x: number, course: Course, color: Color3, finish: number, finalTop: number)
+	local shortcut, first = course.Shortcut, course.Steps[1]
+	local count = 0
+	local function addPad(padX: number, z: number, top: number, width: number, length: number)
+		count += 1
+		local pad = Instance.new("Part")
+		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), UiStyle.Colors.Dark)
+		-- For show: a glowing rim below, and two arrows that point the way.
+		local function show(size: Vector3, place: CFrame, material: Enum.Material)
+			local part = Instance.new("Part")
+			part.Name = "ShortcutLook"
+			part.Anchored = true
+			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+			part.CastShadow = false
+			part.Material = material
+			part.Color = color
+			part.Size = size
+			part.CFrame = place
+			part.Parent = folder
+		end
+		local middle = CFrame.new(padX, top, z)
+		show(Vector3.new(width + 0.5, 0.35, length + 0.5), middle * CFrame.new(0, -1, 0), Enum.Material.Neon)
+		show(Vector3.new(width * 0.5, 1.6, length * 0.5), middle * CFrame.new(0, -2, 0), Enum.Material.Plastic)
+		for _, along in { -0.9, 0.9 } do
+			for _, side in { -1, 1 } do
+				show(Vector3.new(0.5, 0.16, 2), middle * CFrame.new(side * 0.6, 0.02, along) * CFrame.Angles(0, side * math.pi / 4, 0), Enum.Material.Neon)
+			end
+		end
+	end
+
+	-- The first pad is beside the first step, and reaches out to the others.
+	local firstTop = GROUND + first.Rise
+	local firstZ = START_EDGE - first.Gap - first.Length / 2
+	local inner = first.X - first.Width / 2 - ENTRY_GAP
+	local outer = shortcut.X - shortcut.Width / 2
+	local length = math.min(first.Length, 8)
+	addPad(x + (inner + outer) / 2, firstZ, firstTop, inner - outer, length)
+
+	local start = firstZ - length / 2
+	local distance = start - finish
+	local pads = math.max(math.round((distance - shortcut.Gap) / (PAD_LENGTH + shortcut.Gap)), 1)
+	local gap = (distance - pads * PAD_LENGTH) / (pads + 1)
+	for index = 1, pads do
+		local z = start - index * gap - (index - 0.5) * PAD_LENGTH
+		addPad(x + shortcut.X, z, firstTop + (finalTop - firstTop) * index / (pads + 1), shortcut.Width, PAD_LENGTH)
+	end
+end
+
 -- The course runs in the -Z direction, which is the way players face on spawning.
 local function buildCourse(parent: Instance, x: number, level: number): (Folder, BasePart)
 	local course = COURSES[level]
@@ -251,6 +317,7 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 		edge -= step.Length
 	end
 	edge -= course.LastGap
+	buildShortcut(folder, x, course, world.Glow, edge, top)
 
 	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE)
 
