@@ -61,13 +61,16 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying Levels 2 to 5 was tested by SenzTenBoi's Claude in a separate test place with a made-up save. Not tested: two or more players, and a phone.
 
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
-- Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
+- **Players join in town** (SenzTenBoi's request), looking at the great portal, and the goal at the top of the screen sends them to their island. Falling, dying or running out of time returns them to their own island. `Town.start` returns the spawn, and `IslandService` uses it for the first character only.
+- Reaching the safe zone pays out, then teleports the player back to their island, where **another parkour of the same level** is waiting (SenzTenBoi's request). The level, its look, hero odds and pay stay the same. The parkour doesn't change after a fall or a timeout, so players can try it again.
+- **Parkours:** `CourseLayouts` holds five for each level, and each can also be mirrored. `IslandService.nextParkour` picks one that isn't among the player's last three. To add one, add an entry to the level's `Layouts`. Keep it about as long as the others, with no longer jumps, and nothing more than 11 studs from the middle. The shortcut and the scenery fit themselves to it.
+- Tested by Claude with one player: an automatic runner finished all 25 parkours in 10 to 16 seconds. It fell some of the time on Levels 4 and 5 until its timing at spinning bars and vanishing platforms was fixed. Joining in town, the portal home, a new parkour after a delivery, and the same one after dying also worked in the live place, and after a fall in a test place. Not tested: two or more players, a real phone, most mirrored parkours, the shortcuts on the new parkours, and a parkour change during Slippery Course.
 - Buying a level changes only that player's course. It never changes in the middle of a run.
 - **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Unlocking a level after choosing a lower one goes to the new level. Not tested: two or more players, and a real phone.
 - **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next level's world and price. It is green when the player can afford it, needs a short hold, and goes away once every level is unlocked. It uses `PlayerData.buy`, like the shop in Town.
 - **Equip best** (AsianPo's request): a button at the top of the House menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
 - Tested by Claude with one player: Equip best filled 12 of 12 spots and raised the income from 749 to 1,302 Yen a second, the island button refused a level that cost too much, and buying one worked with a made-up save. Not tested: a real purchase with the island button, two or more players, and a real phone.
-- `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
+- `MapBuilder` builds the islands and courses, from the parkours in `CourseLayouts`. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
 
 ## How decorations work
@@ -119,7 +122,7 @@ By AsianPo's Claude. In the live place, not merged yet. All numbers are in `Conf
 
 - **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. **Spirit Storm** doubles the modifier chance. **Slippery Course** makes platforms icy, but deliveries pay x1.5.
 - `EventService` picks the event and sets these attributes on Workspace: `Event` (from the countdown to the end), `EventStartsAt`, `EventEndsAt` and `ActiveEvent` (only while it is on). `CarryService` uses it for pay and luck, and `Simulation/PlayerMovement` for jumping and sliding. `Client/EventEffects` shows the banner, tint and what drifts through the air.
-- **Shortcut:** a row of small glowing pads left of every course, from the first step to the end platform. Pads make players 1.5 times faster until 0.7 seconds after they leave one. The gaps are longer than on the main route. Each course's `Shortcut` is in `COURSES` in `MapBuilder`.
+- **Shortcut:** a row of small glowing pads left of every course, from the first step to the end platform. Pads make players 1.5 times faster until 0.7 seconds after they leave one. The gaps are longer than on the main route. Each level's shortcut size is in `CourseLayouts`.
 - **Tested by Claude in the live place with one player:**
   - An automatic runner without a stack, slowed to carrying speed, finished the shortcut on all five levels. Level 1 took 7.9 seconds instead of 9.2, or 10.9 instead of 14.6 at the speed of a heavy stack. Level 2 took 9.5 instead of 14.2.
   - Real deliveries over the shortcut on Levels 1 and 4, and over the main route of Level 1 during Slippery Course with the x1.5 bonus.
@@ -432,7 +435,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 ### Level design: parkour
 
-Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds each level from its entry in `LEVELS`, one line per platform. `Simulation/CourseMotion` moves the platforms.
+Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds each level from its entries in `CourseLayouts`, one line per platform. `Simulation/CourseMotion` moves the platforms.
 
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
 - **Own course:** each player has their own copy on their own island, at the highest level they have unlocked, or a lower one they choose.

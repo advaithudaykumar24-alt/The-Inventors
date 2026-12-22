@@ -261,6 +261,7 @@ local function checkPlayer(player: Player)
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
 		IslandService.sendHome(player)
+		IslandService.nextParkour(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			if PlayerData.addFighters(player, delivered) then
