@@ -1,7 +1,6 @@
 --!strict
--- Picking up, stacking, balancing, delivering and dropping fighters. All decided by the server.
+-- Picking up, stacking, delivering and dropping fighters. All decided by the server.
 
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -20,12 +19,9 @@ type Delivery = {
 	Character: Model,
 	EarliestFinish: number,
 	EndsAt: number, -- when the run times out, in server time
-	Wobble: number,
-	LastDirection: Vector3?,
 }
 
 local CHECK_INTERVAL = 0.1
-local LOOSE_SECONDS = 3 -- how long toppled fighters stay on the ground
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
 local FIRST_OFFSET = CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -85,53 +81,19 @@ end
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(delivery) else 0)
-	player:SetAttribute("Wobble", if delivery then math.round(delivery.Wobble * 100) / 100 else 0)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
 end
 
--- Lets the tower tumble apart ahead of the player, where they can see it, then cleans it up.
-local function scatter(models: { Model }, character: Model)
-	local facing = character:GetPivot().Rotation
-	for _, model in models do
-		local body = model.PrimaryPart
-		if not body then
-			model:Destroy()
-			continue
-		end
-		local joint = body:FindFirstChild("StackJoint")
-		if joint then
-			joint:Destroy()
-		end
-		for _, part in model:GetChildren() do
-			if part:IsA("BasePart") then
-				part.Massless = false
-			end
-		end
-		body.CanCollide = true
-		model.Name = "LooseFighter"
-		model.Parent = Workspace
-
-		local spread = CFrame.Angles(0, math.rad(math.random(-50, 50)), 0)
-		body.AssemblyLinearVelocity = (facing * spread):VectorToWorldSpace(Vector3.new(0, 12, -18))
-		body.AssemblyAngularVelocity = Vector3.new(math.random(-6, 6), math.random(-6, 6), math.random(-6, 6))
-		Debris:AddItem(model, LOOSE_SECONDS)
-	end
-end
-
-local function stopCarrying(player: Player, topple: boolean?): Delivery?
+local function stopCarrying(player: Player): Delivery?
 	local delivery = deliveries[player]
 	if not delivery then
 		return nil
 	end
 	deliveries[player] = nil
 
-	if topple then
-		scatter(delivery.Models, delivery.Character)
-	else
-		for _, model in delivery.Models do
-			model:Destroy()
-		end
+	for _, model in delivery.Models do
+		model:Destroy()
 	end
 	showStack(player, nil)
 
@@ -152,14 +114,9 @@ local function returnToStart(character: Model, root: BasePart, map: MapBuilder.M
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
-local function fail(player: Player, topple: boolean?)
-	local delivery = stopCarrying(player, topple)
-	if not delivery then
-		return
-	end
-	if topple then
-		notify:FireClient(player, "Fail", `Your tower of {#delivery.Stack} fell! Stop to steady it.`)
-	else
+local function fail(player: Player)
+	local delivery = stopCarrying(player)
+	if delivery then
 		notify:FireClient(player, "Fail", `You dropped {describe(delivery)}! Try again.`)
 	end
 end
@@ -194,8 +151,6 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 			Character = character,
 			EarliestFinish = 0,
 			EndsAt = Workspace:GetServerTimeNow() + Config.RunTime, -- later pickups don't extend it
-			Wobble = 0,
-			LastDirection = nil,
 		}
 
 	local below = current.Models[#current.Models]
@@ -207,8 +162,6 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	local body = model.PrimaryPart :: BasePart
 	model:PivotTo(support.CFrame * offset)
 
-	-- StackClient sways the tower by moving each joint's C0 on the player's own screen.
-	-- The server's copy stays straight.
 	local joint = Instance.new("Weld")
 	joint.Name = "StackJoint"
 	joint.Part0 = support
@@ -229,50 +182,7 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	showStack(player, current)
 end
 
--- Returns true when the tower falls.
-local function updateWobble(
-	player: Player,
-	delivery: Delivery,
-	humanoid: Humanoid,
-	root: BasePart,
-	deltaTime: number
-): boolean
-	local count = #delivery.Stack
-	if count < 2 then
-		return false
-	end
-
-	local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local effort = math.clamp(velocity.Magnitude / humanoid.WalkSpeed, 0, 1)
-	local airborne = humanoid.FloorMaterial == Enum.Material.Air
-	local wobble = delivery.Wobble
-
-	if airborne then
-		wobble += Config.AirWobble * (count - 1) * deltaTime
-	end
-
-	if effort > 0.2 then
-		-- Squared, so walking gently on a thumbstick is much safer than running.
-		wobble += Config.WalkWobble[count] * effort * effort * deltaTime
-
-		local direction = velocity.Unit
-		if delivery.LastDirection then
-			wobble += delivery.LastDirection:Angle(direction) * Config.TurnWobble * (count - 1)
-		end
-		delivery.LastDirection = direction
-	else
-		delivery.LastDirection = nil
-		if not airborne then
-			wobble -= Config.SteadyRate * deltaTime
-		end
-	end
-
-	delivery.Wobble = math.clamp(wobble, 0, 1)
-	player:SetAttribute("Wobble", math.round(delivery.Wobble * 100) / 100)
-	return delivery.Wobble >= 1
-end
-
-local function checkPlayer(player: Player, map: MapBuilder.Map, deltaTime: number)
+local function checkPlayer(player: Player, map: MapBuilder.Map)
 	local character, humanoid, root = getLivingCharacter(player)
 	local delivery = deliveries[player]
 
@@ -309,11 +219,6 @@ local function checkPlayer(player: Player, map: MapBuilder.Map, deltaTime: numbe
 		stopCarrying(player)
 		returnToStart(character, root, map)
 		notify:FireClient(player, "Fail", `Time's up! You lost {describe(delivery)}.`)
-		return
-	end
-
-	if updateWobble(player, delivery, humanoid, root, deltaTime) then
-		fail(player, true)
 	end
 end
 
@@ -328,12 +233,11 @@ function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
 	end)
 
 	task.spawn(function()
-		local deltaTime = CHECK_INTERVAL
 		while true do
 			for _, player in Players:GetPlayers() do
-				checkPlayer(player, map, deltaTime)
+				checkPlayer(player, map)
 			end
-			deltaTime = task.wait(CHECK_INTERVAL)
+			task.wait(CHECK_INTERVAL)
 		end
 	end)
 end

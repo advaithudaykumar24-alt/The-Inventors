@@ -14,7 +14,31 @@ export type Map = {
 	Prompt: ProximityPrompt,
 }
 
-local GROUND = 60 -- height of the walking surface
+local GROUND = 60 -- height of the start platform's surface
+local START_EDGE = -25 -- where the start platform ends and the parkour begins
+
+type Step = {
+	Gap: number, -- studs to jump from the platform before
+	Length: number,
+	Width: number,
+	X: number, -- sideways position
+	Rise: number, -- height gained from the platform before
+}
+
+-- Level 1. A default jump clears about 7 studs with one fighter and 4 with five.
+-- Kept short enough that a stack of five can beat Config.RunTime.
+local LEVEL_1: { Step } = {
+	{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
+	{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
+	{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
+	{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
+	{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
+	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
+	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
+	{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
+	{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
+}
+local LAST_GAP = 4 -- from the last step to the end platform
 
 local MapBuilder = {}
 
@@ -68,11 +92,27 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 
 	-- The course runs in the -Z direction, which is the way players face on spawning.
 	setup(Instance.new("Part"), "StartPlatform", Vector3.new(60, 4, 50), Vector3.new(0, GROUND - 2, 0), stone)
-	setup(Instance.new("Part"), "Bridge", Vector3.new(14, 2, 100), Vector3.new(0, GROUND - 1, -75), wood)
-	setup(Instance.new("Part"), "EndPlatform", Vector3.new(60, 4, 40), Vector3.new(0, GROUND - 2, -145), stone)
+
+	local edge = START_EDGE
+	local top = GROUND
+	for index, step in LEVEL_1 do
+		edge -= step.Gap
+		top += step.Rise
+		setup(
+			Instance.new("Part"),
+			`Step{index}`,
+			Vector3.new(step.Width, 2, step.Length),
+			Vector3.new(step.X, top - 1, edge - step.Length / 2),
+			wood
+		)
+		edge -= step.Length
+	end
+	edge -= LAST_GAP
+
+	setup(Instance.new("Part"), "EndPlatform", Vector3.new(60, 4, 40), Vector3.new(0, top - 2, edge - 20), stone)
 
 	local safeZone = Instance.new("Part")
-	setup(safeZone, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(0, GROUND + 0.1, -146), green)
+	setup(safeZone, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(0, top + 0.1, edge - 17), green)
 	safeZone.Material = Enum.Material.Neon
 	safeZone.CanCollide = false
 	addLabel(safeZone, "SAFE ZONE", 10, green)
