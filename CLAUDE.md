@@ -190,7 +190,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 3. [x] Rarity rolls, 25 fighters (one per rarity on each level), and Levels 3 to 5. Tested by Claude with one player.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
 4. [x] Luck, modifier rolls and modifier looks. Tested by Claude with one player: the chance falls from 30% as time passes, and a forced Golden modifier reached the inventory.
-5. [ ] Relic and crate models.
+5. [x] Relic and crate models: `RelicModels.create(name)` in `Shared`, with the names from the relic and crate table. Checked by eye in Studio. Nothing uses them until SenzTenBoi's Claude builds crates.
 6. [ ] Hero abilities are done. **Dropped fighters and sabotage are waiting for AsianPo:** nobody else can reach your course now that everyone has their own island, so Q9 to Q12 need new answers first.
 
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
@@ -326,7 +326,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Details (proposed):** relics can be moved between fighters for free, and return to the inventory if the fighter is sold.
 - **Robux:** crates are for earned Yen only. If Yen, crates or luck are ever sold for Robux, the paid random item rules above apply first.
 - **Tasks:**
-  1. [ ] **ninjaeshan:** original relic and crate designs.
+  1. [x] **AsianPo**, covering for ninjaeshan: original relic and crate designs.
   2. [ ] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
 - **Done when:** a +10% relic raises only its own fighter's income by 10%, a third relic is refused, and 10,000 simulated crates land close to the table.
 
