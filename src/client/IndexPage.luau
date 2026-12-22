@@ -15,6 +15,12 @@ local Colors = UiStyle.Colors
 local SECRET = Config.Rarities[#Config.Rarities].Name
 local UNKNOWN = Color3.fromRGB(45, 32, 85) -- card behind a dark shape
 local TAP_HINT = "Tap a hero to learn more!"
+local COLUMNS = 5
+
+local rank: { [string]: number } = {}
+for index, rarity in Config.Rarities do
+	rank[rarity.Name] = index
+end
 
 local IndexPage = {}
 
@@ -26,8 +32,9 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	local info = Widgets.createLabel(page, "Info", UDim2.new(1, -8, 0, 44), UDim2.fromOffset(4, 0))
 	local list = Widgets.createList(page, "Levels", UDim2.new(1, 0, 1, -46), UDim2.fromOffset(0, 46), false)
 
-	local function addCard(row: Frame, column: number, rarity: { Name: string, Color: Color3 }, fighter: Fighters.Fighter)
-		local card = Widgets.createButton(row, fighter.Id, UDim2.new(0.2, -6, 0, 84), UDim2.new((column - 1) * 0.2, 3, 0, 28), UNKNOWN)
+	local function addCard(grid: Frame, order: number, rarity: { Name: string, Color: Color3 }, fighter: Fighters.Fighter)
+		local card = Widgets.createButton(grid, fighter.Id, UDim2.new(), UDim2.new(), UNKNOWN)
+		card.LayoutOrder = order
 		card.Text = ""
 		local name = Widgets.createLabel(card, "FighterName", UDim2.new(1, 8, 0, 32), UDim2.new(0, -4, 1, -30))
 		name.ZIndex = 2
@@ -47,7 +54,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		card.Activated:Connect(function()
 			if found[fighter.Id] then
 				local ability = (Config.Abilities :: any)[fighter.Class]
-				info.Text = `{fighter.Name}: {rarity.Name} {fighter.Class}, Level {fighter.Level}\n{ability.Name}. {ability.Hint}`
+				info.Text = `{Widgets.getFullName(fighter.Id)}\n{rarity.Name} {fighter.Class}. {ability.Name}: {ability.Hint}`
 				info.TextColor3 = rarity.Color
 			else
 				info.Text = if rarity.Name == SECRET
@@ -59,30 +66,44 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	end
 
 	for level = 1, #Config.Levels do
-		local row = Instance.new("Frame")
-		row.Name = `Level{level}`
-		row.LayoutOrder = level
-		row.Size = UDim2.new(1, -8, 0, 116)
-		row.BackgroundTransparency = 1
-		row.Parent = list
-		local heading = Widgets.createLabel(row, "Heading", UDim2.new(1, 0, 0, 28), UDim2.new())
-
-		local ids: { string } = {}
-		for column, rarity in Config.Rarities do
-			for id, fighter in Fighters do
-				if fighter.Level == level and fighter.Rarity == rarity.Name then
-					table.insert(ids, id)
-					addCard(row, column, rarity, fighter)
-				end
+		local heroes: { Fighters.Fighter } = {}
+		for _, fighter in Fighters do
+			if fighter.Level == level then
+				table.insert(heroes, fighter)
 			end
 		end
+		-- Most common first. Any number of each rarity fits, because the cards wrap.
+		table.sort(heroes, function(a: Fighters.Fighter, b: Fighters.Fighter)
+			local rankA: number, rankB: number = rank[a.Rarity], rank[b.Rarity]
+			return if rankA == rankB then a.Name < b.Name else rankA < rankB
+		end)
+
+		local heading = Widgets.createLabel(list, `Heading{level}`, UDim2.new(1, -8, 0, 28), UDim2.new())
+		heading.LayoutOrder = level * 2 - 1
+		local grid = Instance.new("Frame")
+		grid.Name = `Level{level}`
+		grid.LayoutOrder = level * 2
+		grid.Size = UDim2.new(1, -8, 0, 0)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		grid.BackgroundTransparency = 1
+		local layout = Instance.new("UIGridLayout")
+		layout.CellSize = UDim2.new(1 / COLUMNS, -7, 0, 84)
+		layout.CellPadding = UDim2.fromOffset(7, 8)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.Parent = grid
+		grid.Parent = list
+		for order, fighter in heroes do
+			addCard(grid, order, Config.Rarities[rank[fighter.Rarity]], fighter)
+		end
+
 		table.insert(updates, function()
 			local count = 0
-			for _, id in ids do
-				count += if found[id] then 1 else 0
+			for _, fighter in heroes do
+				count += if found[fighter.Id] then 1 else 0
 			end
-			heading.Text = `Level {level}   {count}/{#ids}`
-			heading.TextColor3 = if count == #ids then Colors.Yellow else Colors.White
+			heading.Text = `Level {level}   {count}/{#heroes}`
+			heading.TextColor3 = if count == #heroes then Colors.Yellow else Colors.White
 		end)
 	end
 

@@ -103,10 +103,10 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 	info.Parent = details
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
-	stage.Size = UDim2.new(1, 0, 1, -178)
 	stage.BackgroundTransparency = 1
 	stage.Parent = info
-	local name = Widgets.createText(info, "FighterName", UDim2.new(1, -12, 0, 22), UDim2.new(0, 6, 1, -176), 20)
+	local name = Widgets.createText(info, "FighterName", UDim2.new(1, -12, 0, 22), UDim2.new(), 20)
+	local heroTitle = Widgets.createText(info, "HeroTitle", UDim2.new(1, -12, 0, 15), UDim2.new(0, 6, 1, -169), 14)
 	local stats = Widgets.createText(info, "Stats", UDim2.new(1, -12, 0, 18), UDim2.new(0, 6, 1, -153), 16)
 	local slotTitle = Widgets.createText(info, "RelicTitle", UDim2.new(1, -12, 0, 16), UDim2.new(0, 6, 1, -131), 14)
 	slotTitle.Text = "Relics"
@@ -245,6 +245,12 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		local rarity = Economy.getRarity(fighter.Id)
 		name.Text = Widgets.describe(fighter)
 		name.TextColor3 = Widgets.getColor(fighter)
+		local title = Widgets.getTitle(fighter.Id)
+		local room = if title then 15 else 0 -- the name and picture move up for it
+		heroTitle.Visible = title ~= nil
+		heroTitle.Text = title or ""
+		name.Position = UDim2.new(0, 6, 1, -176 - room)
+		stage.Size = UDim2.new(1, 0, 1, -178 - room)
 		stats.Text = `{if rarity then rarity.Name else ""}  +¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
 		showSlots(fighter)
 		follow.Text = if fighter.Pet then "Stop" else "Follow"

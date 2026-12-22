@@ -82,6 +82,19 @@ function Widgets.shortNumber(value: number): string
 	return tostring(math.floor(value * 10) / 10)
 end
 
+-- A hero's title, such as "the Star Breaker". Only some have one.
+function Widgets.getTitle(id: string): string?
+	local design = Fighters[id]
+	return if design then (design :: any).Title else nil
+end
+
+function Widgets.getFullName(id: string): string
+	local design = Fighters[id]
+	local name = if design then design.Name else id
+	local title = Widgets.getTitle(id)
+	return if title then `{name}, {title}` else name
+end
+
 function Widgets.describe(fighter: Economy.Owned): string
 	local design = Fighters[fighter.Id]
 	local name = if design then design.Name else fighter.Id
