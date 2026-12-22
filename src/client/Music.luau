@@ -1,6 +1,6 @@
 --!strict
 -- Background music, on this device only. Lobby songs rotate at home and in Town, and fade to
--- the run songs while the player carries fighters. The songs are listed in Shared/Sounds.
+-- the level's run songs while the player carries fighters. The songs are listed in Shared/Sounds.
 -- MusicMenu starts this and changes the choice.
 
 local Players = game:GetService("Players")
@@ -37,7 +37,10 @@ local function createPlaylist(songs: { string }): Playlist
 end
 
 local lobby = createPlaylist(Sounds.Lobby)
-local run = createPlaylist(Sounds.Run)
+local runs: { [number]: Playlist } = {}
+for level, songs in Sounds.Run do
+	runs[level] = createPlaylist(songs)
+end
 local random = Random.new()
 local warned: { [string]: boolean } = {}
 
@@ -165,7 +168,9 @@ local function refresh()
 	local isOn = choice ~= Music.Off
 	local isRunning = player:GetAttribute("Carrying") ~= nil
 	setActive(lobby, isOn and not isRunning)
-	setActive(run, isOn and isRunning)
+	for level, list in runs do
+		setActive(list, isOn and isRunning and player:GetAttribute("PlayLevel") == level)
+	end
 end
 
 function Music.getChoice(): string
@@ -208,12 +213,15 @@ function Music.start()
 	end
 	started = true
 	player:GetAttributeChangedSignal("Carrying"):Connect(refresh)
+	player:GetAttributeChangedSignal("PlayLevel"):Connect(refresh)
 	refresh()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
 			update(lobby)
-			update(run)
+			for _, list in runs do
+				update(list)
+			end
 		end
 	end)
 end

@@ -27,13 +27,21 @@ Sounds.List = {
 		Volume = 0.24,
 		Creator = "Soundtrack Vault (DistroKid)",
 	},
+	MedievalNinjaNocturne = {
+		Title = "Medieval Ninja Nocturne",
+		Asset = "rbxassetid://122450504693929",
+		Volume = 0.18,
+		Creator = "DistroKid",
+	},
 } :: { [string]: Sound }
 
 -- Songs for the home island and Town. Players can choose one in the Music menu.
 Sounds.Lobby = { "RisingHero", "MoonlitSakura", "Bubbles" }
 
--- Songs for a run. Empty until Crisp1237 picks them, so runs have no music yet.
--- To add one, list it above and put its name here.
-Sounds.Run = {} :: { string }
+-- Songs for a run, by level. Crisp1237 picks them. A level without any has quiet runs.
+-- To add one, list it above and put its name under its level.
+Sounds.Run = {
+	[1] = { "MedievalNinjaNocturne" },
+} :: { [number]: { string } }
 
 return Sounds
