@@ -1,6 +1,6 @@
 --!strict
--- Everything that decorates the town: the statue, shrine, market, koi pond, hot spring, trees
--- and the view around the island. Ground.luau has the map these places are chosen from.
+-- Everything that decorates the town: the statue, shrine, market, koi pond, hot spring and
+-- trees. Ground.luau has the map these places are chosen from.
 --
 -- Designs are drawn around the point where they stand, with their front facing -Z.
 
@@ -11,6 +11,7 @@ local FighterModels = require(script.Parent.Parent.FighterModels)
 local Props = require(script.Parent.Parent.Decorations.Props)
 local WorldVfx = require(script.Parent.Parent.WorldVfx)
 local Ground = require(script.Parent.Ground)
+local Ruins = require(script.Parent.Ruins)
 local addSign = require(script.Parent.addSign)
 
 type Tool = Props.Tool
@@ -447,36 +448,9 @@ local function pavilion(t: Tool)
 		end
 	end
 	t.Put(V(1.4, 2.4, 1.4), V(0, 15.4, 0), GOLD)
-	paperLantern(t, C(0, 10, 0), 1.6, WARM)
-end
-
--- The view ------------------------------------------------------------------------------
-
-local function mountain(t: Tool)
-	local layers = 15
-	for index = 0, layers do
-		local share = index / layers
-		local width = 330 * (1 - share) ^ 1.45 + 34
-		local color = if index > 10 then WHITE elseif index == 10 then RGB(176, 192, 222) else RGB(76, 98, 150):Lerp(RGB(128, 148, 196), share)
-		for turn = 0, 1 do
-			t.Put(V(width, 13, width), C(0, index * 12 + 6, 0) * A(0, turn * PI / 4, 0), color, "Flat")
-		end
+	for _, x in { -6.6, 6.6 } do -- to the sides, out of the view
+		paperLantern(t, C(x, 10, 0), 0.9, WARM)
 	end
-end
-
-local function cloud(t: Tool)
-	for index = 1, 5 do
-		local size = t.Random:NextNumber(0.6, 1.2)
-		t.Put(V(34, 9, 20) * size, C(t.Random:NextNumber(-22, 22), t.Random:NextNumber(-3, 5), t.Random:NextNumber(-9, 9)), WHITE, "Flat")
-	end
-end
-
-local function islet(t: Tool)
-	t.Put(V(20, 3, 18), V(0, -1.5, 0), LEAF)
-	t.Put(V(15, 5, 13), V(1, -5.4, 0), ROCK)
-	t.Put(V(8, 6, 7), V(-1, -10.4, 1), ROCK:Lerp(Color3.new(), 0.1))
-	t.Put(V(4, 3.4, 0.8), V(4, -1, -9.3), WATER)
-	t.Put(V(4, 26, 0.6), V(4, -13, -9.6), FOAM, "Flat")
 end
 
 -- Placing it all ------------------------------------------------------------------------
@@ -622,6 +596,23 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 		return designs[random:NextInteger(1, #designs)], random:NextNumber(1, 1.4)
 	end)
 
+	-- Ruins along the edge, older than the festival. The first ones are where the stone road to
+	-- the mountains began, at the end of the market street.
+	local old = Ruins.Designs
+	put(-130, 8, 90, old.Pillars({ 10, 6 }))
+	put(-124, -4, 90, function(t)
+		old.Lantern(t, true)
+	end, 1.3)
+	put(-76, -90, 144, old.Gate(14, 15, 1))
+	put(-90, -60, 70, old.Pillars({ 7, 12 }))
+	put(91, -84, 222, old.MoonGate)
+	put(68, -110, 0, old.Pillars({ 5 }), 1.2)
+	put(110, -8, 80, old.Pillars({ 12 }), 1.1)
+	put(64, 100, 200, old.Pillars({ 13, 6, 9 }))
+	put(-34, 148, 190, old.Pillars({ 6, 13 }))
+	put(-88, 72, 120, old.Pillars({ 8 }))
+	put(61, -36, 270, old.Links)
+
 	-- Petals drifting over the plaza.
 	WorldVfx.emit(WorldVfx.area(parent, center * C(0, 26, 0), V(100, 2, 100)), {
 		Texture = WorldVfx.Square, Color = PINK, Color2 = WHITE, Size = 0.4, Rate = 14, Life = 11, Speed = 0.5, Pull = V(0.25, -0.35, 0.15), Turn = 90,
@@ -639,7 +630,7 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 		end, 1, -1)
 	end
 
-	-- Out of reach: the sea, mountain, clouds, floating islets and lanterns.
+	-- Out of reach: the sea and floating lanterns. Mountains and Ruins build the rest of the view.
 	local function putView(x: number, y: number, forward: number, turn: number, draw: Props.Design, scale: number?)
 		local model = Instance.new("Model")
 		model.Name = "View"
@@ -649,18 +640,6 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 	putView(0, SEA_DEPTH - 1, 0, 0, function(t)
 		t.Put(V(2048, 2, 2048), V(0, 0, 0), SEA, "Flat")
 	end)
-	putView(60, SEA_DEPTH, 640, 0, mountain)
-	putView(-420, SEA_DEPTH, 560, 30, mountain, 0.5)
-	putView(500, SEA_DEPTH, 420, 70, mountain, 0.42)
-	for index = 1, 22 do
-		local angle = index * 2 * PI / 22
-		local far = random:NextNumber(290, 560)
-		putView(math.sin(angle) * far, random:NextNumber(20, 130), math.cos(angle) * far, random:NextNumber(0, 360), cloud, random:NextNumber(0.8, 1.7))
-	end
-	for index, spot in { V(-185, 14, 70), V(186, 24, 96), V(-178, 30, -70), V(182, 10, -92), V(70, 34, 205), V(-80, 26, 212) } do
-		putView(spot.X, spot.Y, spot.Z, index * 60, islet, random:NextNumber(1.1, 1.7))
-		putView(spot.X, spot.Y, spot.Z, index * 60, BLOSSOM.Tree, 1.5)
-	end
 	for index = 1, 12 do
 		local angle = index * 2.4
 		local far = 62 + index % 4 * 22

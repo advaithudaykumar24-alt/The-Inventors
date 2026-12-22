@@ -21,6 +21,8 @@ local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local GrandPortal = require(script.GrandPortal)
 local Ground = require(script.Ground)
+local Mountains = require(script.Mountains)
+local Ruins = require(script.Ruins)
 local Scenery = require(script.Scenery)
 local addSign = require(script.addSign)
 
@@ -38,6 +40,7 @@ local PORTAL_LAYERS = 3 -- blocks from front to back
 local LAYOUT_SEED = 7 -- change this to move the trees and flowers around
 local TELEPORT_COOLDOWN = 1
 local SPAWN_BACK = 15 -- studs from the middle of the plaza, towards the portal
+local ARRIVE_BACK = 18 -- the same. Any closer to the portal, and it blocks the camera.
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
 local STONE = Color3.fromRGB(190, 185, 210)
@@ -229,9 +232,12 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local random = Random.new(LAYOUT_SEED)
 	Ground.build(town, center, random)
 	Scenery.build(town, center, random)
+	Mountains.build(town, center)
+	Ruins.build(town, center)
 
 	-- Both shops face the arrival spot.
 	local floor = center * CFrame.new(0, Ground.getHeight(0, 0), 0)
+	town:SetAttribute("Middle", floor.Position) -- for Client/TownLife
 	local upgrades = buildUpgradeShop(town, floor * CFrame.new(-26, 0, -5) * CFrame.Angles(0, math.rad(205), 0))
 	upgrades:SetAttribute("Menu", "Upgrades")
 	local relics = buildRelicShop(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
@@ -269,7 +275,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	-- Side by side, so friends arriving together don't land on each other.
 	local arrivals: { [MapBuilder.Plot]: CFrame } = {}
 	for index, plot in map.Plots do
-		local arrival = floor * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, 26)
+		local arrival = floor * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, ARRIVE_BACK)
 		arrivals[plot] = arrival
 		local place = CFrame.new(plot.X, ground, plot.Spawn.Position.Z) * CFrame.new(PORTAL_OFFSET) * CFrame.Angles(0, math.rad(-90), 0)
 		local portal = addPortal(plot.Folder, place, "TOWN", "Go to town")

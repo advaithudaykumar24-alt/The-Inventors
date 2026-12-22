@@ -1,8 +1,9 @@
 --!strict
--- The sky of each world: a deep blue day over Iwagao Village, and midnight with an aurora over
--- Bellfall Dunes. Players only get the sky of the level on their own island, and the normal one
--- comes back in Town and on other levels. It also hides the landmarks of other players'
--- courses, because the islands are close together and the landmarks are as big as mountains.
+-- The sky of each world: a deep blue day over Iwagao Village, midnight with an aurora over
+-- Bellfall Dunes, and a warm afternoon in Town. Players only get the sky of the level on their
+-- own island, and the normal one comes back on levels without a look. It also hides the
+-- landmarks of other players' courses, because the islands are close together and the landmarks
+-- are as big as mountains.
 -- All of it only changes what this device draws.
 
 local CollectionService = game:GetService("CollectionService")
@@ -33,8 +34,15 @@ local sky = Lighting:FindFirstChildOfClass("Sky")
 type Goals = { [string]: any }
 type Look = { Lighting: Goals, Atmosphere: Goals, Grade: Goals, Sky: Goals?, HasAurora: boolean? }
 
--- By level, in the same order as Config.Levels. A level without one has the normal sky.
-local LOOKS: { [number]: Look } = {
+-- By level, in the same order as Config.Levels, and Town. A level without one has the normal sky.
+local LOOKS: { [number | string]: Look } = {
+	-- The sun is to the side, so the mountains look good both ways. Town/Facets on the server
+	-- paints them for a sun in this place.
+	Town = {
+		Lighting = { ClockTime = 15.6, GeographicLatitude = 23.5, Brightness = 3.3, ColorShift_Top = Color3.fromRGB(64, 40, 16), OutdoorAmbient = Color3.fromRGB(116, 114, 146) },
+		Atmosphere = { Color = Color3.fromRGB(168, 196, 255), Decay = Color3.fromRGB(120, 140, 210), Density = 0.26 },
+		Grade = { Saturation = 0.12, Contrast = 0.05, TintColor = Color3.fromRGB(255, 250, 243) },
+	},
 	[1] = {
 		Lighting = { ClockTime = 15.2, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(70, 44, 12), OutdoorAmbient = Color3.fromRGB(98, 96, 112) },
 		Atmosphere = { Color = Color3.fromRGB(120, 180, 255), Decay = Color3.fromRGB(90, 130, 220), Density = 0.24 },
@@ -69,7 +77,7 @@ local function setSky(look: Look?)
 			if new == nil then
 				new = value
 			end
-			if property == "ClockTime" or name == "Sky" then
+			if property == "ClockTime" or property == "GeographicLatitude" or name == "Sky" then
 				(item :: any)[property] = new -- at once, so the sun doesn't race across the sky
 			else
 				goals[property] = new
@@ -173,12 +181,20 @@ local function setAurora(isOn: boolean)
 	holder.Parent = Workspace
 end
 
-local current: number? = nil
+local current: (number | string)? = nil
 local function updateSky()
 	local camera = Workspace.CurrentCamera
-	local isHome = camera ~= nil and (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < TOWN_DISTANCE
+	if not camera then
+		return
+	end
+	local isHome = (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < TOWN_DISTANCE
 	local level = player:GetAttribute("PlayLevel")
-	local wanted = if isHome and type(level) == "number" and LOOKS[level] then level else nil
+	local wanted: (number | string)? = nil
+	if not isHome then
+		wanted = "Town"
+	elseif type(level) == "number" and LOOKS[level] then
+		wanted = level
+	end
 	if wanted == current then
 		return
 	end
