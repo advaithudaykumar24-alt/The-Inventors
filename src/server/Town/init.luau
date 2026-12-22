@@ -37,6 +37,7 @@ local PORTAL_COLUMNS, PORTAL_ROWS = 6, 8 -- blocks, with the frame
 local PORTAL_LAYERS = 3 -- blocks from front to back
 local LAYOUT_SEED = 7 -- change this to move the trees and flowers around
 local TELEPORT_COOLDOWN = 1
+local SPAWN_BACK = 15 -- studs from the middle of the plaza, towards the portal
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
 local STONE = Color3.fromRGB(190, 185, 210)
@@ -217,7 +218,8 @@ local function preload(player: Player, position: Vector3)
 	end
 end
 
-function Town.start(map: MapBuilder.Map)
+-- Returns where players join.
+function Town.start(map: MapBuilder.Map): SpawnLocation
 	local ground = map.Plots[1].Spawn.Position.Y - map.Plots[1].Spawn.Size.Y / 2
 	-- Faces the way players look when they arrive.
 	local center = CFrame.new(0, ground, TOWN_Z) * CFrame.Angles(0, math.pi, 0)
@@ -250,6 +252,18 @@ function Town.start(map: MapBuilder.Map)
 		end)
 	end
 
+	-- Players join on the plaza, looking at the great portal.
+	local spawnPad = Instance.new("SpawnLocation")
+	spawnPad.Name = "TownSpawn"
+	spawnPad.Anchored = true
+	spawnPad.CanCollide = false
+	spawnPad.Transparency = 1
+	spawnPad.Size = Vector3.new(20, 0.2, 5)
+	spawnPad.CFrame = floor * CFrame.new(0, 0.1, SPAWN_BACK) * CFrame.Angles(0, math.pi, 0)
+	spawnPad.Neutral = true
+	spawnPad.Duration = 0 -- no spawn shield
+	spawnPad.Parent = town
+
 	town.Parent = Workspace
 
 	-- Side by side, so friends arriving together don't land on each other.
@@ -280,7 +294,9 @@ function Town.start(map: MapBuilder.Map)
 			if not plot or not character or not root or not root:IsA("BasePart") then
 				continue
 			end
-			if root.Position.Y < ground - RESCUE_DEPTH and (root.Position - center.Position).Magnitude < TOWN_RADIUS then
+			local inTown = (root.Position - center.Position).Magnitude < TOWN_RADIUS
+			player:SetAttribute("InTown", inTown) -- for the goal at the top of the screen
+			if inTown and root.Position.Y < ground - RESCUE_DEPTH then
 				character:PivotTo(arrivals[plot])
 				root.AssemblyLinearVelocity = Vector3.zero
 			end
@@ -291,6 +307,7 @@ function Town.start(map: MapBuilder.Map)
 		lastTeleport[player] = nil
 		lastPreload[player] = nil
 	end)
+	return spawnPad
 end
 
 return Town

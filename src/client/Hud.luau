@@ -77,6 +77,8 @@ function Hud.start(notify: RemoteEvent)
 			goal.Text = "Carry it to the green SAFE ZONE!"
 		elseif player:GetAttribute("CanPlace") then
 			goal.Text = "Open your House to place a fighter!"
+		elseif player:GetAttribute("InTown") then
+			goal.Text = "Use the big portal to go to your island!"
 		else
 			goal.Text = "Pick up the fighter"
 		end
@@ -85,6 +87,7 @@ function Hud.start(notify: RemoteEvent)
 	player:GetAttributeChangedSignal("Yen"):Connect(updateYen)
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("RunEndsAt"):Connect(updateGoal)
 	task.spawn(function()
 		while true do

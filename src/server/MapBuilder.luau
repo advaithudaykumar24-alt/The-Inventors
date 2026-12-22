@@ -1,6 +1,6 @@
 --!strict
 -- Builds one island per player when the server starts: a house, a fighter stand, and a
--- parkour course that can be swapped for another level without touching anyone else's.
+-- parkour course that can be swapped for another without touching anyone else's.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Studs = require(ReplicatedStorage.Shared.Studs)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
+local CourseLayouts = require(script.Parent.CourseLayouts)
 local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 
@@ -33,6 +34,8 @@ export type Plot = {
 
 	-- Replaced whenever the level changes, so always read them from the plot.
 	Level: number,
+	Layout: number, -- which of the level's parkours
+	Mirrored: boolean,
 	Course: Folder,
 	SafeZone: BasePart,
 
@@ -44,34 +47,8 @@ export type Map = {
 	Plots: { Plot },
 }
 
-type Step = {
-	Gap: number, -- studs to jump from the platform before
-	Length: number,
-	Width: number,
-	X: number, -- sideways position on the island
-	Rise: number, -- height gained from the platform before
-
-	-- At most one of these. Simulation/CourseMotion does the moving.
-	Slide: number?, -- moves this many studs to each side
-	Spinner: boolean?, -- a bar turns on top, to jump over
-	Vanish: boolean?, -- comes and goes, flashing first
-	Period: number?, -- seconds for one full movement
-	Phase: number?, -- where in the movement it starts, from 0 to 1
-}
-
--- A riskier route beside the course, from the first step to the end platform. Its small pads
--- make players faster (Simulation/PlayerMovement), so longer gaps are possible.
-type Shortcut = {
-	X: number, -- clear of everything on the course, also of platforms that slide
-	Width: number,
-	Gap: number, -- about this many studs between pads
-}
-
-type Course = {
-	Steps: { Step },
-	LastGap: number, -- from the last step to the end platform
-	Shortcut: Shortcut,
-}
+type Step = CourseLayouts.Step
+type Course = CourseLayouts.Course
 
 local GROUND = 60 -- height of the island's surface
 local ISLAND_WIDTH = 60
@@ -96,87 +73,6 @@ local HOUSES: { HouseLook } = {
 	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(255, 245, 220), Gate = Color3.fromRGB(245, 185, 50) },
 }
 
--- One course per level. A default jump clears about 7 studs with one fighter and 4 with five.
--- Every level must be possible with one fighter and no boosts, within Config.RunTime.
-local COURSES: { Course } = {
-	{ -- Level 1: wide and gentle, short enough for a stack of five
-		Steps = {
-			{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-			{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
-			{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
-			{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
-			{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
-			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-			{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
-			{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
-		},
-		LastGap = 4,
-		Shortcut = { X = -14, Width = 5, Gap = 6.5 },
-	},
-	{ -- Level 2: narrow beams, longer gaps, steps up and down
-		Steps = {
-			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-			{ Gap = 5, Length = 14, Width = 4, X = 0, Rise = 0 },
-			{ Gap = 5, Length = 6, Width = 7, X = 4, Rise = 1.5 },
-			{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = -1.5 },
-			{ Gap = 5, Length = 14, Width = 4, X = -3, Rise = 0 },
-			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-			{ Gap = 5.5, Length = 6, Width = 6, X = 4, Rise = 0 },
-			{ Gap = 5, Length = 14, Width = 4, X = 4, Rise = 0 },
-			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
-		},
-		LastGap = 5,
-		Shortcut = { X = -10.5, Width = 5, Gap = 7.5 },
-	},
-	{ -- Level 3: moving platforms
-		Steps = {
-			{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-			{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5 },
-			{ Gap = 4.5, Length = 7, Width = 9, X = 0, Rise = 1.5 },
-			{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 6, Period = 5, Phase = 0.3 },
-			{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0 },
-			{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 1.5, Slide = 6, Period = 4.5 },
-			{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
-			{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 7, Period = 5, Phase = 0.6 },
-			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
-		},
-		LastGap = 4.5,
-		Shortcut = { X = -14, Width = 5, Gap = 8 },
-	},
-	{ -- Level 4: spinning bars and vanishing platforms
-		Steps = {
-			{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
-			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4 },
-			{ Gap = 4.5, Length = 7, Width = 7, X = 3, Rise = 0 },
-			{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.4 },
-			{ Gap = 5, Length = 7, Width = 7, X = -3, Rise = 0, Vanish = true, Period = 4, Phase = 0.3 },
-			{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 0 },
-			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.6 },
-			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-		},
-		LastGap = 5,
-		Shortcut = { X = -11, Width = 5, Gap = 8.5 },
-	},
-	{ -- Level 5: everything together, on small platforms
-		Steps = {
-			{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-			{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4 },
-			{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 1.5 },
-			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
-			{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
-			{ Gap = 5.5, Length = 6, Width = 6, X = -2, Rise = 0 },
-			{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 1.5, Slide = 6, Period = 4, Phase = 0.5 },
-			{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
-			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.5 },
-			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-		},
-		LastGap = 5.5,
-		Shortcut = { X = -12.5, Width = 4.5, Gap = 9 },
-	},
-}
-
 local STONE = Color3.fromRGB(110, 115, 135)
 local SEA = Color3.fromRGB(70, 160, 230)
 local WOOD = Color3.fromRGB(190, 130, 80)
@@ -184,7 +80,7 @@ local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-MapBuilder.LevelCount = #COURSES
+MapBuilder.LevelCount = CourseLayouts.LevelCount
 
 local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3)
 	part.Name = name
@@ -282,8 +178,8 @@ local function buildShortcut(folder: Folder, x: number, course: Course, color: C
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
-local function buildCourse(parent: Instance, x: number, level: number): (Folder, BasePart)
-	local course = COURSES[level]
+local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
+	local course = CourseLayouts.get(level, layout, mirrored)
 	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
@@ -532,7 +428,7 @@ local function buildIsland(
 	local sign = addSign(beam)
 	local spots: { BasePart } = {}
 	placeSpots(folder, spots, places)
-	local course, safeZone = buildCourse(folder, x, 1)
+	local course, safeZone = buildCourse(folder, x, 1, 1, false)
 	folder.Parent = parent
 
 	local plot: Plot = {
@@ -548,6 +444,8 @@ local function buildIsland(
 		HouseSize = 1,
 		House = house,
 		Level = 1,
+		Layout = 1,
+		Mirrored = false,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
@@ -572,16 +470,18 @@ function MapBuilder.setHouse(plot: Plot, size: number)
 	plot.HouseSize = size
 end
 
--- Swaps one island's course for another level's. Every other island stays as it is.
-function MapBuilder.setLevel(plot: Plot, level: number)
+-- Swaps one island's course for another level's, or for another parkour of the same level.
+-- Every other island stays as it is.
+function MapBuilder.setCourse(plot: Plot, level: number, layout: number, mirrored: boolean)
 	level = math.clamp(level, 1, MapBuilder.LevelCount)
-	if plot.Level == level then
+	layout = math.clamp(layout, 1, CourseLayouts.getCount(level))
+	if plot.Level == level and plot.Layout == layout and plot.Mirrored == mirrored then
 		return
 	end
 	plot.Course:Destroy()
-	plot.Level = level
+	plot.Level, plot.Layout, plot.Mirrored = level, layout, mirrored
 	plot.Folder:SetAttribute("Level", level)
-	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level)
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, layout, mirrored)
 	showOdds(plot.Odds, level)
 end
 
