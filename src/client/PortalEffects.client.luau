@@ -70,7 +70,7 @@ local function add(marker: Instance)
 			effect.Points[point] = { Out = out, In = CFrame.Angles(0, turn, 0) * CFrame.lookAt(away * WIDE_RING - Vector3.zAxis * IN_FRONT, Vector3.zero) }
 			local share = 1 / #sides
 			local mist = createEmitter(point, "smoke_main.dds", 6 * share, NumberSequence.new(1.6, 4.2), NumberRange.new(3, 6), NumberRange.new(0.9, 1.5), { PINK, PURPLE, BLUE }, 0.25)
-			local sparks = createEmitter(point, "sparkles_main.dds", 4 * share, NumberSequence.new(0.9, 0.2), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
+			local sparks = createEmitter(point, "SquareParticle.png", 4 * share, NumberSequence.new(0.5, 0.15), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
 			effect.Emitters[mist] = mist.Rate
 			effect.Emitters[sparks] = sparks.Rate
 		end
