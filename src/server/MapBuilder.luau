@@ -426,25 +426,20 @@ local function placeSpots(parent: Instance, spots: { BasePart }, places: { CFram
 	end
 end
 
--- Puts a different fighter on one island's stand.
+-- Puts a different fighter on one island's stand. It is a secret until it is delivered, so only
+-- plot.Fighter, on the server, says who it is.
 function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
 	plot.Display:Destroy()
-	local display = FighterModels.create(fighter, true)
+	local display = FighterModels.createMystery(true)
 	display:PivotTo(CFrame.new(plot.X, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
 	display.Parent = plot.Folder
 
 	plot.Display = display
 	plot.Fighter = fighter
-	plot.Stand.Color = fighter.AccentColor
-	plot.Prompt.ObjectText = fighter.Name
-	-- The title is smaller, on its own line below the name.
-	local title = if fighter.Title then `\n<font size="16">{fighter.Title}</font>` else ""
-	plot.StandLabel.Text = `{fighter.Name}{title}\n{fighter.Rarity}`
-	for _, rarity in Config.Rarities do
-		if rarity.Name == fighter.Rarity then
-			plot.StandLabel.TextColor3 = rarity.Color
-		end
-	end
+	plot.Stand.Color = UiStyle.Colors.Purple
+	plot.Prompt.ObjectText = "Mystery Hero"
+	plot.StandLabel.Text = "???\n<font size=\"16\">Deliver it to find out who it is</font>"
+	plot.StandLabel.TextColor3 = UiStyle.Colors.Yellow
 end
 
 -- A board beside the stand with the chance of each rarity, facing the spawn.

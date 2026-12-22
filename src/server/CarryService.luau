@@ -16,6 +16,7 @@ local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
+local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent -- Client/HeroReveal shows it
 
 type Delivery = {
 	Stack: { Fighters.Fighter },
@@ -105,7 +106,7 @@ local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
 	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
-	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
+	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
 end
 
 local function stopCarrying(player: Player): Delivery?
@@ -130,7 +131,7 @@ end
 
 local function describe(delivery: Delivery): string
 	local count = #delivery.Stack
-	return if count == 1 then delivery.Stack[1].Name else `{count} fighters`
+	return if count == 1 then "a mystery hero" else `{count} mystery heroes`
 end
 
 local function fail(player: Player)
@@ -192,7 +193,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
 
 	local fighter = plot.Fighter
-	local model = FighterModels.create(fighter, false)
+	local model = FighterModels.createMystery(false) -- a secret until the safe zone
 	model.Name = `CarriedFighter{#current.Stack + 1}`
 	local body = model.PrimaryPart :: BasePart
 	model:PivotTo(support.CFrame * offset)
@@ -249,28 +250,27 @@ local function checkPlayer(player: Player)
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local special: { string } = {}
+		local shown: { { Id: string, Modifier: string?, New: boolean } } = {}
+		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
 			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			if modifier then
-				table.insert(special, `[{modifier}] {fighter.Name}`)
-			end
+			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id] })
+			index[fighter.Id] = true
 		end
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
 		IslandService.sendHome(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
-			if not PlayerData.addFighters(player, delivered) then
+			if PlayerData.addFighters(player, delivered) then
+				reveal:FireClient(player, shown)
+			else
 				warn(`Paid {player.UserId}, but the delivered fighters could not be added`)
 			end
 			local text = if count == 1
-				then `{special[1] or delivery.Stack[1].Name} delivered! +¥{reward}`
-				else `{count} fighters delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
-			if count > 1 and #special > 0 then
-				text ..= ` You got {table.concat(special, ", ")}!`
-			end
+				then `Delivered! +¥{reward}`
+				else `{count} heroes delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
 			notify:FireClient(player, "Success", text)
 		end
 		return

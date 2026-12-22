@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #35, plus the festival town (#37), and #36 and the events and shortcuts, which are not merged yet. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #35, plus the festival town (#37), and #36, #38 (events and shortcuts) and the mystery heroes, which are not merged yet. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -124,6 +124,17 @@ By AsianPo's Claude. In the live place, not merged yet. All numbers are in `Conf
   - An event started and ended by itself. The banner fits a simulated iPhone 6 Plus, and it ran at 60 frames per second.
 - **Not tested:** people playing the shortcuts, a real stack of five on them, the doubled luck in a delivery, two or more players, lag, and a real phone.
 
+## How mystery heroes work
+
+Requested by AsianPo. In the live place, not merged yet.
+
+- **Nobody knows who they are carrying.** The stand and the stack show the same hooded figure for every hero, from `FighterModels/Mystery`. Names, messages and the `Carrying` attribute (now just `true`) don't say who it is. The only clue is the ability, in the stack panel. Never send a carried hero's id to a device, because players can read it.
+- **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. Starting a new run puts the cards away.
+- **Cutscenes are built but switched off** (AsianPo's request). To turn them on, set `CUTSCENES` to `true` at the top of `Client/HeroReveal`. Ascendant heroes share a 4 second scene in their own colours, and each of the 10 Arcane heroes has their own of 7 to 8 seconds, in `Client/RevealScenes`. `Client/RevealStage` is the film set, high above the map and only on that device. A tap skips. A new Arcane hero gets the Ascendant scene until someone adds one.
+- **For sounds:** the ScreenGui `HeroReveal` has the attributes `Moment` (`Cards`, `Flip`, `Buildup`, `Reveal` or `End`), `Hero`, and `Moments`, which goes up every time.
+- **Tested by Claude with one player:** a real pickup and delivery of two heroes (the test moved the player to the safe zone), five cards on a simulated iPhone 6 Plus, and the cards with cutscenes off. With cutscenes on: all 10 Arcane scenes in still pictures, four of them and two Ascendant scenes in the game, no walking during a scene, everything back to normal after it, a tap to skip, and about 60 frames per second in the three scenes measured.
+- **Not tested:** two or more players, a real phone, reduced motion, low graphics during a cutscene, and whether the thumbstick comes back after a cutscene on a phone. Check that last one before switching them on.
+
 ## How sound and effects work
 
 Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don't exist yet.
@@ -144,6 +155,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Hero abilities | `Ability` on the character (the hero's class), and `AbilityUsed` (double jump, dash) and `AbilityHeld` (glide) on its `HumanoidRootPart` |
 | Portals | Parts tagged `Whirlpool`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
+| Finding out who a hero is | `Moments`, `Moment` and `Hero` on the ScreenGui `HeroReveal` |
 
 - If a moment has no signal, ask the owner of that script to add one.
 - **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
@@ -161,7 +173,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 ## How heroes work
 
 - `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
-- `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, so everyone can see it before taking it.
+- `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player and `Ability` and `AbilityPower` on the character.
 - Abilities use the jump button in the air: ninjas double jump, swordsmen dash and sorcerers glide while it is held. Robots are slowed less instead.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
@@ -220,6 +232,8 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 **In review:** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
 
+**In review:** heroes stay a mystery until the safe zone, by AsianPo. Their cutscenes are switched off for now. See **How mystery heroes work**.
+
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
@@ -259,7 +273,7 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
-- With a stack, only the first hero's ability works, so choosing it matters. Claude built it this way from the plan's suggestion.
+- With a stack, only the first hero's ability works. Heroes are now a mystery, so players can't choose it. Claude built it this way from the plan's suggestion.
 
 **Decided:** levels unlock with Yen.
 

@@ -10,7 +10,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 
 local Colors = UiStyle.Colors
@@ -118,8 +117,9 @@ local function updatePanel()
 
 	panel.Visible = count > 0
 	label.Text = `Stack {count}/{Config.MaxStack}  •  ¥{reward}`
-	local first = Fighters[player:GetAttribute("Carrying") or ""]
-	local power = first and Config.Abilities[first.Class]
+	-- The ability is the only clue about who is being carried.
+	local character = player.Character
+	local power = character and Config.Abilities[character:GetAttribute("Ability") or ""]
 	ability.Text = if power then `{power.Name}: {power.Hint}` else ""
 	luck.Text = `Modifier luck: {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
 end
