@@ -1,9 +1,10 @@
 --!strict
--- Keeps each player on their own island: where they spawn, their house, and which level
--- their course is.
+-- Keeps each player on their own island: where they spawn, their house, which level their
+-- course is, and which fighter is waiting on their stand.
 
 local Players = game:GetService("Players")
 
+local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
@@ -20,6 +21,11 @@ function IslandService.sendHome(player: Player)
 	end
 end
 
+-- Rolls a new fighter for the stand, using the odds of the island's level.
+function IslandService.nextFighter(plot: MapBuilder.Plot)
+	MapBuilder.setFighter(plot, HeroRolls.fighter(plot.Level))
+end
+
 -- Matches the player's course to their highest unlocked level.
 local function updateLevel(player: Player)
 	local plot = HouseService.getPlot(player)
@@ -30,6 +36,7 @@ local function updateLevel(player: Player)
 	local before = plot.Level
 	MapBuilder.setLevel(plot, PlayerData.getUpgrades(player).HighestLevel)
 	if plot.Level ~= before then
+		IslandService.nextFighter(plot)
 		IslandService.sendHome(player) -- they may have been standing on the old course
 	end
 end
@@ -64,6 +71,7 @@ local function onPlayerAdded(player: Player)
 		return -- they left
 	end
 	player.RespawnLocation = plot.Spawn
+	IslandService.nextFighter(plot)
 	update(player) -- also clears the last owner's house and level
 	if player.Character then
 		onCharacterAdded(player.Character)

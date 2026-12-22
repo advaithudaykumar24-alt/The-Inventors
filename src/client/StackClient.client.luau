@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 
 local Colors = UiStyle.Colors
@@ -27,7 +28,7 @@ local panel = Instance.new("Frame")
 panel.Name = "Panel"
 panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.Position = UDim2.new(0.5, 0, 1, -18)
-panel.Size = UDim2.fromOffset(270, 82)
+panel.Size = UDim2.fromOffset(270, 132)
 panel.Visible = false
 UiStyle.box(panel, Colors.Purple, 20)
 panel.Parent = gui
@@ -68,6 +69,25 @@ seconds.ZIndex = 2
 UiStyle.text(seconds)
 seconds.Parent = track
 
+local luck = Instance.new("TextLabel")
+luck.Name = "Luck"
+luck.Position = UDim2.fromOffset(8, 76)
+luck.Size = UDim2.new(1, -16, 0, 24)
+luck.BackgroundTransparency = 1
+luck.TextSize = 19
+UiStyle.text(luck, 2)
+luck.TextColor3 = Colors.Yellow
+luck.Parent = panel
+
+local ability = Instance.new("TextLabel")
+ability.Name = "Ability"
+ability.Position = UDim2.fromOffset(8, 101)
+ability.Size = UDim2.new(1, -16, 0, 22)
+ability.BackgroundTransparency = 1
+ability.TextScaled = true
+UiStyle.text(ability, 2)
+ability.Parent = panel
+
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local HURRY_SECONDS = 10
@@ -98,6 +118,10 @@ local function updatePanel()
 
 	panel.Visible = count > 0
 	label.Text = `Stack {count}/{Config.MaxStack}  •  ¥{reward}`
+	local first = Fighters[player:GetAttribute("Carrying") or ""]
+	local power = first and Config.Abilities[first.Class]
+	ability.Text = if power then `{power.Name}: {power.Hint}` else ""
+	luck.Text = `Modifier luck: {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
 end
 
 ----------------------------------------------------------------------
@@ -134,4 +158,6 @@ end
 
 player:GetAttributeChangedSignal("StackCount"):Connect(onCountChanged)
 player:GetAttributeChangedSignal("StackReward"):Connect(updatePanel)
+player:GetAttributeChangedSignal("ModifierChance"):Connect(updatePanel)
+player:GetAttributeChangedSignal("Carrying"):Connect(updatePanel)
 onCountChanged()

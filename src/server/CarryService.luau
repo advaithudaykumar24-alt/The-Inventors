@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
+local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -66,7 +67,7 @@ end
 local function getReward(player: Player, delivery: Delivery): number
 	local total = 0
 	for _, fighter in delivery.Stack do
-		total += fighter.Reward
+		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * (if bonus then bonus.Multiplier else 1))
@@ -83,13 +84,24 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 	for index, fighter in delivery.Stack do
 		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
 	end
+	local first = delivery.Stack[1]
+	if first and first.Class == "Robot" then
+		slow *= 1 - Config.Abilities.Robot.Strength * Config.AbilityPower[first.Rarity]
+	end
 	return math.max(getWalkSpeed(player) * (1 - slow), Config.MinCarrySpeed)
+end
+
+-- The chance of a modifier if the run ended now.
+local function getLuck(delivery: Delivery): number
+	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
+	return HeroRolls.modifierChance(1 - left / Config.RunTime)
 end
 
 -- Attributes are display copies for the client. The delivery table is the truth.
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
+	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
 end
@@ -105,6 +117,7 @@ local function stopCarrying(player: Player): Delivery?
 		model:Destroy()
 	end
 	showStack(player, nil)
+	delivery.Character:SetAttribute("Ability", nil)
 
 	local humanoid = delivery.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -125,7 +138,7 @@ local function fail(player: Player)
 	end
 end
 
-local function pickUp(player: Player, fighter: Fighters.Fighter, plot: MapBuilder.Plot)
+local function pickUp(player: Player, plot: MapBuilder.Plot)
 	local now = os.clock()
 	if now - (lastPickup[player] or 0) < Config.PickupCooldown then
 		return
@@ -176,6 +189,7 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, plot: MapBuilde
 	local support = if below then below.PrimaryPart :: BasePart else root
 	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
 
+	local fighter = plot.Fighter
 	local model = FighterModels.create(fighter, false)
 	model.Name = `CarriedFighter{#current.Stack + 1}`
 	local body = model.PrimaryPart :: BasePart
@@ -195,10 +209,17 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, plot: MapBuilde
 
 	local speed = getCarrySpeed(player, current)
 	humanoid.WalkSpeed = speed
+	-- Only the first fighter's ability works. Simulation/PlayerMovement reads these.
+	local first = current.Stack[1]
+	character:SetAttribute("AbilityPower", Config.AbilityPower[first.Rarity])
+	character:SetAttribute("Ability", first.Class)
+
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
-	-- time has passed. The 1.3 leaves room for lag.
-	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3)
+	-- time has passed. This leaves room for lag, and more for dashing.
+	local allowance = if first.Class == "Swordsman" then 2 else 1.3
+	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * allowance)
 	showStack(player, current)
+	IslandService.nextFighter(plot)
 end
 
 local function checkPlayer(player: Player)
@@ -225,8 +246,14 @@ local function checkPlayer(player: Player)
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
+		local luck = getLuck(delivery)
+		local special: { string } = {}
 		for _, fighter in delivery.Stack do
-			table.insert(delivered, { Id = fighter.Id })
+			local modifier = HeroRolls.modifier(luck)
+			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
+			if modifier then
+				table.insert(special, `[{modifier}] {fighter.Name}`)
+			end
 		end
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
@@ -237,12 +264,17 @@ local function checkPlayer(player: Player)
 				warn(`Paid {player.UserId}, but the delivered fighters could not be added`)
 			end
 			local text = if count == 1
-				then `{delivery.Stack[1].Name} delivered! +¥{reward}`
+				then `{special[1] or delivery.Stack[1].Name} delivered! +¥{reward}`
 				else `{count} fighters delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
+			if count > 1 and #special > 0 then
+				text ..= ` You got {table.concat(special, ", ")}!`
+			end
 			notify:FireClient(player, "Success", text)
 		end
 		return
 	end
+
+	player:SetAttribute("ModifierChance", getLuck(delivery))
 
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
@@ -283,10 +315,10 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
-function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
+function CarryService.start(map: MapBuilder.Map)
 	for _, plot in map.Plots do
 		plot.Prompt.Triggered:Connect(function(player)
-			pickUp(player, fighter, plot)
+			pickUp(player, plot)
 		end)
 	end
 

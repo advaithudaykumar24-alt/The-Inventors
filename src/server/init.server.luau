@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Simulation = require(ReplicatedStorage.Shared.Simulation)
 local CarryService = require(script.CarryService)
 local HouseService = require(script.HouseService)
 local IslandService = require(script.IslandService)
@@ -10,12 +11,12 @@ local MapBuilder = require(script.MapBuilder)
 local PlayerData = require(script.PlayerData)
 local Requests = require(script.Requests)
 
-local fighter = Fighters.RookieNinja
-local map = MapBuilder.build(fighter)
+local map = MapBuilder.build(Fighters.RookieNinja)
 PlayerData.start()
 HouseService.start(map.Plots)
 IslandService.start()
-CarryService.start(map, fighter)
+CarryService.start(map)
 Requests.start()
+Simulation.Start()
 
 print(`[{Config.GameName}] Server started`)

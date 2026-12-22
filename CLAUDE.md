@@ -69,6 +69,15 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - A run lasts `RunTime` (30 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
+## How heroes work
+
+- `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
+- `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, so everyone can see it before taking it.
+- `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player and `Ability` and `AbilityPower` on the character.
+- Abilities use the jump button in the air: ninjas double jump, swordsmen dash and sorcerers glide while it is held. Robots are slowed less instead.
+- `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
+- `FighterModels.create(fighter, anchored, modifier)` builds every fighter, including its modifier look.
+
 ## How to work on a feature
 
 1. Explain the approach briefly.
@@ -110,13 +119,13 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 
 **Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
 
-9. [ ] **AsianPo:** a parkour ability for each hero type, active while carrying it. Ideas: ninjas double jump, swordsmen dash, sorcerers glide, robots are slowed less. Higher rarities get stronger or unique versions.
-10. [ ] **ninjaeshan:** parkour levels 2 to 5, each harder than the last (see **Level design: parkour**). Every level has its own heroes, and later levels have better ones.
-11. [ ] **AsianPo:** the server rolls which heroes appear, using each level's own odds. Later levels give better chances of high rarities. Show the odds to players.
+9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
+10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5 (built, test results in **Level design: parkour**), each harder than the last (see **Level design: parkour**). Every level has its own heroes, and later levels have better ones.
+11. [x] **AsianPo:** the server rolls which heroes appear, using each level's own odds, shown on a board on each island. 10,000 test rolls per level landed close to the table.
 12. [ ] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
-**Decide before building:**
-- With a stack, does only the first hero's ability work, or do all of them? Suggested: only the first, so choosing it matters and the abilities stay balanced.
+**To confirm with AsianPo:**
+- With a stack, only the first hero's ability works, so choosing it matters. Claude built it this way from the plan's suggestion.
 
 **Decided:** levels unlock with Yen.
 
@@ -176,13 +185,13 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
-2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They can't be bought until SenzTenBoi's Claude sells them.
+2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They are sold in the Shop tab (#20), which is not in the live place yet.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
-3. [ ] Rarity rolls, and Levels 3 to 5 one at a time.
+3. [x] Rarity rolls, 25 fighters (one per rarity on each level), and Levels 3 to 5. Tested by Claude with one player.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
-4. [ ] Luck, modifier rolls and modifier looks.
+4. [x] Luck, modifier rolls and modifier looks. Tested by Claude with one player: the chance falls from 30% as time passes, and a forced Golden modifier reached the inventory.
 5. [ ] Relic and crate models.
-6. [ ] Dropped fighters, hero abilities, then sabotage.
+6. [ ] Hero abilities are done. **Dropped fighters and sabotage are waiting for AsianPo:** nobody else can reach your course now that everyone has their own island, so Q9 to Q12 need new answers first.
 
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
 
@@ -193,7 +202,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Shop tab in the house panel for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
+4. [ ] Next: use rarity, level and modifier in `Economy.getIncome`, `getSellPrice` and offline income (every fighter earns the same until then), pass the modifier to `FighterModels.create` in `HouseService`, and show rarity in `HousePanel`. Then the Anime Index. Modifiers and unlocked levels are saved already.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
@@ -226,7 +235,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 ### Level design: parkour
 
-Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds Level 1 from the `LEVEL_1` list, one line per platform.
+Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds each level from its entry in `LEVELS`, one line per platform. `Simulation/CourseMotion` moves the platforms.
 
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
 - **Own course:** each player has their own copy on their own island, at the highest level they have unlocked.
@@ -242,9 +251,11 @@ What each level adds (all proposed):
 |---|---|
 | 1 (built) | Nine wide platforms, gaps of 3 to 4.5 studs, three small steps up |
 | 2 (built) | Narrow beams, gaps of 4 to 5.5 studs, steps up and down |
-| 3 | Moving platforms |
-| 4 | Spinning obstacles and platforms that vanish on a rhythm |
-| 5 | Everything combined, on small platforms |
+| 3 (built) | Platforms that slide from side to side |
+| 4 (built) | Spinning bars to jump over, and platforms that flash, then vanish |
+| 5 (built) | Everything combined, on small platforms |
+
+An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. Not tested by people, on a phone, with lag, or with a full stack.
 
 **Done when:** a new player finishes Level 1 with one fighter within a few tries, on a computer and a phone, and each later level takes testers more tries than the one before.
 
