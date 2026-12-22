@@ -13,7 +13,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Fighter stack and run timer |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
 | ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
-| Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
+| Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/MusicMenu`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
 
@@ -145,8 +145,11 @@ Requested by AsianPo. In the live place, not merged yet.
 Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don't exist yet.
 
 - **For show only.** Sounds and effects run on each player's device. They never move the character, change the game or block the way.
-- **Put each new effect in its own LocalScript**, such as `src/client/Music.client.luau`. It starts by itself, so nobody has to edit `Client`.
-- `Shared/Sounds` (to build) lists every sound once: a name, its asset ID, its volume, and who made it. Other scripts use the name, never the ID.
+- **Put each new effect in its own LocalScript**, such as `src/client/MusicMenu.client.luau`. It starts by itself, so nobody has to edit `Client`.
+- `Shared/Sounds` lists every sound once: a name, its title, asset ID, volume, and who made it. Other scripts use the name, never the ID.
+- **Music:** `Client/Music` shuffles the songs in `Sounds.Lobby` at home and in Town, and fades to the songs for the player's level in `Sounds.Run` while `Carrying` is set (`PlayLevel` is the level). The lobby song carries on from the same place after a run. Each run starts the next song for its level. Only Level 1 has run songs so far, so runs on Levels 2 to 5 are quiet. To add a song, list it in `Sounds.List`, then put its name in `Lobby` or under its level in `Run`.
+- **Music button:** `Client/MusicMenu` lets each player change the volume, turn lobby music and run music on or off separately, and choose Shuffle or one lobby song to repeat, on their device only. 50% plays songs as loud as `Shared/Sounds` says.
+- **Saved music settings** (Crisp1237's request, built by SenzTenBoi's Claude): the choice, the volume, and whether lobby and run music are on come back when a player rejoins. `Client/MusicSave` sends changes through `Shared.Request`, `Requests` checks that the song is in `Sounds.Lobby`, and `PlayerData.setMusic` saves them. They come back as the attributes `MusicChoice`, `MusicVolume`, `MusicLobby` and `MusicRun`, which are empty for players who never changed anything. Music stays quiet until the save has loaded, so players who turned it off never hear it. A saved song that has left the game becomes Shuffle. Tested by Claude with one player: the menu buttons, wrong values refused, and a slow save in a test place with made-up saves, and leaving and rejoining in the live place with a real Studio save. Not tested: two or more players, a real phone, and a run with saved run music off.
 - **Listen to signals the game already sends**, instead of editing other people's scripts:
 
 | Moment | Signal |
@@ -396,6 +399,10 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **Crisp1237's Claude** (`Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals`, and new effect scripts). Do these in order, one branch and pull request each. See **How sound and effects work** first.
 
 1. [ ] **Lobby music:** `Shared/Sounds` and `Client/Music`. A calm track that loops on the home island and in Town, and fades to a faster one during a run. **Done when:** it loops without a gap, never plays twice at once, and is quieter than the sound effects.
+   - [x] Three lobby songs that rotate, and a Music button for choosing one (Crisp1237's request). Tested by Claude in the live place with one player and a real Studio save: delivering, falling, resetting, running out of time, going to Town, the change from one song to the next, repeating a chosen song, and Off. Only one song plays at a time, apart from the 3 second fade between two songs. The layout was checked on a simulated iPhone 7. Crisp1237 listened and approved it. Not tested: two or more players, and a real phone.
+   - [x] Volume and on/off buttons at the top of the Music menu (Crisp1237's request). Tested by Claude in the live place with one player: the volume stops at 0% and 100% and also applies to run songs, off and on work at home and during a run, and choosing a song turns the music back on. The layout was checked on a simulated iPhone 7. Not tested: Crisp1237 listening to it, two or more players, and a real phone.
+   - [x] Separate on/off buttons for lobby music and run music, instead of one for both (Crisp1237's request). Tested by Claude in the live place with one player: a run and a fall with only lobby music off, and again with only run music off, both off, and choosing a song, which turns only lobby music back on. The layout was checked on a simulated iPhone 7. Not tested: Crisp1237 listening to it, two or more players, and a real phone.
+   - [ ] Songs for a run, chosen by Crisp1237. Level 1 has "Medieval Ninja Nocturne" and "Silhouette", which take turns. Tested by Claude in the live place with one player and a real Studio save: the songs swapped on five runs in a row, the music starts at the first pickup, and the lobby music returns after a delivery, a fall, a reset and running out of time. A level without songs stays quiet. Not tested: Crisp1237 listening to them in the game, two or more players, and a real phone. Levels 2 to 5 still need songs.
 2. [ ] **Portal effects:** glow, mist or sparks around the portal, a hum that grows while the prompt is held, and a whoosh and quick flash on arrival. `Client/Portals` paints the swirl and is now his. `Town` still decides who can travel and how long the hold is, and stays with SenzTenBoi. **Done when:** it works both ways, and nothing plays when a player lets go early.
 3. [ ] **Main sound effects:** delivering, losing a stack, the last 10 seconds, buying, selling, refused actions and button taps. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [ ] **Crate opening sounds:** shaking, bursting open, and a reveal that is grander for rarer relics. `CrateOpening` belongs to SenzTenBoi, whose Claude will add a signal for each moment when asked.
@@ -405,7 +412,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **To confirm:**
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
-- **SenzTenBoi:** a button to turn music and sounds off, once the music is in.
+- **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
+- **SenzTenBoi:** the Music menu can turn music off. All four music settings are saved (see **Saved music settings**). Turning sounds off can wait until there are more of them.
 
 **Where the two halves meet.** Proposed names, to agree before coding:
 

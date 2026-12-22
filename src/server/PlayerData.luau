@@ -29,6 +29,13 @@ export type OwnedFighter = {
 	Pet: boolean?, -- a small copy follows the player
 }
 
+export type Music = {
+	Choice: string, -- Shuffle, or a song in Shared/Sounds
+	Volume: number, -- in percent
+	Lobby: boolean, -- whether lobby music is on
+	Run: boolean, -- whether run music is on
+}
+
 export type Upgrades = {
 	Speed: number,
 	Jump: number,
@@ -50,6 +57,7 @@ local AUTOSAVE_TIME = 60
 local LOCKED_RETRY_TIME = 6
 local MAX_LOAD_ERRORS = 5
 local FINAL_SAVE_TRIES = 4
+local MAX_NAME = 50 -- characters. Roblox allows no more in an attribute while Server Authority is on.
 local MIN_AWAY_MESSAGE = 60 -- a quick rejoin is paid, but not announced
 local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
 
@@ -63,12 +71,35 @@ local function getOwnedLevel(data: SaveStore.Data, itemId: string): number
 	return if itemId == "Level" then data.HighestLevel else data.Upgrades[itemId]
 end
 
+-- Checked music settings, or nil if there are none or something is wrong with them.
+local function readMusic(value: any): Music?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local choice, volume, lobby, run = value.Choice, value.Volume, value.Lobby, value.Run
+	if type(choice) ~= "string" or #choice > MAX_NAME or type(volume) ~= "number" or volume ~= volume then
+		return nil
+	end
+	if type(lobby) ~= "boolean" or type(run) ~= "boolean" then
+		return nil
+	end
+	return { Choice = choice, Volume = math.clamp(math.round(volume), 0, 100), Lobby = lobby, Run = run }
+end
+
 local function show(visit: Visit)
 	local data = visit.Data
 	if not data then
 		return
 	end
 	local player = visit.Player
+	-- Before Yen, because the player's screen takes Yen as the sign that the save has loaded.
+	local music = readMusic(data.Music)
+	if music then
+		player:SetAttribute("MusicChoice", music.Choice)
+		player:SetAttribute("MusicVolume", music.Volume)
+		player:SetAttribute("MusicLobby", music.Lobby)
+		player:SetAttribute("MusicRun", music.Run)
+	end
 	player:SetAttribute("Yen", data.Yen)
 	for _, item in Economy.Shop do
 		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
@@ -533,6 +564,19 @@ function PlayerData.buy(player: Player, itemId: string): boolean
 	end
 	show(visit)
 	announceChange(player)
+	return true
+end
+
+-- Remembers the player's music settings. Requests checks that the song exists.
+function PlayerData.setMusic(player: Player, value: unknown): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local music = readMusic(value)
+	if not visit or not data or not music then
+		return false
+	end
+	data.Music = music
+	show(visit)
 	return true
 end
 
