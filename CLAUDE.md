@@ -41,6 +41,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 
 - **The live place** has everything up to #32, plus the `anime-heroes` branch, which is not in `main` yet. On 2026-12-22 every script matched one of the two, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
+- **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
 ## Technical rules
 
@@ -51,6 +52,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for bubbly outlined text, `box` for panels and buttons, `pop` for a bounce, and `Colors`.
 - **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
+- **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
@@ -61,7 +63,10 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
 - Buying a level changes only that player's course. It never changes in the middle of a run.
-- **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Not tested: unlocking a level after choosing a lower one, two or more players, and a real phone.
+- **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Unlocking a level after choosing a lower one goes to the new level. Not tested: two or more players, and a real phone.
+- **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next level's world and price. It is green when the player can afford it, needs a short hold, and goes away once every level is unlocked. It uses `PlayerData.buy`, like the shop in Town.
+- **Equip best** (AsianPo's request): a button at the top of the House menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
+- Tested by Claude with one player: Equip best filled 12 of 12 spots and raised the income from 749 to 1,302 Yen a second, the island button refused a level that cost too much, and buying one worked with a made-up save. Not tested: a real purchase with the island button, two or more players, and a real phone.
 - `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
 
@@ -131,7 +136,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 
 ## How the worlds work
 
-Requested by AsianPo. **In progress on the `anime-heroes` branch, not merged.** All worlds, names and heroes are our own originals.
+Requested by AsianPo. **On the `anime-heroes` branch, waiting for review.** All worlds, names and heroes are our own originals.
 
 | Level | World | Its rarest hero |
 |---|---|---|
