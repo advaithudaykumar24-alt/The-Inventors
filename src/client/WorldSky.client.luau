@@ -1,0 +1,279 @@
+--!strict
+-- The sky of each world: a deep blue day over Iwagao Village, and midnight with an aurora over
+-- Bellfall Dunes. Players only get the sky of the level on their own island, and the normal one
+-- comes back in Town and on other levels. It also hides the landmarks of other players'
+-- courses, because the islands are close together and the landmarks are as big as mountains.
+-- All of it only changes what this device draws.
+
+local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Settings = require(script.Parent:WaitForChild("Settings"))
+
+local TOWN_DISTANCE = 2000 -- studs. The town has its own sky, and is this far from the islands.
+local TAG = "OwnLandmark"
+
+local player = Players.LocalPlayer
+local map = Workspace:WaitForChild("Map")
+
+-- The sky ---------------------------------------------------------------------------------
+
+local grade = Instance.new("ColorCorrectionEffect")
+grade.Name = "WorldGrade" -- the events have their own, so the two work together
+grade.Parent = Lighting
+
+-- LowGraphics takes the atmosphere away while it is on, so remember the thing itself.
+local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+local sky = Lighting:FindFirstChildOfClass("Sky")
+
+type Goals = { [string]: any }
+type Look = { Lighting: Goals, Atmosphere: Goals, Grade: Goals, Sky: Goals?, HasAurora: boolean? }
+
+-- By level, in the same order as Config.Levels. A level without one has the normal sky.
+local LOOKS: { [number]: Look } = {
+	[1] = {
+		Lighting = { ClockTime = 15.2, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(70, 44, 12), OutdoorAmbient = Color3.fromRGB(98, 96, 112) },
+		Atmosphere = { Color = Color3.fromRGB(120, 180, 255), Decay = Color3.fromRGB(90, 130, 220), Density = 0.24 },
+		Grade = { Saturation = 0.14, Contrast = 0.05, TintColor = Color3.fromRGB(255, 249, 238) },
+	},
+	[2] = {
+		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(138, 104, 142), Ambient = Color3.fromRGB(96, 72, 104) },
+		Atmosphere = { Color = Color3.fromRGB(112, 74, 176), Decay = Color3.fromRGB(70, 46, 140), Density = 0.22, Offset = 0.05, Haze = 1.3 },
+		Grade = { Saturation = 0.1, Contrast = 0.06, TintColor = Color3.fromRGB(238, 234, 255) },
+		-- No moon, because Shardmoon has one.
+		Sky = { MoonAngularSize = 0, StarCount = 5000 },
+		HasAurora = true,
+	},
+}
+
+local PARTS: { [string]: Instance? } = { Lighting = Lighting, Atmosphere = atmosphere, Grade = grade, Sky = sky }
+local normal: { [string]: Goals } = {}
+for name, item in PARTS do
+	normal[name] = {}
+	for _, look in LOOKS do
+		for property in (look :: any)[name] or {} do
+			normal[name][property] = (item :: any)[property]
+		end
+	end
+end
+
+local function setSky(look: Look?)
+	for name, item in PARTS do
+		local goals: Goals = {}
+		for property, value in normal[name] do
+			local new = look and (look :: any)[name] and (look :: any)[name][property]
+			if new == nil then
+				new = value
+			end
+			if property == "ClockTime" or name == "Sky" then
+				(item :: any)[property] = new -- at once, so the sun doesn't race across the sky
+			else
+				goals[property] = new
+			end
+		end
+		if next(goals) then
+			TweenService:Create(item :: Instance, TweenInfo.new(1), goals):Play()
+		end
+	end
+end
+
+-- The aurora: two curtains of tall, soft beams that sway slowly. ---------------------------
+
+local AURORA = {
+	{ Count = 34, Radius = 430, Middle = -0.1, Turn = 2.3, Low = 120, High = 340, Bottom = Color3.fromRGB(40, 255, 70), Top = Color3.fromRGB(190, 60, 255), Clear = 0.74 },
+	{ Count = 24, Radius = 520, Middle = 0.5, Turn = 1.7, Low = 230, High = 470, Bottom = Color3.fromRGB(60, 255, 100), Top = Color3.fromRGB(230, 60, 255), Clear = 0.8 },
+}
+type Ray = { Low: Attachment, High: Attachment, Angle: number, Curtain: any, Beam: Beam }
+local aurora: Part? = nil
+local rays: { Ray } = {}
+
+local function moveAurora(now: number)
+	for _, ray in rays do
+		local curtain, angle = ray.Curtain, ray.Angle
+		local sway = math.sin(angle * 5 + now * 0.13) * 0.05 + math.sin(angle * 11 - now * 0.09) * 0.02
+		local radius = curtain.Radius + math.sin(angle * 7 + now * 0.1) * 50
+		local lift = math.sin(angle * 4 + now * 0.17) * 40
+		local turn = angle + sway
+		local flat = Vector3.new(math.sin(turn), 0, -math.cos(turn)) * radius
+		ray.Low.Position = flat + Vector3.new(0, curtain.Low + lift, 0)
+		ray.High.Position = flat * 1.06 + Vector3.new(0, curtain.High + lift * 1.6, 0)
+	end
+end
+
+local function setAurora(isOn: boolean)
+	if isOn == (aurora ~= nil) then
+		return
+	end
+	if aurora then
+		aurora:Destroy()
+		aurora = nil
+		table.clear(rays)
+		return
+	end
+	local island = map:FindFirstChild(player:GetAttribute("Island") or "")
+	local course = island and island:FindFirstChild("EndPlatform", true)
+	local holder = Instance.new("Part")
+	holder.Name = "Aurora"
+	holder.Anchored = true
+	holder.CanCollide, holder.CanTouch, holder.CanQuery = false, false, false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Position = if course and course:IsA("BasePart") then course.Position * Vector3.new(1, 0, 0) else Vector3.zero
+	for _, curtain in AURORA do
+		for index = 1, curtain.Count do
+			local low, high = Instance.new("Attachment"), Instance.new("Attachment")
+			low.Parent, high.Parent = holder, holder
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = low, high
+			beam.Color = ColorSequence.new(curtain.Bottom, curtain.Top)
+			beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.15, curtain.Clear),
+				NumberSequenceKeypoint.new(0.5, curtain.Clear + 0.1),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			-- Wide enough to overlap, which makes the folds of the curtain.
+			local width = curtain.Radius * curtain.Turn / curtain.Count * (2 + index % 3 * 0.5)
+			beam.Width0, beam.Width1 = width, width * 1.2
+			beam.FaceCamera = true
+			beam.LightEmission = 1
+			beam.LightInfluence = 0
+			beam.Segments = 6
+			beam.Parent = holder
+			table.insert(rays, { Low = low, High = high, Angle = curtain.Middle + (index / curtain.Count - 0.5) * curtain.Turn, Curtain = curtain, Beam = beam })
+		end
+	end
+	-- Bigger stars that slowly come and go, among the small ones of the sky itself.
+	local stars = Instance.new("ParticleEmitter")
+	stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	stars.Color = ColorSequence.new(Color3.fromRGB(235, 235, 255))
+	stars.Size = NumberSequence.new(8, 8)
+	stars.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(0.7, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	stars.Lifetime = NumberRange.new(12, 20)
+	stars.Rate = 7
+	stars.Speed = NumberRange.new(0)
+	stars.LightEmission = 1
+	stars.LightInfluence = 0
+	local dome = holder:Clone()
+	dome:ClearAllChildren()
+	dome.Name = "Stars"
+	dome.Size = Vector3.new(1100, 240, 60)
+	dome.Position = holder.Position + Vector3.new(0, 400, -480)
+	stars.Shape = Enum.ParticleEmitterShape.Box
+	stars.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	stars.Parent = dome
+	dome.Parent = holder
+	aurora = holder
+	moveAurora(os.clock())
+	holder.Parent = Workspace
+end
+
+local current: number? = nil
+local function updateSky()
+	local camera = Workspace.CurrentCamera
+	local isHome = camera ~= nil and (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < TOWN_DISTANCE
+	local level = player:GetAttribute("PlayLevel")
+	local wanted = if isHome and type(level) == "number" and LOOKS[level] then level else nil
+	if wanted == current then
+		return
+	end
+	current = wanted
+	local look = if wanted then LOOKS[wanted] else nil
+	setSky(look)
+	setAurora(look ~= nil and look.HasAurora == true)
+end
+
+-- Other players' landmarks ----------------------------------------------------------------
+
+local paused: { [Instance]: boolean } = {} -- effects that this script turned off
+
+local function islandOf(item: Instance): string?
+	while item.Parent and item.Parent ~= map do
+		item = item.Parent
+	end
+	return if item.Parent == map then item.Name else nil
+end
+
+local function show(item: Instance, isMine: boolean)
+	if item:IsA("BasePart") then
+		-- On the player's own island, low graphics decides.
+		if not isMine then
+			item.LocalTransparencyModifier = 1
+		elseif not Settings.get("LowGraphics") then
+			item.LocalTransparencyModifier = 0
+		end
+	elseif item:IsA("ParticleEmitter") or item:IsA("Beam") or item:IsA("Light") then
+		if not isMine and (item :: any).Enabled then
+			paused[item] = true
+			;(item :: any).Enabled = false
+		elseif isMine and paused[item] then
+			paused[item] = nil
+			;(item :: any).Enabled = not Settings.get("LowGraphics")
+		end
+	elseif item:IsA("SurfaceGui") then
+		item.Enabled = isMine
+	end
+end
+
+local function update(landmark: Instance)
+	local isMine = islandOf(landmark) == player:GetAttribute("Island")
+	for _, item in landmark:GetDescendants() do
+		show(item, isMine)
+	end
+end
+
+local links: { [Instance]: RBXScriptConnection } = {}
+local function add(landmark: Instance)
+	if not landmark:IsDescendantOf(Workspace) or links[landmark] then
+		return
+	end
+	-- Its parts load and unload as the player travels.
+	links[landmark] = landmark.DescendantAdded:Connect(function(item)
+		show(item, islandOf(landmark) == player:GetAttribute("Island"))
+	end)
+	update(landmark)
+end
+CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
+CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(landmark)
+	local link = links[landmark]
+	if link then
+		link:Disconnect()
+		links[landmark] = nil
+	end
+	for item in paused do
+		if not item:IsDescendantOf(game) then
+			paused[item] = nil
+		end
+	end
+end)
+
+local function updateAll()
+	for _, landmark in CollectionService:GetTagged(TAG) do
+		add(landmark)
+		update(landmark)
+	end
+end
+player:GetAttributeChangedSignal("Island"):Connect(updateAll)
+Settings.onChanged("LowGraphics", function()
+	task.defer(updateAll) -- after LowGraphics has shown everything again
+end)
+updateAll()
+
+task.spawn(function()
+	while true do
+		task.wait(0.05)
+		if aurora and not Settings.get("LowGraphics") and not GuiService.ReducedMotionEnabled then
+			moveAurora(os.clock())
+		end
+	end
+end)
+
+while true do
+	updateSky()
+	task.wait(0.5)
+end

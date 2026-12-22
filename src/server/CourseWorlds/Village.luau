@@ -1,7 +1,7 @@
 --!strict
 -- Iwagao Village: a bright, crowded builders' village in a green valley, under three giant
 -- stone heads that look ready to topple. The course is a rooftop chase through it.
--- An original design. The heads, their smiles and the village are our own.
+-- Client/WorldSky makes the blue sky. An original design. The heads, their smiles and the village are our own.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
