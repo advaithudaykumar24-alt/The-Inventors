@@ -178,7 +178,7 @@ Music.Shuffle = "Shuffle"
 Music.MaxVolume = 100 -- percent
 
 local choice = Music.Shuffle
-local isOn = true
+local isOn = { Lobby = true, Run = true }
 local volume = NORMAL_VOLUME
 local started = false
 local listeners: { () -> () } = {}
@@ -191,9 +191,9 @@ end
 
 local function refresh()
 	local isRunning = player:GetAttribute("Carrying") ~= nil
-	setActive(lobby, isOn and not isRunning)
+	setActive(lobby, isOn.Lobby and not isRunning)
 	for level, list in runs do
-		setActive(list, isOn and isRunning and player:GetAttribute("PlayLevel") == level)
+		setActive(list, isOn.Run and isRunning and player:GetAttribute("PlayLevel") == level)
 	end
 end
 
@@ -201,7 +201,7 @@ function Music.getChoice(): string
 	return choice
 end
 
--- Shuffle, or the name of a lobby song to repeat. Choosing also turns the music back on.
+-- Shuffle, or the name of a lobby song to repeat. Choosing also turns lobby music back on.
 function Music.choose(new: string)
 	if new ~= choice then
 		choice = new
@@ -218,17 +218,18 @@ function Music.choose(new: string)
 			end
 		end
 	end
-	isOn = true
+	isOn.Lobby = true
 	refresh()
 	tellListeners()
 end
 
-function Music.isOn(): boolean
-	return isOn
+-- Lobby and run music turn on and off separately.
+function Music.isOn(kind: "Lobby" | "Run"): boolean
+	return isOn[kind]
 end
 
-function Music.setOn(on: boolean)
-	isOn = on
+function Music.setOn(kind: "Lobby" | "Run", on: boolean)
+	isOn[kind] = on
 	refresh()
 	tellListeners()
 end
