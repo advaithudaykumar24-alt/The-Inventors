@@ -24,8 +24,14 @@ return {
 	-- because until then a full inventory couldn't be emptied.
 	InventoryLimit = 500,
 
-	-- Houses on the map, one per player. Must match the server size in the place's settings.
+	-- Islands on the map, one per player. Must match the server size in the place's settings.
 	ServerSize = 6,
+
+	-- Parkour levels, unlocked with Yen. MapBuilder holds the courses.
+	Levels = {
+		{ Price = 0 },
+		{ Price = 6000 },
+	},
 
 	HouseSpots = 5, -- fighters that can earn at once
 

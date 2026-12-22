@@ -1,5 +1,6 @@
 --!strict
--- Builds the placeholder map when the server starts.
+-- Builds one island per player when the server starts: a house, a fighter stand, and a
+-- parkour course that can be swapped for another level without touching anyone else's.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -9,61 +10,116 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local FighterModels = require(script.Parent.FighterModels)
 
--- Spots are in order. A fighter stands on top of each one, facing its front.
 export type Plot = {
+	-- In order. A fighter stands on top of each one, facing its front.
 	Spots: { BasePart },
 	Sign: TextLabel, -- on the gate, for the owner's name
+	Spawn: SpawnLocation,
+	Prompt: ProximityPrompt,
+
+	-- Replaced whenever the level changes, so always read them from the plot.
+	Level: number,
+	Course: Folder,
+	SafeZone: BasePart,
+
+	Folder: Folder,
+	X: number, -- sideways position of the island
 }
 
 export type Map = {
-	Spawn: SpawnLocation,
-	SafeZone: Part,
-	Prompt: ProximityPrompt,
 	Plots: { Plot },
 }
-
-local GROUND = 60 -- height of the start platform's surface
-local START_EDGE = -25 -- where the start platform ends and the parkour begins
 
 type Step = {
 	Gap: number, -- studs to jump from the platform before
 	Length: number,
 	Width: number,
-	X: number, -- sideways position
+	X: number, -- sideways position on the island
 	Rise: number, -- height gained from the platform before
 }
 
--- Level 1. A default jump clears about 7 studs with one fighter and 4 with five.
--- Kept short enough that a stack of five can beat Config.RunTime.
-local LEVEL_1: { Step } = {
-	{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-	{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
-	{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
-	{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
-	{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
-	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-	{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
-	{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
+type Course = {
+	Color: Color3,
+	Steps: { Step },
+	LastGap: number, -- from the last step to the end platform
 }
-local LAST_GAP = 4 -- from the last step to the end platform
 
--- Houses line a street behind the spawn, two to a row.
-local STREET_START = 25 -- the back edge of the start platform
-local STREET_WIDTH = 20
-local HOUSE_SIZE = 24 -- along the street
+local GROUND = 60 -- height of the island's surface
+local ISLAND_WIDTH = 60
+local ISLAND_SPACING = 140 -- from the middle of one island to the next
+local START_EDGE = -25 -- where the island ends and the parkour begins
+local HOUSE_FRONT = 25 -- where the island ends and the house begins
+local HOUSE_WIDTH = 24
 local HOUSE_DEPTH = 20
-local HOUSE_SPACING = 26 -- from one house to the next
+
+-- One course per level. A default jump clears about 7 studs with one fighter and 4 with five.
+-- Every level must be possible with one fighter and no boosts, within Config.RunTime.
+local COURSES: { Course } = {
+	{ -- Level 1: wide and gentle, short enough for a stack of five
+		Color = Color3.fromRGB(190, 130, 80),
+		Steps = {
+			{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
+			{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
+			{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
+			{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
+			{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
+			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
+			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
+			{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
+			{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
+		},
+		LastGap = 4,
+	},
+	{ -- Level 2: narrow beams, longer gaps, steps up and down
+		Color = Color3.fromRGB(150, 110, 230),
+		Steps = {
+			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
+			{ Gap = 5, Length = 14, Width = 4, X = 0, Rise = 0 },
+			{ Gap = 5, Length = 6, Width = 7, X = 4, Rise = 1.5 },
+			{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = -1.5 },
+			{ Gap = 5, Length = 14, Width = 4, X = -3, Rise = 0 },
+			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
+			{ Gap = 5.5, Length = 6, Width = 6, X = 4, Rise = 0 },
+			{ Gap = 5, Length = 14, Width = 4, X = 4, Rise = 0 },
+			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
+			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
+		},
+		LastGap = 5,
+	},
+}
+
+local STONE = Color3.fromRGB(110, 115, 135)
+local ROCK = Color3.fromRGB(130, 105, 95)
+local GRASS = Color3.fromRGB(110, 200, 95)
+local WOOD = Color3.fromRGB(190, 130, 80)
+local CREAM = Color3.fromRGB(240, 230, 210)
+local RED = Color3.fromRGB(190, 60, 50)
+local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-local function addLabel(parent: BasePart, text: string, height: number, color: Color3)
+MapBuilder.LevelCount = #COURSES
+
+local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3)
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+end
+
+-- maxDistance keeps other islands' labels off the screen.
+local function addLabel(parent: BasePart, text: string, height: number, color: Color3, maxDistance: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
 	gui.Size = UDim2.fromOffset(240, 70)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 300
+	gui.MaxDistance = maxDistance
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -77,72 +133,120 @@ local function addLabel(parent: BasePart, text: string, height: number, color: C
 	gui.Parent = parent
 end
 
-function MapBuilder.build(fighter: Fighters.Fighter): Map
-	-- Turn off template spawns so everyone starts beside the fighter.
-	for _, item in Workspace:GetDescendants() do
-		if item:IsA("SpawnLocation") then
-			item.Enabled = false
-		end
-	end
-
-	local map = Instance.new("Folder")
-	map.Name = "Map"
-
-	local function setup(part: BasePart, name: string, size: Vector3, position: Vector3, color: Color3)
-		part.Name = name
-		part.Anchored = true
-		part.Size = size
-		part.Position = position
-		part.Color = color
-		part.Material = Enum.Material.SmoothPlastic
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Parent = map
-	end
-
-	local stone = Color3.fromRGB(110, 115, 135)
-	local wood = Color3.fromRGB(190, 130, 80)
-	local green = Color3.fromRGB(80, 230, 130)
-
-	-- The course runs in the -Z direction, which is the way players face on spawning.
-	setup(Instance.new("Part"), "StartPlatform", Vector3.new(60, 4, 50), Vector3.new(0, GROUND - 2, 0), stone)
+-- The course runs in the -Z direction, which is the way players face on spawning.
+local function buildCourse(parent: Instance, x: number, level: number): (Folder, BasePart)
+	local course = COURSES[level]
+	local folder = Instance.new("Folder")
+	folder.Name = "Course"
 
 	local edge = START_EDGE
 	local top = GROUND
-	for index, step in LEVEL_1 do
+	for index, step in course.Steps do
 		edge -= step.Gap
 		top += step.Rise
+		local part = Instance.new("Part")
 		setup(
-			Instance.new("Part"),
+			part,
+			folder,
 			`Step{index}`,
 			Vector3.new(step.Width, 2, step.Length),
-			Vector3.new(step.X, top - 1, edge - step.Length / 2),
-			wood
+			Vector3.new(x + step.X, top - 1, edge - step.Length / 2),
+			course.Color
 		)
+		if index == 1 then
+			addLabel(part, `LEVEL {level}`, 9, UiStyle.Colors.Yellow, 100)
+		end
 		edge -= step.Length
 	end
-	edge -= LAST_GAP
+	edge -= course.LastGap
 
-	setup(Instance.new("Part"), "EndPlatform", Vector3.new(60, 4, 40), Vector3.new(0, top - 2, edge - 20), stone)
+	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE)
 
 	local safeZone = Instance.new("Part")
-	setup(safeZone, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(0, top + 0.1, edge - 17), green)
+	setup(safeZone, folder, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(x, top + 0.1, edge - 17), GREEN)
 	safeZone.Material = Enum.Material.Neon
 	safeZone.CanCollide = false
-	addLabel(safeZone, "SAFE ZONE", 10, green)
+	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
+
+	folder.Parent = parent
+	return folder, safeZone
+end
+
+-- The house sits at the back of the island, with its gate facing the course.
+local function buildHouse(parent: Instance, x: number): ({ BasePart }, TextLabel)
+	local function add(name: string, size: Vector3, position: Vector3, color: Color3): Part
+		local part = Instance.new("Part")
+		setup(part, parent, `House{name}`, size, position, color)
+		return part
+	end
+
+	local back = HOUSE_FRONT + HOUSE_DEPTH
+	local middle = HOUSE_FRONT + HOUSE_DEPTH / 2
+	local wallX = HOUSE_WIDTH / 2 - 0.5
+
+	add("Floor", Vector3.new(HOUSE_WIDTH, 2, HOUSE_DEPTH), Vector3.new(x, GROUND - 1, middle), WOOD)
+	add("BackWall", Vector3.new(HOUSE_WIDTH, 10, 1), Vector3.new(x, GROUND + 5, back - 0.5), CREAM)
+	for _, side in { -wallX, wallX } do
+		add("SideWall", Vector3.new(1, 10, HOUSE_DEPTH - 2), Vector3.new(x + side, GROUND + 5, middle), CREAM)
+		add("GatePost", Vector3.new(1, 12, 1), Vector3.new(x + side, GROUND + 6, HOUSE_FRONT + 0.5), RED)
+	end
+	local beam =
+		add("GateBeam", Vector3.new(HOUSE_WIDTH + 1, 2.5, 1.5), Vector3.new(x, GROUND + 13, HOUSE_FRONT + 0.5), RED)
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+
+	local sign = Instance.new("TextLabel")
+	sign.Size = UDim2.fromScale(1, 1)
+	sign.BackgroundTransparency = 1
+	sign.TextSize = 60
+	UiStyle.text(sign, 5)
+	sign.Text = "Empty house"
+	sign.Parent = gui
+	gui.Parent = beam
+
+	local spots: { BasePart } = {}
+	local spacing = (HOUSE_WIDTH - 3) / Config.HouseSpots
+	for spot = 1, Config.HouseSpots do
+		local spotX = x + (spot - (Config.HouseSpots + 1) / 2) * spacing
+		-- Unrotated parts already face -Z, towards the gate.
+		local stand = add(`Spot{spot}`, Vector3.new(3.5, 1, 3.5), Vector3.new(spotX, GROUND + 0.5, back - 5), STONE)
+		table.insert(spots, stand)
+	end
+	return spots, sign
+end
+
+local function buildIsland(parent: Instance, index: number, x: number, fighter: Fighters.Fighter): Plot
+	local folder = Instance.new("Folder")
+	folder.Name = `Island{index}`
+
+	-- Grass on top, with rock tapering away underneath.
+	setup(Instance.new("Part"), folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), GRASS)
+	setup(Instance.new("Part"), folder, "Rock", Vector3.new(50, 6, 56), Vector3.new(x, GROUND - 7, 8), ROCK)
+	setup(Instance.new("Part"), folder, "Rock", Vector3.new(32, 6, 36), Vector3.new(x, GROUND - 13, 8), ROCK)
 
 	local spawnPad = Instance.new("SpawnLocation")
-	setup(spawnPad, "StartSpawn", Vector3.new(10, 0.4, 10), Vector3.new(0, GROUND + 0.2, 14), Color3.fromRGB(240, 240, 250))
+	setup(
+		spawnPad,
+		folder,
+		"IslandSpawn",
+		Vector3.new(10, 0.4, 10),
+		Vector3.new(x, GROUND + 0.2, 14),
+		Color3.fromRGB(240, 240, 250)
+	)
 	spawnPad.Neutral = true
 	spawnPad.Duration = 0 -- no spawn shield
 
 	local stand = Instance.new("Part")
-	setup(stand, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(0, GROUND + 0.5, -6), fighter.AccentColor)
+	setup(stand, folder, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(x, GROUND + 0.5, -6), fighter.AccentColor)
+	addLabel(stand, `{fighter.Name}\n¥{fighter.Reward}`, 8, Color3.new(1, 1, 1), 100)
 
 	local display = FighterModels.create(fighter, true)
-	display:PivotTo(CFrame.new(0, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
-	display.Parent = map
-	addLabel(stand, `{fighter.Name}\n¥{fighter.Reward}`, 8, Color3.new(1, 1, 1))
+	display:PivotTo(CFrame.new(x, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
+	display.Parent = folder
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -158,76 +262,53 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPoint
 
-	local cream = Color3.fromRGB(240, 230, 210)
-	local red = Color3.fromRGB(190, 60, 50)
+	local spots, sign = buildHouse(folder, x)
+	local course, safeZone = buildCourse(folder, x, 1)
+	folder.Parent = parent
 
-	-- side is -1 for the left of the street and 1 for the right.
-	local function buildHouse(index: number, side: number, z: number): Plot
-		local function add(name: string, size: Vector3, position: Vector3, color: Color3): Part
-			local part = Instance.new("Part")
-			setup(part, `House{index}{name}`, size, position, color)
-			return part
+	return {
+		Spots = spots,
+		Sign = sign,
+		Spawn = spawnPad,
+		Prompt = prompt,
+		Level = 1,
+		Course = course,
+		SafeZone = safeZone,
+		Folder = folder,
+		X = x,
+	}
+end
+
+-- Swaps one island's course for another level's. Every other island stays as it is.
+function MapBuilder.setLevel(plot: Plot, level: number)
+	level = math.clamp(level, 1, MapBuilder.LevelCount)
+	if plot.Level == level then
+		return
+	end
+	plot.Course:Destroy()
+	plot.Level = level
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level)
+end
+
+function MapBuilder.build(fighter: Fighters.Fighter): Map
+	-- Turn off template spawns so everyone starts on an island.
+	for _, item in Workspace:GetDescendants() do
+		if item:IsA("SpawnLocation") then
+			item.Enabled = false
 		end
-
-		local front = side * STREET_WIDTH / 2
-		local back = front + side * HOUSE_DEPTH
-		local middle = (front + back) / 2
-		local wallZ = HOUSE_SIZE / 2 - 0.5
-
-		add("Floor", Vector3.new(HOUSE_DEPTH, 2, HOUSE_SIZE), Vector3.new(middle, GROUND - 1, z), wood)
-		add("BackWall", Vector3.new(1, 10, HOUSE_SIZE), Vector3.new(back - side * 0.5, GROUND + 5, z), cream)
-		for _, edgeZ in { -wallZ, wallZ } do
-			add("SideWall", Vector3.new(HOUSE_DEPTH - 2, 10, 1), Vector3.new(middle, GROUND + 5, z + edgeZ), cream)
-			add("GatePost", Vector3.new(1, 12, 1), Vector3.new(front + side * 0.5, GROUND + 6, z + edgeZ), red)
-		end
-		local beam = add("GateBeam", Vector3.new(1.5, 2.5, HOUSE_SIZE + 1), Vector3.new(front + side * 0.5, GROUND + 13, z), red)
-
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = "Sign"
-		gui.Face = if side > 0 then Enum.NormalId.Left else Enum.NormalId.Right
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 30
-
-		local sign = Instance.new("TextLabel")
-		sign.Size = UDim2.fromScale(1, 1)
-		sign.BackgroundTransparency = 1
-		sign.TextSize = 60
-		UiStyle.text(sign, 5)
-		sign.Text = "Empty house"
-		sign.Parent = gui
-		gui.Parent = beam
-
-		local spots: { BasePart } = {}
-		local spacing = (HOUSE_SIZE - 3) / Config.HouseSpots
-		for spot = 1, Config.HouseSpots do
-			local spotZ = z + (spot - (Config.HouseSpots + 1) / 2) * spacing
-			local position = Vector3.new(back - side * 5, GROUND + 0.5, spotZ)
-			local stand = add(`Spot{spot}`, Vector3.new(3.5, 1, 3.5), position, stone)
-			stand.CFrame = CFrame.lookAt(position, position - Vector3.new(side, 0, 0)) -- faces the street
-			table.insert(spots, stand)
-		end
-		return { Spots = spots, Sign = sign }
 	end
 
-	-- One house for every player, nearest first.
-	local streetLength = math.ceil(Config.ServerSize / 2) * HOUSE_SPACING
-	setup(
-		Instance.new("Part"),
-		"HouseStreet",
-		Vector3.new(STREET_WIDTH, 4, streetLength),
-		Vector3.new(0, GROUND - 2, STREET_START + streetLength / 2),
-		stone
-	)
+	local map = Instance.new("Folder")
+	map.Name = "Map"
+
 	local plots: { Plot } = {}
 	for index = 1, Config.ServerSize do
-		local row = math.ceil(index / 2)
-		local side = if index % 2 == 1 then -1 else 1
-		table.insert(plots, buildHouse(index, side, STREET_START + (row - 0.5) * HOUSE_SPACING))
+		local x = (index - (Config.ServerSize + 1) / 2) * ISLAND_SPACING
+		table.insert(plots, buildIsland(map, index, x, fighter))
 	end
 
 	map.Parent = Workspace
-
-	return { Spawn = spawnPad, SafeZone = safeZone, Prompt = prompt, Plots = plots }
+	return { Plots = plots }
 end
 
 return MapBuilder

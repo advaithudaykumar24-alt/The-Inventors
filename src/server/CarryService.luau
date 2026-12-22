@@ -8,6 +8,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
+local HouseService = require(script.Parent.HouseService)
+local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -116,11 +118,6 @@ local function describe(delivery: Delivery): string
 	return if count == 1 then delivery.Stack[1].Name else `{count} fighters`
 end
 
-local function returnToStart(character: Model, root: BasePart, map: MapBuilder.Map)
-	character:PivotTo(map.Spawn.CFrame + Vector3.new(0, 4, 0))
-	root.AssemblyLinearVelocity = Vector3.zero
-end
-
 local function fail(player: Player)
 	local delivery = stopCarrying(player)
 	if delivery then
@@ -128,12 +125,17 @@ local function fail(player: Player)
 	end
 end
 
-local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder.Map)
+local function pickUp(player: Player, fighter: Fighters.Fighter, plot: MapBuilder.Plot)
 	local now = os.clock()
 	if now - (lastPickup[player] or 0) < Config.PickupCooldown then
 		return
 	end
 	lastPickup[player] = now
+
+	if HouseService.getPlot(player) ~= plot then
+		notify:FireClient(player, "Fail", "Pick up fighters on your own island!")
+		return
+	end
 
 	local character, humanoid, root = getLivingCharacter(player)
 	if not character or not humanoid or not root then
@@ -156,7 +158,7 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	end
 
 	-- A few extra studs allow for network delay.
-	local stand = map.Prompt:FindFirstAncestorWhichIsA("BasePart")
+	local stand = plot.Prompt:FindFirstAncestorWhichIsA("BasePart")
 	if not stand or (root.Position - stand.Position).Magnitude > Config.PickupDistance + 6 then
 		return
 	end
@@ -195,11 +197,11 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	humanoid.WalkSpeed = speed
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
 	-- time has passed. The 1.3 leaves room for lag.
-	current.EarliestFinish = now + distanceTo(map.SafeZone, root.Position) / (speed * 1.3)
+	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3)
 	showStack(player, current)
 end
 
-local function checkPlayer(player: Player, map: MapBuilder.Map)
+local function checkPlayer(player: Player)
 	local character, humanoid, root = getLivingCharacter(player)
 	local delivery = deliveries[player]
 
@@ -210,15 +212,16 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 
 	if root.Position.Y < Config.FallHeight then
 		fail(player)
-		returnToStart(character, root, map)
+		IslandService.sendHome(player)
 		return
 	end
 
-	if not delivery then
+	local plot = HouseService.getPlot(player)
+	if not delivery or not plot then
 		return
 	end
 
-	if os.clock() >= delivery.EarliestFinish and isInside(map.SafeZone, root.Position) then
+	if os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
@@ -227,6 +230,7 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 		end
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
+		IslandService.sendHome(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			if not PlayerData.addFighters(player, delivered) then
@@ -243,7 +247,7 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
 		stopCarrying(player)
-		returnToStart(character, root, map)
+		IslandService.sendHome(player)
 		notify:FireClient(player, "Fail", `Time's up! You lost {describe(delivery)}.`)
 	end
 end
@@ -263,6 +267,9 @@ local function onPlayerAdded(player: Player)
 		updateSpeed(player)
 	end
 	player.CharacterAdded:Connect(onCharacterAdded)
+	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(function()
+		showStack(player, deliveries[player]) -- the reward on screen includes the bonus
+	end)
 	-- Changes when the save loads and when a boost is bought.
 	player:GetAttributeChangedSignal("SpeedLevel"):Connect(function()
 		updateSpeed(player)
@@ -273,9 +280,11 @@ local function onPlayerAdded(player: Player)
 end
 
 function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
-	map.Prompt.Triggered:Connect(function(player)
-		pickUp(player, fighter, map)
-	end)
+	for _, plot in map.Plots do
+		plot.Prompt.Triggered:Connect(function(player)
+			pickUp(player, fighter, plot)
+		end)
+	end
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
@@ -290,7 +299,7 @@ function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
 	task.spawn(function()
 		while true do
 			for _, player in Players:GetPlayers() do
-				checkPlayer(player, map)
+				checkPlayer(player)
 			end
 			task.wait(CHECK_INTERVAL)
 		end

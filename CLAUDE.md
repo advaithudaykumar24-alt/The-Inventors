@@ -51,6 +51,16 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
+## How the islands work
+
+Requested by AsianPo. In progress on `player-islands`: written, not tested yet.
+
+- Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
+- Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
+- Buying a level changes only that player's course. It never changes in the middle of a run.
+- `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
+- Players can only pick up fighters on their own island.
+
 ## How the stack works
 
 - `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and time bar, and plays the pickup sound.
@@ -132,7 +142,7 @@ Inventory, house, income, shop, relics, luck and modifiers are planned in **Figh
 
 ## Fighter economy plan
 
-Requested by AsianPo. Nothing here is built. Every number marked "proposed" is a starting guess to tune in playtests.
+Requested by AsianPo. The first playable version is built. Every number marked "proposed" is a starting guess to tune in playtests.
 
 **Core loop:** enter a level > grab a fighter > reach the safe zone before time runs out > you get a Yen bonus and it joins your inventory > place it in your house > it earns Yen every second > buy upgrades, relic crates and levels > repeat with better fighters.
 
@@ -168,7 +178,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
 2. [ ] Bigger house models and jump boosts.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
-3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
+3. [ ] **In progress:** player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. Then rarity rolls, and Levels 3 to 5 one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
 5. [ ] Relic and crate models.
 6. [ ] Dropped fighters, hero abilities, then sabotage.
@@ -177,7 +187,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] Test saving in Studio with real saves (#3).
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
-3. [ ] Shop for houses, jump and levels. Then selling fighters, the inventory limit and offline income.
+3. [ ] Shop for levels **first**, then houses and jump. Levels need `PlayerData.buyLevel(player)`, using the prices in `Config.Levels`. It raises `HighestLevel` and calls `announceChange`, and the course then changes by itself. Then selling fighters, the inventory limit and offline income.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
@@ -191,7 +201,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
   - `canHold(player, count)`: whether the inventory has room.
   - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
   - `getUpgrades(player)`: speed, jump and delivery bonus levels, and the highest unlocked level.
-- `MapBuilder` returns a list of house plots, each with its spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
+- `MapBuilder` returns a list of plots, one island each, with its house spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
 - `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
 - Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.
 
@@ -215,7 +225,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds Level 1 from the `LEVEL_1` list, one line per platform.
 
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
-- **Falling** loses the carried fighters and returns the player to the level's start, as it does now.
+- **Own course:** each player has their own copy on their own island, at the highest level they have unlocked.
+- **Falling** loses the carried fighters and returns the player to their island.
 - **Time limit:** 30 seconds on Level 1. Later levels can have their own limit, tested the same way.
 - **Two routes (proposed):** a safer main route, and a shorter, riskier one that helps beat the clock.
 - **Fair for everyone:** each level can be finished with one fighter, no boosts and no rare hero. Big stacks and boosts make it a choice, not a requirement.
@@ -226,7 +237,7 @@ What each level adds (all proposed):
 | Level | New challenge |
 |---|---|
 | 1 (built) | Nine wide platforms, gaps of 3 to 4.5 studs, three small steps up |
-| 2 | Narrow beams, longer gaps, steps up and down |
+| 2 (written, not tested) | Narrow beams, gaps of 4 to 5.5 studs, steps up and down |
 | 3 | Moving platforms |
 | 4 | Spinning obstacles and platforms that vanish on a rhythm |
 | 5 | Everything combined, on small platforms |
@@ -243,7 +254,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 4. [x] **AsianPo**, covering for ninjaeshan: one house plot per player, with five marked spots and a street to walk there from the level (built; tested by Claude with one player). AsianPo wants 6 players per server, so there are 6 houses (`Config.ServerSize`). **The place setting still says 50.** A person has to change it to 6, because Claude has no permission to.
 5. [x] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second (#8). **AsianPo** added a time bar in `StackClient` that drains, turns from green to red, and flashes in the last 10 seconds. Owner names on house signs are built, and tested in a separate test place with one player joining and leaving.
 6. [x] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying (built; tested by Claude with one player: 16 to 16.8, also while carrying and after a respawn).
-7. [ ] **Everyone, next:** test the whole loop with 2+ players and on a phone.
+7. [ ] **Everyone, now:** test the whole loop with 2+ players and on a phone. AsianPo has published the group test. Results are not in yet.
 
 **Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
 
@@ -291,8 +302,8 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
   1. [ ] **SenzTenBoi:** one server purchase function, then the shop screen.
   2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
   3. [x] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
-  4. [ ] **ninjaeshan:** level gates, and levels that can be finished without any boosts.
-  5. [ ] **AsianPo:** the server refuses entry and pickups on locked levels.
+  4. [ ] **AsianPo**, covering for ninjaeshan: levels that can be finished without any boosts.
+  5. [ ] **AsianPo:** each player's course shows only levels they have unlocked, so no gates are needed.
 - **Done when:** each purchase charges the right price once, is refused without enough Yen, and survives a rejoin.
 
 ### System 5: Relics and crates
