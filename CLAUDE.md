@@ -167,7 +167,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
 2. [ ] Bigger house models and jump boosts.
-   - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It can't be bought until SenzTenBoi's Claude adds it to the shop, so a saved bonus is not tested.
+   - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
 3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
 5. [ ] Relic and crate models.
@@ -177,11 +177,12 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] Test saving in Studio with real saves (#3).
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
-3. [ ] Shop for houses, jump, delivery bonus and levels. Then selling fighters, the inventory limit and offline income.
+3. [ ] Shop for houses, jump and levels. Then selling fighters, the inventory limit and offline income.
+   - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
 6. [ ] Sabotage cooldowns and messages on screen.
-7. [ ] **Do this next:** give `Hud` and `HousePanel` the cartoon look with `Shared/UiStyle`.
+7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
 
 **Where the two halves meet.** Proposed names, to agree before coding:
 

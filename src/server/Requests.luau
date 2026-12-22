@@ -32,6 +32,11 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 			notify:FireClient(player, "Success", "Speed boost bought!")
 		end
 	end,
+	BuyDeliveryBonus = function(player)
+		if PlayerData.buyDeliveryBonus(player) then
+			notify:FireClient(player, "Success", "Delivery bonus bought!")
+		end
+	end,
 }
 
 function Requests.start()

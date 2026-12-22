@@ -62,6 +62,7 @@ local function show(visit: Visit)
 	local player = visit.Player
 	player:SetAttribute("Yen", data.Yen)
 	player:SetAttribute("SpeedLevel", data.Upgrades.Speed)
+	player:SetAttribute("DeliveryLevel", data.Upgrades.DeliveryBonus)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
 	if yen and yen:IsA("IntValue") then
@@ -339,22 +340,32 @@ function PlayerData.removeFighter(player: Player, key: string): boolean
 	return true
 end
 
--- Buys the next speed boost. The price is taken and the level given together.
--- The "SpeedLevel" attribute changes when this works.
-function PlayerData.buySpeed(player: Player): boolean
+-- Buys the next level of an upgrade. The price is taken and the level given together.
+local function buyUpgrade(player: Player, upgrade: "Speed" | "DeliveryBonus", prices: { { Price: number } }): boolean
 	local visit = visits[player]
 	local data = visit and visit.Data
 	if not visit or not data then
 		return false
 	end
-	local boost = Config.SpeedBoosts[data.Upgrades.Speed + 1]
-	if not boost or data.Yen < boost.Price then
+	local upgrades: { [string]: number } = data.Upgrades :: any
+	local nextLevel = prices[upgrades[upgrade] + 1]
+	if not nextLevel or data.Yen < nextLevel.Price then
 		return false
 	end
-	data.Yen -= boost.Price
-	data.Upgrades.Speed += 1
+	data.Yen -= nextLevel.Price
+	upgrades[upgrade] += 1
 	show(visit)
 	return true
+end
+
+-- The "SpeedLevel" attribute changes when this works.
+function PlayerData.buySpeed(player: Player): boolean
+	return buyUpgrade(player, "Speed", Config.SpeedBoosts :: any)
+end
+
+-- The "DeliveryLevel" attribute changes when this works.
+function PlayerData.buyDeliveryBonus(player: Player): boolean
+	return buyUpgrade(player, "DeliveryBonus", Config.DeliveryBonuses :: any)
 end
 
 -- Runs when a save loads, or when a player's fighters change.
