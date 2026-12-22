@@ -4,7 +4,7 @@ A Roblox game in Luau, built by three people who each use their own Claude. Clau
 
 **Pitch:** Stack anime fighters as high as you dare. Don't drop them.
 
-Players pick up original anime-inspired fighters, carry them across a dangerous bridge, and deliver them to a safe zone for Yen. Failing loses only the current delivery, never saved progress.
+Players pick up original anime-inspired fighters, carry them through a parkour course, and deliver them to a safe zone for Yen. Every level is harder than the last. Failing loses only the current delivery, never saved progress.
 
 ## Owners
 
@@ -12,7 +12,7 @@ Players pick up original anime-inspired fighters, carry them across a dangerous 
 |---|---|---|
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Wobbling stack |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
-| ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Better bridge, risky shortcut, fighter designs |
+| ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`.
 
@@ -80,14 +80,14 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 1. [x] **Stack rules:** agreed between AsianPo and SenzTenBoi. Carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
 2. [x] **AsianPo:** wobbling stack built and tested by one player on a keyboard (#5). Merged, along with the prompt fix (#4).
 3. [x] **Everyone:** test the merged stack. AsianPo reports that it passed and that they wanted another go after their tower fell. Still to do: a real phone, once publishing is allowed. Known issue: the top of a 4 or 5 fighter tower is off screen at the default zoom.
-4. [ ] **AsianPo:** dropped fighters stay on the bridge for anyone to grab.
+4. [ ] **AsianPo:** dropped fighters stay on the course for anyone to grab.
 
 Move on when testers retry without being asked.
 
 ### Next: a reason to come back
 
 5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; SenzTenBoi's Claude tested it in Studio with real saves and one player, but moving between live servers is only simulated), then speed, jump and delivery bonus upgrades. Strength waits until later.
-6. [ ] **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
+6. [ ] **ninjaeshan:** a fuller Level 1 parkour course with a risky shortcut, and eight original fighters. The first simple course comes with the first playable version.
 7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
 8. [ ] **ninjaeshan** builds the personal house (the dojo), and **SenzTenBoi** adds its Yen earnings. It starts with the first playable version, before steps 4, 6 and 7.
 
@@ -100,7 +100,7 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 **Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
 
 9. [ ] **AsianPo:** a parkour ability for each hero type, active while carrying it. Ideas: ninjas double jump, swordsmen dash, sorcerers glide, robots steady the tower. Higher rarities get stronger or unique versions.
-10. [ ] **ninjaeshan:** a series of parkour levels, each harder than the last. Every level has its own heroes, and later levels have better ones.
+10. [ ] **ninjaeshan:** parkour levels 2 to 5, each harder than the last (see **Level design: parkour**). Every level has its own heroes, and later levels have better ones.
 11. [ ] **AsianPo:** the server rolls which heroes appear, using each level's own odds. Later levels give better chances of high rarities. Show the odds to players.
 12. [ ] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
@@ -115,7 +115,7 @@ Move on when players replay a level to chase a hero, and want to see the next on
 
 ### Finally: variety and launch
 
-13. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
+13. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Course) with clear warnings.
 14. [ ] **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
 15. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
 16. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
@@ -163,9 +163,9 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
-1. [ ] First playable: 60 second run timer (built), giving delivered fighters, five-spot house plots, and applying the speed boost.
+1. [ ] First playable: 60 second run timer (built), a short Level 1 parkour course, giving delivered fighters, five-spot house plots, and applying the speed boost.
 2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
-3. [ ] Rarity rolls, Level 2 and locked level gates.
+3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
 5. [ ] Relic and crate models.
 6. [ ] Dropped fighters, hero abilities, then sabotage.
@@ -205,16 +205,40 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 `Yen for a delivery = Reward of each fighter, added up x StackMultipliers x Level x Delivery bonus`
 
+### Level design: parkour
+
+Decided by AsianPo: every level is a parkour course, and each one is harder than the last. The straight bridge in `MapBuilder` is only a placeholder.
+
+- **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
+- **Falling** loses the carried fighters and returns the player to the level's start, as it does now.
+- **Rest spots:** place flat platforms along the way where a player can stop and steady the tower.
+- **Two routes (proposed):** a safer main route, and a shorter, riskier one that helps beat the clock.
+- **Fair for everyone:** each level can be finished with one fighter, no boosts and no rare hero. Big stacks and boosts make it a choice, not a requirement.
+- **Jumps shrink with a stack.** Calculated with Roblox's default jump, one fighter clears about 7 studs and five clear about 4. Each jump with five adds about a third of the wobble meter. Measure this in Studio before setting gap sizes.
+
+What each level adds (all proposed):
+
+| Level | New challenge |
+|---|---|
+| 1 | Short gaps, wide platforms, many rest spots |
+| 2 | Narrow beams, longer gaps, steps up and down |
+| 3 | Moving platforms and fewer rest spots |
+| 4 | Spinning obstacles and platforms that vanish on a rhythm |
+| 5 | Everything combined, with small platforms and rare rest spots |
+
+**Done when:** a new player finishes Level 1 with one fighter within a few tries, on a computer and a phone, and each later level takes testers more tries than the one before.
+
 ### First playable version
 
-The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade.
+The smallest version of the whole loop: one short parkour level, Rookie Ninja only, five house spots and one upgrade.
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
-2. [ ] **AsianPo:** a 60 second run timer in `CarryService` (built; tested by Claude with one player, waiting for a person to test). Still to do, after #6: a delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
-3. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
-4. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
-5. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
-6. [ ] **Everyone:** test with 2+ players and on a phone.
+2. [ ] **AsianPo:** a 60 second run timer in `CarryService` (built; tested by Claude with one player, waiting for a person to test). Still to do, now that #6 is merged: a delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
+3. [ ] **ninjaeshan:** a short Level 1 parkour course to replace the bridge.
+4. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
+5. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
+6. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
+7. [ ] **Everyone:** test with 2+ players and on a phone.
 
 **Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
 
@@ -302,7 +326,7 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 
 ### System 8: Dropped fighters and sabotage
 
-- **Player sees:** a toppled or dropped fighter stays on the bridge for a short time, and anyone can pick it up (step 4). Later, some abilities let players sabotage others.
+- **Player sees:** a toppled or dropped fighter stays on the course for a short time, and anyone can pick it up (step 4). Later, some abilities let players sabotage others.
 - **Rule:** fighters lost to the time limit or a fall off the map are gone. Fighters in an inventory or house can never be stolen.
 - **Save:** nothing. **Depends on:** step 4 for dropped fighters, and step 9 for abilities.
 - **Sabotage ideas (proposed):** a ninja's smoke cloud, a sorcerer's gust that adds wobble, a robot's magnet that pulls in dropped fighters.
@@ -385,7 +409,7 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 | Up to 80% | 36 to 48 s | 8% |
 | Up to 100% | 48 to 60 s | 5% |
 
-On today's bridge, one fighter takes about 10 seconds and five take at least 21, counting stops to steady the tower. So a big stack brings more fighters, and a small one has a better chance for each. These times are calculated, not playtested.
+On the placeholder bridge, one fighter took 10 seconds in a playtest and five are calculated to take at least 21, counting stops to steady the tower. So a big stack brings more fighters, and a small one has a better chance for each. Parkour will take longer, so set the time limit and this table again once Level 1 is built.
 
 **Modifiers.** Frozen's look came from AsianPo. The rest are proposed.
 
