@@ -176,7 +176,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
-2. [ ] Bigger house models and jump boosts.
+2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They can't be bought until SenzTenBoi's Claude sells them.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
 3. [ ] Rarity rolls, and Levels 3 to 5 one at a time.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
@@ -201,7 +201,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
   - `isLoaded(player)`: true once the save is ready.
   - `canHold(player, count)`: whether the inventory has room.
   - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
-  - `getUpgrades(player)`: speed, jump and delivery bonus levels, and the highest unlocked level.
+  - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and (still to add) `House`, the house size from 1 to 5. After a house or level is bought, call `announceChange`. After a jump boost is bought, change the `JumpLevel` attribute.
 - `MapBuilder` returns a list of plots, one island each, with its house spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
 - `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
 - Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.

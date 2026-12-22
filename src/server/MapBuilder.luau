@@ -11,11 +11,15 @@ local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local FighterModels = require(script.Parent.FighterModels)
 
 export type Plot = {
-	-- In order. A fighter stands on top of each one, facing its front.
+	-- In order. A fighter stands on top of each one, facing its front. A bigger house moves
+	-- these and adds more, and anything standing on them moves too.
 	Spots: { BasePart },
 	Sign: TextLabel, -- on the gate, for the owner's name
 	Spawn: SpawnLocation,
 	Prompt: ProximityPrompt,
+
+	HouseSize: number,
+	House: Folder, -- walls and gate, replaced with the house
 
 	-- Replaced whenever the level changes, so always read them from the plot.
 	Level: number,
@@ -49,8 +53,23 @@ local ISLAND_WIDTH = 60
 local ISLAND_SPACING = 140 -- from the middle of one island to the next
 local START_EDGE = -25 -- where the island ends and the parkour begins
 local HOUSE_FRONT = 25 -- where the island ends and the house begins
-local HOUSE_WIDTH = 24
-local HOUSE_DEPTH = 20
+
+type HouseLook = {
+	Width: number,
+	Depth: number,
+	Rows: number, -- rows of spots, the ones behind standing higher
+	Walls: Color3,
+	Gate: Color3,
+}
+
+-- One look per entry in Config.Houses. Keep every width under ISLAND_WIDTH.
+local HOUSES: { HouseLook } = {
+	{ Width = 24, Depth = 20, Rows = 1, Walls = Color3.fromRGB(240, 230, 210), Gate = Color3.fromRGB(190, 60, 50) },
+	{ Width = 37, Depth = 20, Rows = 1, Walls = Color3.fromRGB(225, 240, 215), Gate = Color3.fromRGB(70, 150, 90) },
+	{ Width = 38, Depth = 27, Rows = 2, Walls = Color3.fromRGB(215, 230, 250), Gate = Color3.fromRGB(60, 110, 200) },
+	{ Width = 42, Depth = 28, Rows = 2, Walls = Color3.fromRGB(235, 220, 250), Gate = Color3.fromRGB(130, 75, 200) },
+	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(255, 245, 220), Gate = Color3.fromRGB(245, 185, 50) },
+}
 
 -- One course per level. A default jump clears about 7 studs with one fighter and 4 with five.
 -- Every level must be possible with one fighter and no boosts, within Config.RunTime.
@@ -92,8 +111,6 @@ local STONE = Color3.fromRGB(110, 115, 135)
 local ROCK = Color3.fromRGB(130, 105, 95)
 local GRASS = Color3.fromRGB(110, 200, 95)
 local WOOD = Color3.fromRGB(190, 130, 80)
-local CREAM = Color3.fromRGB(240, 230, 210)
-local RED = Color3.fromRGB(190, 60, 50)
 local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
@@ -172,27 +189,58 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 	return folder, safeZone
 end
 
+-- Builds the walls and gate, and returns the gate's beam and where each spot goes.
 -- The house sits at the back of the island, with its gate facing the course.
-local function buildHouse(parent: Instance, x: number): ({ BasePart }, TextLabel)
-	local function add(name: string, size: Vector3, position: Vector3, color: Color3): Part
+local function buildHouse(parent: Instance, x: number, size: number): (Folder, BasePart, { CFrame })
+	local look = HOUSES[size]
+	local folder = Instance.new("Folder")
+	folder.Name = "House"
+
+	local function add(name: string, partSize: Vector3, position: Vector3, color: Color3): Part
 		local part = Instance.new("Part")
-		setup(part, parent, `House{name}`, size, position, color)
+		setup(part, folder, name, partSize, position, color)
 		return part
 	end
 
-	local back = HOUSE_FRONT + HOUSE_DEPTH
-	local middle = HOUSE_FRONT + HOUSE_DEPTH / 2
-	local wallX = HOUSE_WIDTH / 2 - 0.5
+	local back = HOUSE_FRONT + look.Depth
+	local middle = HOUSE_FRONT + look.Depth / 2
+	local wallX = look.Width / 2 - 0.5
+	local height = 9 + size
 
-	add("Floor", Vector3.new(HOUSE_WIDTH, 2, HOUSE_DEPTH), Vector3.new(x, GROUND - 1, middle), WOOD)
-	add("BackWall", Vector3.new(HOUSE_WIDTH, 10, 1), Vector3.new(x, GROUND + 5, back - 0.5), CREAM)
+	add("Floor", Vector3.new(look.Width, 2, look.Depth), Vector3.new(x, GROUND - 1, middle), WOOD)
+	add("BackWall", Vector3.new(look.Width, height, 1), Vector3.new(x, GROUND + height / 2, back - 0.5), look.Walls)
 	for _, side in { -wallX, wallX } do
-		add("SideWall", Vector3.new(1, 10, HOUSE_DEPTH - 2), Vector3.new(x + side, GROUND + 5, middle), CREAM)
-		add("GatePost", Vector3.new(1, 12, 1), Vector3.new(x + side, GROUND + 6, HOUSE_FRONT + 0.5), RED)
+		local wallSize = Vector3.new(1, height, look.Depth - 2)
+		add("SideWall", wallSize, Vector3.new(x + side, GROUND + height / 2, middle), look.Walls)
+		add("GatePost", Vector3.new(1, 12, 1), Vector3.new(x + side, GROUND + 6, HOUSE_FRONT + 0.5), look.Gate)
 	end
-	local beam =
-		add("GateBeam", Vector3.new(HOUSE_WIDTH + 1, 2.5, 1.5), Vector3.new(x, GROUND + 13, HOUSE_FRONT + 0.5), RED)
+	local beamSize = Vector3.new(look.Width + 1, 2.5, 1.5)
+	local beam = add("GateBeam", beamSize, Vector3.new(x, GROUND + 13, HOUSE_FRONT + 0.5), look.Gate)
+	if size >= 3 then -- a second beam for the grander houses
+		add("TopBeam", Vector3.new(look.Width + 5, 1, 2), Vector3.new(x, GROUND + 15.5, HOUSE_FRONT + 0.5), look.Gate)
+	end
 
+	local places: { CFrame } = {}
+	local perRow = Config.Houses[size].Spots / look.Rows
+	local spacing = (look.Width - 3) / perRow
+	for row = 1, look.Rows do
+		local z = back - 5 - (look.Rows - row) * 7
+		local lift = (row - 1) * 2
+		if lift > 0 then
+			add("Step", Vector3.new(look.Width - 2, lift, 6), Vector3.new(x, GROUND + lift / 2, z + 1), WOOD)
+		end
+		for column = 1, perRow do
+			local spotX = x + (column - (perRow + 1) / 2) * spacing
+			-- Unrotated parts already face -Z, towards the gate.
+			table.insert(places, CFrame.new(spotX, GROUND + lift + 0.5, z))
+		end
+	end
+
+	folder.Parent = parent
+	return folder, beam, places
+end
+
+local function addSign(beam: BasePart): TextLabel
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
 	gui.Face = Enum.NormalId.Front
@@ -207,16 +255,31 @@ local function buildHouse(parent: Instance, x: number): ({ BasePart }, TextLabel
 	sign.Text = "Empty house"
 	sign.Parent = gui
 	gui.Parent = beam
+	return sign
+end
 
-	local spots: { BasePart } = {}
-	local spacing = (HOUSE_WIDTH - 3) / Config.HouseSpots
-	for spot = 1, Config.HouseSpots do
-		local spotX = x + (spot - (Config.HouseSpots + 1) / 2) * spacing
-		-- Unrotated parts already face -Z, towards the gate.
-		local stand = add(`Spot{spot}`, Vector3.new(3.5, 1, 3.5), Vector3.new(spotX, GROUND + 0.5, back - 5), STONE)
-		table.insert(spots, stand)
+-- Moves the existing spots into place, with whatever stands on them, and adds or removes the rest.
+local function placeSpots(parent: Instance, spots: { BasePart }, places: { CFrame })
+	for index, place in places do
+		local spot = spots[index]
+		if spot then
+			local move = place * spot.CFrame:Inverse()
+			for _, child in spot:GetChildren() do
+				if child:IsA("Model") then
+					child:PivotTo(move * child:GetPivot())
+				end
+			end
+			spot.CFrame = place
+		else
+			spot = Instance.new("Part")
+			setup(spot, parent, `Spot{index}`, Vector3.new(3.5, 1, 3.5), place.Position, STONE)
+			spots[index] = spot
+		end
 	end
-	return spots, sign
+	for index = #spots, #places + 1, -1 do
+		spots[index]:Destroy()
+		spots[index] = nil
+	end
 end
 
 local function buildIsland(parent: Instance, index: number, x: number, fighter: Fighters.Fighter): Plot
@@ -262,7 +325,10 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPoint
 
-	local spots, sign = buildHouse(folder, x)
+	local house, beam, places = buildHouse(folder, x, 1)
+	local sign = addSign(beam)
+	local spots: { BasePart } = {}
+	placeSpots(folder, spots, places)
 	local course, safeZone = buildCourse(folder, x, 1)
 	folder.Parent = parent
 
@@ -271,12 +337,29 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 		Sign = sign,
 		Spawn = spawnPad,
 		Prompt = prompt,
+		HouseSize = 1,
+		House = house,
 		Level = 1,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
 		X = x,
 	}
+end
+
+-- Swaps one island's house for another size. Placed fighters keep their spots.
+function MapBuilder.setHouse(plot: Plot, size: number)
+	size = math.clamp(size, 1, #HOUSES)
+	if plot.HouseSize == size then
+		return
+	end
+	local house, beam, places = buildHouse(plot.Folder, plot.X, size)
+	local gui = plot.Sign.Parent :: SurfaceGui
+	gui.Parent = beam -- keeps the owner's name
+	placeSpots(plot.Folder, plot.Spots, places)
+	plot.House:Destroy()
+	plot.House = house
+	plot.HouseSize = size
 end
 
 -- Swaps one island's course for another level's. Every other island stays as it is.
