@@ -73,6 +73,22 @@ return {
 		{ UpTo = 1, Chance = 0.05 },
 	},
 
+	-- One event at a time, the same for everyone on the server. EventService runs them.
+	-- Times are in seconds. Reward and Luck multiply deliveries and the modifier chance.
+	Events = {
+		Every = 180, -- from the start of one to the start of the next
+		Warning = 10, -- the countdown before it starts
+		Length = 40,
+		List = {
+			{ Name = "Gravity Surge", About = "Jump higher and farther!", Color = Color3.fromRGB(150, 95, 255), Reward = 1, Luck = 1, Lift = 0.4 }, -- share of gravity taken away
+			{ Name = "Spirit Storm", About = "Double modifier luck!", Color = Color3.fromRGB(40, 190, 170), Reward = 1, Luck = 2 },
+			{ Name = "Slippery Course", About = "Icy platforms, x1.5 Yen!", Color = Color3.fromRGB(60, 165, 245), Reward = 1.5, Luck = 1, Slide = 0.16 }, -- seconds to change direction
+		},
+	},
+
+	-- The pads of the risky shortcut beside each course make players this much faster.
+	Shortcut = { Speed = 1.5, Time = 0.7 }, -- Time is seconds after leaving a pad
+
 	-- Which modifier it is. A Weight of 40 is twice as likely as 20.
 	Modifiers = {
 		{ Name = "Frozen", Weight = 40, Income = 1.5 },

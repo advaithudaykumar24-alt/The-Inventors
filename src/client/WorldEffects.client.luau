@@ -86,7 +86,7 @@ local function checkLanding()
 	elseif wasInAir and fallSpeed > 12 then
 		params.FilterDescendantsInstances = { character }
 		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -6, 0), params)
-		if hit and string.match(hit.Instance.Name, "^Step%d") then
+		if hit and (string.match(hit.Instance.Name, "^Step%d") or string.match(hit.Instance.Name, "^Shortcut%d")) then
 			local color = ColorSequence.new(hit.Instance.Color:Lerp(Color3.new(1, 1, 1), 0.35))
 			feet.WorldPosition = hit.Position + Vector3.new(0, 0.15, 0)
 			for _, emitter in { ring, crumbs, sparks } do
