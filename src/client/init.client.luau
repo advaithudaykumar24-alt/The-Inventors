@@ -16,10 +16,11 @@ Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
 local maxStack: number = (Config :: any).MaxStack or 1
 
 local function updatePrompts()
-	local count = player:GetAttribute("StackCount")
-	if type(count) ~= "number" then
-		count = if player:GetAttribute("Carrying") then 1 else 0
-	end
+	local stackCount = player:GetAttribute("StackCount")
+	local count = if type(stackCount) == "number"
+		then stackCount
+		elseif player:GetAttribute("Carrying") then 1
+		else 0
 	ProximityPromptService.Enabled = count < maxStack
 end
 player:GetAttributeChangedSignal("StackCount"):Connect(updatePrompts)
