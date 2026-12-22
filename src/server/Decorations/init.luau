@@ -171,20 +171,28 @@ local function addSky(parent: Instance, base: CFrame, theme: Theme, random: Rand
 	for index = 1, CLOUDS do
 		-- To the sides, so they never cover the landmark at the end of the course.
 		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
-		local at = base * CFrame.new(side * random:NextNumber(44, 64), random:NextNumber(38, 60), 30 - index * 60 + random:NextNumber(-15, 15))
-		Decorations.cloud(Props.tool(parent, at, random:NextNumber(0.9, 1.6), random, false, theme.Moss), 24, 8)
+		local at = base * CFrame.new(side * random:NextNumber(62, 78), random:NextNumber(66, 104), -20 - index * 75 + random:NextNumber(-20, 20))
+		Decorations.cloud(Props.tool(parent, at, random:NextNumber(0.9, 1.6), random, false, theme.Moss), 30, 10)
 	end
 end
 
--- A soft cloud with a flat bottom, wide along X.
+-- A soft cloud with a flat bottom, wide along X: big puffs in the middle, smaller ones on top
+-- and at the ends.
 function Decorations.cloud(t: Props.Tool, wide: number, tall: number)
-	local puffs = 7
+	local function puff(x: number, y: number, z: number, size: number)
+		t.Oval(Vector3.new(size * t.Random:NextNumber(1.15, 1.45), size, size * 1.15), Vector3.new(x, y, z), CLOUD, "Flat", M.SmoothPlastic)
+	end
+	-- What the puffs sit on, so the bottom is flat.
+	t.Oval(Vector3.new(wide, tall * 0.42, wide * 0.36), Vector3.new(0, 0, 0), CLOUD:Lerp(Color3.fromRGB(150, 170, 210), 0.35), "Flat", M.SmoothPlastic)
+	local puffs = 9
 	for index = 1, puffs do
 		local along = (index - 0.5) / puffs * 2 - 1
-		local share = (1 - along * along) ^ 0.6
-		local size = tall * (0.45 + share * t.Random:NextNumber(0.65, 1))
-		local puff = t.Oval(Vector3.new(size * 1.75, size, size * 1.35), Vector3.new(along * wide * 0.42, size * 0.3, t.Random:NextNumber(-0.12, 0.12) * wide), CLOUD, "Flat", M.SmoothPlastic)
-		puff.Transparency = 0.06
+		local share = (1 - along * along) ^ 0.7
+		local size = tall * (0.32 + share * t.Random:NextNumber(0.45, 0.75))
+		puff(along * wide * 0.44, size * 0.3, t.Random:NextNumber(-0.1, 0.1) * wide, size)
+		if index % 2 == 0 then
+			puff(along * wide * 0.36 + t.Random:NextNumber(-1, 1), size * 0.85, t.Random:NextNumber(-0.05, 0.05) * wide, size * 0.62)
+		end
 	end
 end
 

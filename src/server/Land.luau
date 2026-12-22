@@ -34,12 +34,10 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[M.Sandstone] = RGB(216, 160, 106),
 	[M.Ground] = RGB(140, 112, 84),
 	[M.Rock] = RGB(124, 118, 120),
-	[M.Slate] = RGB(118, 116, 126),
+	[M.Slate] = RGB(118, 104, 158), -- the moon
 	[M.Cobblestone] = RGB(154, 146, 140),
 	[M.Pavement] = RGB(166, 158, 150),
 	[M.Limestone] = RGB(196, 190, 178),
-	[M.Basalt] = RGB(98, 84, 134), -- the moon
-	[M.Salt] = RGB(112, 60, 100), -- the midnight dunes
 }
 
 -- Colours for the whole game. Call this once, before anything is built.

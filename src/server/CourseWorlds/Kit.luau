@@ -86,7 +86,10 @@ function Kit.lathe(t: Tool, at: CFrame, points: { { number } }, count: number, d
 			local smooth = share + math.sin(share * 2 * PI) * -0.03
 			local tall = math.abs(from[2] - to[2]) / count
 			local color, material = draw(ring, ring / total)
-			t.Round(V(1, 0, 1) * (from[1] + (to[1] - from[1]) * smooth) + V(0, tall + 0.05, 0), at * C(0, from[2] + (to[2] - from[2]) * share, 0), color, nil, material)
+			local part = t.Round(V(1, 0, 1) * (from[1] + (to[1] - from[1]) * smooth) + V(0, tall + 0.05, 0), at * C(0, from[2] + (to[2] - from[2]) * share, 0), color, nil, material)
+			if material == M.SmoothPlastic then
+				part.Color = color -- exactly, because uneven rings would look like stripes
+			end
 			ring += 1
 		end
 	end

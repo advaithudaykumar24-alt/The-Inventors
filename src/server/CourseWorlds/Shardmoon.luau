@@ -32,8 +32,8 @@ end
 
 -- Drifting stones with a splinter of crystal in them.
 local function pebble(t: Tool, at: CFrame, size: number, index: number, amount: number)
-	local rock = t.Model(if index % 2 == 0 then "Rock4" else "Rock5", V(size, size * 0.8, size), at, vary(t, ROCK:Lerp(WHITE, 0.08)))
-	local splinter = t.Oval(V(size * 0.3, size * 1.05, size * 0.3), at * A(0.5, 0, 0.4), pickCrystal(index), "Glow")
+	local rock = t.Model("Boulder", V(size, size * 0.9, size), at, vary(t, ROCK:Lerp(WHITE, 0.08)))
+	local splinter = t.Oval(V(size * 0.3, size * 1.05, size * 0.3), at * A(0.5, 0, 0.4), pickCrystal(index), "Flat", M.Glass)
 	WorldVfx.float({ rock, splinter }, amount, index * 1.7)
 end
 
@@ -104,32 +104,62 @@ end
 
 -- A moon in pieces, held together by its glowing heart.
 local function brokenMoon(t: Tool)
-	local pale = rgb(214, 206, 226)
-	local middle = C(0, 50, -46)
-	local core = t.Oval(V(33, 33, 33), middle, CRYSTALS[1]:Lerp(CRYSTALS[3], 0.4), "Glow")
-	local pivot = core.Position
-	local axis = V(0.25, 1, 0.1).Unit
-	-- Its crust: plates all around the heart. On one side they have drifted away.
-	local plates = 46
-	for index = 0, plates - 1 do
-		local y = 1 - (index + 0.5) / plates * 2
-		local turn = index * 2.39996
+	local pale = rgb(206, 198, 222)
+	local middle = C(0, 50, -46) * A(0.2, 0.3, 0)
+	local radius = 25
+	local body = t.Oval(V(2, 2, 2) * radius, middle, pale, nil, M.Limestone)
+	local pivot = body.Position
+	-- Something hit it here, from the side the players see.
+	local wound = V(0.5, 0.42, 0.76).Unit
+	local function on(out: Vector3, lift: number): CFrame
+		local spot = middle.Position + out * (radius + lift)
+		return CFrame.lookAt(spot, spot + out, if math.abs(out.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis) * A(-PI / 2, 0, 0)
+	end
+	for index = 0, 21 do -- craters, each with a pale rim
+		local y = 1 - (index + 0.5) / 22 * 2
 		local flat = math.sqrt(1 - y * y)
-		local out = V(math.cos(turn) * flat, y, math.sin(turn) * flat)
-		local loose = math.clamp(out:Dot(V(0.75, 0.45, 0.45).Unit) * 1.9 - 0.9, 0, 1)
-		local far = 21 + loose * (9 + index % 4 * 6)
-		local place = CFrame.lookAt(pivot + out * far, pivot) * A(0, 0, index)
-		local at = t.Random:NextNumber(12, 15.5) * (1 - loose * 0.3)
-		-- Drawn first and placed after, because its place is already worked out in the world.
-		local plate = t.Model(if index % 3 == 0 then "Rock5" else "Rock4", V(at, at, 10), C(), vary(t, pale:Lerp(ROCK, index % 4 * 0.1)))
-		plate.CFrame = place
-		local moving: { BasePart } = { plate }
-		if index % 3 == 1 and loose < 0.3 then -- craters
-			local crater = t.Oval(V(6, 6, 2), C(), pale:Lerp(ROCK, 0.6), "Flat", M.Basalt)
-			crater.CFrame = place * C(0, 0, 4.6)
-			table.insert(moving, crater)
+		local out = V(math.cos(index * 2.4) * flat, y, math.sin(index * 2.4) * flat)
+		if out:Dot(wound) < 0.72 then
+			local wide = 5 + index * 7 % 5 * 1.7
+			t.Oval(V(wide, 1.6, wide), on(out, -0.35), pale:Lerp(WHITE, 0.3), "Flat", M.Limestone)
+			t.Oval(V(wide * 0.8, 1.5, wide * 0.8), on(out, 0), ROCK:Lerp(pale, 0.35), "Flat", M.Slate)
 		end
-		WorldVfx.spin(moving, pivot, axis, 0.05)
+	end
+	-- The wound glows, and crystals burst out of it.
+	local core = t.Oval(V(26, 6, 26), on(wound, -1.6), CRYSTALS[1]:Lerp(CRYSTALS[3], 0.35), "Glow")
+	for rim = 0, 13 do
+		local turn = on(wound, 0) * A(0, rim / 14 * 2 * PI, 0)
+		local size = 6 + rim * 5 % 4 * 1.2
+		t.Model("Boulder", V(size * 1.2, size, size), turn * C(0, -3.4, 12.4) * A(rim, 0, 0.3), vary(t, pale))
+	end
+	for shard = 0, 6 do
+		local turn = on(wound, -3) * A(0, shard * 1.05, 0)
+		local out = if shard == 0 then 0 else 5.4
+		crystal(t, 4.6 - shard % 3 * 0.8, 21 - shard % 4 * 3.4, turn * C(0, 0, out) * A(out * 0.085, 0, 0), pickCrystal(shard))
+	end
+	-- Cracks run away from it, over the whole moon.
+	for crack = 0, 7 do
+		local side = on(wound, 0) * A(0, crack * PI / 4 + 0.2, 0)
+		local away = side.LookVector
+		local before: Vector3? = nil
+		for step = 0, 5 do
+			local turn = 0.5 + step * 0.24
+			local bend = math.sin(step * 2.2 + crack) * 0.09
+			local out = (wound * math.cos(turn) + away * math.sin(turn) + side.RightVector * bend).Unit
+			local point = middle.Position + out * (radius + 0.15)
+			if before then
+				bar(t, before, point, 1.1 - step * 0.16, CRYSTALS[1], "Glow")
+			end
+			before = point
+		end
+	end
+	-- Pieces that flew off and never came down.
+	for piece = 1, 22 do
+		local far = 9 + piece * 1.7
+		local out = (wound + V(math.sin(piece * 2.4), math.cos(piece * 1.7), math.sin(piece * 3.1)) * 0.42).Unit
+		local size = 7.5 - piece * 0.22
+		local rock = t.Model("Boulder", V(size, size * 0.9, size), C(middle.Position + out * (radius + far)) * A(piece, piece * 2, 0), vary(t, pale:Lerp(ROCK, piece % 3 * 0.2)))
+		WorldVfx.float({ rock }, 1 + piece % 3 * 0.6, piece)
 	end
 	-- Rings of ice and rubble.
 	for loop = 0, 1 do
@@ -137,16 +167,16 @@ local function brokenMoon(t: Tool)
 		for index = 1, 26 do
 			local at = tilt * A(0, 0, index / 26 * 2 * PI) * C(0, 41 + loop * 9 + t.Random:NextNumber(-2, 2), 0) * A(index, index * 2, 0)
 			local size = t.Random:NextNumber(1.6, 4)
-			local piece = if index % 3 == 0 then t.Oval(V(1, 2.2, 1) * size * 0.6, at, pickCrystal(loop + 1), "Glow") else t.Model("Rock4", V(size, size, size), at, vary(t, pale))
+			local piece = if index % 3 == 0 then t.Oval(V(1, 2.2, 1) * size * 0.6, at, pickCrystal(loop + 1), "Glow") else t.Model("Boulder", V(size, size, size), at, vary(t, pale))
 			WorldVfx.spin({ piece }, pivot, tilt.LookVector, if loop == 0 then 0.16 else -0.11)
 		end
 	end
 	WorldVfx.light(core, CRYSTALS[1], 60, 0.8)
-	WorldVfx.emit(core, { Texture = WorldVfx.Glow, Color = CRYSTALS[1], Size = 52, Grow = 1.3, Rate = 1, Life = 3, Light = 1, Fade = 0.7 })
+	WorldVfx.emit(core, { Texture = WorldVfx.Glow, Color = CRYSTALS[1], Size = 40, Grow = 1.3, Rate = 1, Life = 3, Light = 1, Fade = 0.7 })
 	WorldVfx.emit(core, { Texture = WorldVfx.Star, Color = WHITE, Color2 = CRYSTALS[2], Size = 2.8, Grow = 0, Rate = 12, Life = 4, Speed = 14, Spread = 180, Light = 1 })
 	for ray = 0, 5 do
 		local turn = ray * PI / 3 + 0.3
-		WorldVfx.shaft(core, Vector3.zero, V(math.cos(turn) * 74, math.sin(turn) * 74, 10), pickCrystal(ray), 5, 20)
+		WorldVfx.shaft(core, Vector3.zero, V(math.cos(turn) * 34, 74, math.sin(turn) * 34), pickCrystal(ray), 5, 20)
 	end
 	-- Crystals reach up towards it.
 	for side = -1, 1, 2 do
@@ -250,7 +280,7 @@ local world: Kit.World = {
 	OwnOnly = true,
 	Ground = ground,
 	Cover = function()
-		return M.Basalt, M.Basalt
+		return M.Slate, M.Slate
 	end,
 	Plants = plants,
 	Glow = CRYSTALS[2],

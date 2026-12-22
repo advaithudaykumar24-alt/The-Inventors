@@ -504,8 +504,8 @@ local function stoneHeads(ground: Tool)
 
 	-- Boulders and logs wedged in between.
 	for side = -1, 1, 2 do
-		t.Model("Rock4", V(24, 15, 20), C(side * 25, 45, -54) * A(0, side * 0.4, side * 0.2), CLIFF)
-		t.Model("Rock3", V(20, 14, 18), C(6 + side * 21, 109, -58) * A(0, side * 0.5, side * -0.2), CLIFF)
+		t.Model("Boulder", V(24, 17, 20), C(side * 25, 45, -54) * A(0, side * 0.4, side * 0.2), CLIFF)
+		t.Model("Boulder", V(20, 15, 18), C(6 + side * 21, 109, -58) * A(0, side * 0.5, side * -0.2), CLIFF)
 		bar(t, V(side * 56, -52, -30), V(side * 40, 36, -44), 3, WOOD, nil, M.Wood)
 	end
 

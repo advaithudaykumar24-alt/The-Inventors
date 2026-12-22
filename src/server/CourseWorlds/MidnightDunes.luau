@@ -57,7 +57,7 @@ local function ground(x: number, along: number, past: number): number
 	local phase = getPhase(x, along) % 1
 	local shape = if phase < 0.74 then (phase / 0.74) ^ 1.35 else 1 - Land.ease(0.74, 1, phase)
 	local side = Land.ease(32, 52, math.abs(x))
-	local height = -45 + shape * (10 + side * 8) + side * (17 + math.noise(x * 0.04, along * 0.025, 5) * 12)
+	local height = -45 + shape * (10 + side * 8) + side * (15 + math.noise(x * 0.02, along * 0.018, 5) * 10)
 	-- The bell crushed the sand into a heap.
 	local heap = Land.ease(6, 34, past) * (1 - Land.ease(84, 140, past))
 	return height + heap * (17 + 9 * math.sin(x * 0.07 + 1))
@@ -316,7 +316,7 @@ local function greatBell(t: Tool)
 	-- Half buried, and leaning away as if it fell from the sky.
 	local at = C(4, 14, -86) * A(-0.16, 0, -0.24)
 	Kit.lathe(t, at, BELL, 9, function(_, share)
-		return BRONZE:Lerp(DARK_BRONZE, 0.2):Lerp(PATINA, share ^ 3 * 0.6), M.Metal -- greener near the damp sand
+		return BRONZE:Lerp(DARK_BRONZE, 0.3):Lerp(PATINA, share ^ 3 * 0.55), M.SmoothPlastic -- greener near the damp sand
 	end)
 	-- The wide it is at a height, on its side.
 	local function on(y: number): number
@@ -329,11 +329,11 @@ local function greatBell(t: Tool)
 		return BELL[#BELL][1] / 2
 	end
 	for _, y in { 38, 34.6, 8, 4.5, -10 } do -- raised bands
-		drum(t, on(y) * 2 + 2.2, 1.5, at * C(0, y, 0), BRONZE:Lerp(WHITE, 0.15), nil, M.Metal)
+		drum(t, on(y) * 2 + 2.2, 1.5, at * C(0, y, 0), BRONZE:Lerp(WHITE, 0.15), nil, M.SmoothPlastic)
 	end
 	for stud = 0, 17 do
 		local turn = at * A(0, stud / 18 * 2 * PI, 0)
-		t.Oval(V(3.4, 3.4, 2.4), turn * C(0, 45, on(45) + 0.3), BRONZE:Lerp(PATINA, stud % 3 * 0.25), nil, M.Metal)
+		t.Oval(V(3.4, 3.4, 2.4), turn * C(0, 45, on(45) + 0.3), BRONZE:Lerp(PATINA, stud % 3 * 0.25), nil, M.SmoothPlastic)
 	end
 	local loop: Vector3? = nil -- what it once hung from
 	for step = 0, 6 do
@@ -398,7 +398,7 @@ local function wasteland(t: Tool)
 	greatBell(t)
 	for side = -1, 1, 2 do -- bells that no one will ever reach
 		Kit.lathe(t, C(side * 118, 2 + side * 5, -128) * A(0, 0, side * 0.3), { { 10, 36 }, { 24, 28 }, { 31, 8 }, { 45, -14 }, { 48, -60 } }, 5, function()
-			return rgb(84, 60, 104), M.Metal
+			return rgb(84, 60, 104), M.SmoothPlastic
 		end)
 	end
 end
@@ -412,7 +412,7 @@ local world: Kit.World = {
 	Finale = wasteland,
 	Ground = ground,
 	Cover = function(_, _, _, _)
-		return M.Salt, M.Salt
+		return M.Mud, M.Mud -- the same dark, soft ground as Mystic Hollow
 	end,
 	Plants = ripples,
 	OwnOnly = true,

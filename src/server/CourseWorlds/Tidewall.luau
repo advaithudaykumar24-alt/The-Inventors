@@ -20,7 +20,7 @@ local ARCH_SIDE = Kit.ARCH_SIDE
 local STONE, FOAM = rgb(150, 156, 164), rgb(226, 238, 240)
 local CORALS = { rgb(222, 104, 104), rgb(232, 152, 88), rgb(196, 104, 156) }
 local WAVE, SHALLOW = rgb(46, 118, 158), rgb(110, 190, 196)
-local BEACON, WEED = rgb(250, 206, 112), rgb(82, 112, 74)
+local BEACON, WEED = rgb(240, 184, 108), rgb(82, 112, 74)
 local PLANK, IRON = rgb(142, 104, 78), rgb(92, 78, 74)
 
 -- A branching coral, with knobs at its ends.
@@ -108,26 +108,33 @@ local function fortTower(t: Tool, index: number)
 	spray(t, C(0, -58, 0), V(20, 4, 20))
 end
 
--- A wave that curls towards the course, breaking into spray. It is drawn with long rollers, so
--- it is smooth all the way round.
+-- A wave that curls towards the course, breaking into spray. Many thin slabs follow the curl, so
+-- it looks smooth.
 local function frozenWave(t: Tool, index: number)
 	local wide = 24
 	local at = C(0, -62, 20) * A(0, (index % 3 - 1) * 0.14, 0)
-	local steps = 22
-	for step = 0, steps do
+	local steps = 26
+	for step = 0, steps - 1 do
 		local share = step / steps
-		local thick = 13 * (1 - share) ^ 1.3 + 2.4
-		local color = WAVE:Lerp(SHALLOW, share * 0.9)
-		local across = wide - share * 5 + math.sin(step * 1.3) * 0.8
-		local roller = at * A(0, 0, PI / 2)
-		local water = t.Round(V(thick, across, thick), roller, color, nil, M.Glass)
-		water.Transparency = 0.06 + share * 0.16
-		if step % 2 == 0 and step > 3 then -- streaks of foam that run up its face
-			for streak = -1, 1 do
-				t.Round(V(thick + 0.2, 0.7, thick + 0.2), at * C(streak * across * 0.3 + math.sin(step * 0.7 + streak) * 1.2, 0, 0) * A(0, 0, PI / 2), FOAM:Lerp(color, 0.35), "Flat", M.SmoothPlastic)
+		local long = 4.2 - share * 2.1
+		local thick = 9 * (1 - share) ^ 1.6 + 1.1
+		local across = wide - share * 5
+		local color = WAVE:Lerp(SHALLOW, share * 0.85)
+		-- The front of every slab lies on the same curve.
+		local water = t.Put(V(across, long + 0.5, thick), at * C(0, long / 2, thick / 2), color, nil, M.Glass)
+		water.Transparency = 0.04 + share * 0.2
+		for streak = -2, 2 do -- foam that runs up its face
+			if (step + streak * 3) % 5 ~= 0 then
+				t.Put(V(0.4 + share * 0.7, long + 0.5, 0.2), at * C(streak * across * 0.21 + math.sin(step * 0.45 + streak * 2) * 1.1, long / 2, -0.04), FOAM:Lerp(color, 0.45 - share * 0.3), "Flat", M.SmoothPlastic)
 			end
 		end
-		at = at * C(0, 4.4 - share * 1.7, 0) * A(-0.035 - share ^ 2 * 0.36, 0, 0)
+		at = at * C(0, long, 0) * A(-0.03 - share ^ 2 * 0.3, 0, 0)
+	end
+	-- Water that piles up at its foot.
+	for heap = -2, 2 do
+		local pile = t.Oval(V(9, 6, 13), C(heap * 5.4, -61, 25 + heap % 2 * 2), WAVE:Lerp(SHALLOW, 0.3), nil, M.Glass)
+		pile.Transparency = 0.1
+		t.Oval(V(5, 2, 4), C(heap * 5, -59.6, 18 + heap % 2), FOAM, "Flat", M.SmoothPlastic)
 	end
 	-- Foam along the edge, falling in drops.
 	for foam = -5, 5 do

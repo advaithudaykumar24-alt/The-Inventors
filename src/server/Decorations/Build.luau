@@ -24,7 +24,7 @@ Build.Stone = RGB(150, 150, 156)
 Build.Tile = RGB(72, 92, 122)
 Build.Plaster = RGB(236, 226, 204)
 Build.Brass = RGB(198, 156, 76)
-Build.Paper = RGB(255, 190, 110)
+Build.Paper = RGB(236, 156, 86)
 
 -- Roofs ---------------------------------------------------------------------------------
 
