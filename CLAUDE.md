@@ -185,7 +185,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Finding out who a hero is | `Moments`, `Moment` and `Hero` on the ScreenGui `HeroReveal` |
 
 - If a moment has no signal, ask the owner of that script to add one.
-- **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
+- **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, CC0 sounds (such as SFX Mint's library) that Crisp1237 uploads, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
 - **Keep it light for phones:** few particles, no fast flashing, and check `GuiService.ReducedMotionEnabled` before big movements.
 - **Claude can't hear.** A person has to listen to every sound before it is marked as done.
 
@@ -447,7 +447,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
       - **Fixed:** some trips stopped by themselves while the prompt was held. The copy's torso became solid, so the camera jumped away and the prompt left the screen. About 60 trips after the fix all worked.
       - **Tested by Claude in the live place with one player and three followers set by hand:** travelling both ways, all four sides of the town portal, three of the six arrival spots in town, letting go early, a trip the server refused, holding while carrying, walking on arrival, leaving again while still on the floor, dying at every stage, five followers, first person, and low graphics. While the prompt is held it ran at 56 frames per second in town (59 without it) and 50 on an island (58 without it). After arriving there was no difference.
       - **Not tested:** Crisp1237 looking at it, real chosen followers, two or more players, reduced motion, and a real phone.
-   - [ ] Warp sounds from SFX Mint. They need uploading by Crisp1237's account first.
+   - [ ] Warp sounds, chosen by Crisp1237 from SFX Mint (CC0) and uploaded with their account (`Client/PortalSounds`): a shimmer that gets louder near a portal, a warp while the prompt is held, and a whoosh on arrival. This game has permission to use them. Volumes are in `Shared/Sounds`. Tested by Claude in the live place with one player, by measuring the loudness: travelling both ways, no gap in the shimmer, silence from 45 studs away, letting go early, and no warp while carrying. Not tested: Crisp1237 listening in the game, a trip the server refused, two or more players, and a real phone. Turning them off isn't in Settings yet.
 3. [ ] **Main sound effects:** delivering, losing a stack, the last 10 seconds, buying, selling, refused actions and button taps. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [ ] **Crate opening sounds:** shaking, bursting open, and a reveal that is grander for rarer relics. `CrateOpening` belongs to SenzTenBoi, whose Claude will add a signal for each moment when asked.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
