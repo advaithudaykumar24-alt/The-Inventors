@@ -234,7 +234,7 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	if root.Position.Y < Config.FallHeight then
+	if root.Position.Y < Config.FallHeight or MapBuilder.isBesideCourse(root.Position) then
 		fail(player)
 		IslandService.sendHome(player)
 		return

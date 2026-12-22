@@ -19,7 +19,7 @@ local M = Enum.Material
 local at = Vector2.new
 local ease = Land.ease
 
-local BED = -3.2 -- the bottom of the river. Any deeper, and players would swim.
+local BED = -2.6 -- the bottom of the river. Any deeper, and players would swim.
 local WATER_TOP = -0.9
 local SEA = -60 -- the same height as the sea at home
 local FLOOR = -72 -- the bottom of the sea

@@ -700,4 +700,18 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 	return { Plots = plots }
 end
 
+local landOnly = RaycastParams.new()
+landOnly.FilterType = Enum.RaycastFilterType.Include
+landOnly.FilterDescendantsInstances = { Workspace.Terrain }
+landOnly.IgnoreWater = true
+
+-- Whether someone stands on the scenery beside a course. That counts as a fall, or players could
+-- walk around the parkour. position is the middle of the body.
+function MapBuilder.isBesideCourse(position: Vector3): boolean
+	if position.Z > START_EDGE - 3 or math.abs(position.Z) > SEA_REACH then
+		return false -- on an island, or in town
+	end
+	return Workspace:Raycast(position, Vector3.new(0, -4.5, 0), landOnly) ~= nil
+end
+
 return MapBuilder
