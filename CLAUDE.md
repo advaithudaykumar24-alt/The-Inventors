@@ -55,6 +55,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - `CarryService` decides everything: stacking, speed, wobble, toppling and payouts. `StackClient` only draws the panel, the swaying and the sound.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `Wobble` (0 to 1) and `Carrying`.
 - Walking, turning and jumping add wobble. Standing still removes it. At 1 the tower topples. A single fighter never topples.
+- A run lasts `RunTime` (60 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
 ## How to work on a feature
@@ -78,14 +79,14 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 1. [x] **Stack rules:** agreed between AsianPo and SenzTenBoi. Carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
 2. [x] **AsianPo:** wobbling stack built and tested by one player on a keyboard (#5). Merged, along with the prompt fix (#4).
-3. [ ] **Everyone, next:** test the merged stack with 2+ players and on a phone. Also check jumping, sharp turns, the Reset Character button and the pickup sound. Known issue: the top of a 4 or 5 fighter tower is off screen at the default zoom.
+3. [x] **Everyone:** test the merged stack. AsianPo reports that it passed and that they wanted another go after their tower fell. Still to do: a real phone, once publishing is allowed. Known issue: the top of a 4 or 5 fighter tower is off screen at the default zoom.
 4. [ ] **AsianPo:** dropped fighters stay on the bridge for anyone to grab.
 
 Move on when testers retry without being asked.
 
 ### Next: a reason to come back
 
-5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; no Studio test is recorded yet, so test it with real saves), then speed, jump and delivery bonus upgrades. Strength waits until later.
+5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; SenzTenBoi's Claude tested it in Studio with real saves and one player, but moving between live servers is only simulated), then speed, jump and delivery bonus upgrades. Strength waits until later.
 6. [ ] **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
 7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
 8. [ ] **ninjaeshan** builds the personal house (the dojo), and **SenzTenBoi** adds its Yen earnings. It starts with the first playable version, before steps 4, 6 and 7.
@@ -162,7 +163,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
-1. [ ] First playable: 60 second run timer, giving delivered fighters, five-spot house plots, and applying the speed boost.
+1. [ ] First playable: 60 second run timer (built), giving delivered fighters, five-spot house plots, and applying the speed boost.
 2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
 3. [ ] Rarity rolls, Level 2 and locked level gates.
 4. [ ] Luck, modifier rolls and modifier looks.
@@ -171,7 +172,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
 
-1. [ ] Test saving in Studio with real saves (#3).
+1. [x] Test saving in Studio with real saves (#3).
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost.
 3. [ ] Shop for houses, jump, delivery bonus and levels. Then selling fighters, the inventory limit and offline income.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
@@ -209,7 +210,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade.
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
-2. [ ] **AsianPo:** a 60 second run timer in `CarryService`. A delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
+2. [ ] **AsianPo:** a 60 second run timer in `CarryService` (built; tested by Claude with one player, waiting for a person to test). Still to do, after #6: a delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
 3. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
 4. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
 5. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.

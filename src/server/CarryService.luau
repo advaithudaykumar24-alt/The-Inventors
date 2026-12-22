@@ -19,6 +19,7 @@ type Delivery = {
 	Models: { Model },
 	Character: Model,
 	EarliestFinish: number,
+	EndsAt: number, -- when the run times out, in server time
 	Wobble: number,
 	LastDirection: Vector3?,
 }
@@ -85,6 +86,7 @@ local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(delivery) else 0)
 	player:SetAttribute("Wobble", if delivery then math.round(delivery.Wobble * 100) / 100 else 0)
+	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
 end
 
@@ -140,17 +142,25 @@ local function stopCarrying(player: Player, topple: boolean?): Delivery?
 	return delivery
 end
 
+local function describe(delivery: Delivery): string
+	local count = #delivery.Stack
+	return if count == 1 then delivery.Stack[1].Name else `{count} fighters`
+end
+
+local function returnToStart(character: Model, root: BasePart, map: MapBuilder.Map)
+	character:PivotTo(map.Spawn.CFrame + Vector3.new(0, 4, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
 local function fail(player: Player, topple: boolean?)
 	local delivery = stopCarrying(player, topple)
 	if not delivery then
 		return
 	end
-	local count = #delivery.Stack
-	local what = if count == 1 then delivery.Stack[1].Name else `{count} fighters`
 	if topple then
-		notify:FireClient(player, "Fail", `Your tower of {count} fell! Stop to steady it.`)
+		notify:FireClient(player, "Fail", `Your tower of {#delivery.Stack} fell! Stop to steady it.`)
 	else
-		notify:FireClient(player, "Fail", `You dropped {what}! Try again.`)
+		notify:FireClient(player, "Fail", `You dropped {describe(delivery)}! Try again.`)
 	end
 end
 
@@ -183,6 +193,7 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 			Models = {},
 			Character = character,
 			EarliestFinish = 0,
+			EndsAt = Workspace:GetServerTimeNow() + Config.RunTime, -- later pickups don't extend it
 			Wobble = 0,
 			LastDirection = nil,
 		}
@@ -272,8 +283,7 @@ local function checkPlayer(player: Player, map: MapBuilder.Map, deltaTime: numbe
 
 	if root.Position.Y < Config.FallHeight then
 		fail(player)
-		character:PivotTo(map.Spawn.CFrame + Vector3.new(0, 4, 0))
-		root.AssemblyLinearVelocity = Vector3.zero
+		returnToStart(character, root, map)
 		return
 	end
 
@@ -291,6 +301,14 @@ local function checkPlayer(player: Player, map: MapBuilder.Map, deltaTime: numbe
 				else `{count} fighters delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
 			notify:FireClient(player, "Success", text)
 		end
+		return
+	end
+
+	-- Checked after the delivery, so arriving at the last moment still counts.
+	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
+		stopCarrying(player)
+		returnToStart(character, root, map)
+		notify:FireClient(player, "Fail", `Time's up! You lost {describe(delivery)}.`)
 		return
 	end
 

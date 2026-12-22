@@ -13,6 +13,8 @@ return {
 	-- Anyone below this height has fallen off and is returned to the start.
 	FallHeight = 35,
 
+	RunTime = 60, -- seconds to reach the safe zone, counted from the first pickup
+
 	-- Stacking
 	MaxStack = 5,
 	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
