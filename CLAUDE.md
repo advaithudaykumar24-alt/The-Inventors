@@ -70,7 +70,13 @@ Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style
 - **Three settings can't be changed by a script.** Someone has to set them once in the live place, when this goes live: `Lighting.LightingStyle` = Realistic, `Terrain.Decoration` = on, and `Terrain.GrassLength` = 0.1. Without them it still works, with simpler light and no blades of grass.
 - `Shared/Studs` only passes parts on to `Surfaces` now, for older branches.
 
-@@TESTS@@
+**Tested by Claude in separate test places, with one player and a made-up save:**
+- Joining, going home, and all five levels, by eye and without errors or loading pauses. Usually 58 to 60 frames per second on SenzTenBoi's Mac, and 50 once on Level 5. Slowest frames were 19 to 48 ms, with one of 112 ms after a level change. There are about 15,700 parts in town and 28,000 to 36,000 at home, counting all six islands.
+- An automatic runner delivered on 23 of 24 runs, on all five levels, in 10 to 18 seconds. The one fall was on Level 4, and that parkour then passed four times in a row.
+- Falling at 7 places on every level leads home within a second. Players could stand on the new land beside a course, so that counts as a fall now too (`MapBuilder.isBesideCourse`, used by `CarryService`).
+- A player dropped on 129 places in town could always walk away. An earlier check in the river and the hot spring passed too.
+- 10 portal trips, both ways. Low graphics through the menu, in town on a simulated iPhone 13 and at home: nothing solid was hidden, and everything came back.
+- **Not tested:** the live place, two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
 
 ## How the islands work
 
@@ -455,7 +461,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 7. [ ] **More jobs:** Crisp1237 can add his own here.
 
 **To confirm:**
-- **SenzTenBoi and AsianPo:** Crisp1237 asked for the blocks that push in and out of each portal (`addPixels` in `Client/PortalWorlds`) to go. `Client/PortalEffects` hides them, and `PortalWorlds` is unchanged. Set `HIDE_BLOCKS` to `false` there to bring them back. Is that all right?
+- **Crisp1237:** the blocks that push in and out of each portal are gone for good on `realistic-style`, and so is `HIDE_BLOCKS`. `Client/Portals` uses your own earlier smooth swirl again instead of the pixels, because the world isn't blocky any more. Is that all right?
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
 - **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
 - **SenzTenBoi:** the Music menu can turn music off. All four music settings are saved (see **Saved music settings**). Turning sounds off can wait until there are more of them.
