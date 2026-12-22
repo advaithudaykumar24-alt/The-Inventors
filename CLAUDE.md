@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #35, plus the festival town (#37), and #36, #38 (events and shortcuts) and the mystery heroes, which are not merged yet. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #47. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -103,7 +103,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 ## How settings and portal looks work
 
-Requested by AsianPo. In the live place, not merged yet.
+Requested by AsianPo. Merged (#36), and in the live place.
 
 - **Settings:** the Settings button opens a menu with one row for each entry in `Client/Settings`. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
 - **Low graphics** (`Client/LowGraphics`) turns off particles, trails, beams, lights, shadows and screen effects. It also hides the scenery beside every course, and walk-through decorations on other players' islands. Solid parts are never hidden, so nobody bumps into something invisible. `WorldEffects`, `HeroEffects` and `PortalWorlds` stop moving things while it is on.
@@ -118,7 +118,7 @@ Requested by AsianPo. In the live place, not merged yet.
 
 ## How events and shortcuts work
 
-By AsianPo's Claude. In the live place, not merged yet. All numbers are in `Config.Events` and `Config.Shortcut`.
+By AsianPo's Claude. Merged (#38), and in the live place. All numbers are in `Config.Events` and `Config.Shortcut`.
 
 - **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. **Spirit Storm** doubles the modifier chance. **Slippery Course** makes platforms icy, but deliveries pay x1.5.
 - `EventService` picks the event and sets these attributes on Workspace: `Event` (from the countdown to the end), `EventStartsAt`, `EventEndsAt` and `ActiveEvent` (only while it is on). `CarryService` uses it for pay and luck, and `Simulation/PlayerMovement` for jumping and sliding. `Client/EventEffects` shows the banner, tint and what drifts through the air.
@@ -131,7 +131,7 @@ By AsianPo's Claude. In the live place, not merged yet. All numbers are in `Conf
 
 ## How mystery heroes work
 
-Requested by AsianPo. In the live place, not merged yet.
+Requested by AsianPo. Merged (#39), and in the live place.
 
 - **Nobody knows who they are carrying.** The stand and the stack show the same hooded figure for every hero, from `FighterModels/Mystery`. Names, messages and the `Carrying` attribute (now just `true`) don't say who it is. The only clue is the ability, in the stack panel. Never send a carried hero's id to a device, because players can read it.
 - **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. Starting a new run puts the cards away.
@@ -149,7 +149,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - `Shared/Sounds` lists every sound once: a name, its title, asset ID, volume, and who made it. Other scripts use the name, never the ID.
 - **Music:** `Client/Music` shuffles the songs in `Sounds.Lobby` at home and in Town, and fades to the songs for the player's level in `Sounds.Run` while `Carrying` is set (`PlayLevel` is the level). The lobby song carries on from the same place after a run. Each run starts the next song for its level. Only Level 1 has run songs so far, so runs on Levels 2 to 5 are quiet. To add a song, list it in `Sounds.List`, then put its name in `Lobby` or under its level in `Run`.
 - **Music button:** `Client/MusicMenu` lets each player change the volume, turn lobby music and run music on or off separately, and choose Shuffle or one lobby song to repeat, on their device only. 50% plays songs as loud as `Shared/Sounds` says.
-- **Saved music settings** (Crisp1237's request, built by SenzTenBoi's Claude): the choice, the volume, and whether lobby and run music are on come back when a player rejoins. `Client/MusicSave` sends changes through `Shared.Request`, `Requests` checks that the song is in `Sounds.Lobby`, and `PlayerData.setMusic` saves them. They come back as the attributes `MusicChoice`, `MusicVolume`, `MusicLobby` and `MusicRun`, which are empty for players who never changed anything. Music stays quiet until the save has loaded, so players who turned it off never hear it. A saved song that has left the game becomes Shuffle. Tested by Claude with one player: the menu buttons, wrong values refused, and a slow save in a test place with made-up saves, and leaving and rejoining in the live place with a real Studio save. Not tested: two or more players, a real phone, and a run with saved run music off.
+- **Saved music settings** (Crisp1237's request, built by SenzTenBoi's Claude): the choice, the volume, and whether lobby and run music are on come back when a player rejoins. `Client/MusicSave` sends changes through `Shared.Request`, `Requests` checks that the song is in `Sounds.Lobby`, and `PlayerData.setMusic` saves them. They come back as the attributes `MusicChoice`, `MusicVolume`, `MusicLobby` and `MusicRun`, which are empty for players who never changed anything. Music stays quiet until the save has loaded, so players who turned it off never hear it. A saved song that has left the game becomes Shuffle. Tested by Claude with one player: the menu buttons, wrong values refused, a slow save, and a run with saved run music off in a test place with made-up saves, and leaving and rejoining in the live place with a real Studio save. Not tested: two or more players, and a real phone.
 - **Listen to signals the game already sends**, instead of editing other people's scripts:
 
 | Moment | Signal |
@@ -208,7 +208,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 ### Iwagao Village (Level 1)
 
-Requested by AsianPo. In the live place, on the branch `iwagao-village`, with no pull request yet. AsianPo is still deciding on its look.
+Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
 - `CourseWorlds` is now a folder. `Village` is Level 1, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
 - Three stone heads stand behind the safe zone, about 200 studs tall: nervous, cheeky and happy, from the bottom up. They never move.
@@ -222,7 +222,7 @@ Requested by AsianPo. In the live place, on the branch `iwagao-village`, with no
 
 ### Midnight Bellfall Dunes (Level 2)
 
-Requested by AsianPo. In the live place, on the branch `midnight-dunes`, which builds on `iwagao-village`. No pull request yet: AsianPo looks at the pictures first.
+Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
 - Now midnight in indigo and plum: dark dunes with glowing teal lines, glass whale ribs over the course, leaning bell towers, frozen glass lightning, ghost lights, and a giant cracked bell behind the safe zone. The name, heroes, saves, platform sizes, gaps and shortcut have not changed.
 - `CourseWorlds/MidnightDunes` is the new design. `CourseWorlds/DaytimeDunes` is the old one, kept. To bring it back, use it in `CourseWorlds`, and use `SPARE_DAYTIME_DUNES` in `Client/PortalWorlds` for its portal.
@@ -259,22 +259,28 @@ Requested by AsianPo. In the live place, on the branch `midnight-dunes`, which b
 
 **Merged (#35):** a much more cartoony look for every screen and sign, by AsianPo. Only `Shared/UiStyle` changed, and it is in the live place. Checked by Claude in the live place with one player: the goal, Yen counter, buttons, House, Index, Levels, both shops, the stack panel and the world signs. Crates, the House menu and the stack panel were also checked on a simulated iPhone 6 Plus. Not tested: the crate opening animation, a real run with the stack panel, and a real phone.
 
-**In review (#36):** the Settings button, low graphics mode, portals that match each level, and tidier island text, by AsianPo. See **How settings and portal looks work** for the tests.
+**Merged (#36):** the Settings button, low graphics mode, portals that match each level, and tidier island text, by AsianPo. See **How settings and portal looks work** for the tests.
 
-**In review:** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
+**Merged (#38):** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
 
-**In review:** heroes stay a mystery until the safe zone, by AsianPo. Their cutscenes are switched off for now. See **How mystery heroes work**.
+**Merged (#39):** heroes stay a mystery until the safe zone, by AsianPo. Their cutscenes are switched off for now. See **How mystery heroes work**.
 
-**In progress:** Iwagao Village, the new Level 1, by AsianPo. See **Iwagao Village (Level 1)**.
+**Merged (#47):** Iwagao Village, the new Level 1, by AsianPo. See **Iwagao Village (Level 1)**.
 
-**In progress:** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
+**Merged (#47):** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
 
 **Asked for by AsianPo, not started:**
 - **Worlds and sub-levels:** call levels "worlds", with 5 sub-levels each. Every sub-level costs Yen and has better hero chances than the one before. It changes saving and the shop, so SenzTenBoi's Claude has been asked on pull request #2.
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
-**In review (#40), and in the live place:** deep block portals instead of the round whirlpools, and a big four-sided one in town, by SenzTenBoi. Tested by Claude in a separate test place with one player and a made-up save: all five looks by eye, travelling both ways and from three sides of the town portal without a loading pause, walking up its steps, the back of an island portal, low graphics on and off, and 60 frames per second on the computer and on a simulated iPhone 13. With an earlier, flatter version: a short press does nothing, it is refused while carrying, and both spare looks. In the live place, with one player and a real Studio save: to town and home from all four sides, no loading pauses, and 60 frames per second. Not tested: two or more players, and a real phone.
+**Merged (#40), and in the live place:** deep block portals instead of the round whirlpools, and a big four-sided one in town, by SenzTenBoi. Tested by Claude in a separate test place with one player and a made-up save: all five looks by eye, travelling both ways and from three sides of the town portal without a loading pause, walking up its steps, the back of an island portal, low graphics on and off, and 60 frames per second on the computer and on a simulated iPhone 13. With an earlier, flatter version: a short press does nothing, it is refused while carrying, and both spare looks. In the live place, with one player and a real Studio save: to town and home from all four sides, no loading pauses, and 60 frames per second. Not tested: two or more players, and a real phone.
+
+**Merged (#44), and in the live place:** joining in town, and another parkour after every delivery, by SenzTenBoi. See **How the islands work** for the tests.
+
+**Merged (#46), and in the live place:** saved music settings, by SenzTenBoi. See **How sound and effects work** for the tests.
+
+The final mix of all these was run once in a separate test place, with one player and a made-up save: joining in town, the portal home, a full Level 1 run with run music off, the next parkour, and 60 frames per second.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
