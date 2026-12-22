@@ -1,6 +1,6 @@
 --!strict
--- The full-screen show when a crate is opened: the crate shakes while light builds up, bursts
--- open, and reveals the relic. Display only. The server has already picked and saved the
+-- The show when a crate is opened: the crate shakes over the game while light builds up,
+-- bursts open, and reveals the relic. Display only. The server has already picked and saved the
 -- relic, so skipping this or leaving early never loses anything.
 
 local GuiService = game:GetService("GuiService")
@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
 local RelicModels = require(Shared:WaitForChild("RelicModels"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
@@ -22,9 +23,10 @@ local SHAKE_TIME = 2 -- it shakes harder and harder
 local CLOSE_DELAY = 0.7 -- after the burst, so a tap meant to skip doesn't also close it
 local FIELD_OF_VIEW = 40
 local LID_HEIGHT = 0.5 -- where the crate splits, measured from its middle
+local RELIC_HEIGHT = 0.36 -- share of the screen from the top
 local BEAMS = 7 -- each one shines out of both sides
 local SPARKS = 26
-local WARM = Color3.fromRGB(255, 225, 130)
+local WARM = Color3.fromRGB(255, 215, 80)
 
 type Piece = { Part: BasePart, Rest: CFrame, Lid: boolean }
 type Spark = { Frame: Frame, Velocity: Vector2, Spin: number }
@@ -137,15 +139,15 @@ local function createRays(): (Frame, { Frame })
 	return center, beams
 end
 
--- strength goes from 0 (dark) to 1 (light across the whole screen).
+-- strength goes from 0 (dark) to 1 (light well past the crate).
 local function showRays(center: Frame, beams: { Frame }, strength: number, color: Color3)
-	local screen = gui.AbsoluteSize
+	local height = gui.AbsoluteSize.Y
 	center.Rotation = os.clock() * 22 % 360
 	for index, beam in beams do
 		local flicker = 0.85 + 0.15 * math.sin(os.clock() * 7 + index)
-		beam.Size = UDim2.fromOffset(screen.Y * 0.05, screen.Magnitude * strength * flicker)
+		beam.Size = UDim2.fromOffset(height * 0.042, height * 1.35 * strength * flicker)
 		beam.BackgroundColor3 = color
-		beam.BackgroundTransparency = 1 - 0.38 * math.min(strength * 1.5, 1)
+		beam.BackgroundTransparency = 1 - 0.8 * math.min(strength * 1.5, 1)
 	end
 end
 
@@ -157,7 +159,7 @@ local function createSparks(color: Color3): { Spark }
 		frame.Name = "Spark"
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Position = UDim2.fromScale(0.5, 0.5)
-		local size = height * (0.012 + math.random() * 0.02)
+		local size = height * (0.01 + math.random() * 0.016)
 		frame.Size = UDim2.fromOffset(size, size)
 		frame.BackgroundColor3 = if index % 3 == 0 then Colors.White elseif index % 3 == 1 then color else WARM
 		frame.BorderSizePixel = 0
@@ -167,7 +169,7 @@ local function createSparks(color: Color3): { Spark }
 		corner.Parent = frame
 		frame.Parent = gui
 		local angle = index / SPARKS * 2 * math.pi + math.random() * 0.3
-		local speed = height * (0.5 + math.random() * 0.8)
+		local speed = height * (0.35 + math.random() * 0.6)
 		table.insert(sparks, {
 			Frame = frame,
 			Velocity = Vector2.new(math.cos(angle), math.sin(angle) - 0.35) * speed,
@@ -207,31 +209,28 @@ local function play(crateName: string, relicName: string)
 	local calm = GuiService.ReducedMotionEnabled
 	gui.Enabled = true
 
-	-- Covers the whole screen, so taps can't reach the shop behind it.
+	-- Invisible, so the game stays in view, but it catches taps anywhere.
 	local tapped = false
 	local cover = Instance.new("TextButton")
 	cover.Name = "Cover"
 	cover.Size = UDim2.fromScale(1, 1)
 	cover.Text = ""
 	cover.AutoButtonColor = false
-	cover.BorderSizePixel = 0
-	cover.BackgroundColor3 = Color3.fromRGB(28, 16, 58)
 	cover.BackgroundTransparency = 1
 	cover.Parent = gui
 	cover.Activated:Connect(function()
 		tapped = true
 	end)
-	TweenService:Create(cover, TweenInfo.new(0.25), { BackgroundTransparency = 0 }):Play()
 
 	local rayCenter, beams = createRays()
 	local crateView, crateCamera = createView("Crate", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), 3)
 	local pieces = createCrate(crateName, crateView)
 
-	-- As close as possible while the whole crate fits, on wide and tall screens.
+	-- The crate is about half as tall as the screen, and still fits on narrow ones.
 	local function aimAtCrate()
 		local screen = gui.AbsoluteSize
 		local spread = 2 * math.tan(math.rad(FIELD_OF_VIEW / 2))
-		local distance = math.max(3.3 / spread, 4.2 / (spread * screen.X / math.max(screen.Y, 1))) + 1.2
+		local distance = math.max(6 / spread, 4.6 / (spread * screen.X / math.max(screen.Y, 1))) + 1.2
 		crateCamera.CFrame = CFrame.lookAt(Vector3.new(0, 0.32, -1).Unit * distance, Vector3.zero)
 	end
 
@@ -253,23 +252,30 @@ local function play(crateName: string, relicName: string)
 		local gap = 0.22 * power * (if calm then 1 else math.abs(math.sin(time * 31)))
 		movePieces(pieces, base, base * CFrame.new(0, gap, 0) * CFrame.Angles(gap * 0.4, 0, 0))
 		-- They soon reach past the crate, which would otherwise hide them.
-		showRays(rayCenter, beams, math.min(power * 4, 1) * 0.45 + power * 0.4, WARM)
+		showRays(rayCenter, beams, math.min(power * 4, 1) * 0.6 + power * 0.3, WARM)
 		RunService.RenderStepped:Wait()
 	end
 
 	-- 2. It bursts open and the relic comes out.
+	local height = gui.AbsoluteSize.Y
 	local flash = Instance.new("Frame")
 	flash.Name = "Flash"
-	flash.Size = UDim2.fromScale(1, 1)
+	flash.AnchorPoint = Vector2.new(0.5, 0.5)
+	flash.Position = UDim2.fromScale(0.5, 0.5)
+	flash.Size = UDim2.fromOffset(height * 0.3, height * 0.3)
 	flash.BorderSizePixel = 0
 	flash.BackgroundColor3 = Color3.fromRGB(255, 250, 230)
-	flash.BackgroundTransparency = if calm then 0.8 else 0.1
+	flash.BackgroundTransparency = if calm then 0.7 else 0.1
 	flash.ZIndex = 6
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = flash
 	flash.Parent = gui
-	TweenService:Create(flash, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
+	local spread = { BackgroundTransparency = 1, Size = UDim2.fromOffset(height * 0.9, height * 0.9) }
+	TweenService:Create(flash, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), spread):Play()
 	local sparks = createSparks(rarity.Color)
 
-	local relicView, relicCamera = createView("Relic", UDim2.fromScale(0.58, 0.58), UDim2.fromScale(0.5, 0.36), 5)
+	local relicView, relicCamera = createView("Relic", UDim2.fromScale(0.52, 0.52), UDim2.fromScale(0.5, RELIC_HEIGHT), 5)
 	local square = Instance.new("UIAspectRatioConstraint")
 	square.Parent = relicView
 	RelicModels.create(relicName).Parent = relicView
@@ -278,14 +284,14 @@ local function play(crateName: string, relicName: string)
 	grow.Parent = relicView
 	TweenService:Create(grow, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 
-	local name = createLine("RelicName", 0.7, UDim2.fromScale(0.9, 0.12), 52, relic.Name, rarity.Color)
-	local tag = createLine("Rarity", 0.795, UDim2.fromScale(0.3, 0.065), 26, rarity.Name, Colors.White)
+	local name = createLine("RelicName", 0.62, UDim2.fromScale(0.9, 0.1), 42, relic.Name, rarity.Color)
+	local tag = createLine("Rarity", 0.7, UDim2.fromScale(0.3, 0.06), 22, rarity.Name, Colors.White)
 	local tagShape = Instance.new("UISizeConstraint")
-	tagShape.MaxSize = Vector2.new(190, 44)
+	tagShape.MaxSize = Vector2.new(150, 36)
 	tagShape.Parent = tag
 	UiStyle.box(tag, rarity.Color, 12, 3)
-	local stats = createLine("Stats", 0.875, UDim2.fromScale(0.9, 0.07), 30, `+{math.round(relic.Bonus * 100)}% income   ({crate.Odds[place]}% chance)`, Colors.Yellow)
-	local hint = createLine("Hint", 0.95, UDim2.fromScale(0.9, 0.05), 20, "Tap to continue", Colors.White)
+	local stats = createLine("Stats", 0.765, UDim2.fromScale(0.9, 0.06), 26, `+{math.round(relic.Bonus * 100)}% income   ({crate.Odds[place]}% chance)`, Colors.Yellow)
+	local hint = createLine("Hint", 0.82, UDim2.fromScale(0.9, 0.045), 18, "Tap to continue", Colors.White)
 	local lines = { { Label = name, At = 0.3 }, { Label = tag, At = 0.5 }, { Label = stats, At = 0.7 }, { Label = hint, At = 1.1 } }
 
 	tapped = false
@@ -305,11 +311,11 @@ local function play(crateName: string, relicName: string)
 			movePieces(pieces, drop, lid)
 			moveSparks(sparks, time)
 		end
-		rayCenter.Position = UDim2.fromScale(0.5, 0.5):Lerp(UDim2.fromScale(0.5, 0.36), math.min(time / 0.4, 1))
+		rayCenter.Position = UDim2.fromScale(0.5, 0.5):Lerp(UDim2.fromScale(0.5, RELIC_HEIGHT), math.min(time / 0.4, 1))
 		showRays(rayCenter, beams, 1, rarity.Color)
 		local turn = if calm then 0.24 else math.sin(time * 1.6) * 0.6
 		local bob = if calm then 0 else math.sin(time * 2.4) * 0.08
-		relicCamera.CFrame = CFrame.lookAt(Vector3.new(-math.sin(turn) * 4.6, 0.9 + bob, -math.cos(turn) * 4.6), Vector3.new(0, 0.1 + bob, 0))
+		relicCamera.CFrame = CFrame.lookAt(Vector3.new(-math.sin(turn) * 5.8, 0.9 + bob, -math.cos(turn) * 5.8), Vector3.new(0, 0.1 + bob, 0))
 		for _, line in lines do
 			if time > line.At and not line.Label.Visible then
 				line.Label.Visible = true
@@ -335,6 +341,7 @@ function CrateOpening.start(notify: RemoteEvent)
 			return
 		end
 		playing = true
+		Menus.setHidden(true)
 		while true do
 			local nextOne = table.remove(waiting, 1)
 			if not nextOne then
@@ -348,6 +355,7 @@ function CrateOpening.start(notify: RemoteEvent)
 				warn(`Could not show the crate opening: {problem}`)
 			end
 		end
+		Menus.setHidden(false)
 		playing = false
 	end)
 end
