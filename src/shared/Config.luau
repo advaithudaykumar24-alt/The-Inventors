@@ -29,9 +29,52 @@ return {
 	ServerSize = 6,
 
 	-- Parkour levels, unlocked with Yen. MapBuilder holds the courses.
+	-- Income multiplies what the level's fighters earn and pay on delivery. Odds are the
+	-- percent chance of each rarity, in the same order as Rarities.
 	Levels = {
-		{ Price = 0 },
-		{ Price = 6000 },
+		{ Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
+		{ Price = 6000, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 } },
+		{ Price = 50000, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 } },
+		{ Price = 400000, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 } },
+		{ Price = 3000000, Income = 81, Odds = { 40, 32, 18, 8, 2 } },
+	},
+
+	-- Lowest to highest. Income multiplies what a placed fighter earns.
+	Rarities = {
+		{ Name = "Rare", Income = 1, Color = Color3.fromRGB(90, 180, 255) },
+		{ Name = "Epic", Income = 2.5, Color = Color3.fromRGB(200, 120, 255) },
+		{ Name = "Legendary", Income = 6, Color = Color3.fromRGB(255, 200, 60) },
+		{ Name = "Ascendant", Income = 15, Color = Color3.fromRGB(255, 100, 110) },
+		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
+	},
+
+	-- One per fighter class, active while the first fighter in the stack is that class.
+	-- All but the robot's use the jump button in the air.
+	Abilities = {
+		Ninja = { Name = "Double Jump", Hint = "Jump again in the air!", Strength = 0.85 }, -- share of a normal jump
+		Swordsman = { Name = "Air Dash", Hint = "Jump again in the air!", Strength = 38, Time = 0.2 }, -- studs per second, seconds
+		Sorcerer = { Name = "Glide", Hint = "Hold jump in the air!", Strength = 14 }, -- fastest fall, studs per second
+		Robot = { Name = "Heavy Lifter", Hint = "The stack slows you less!", Strength = 0.4 }, -- share of the slowdown removed
+	},
+	AbilityPower = { Rare = 1, Epic = 1.1, Legendary = 1.2, Ascendant = 1.35, Arcane = 1.5 },
+
+	-- Chance of a modifier for each delivered fighter, by share of the time limit used.
+	Luck = {
+		{ UpTo = 0.4, Chance = 0.3 },
+		{ UpTo = 0.5, Chance = 0.2 },
+		{ UpTo = 0.65, Chance = 0.12 },
+		{ UpTo = 0.8, Chance = 0.08 },
+		{ UpTo = 1, Chance = 0.05 },
+	},
+
+	-- Which modifier it is. A Weight of 40 is twice as likely as 20.
+	Modifiers = {
+		{ Name = "Frozen", Weight = 40, Income = 1.5 },
+		{ Name = "Blazing", Weight = 25, Income = 2 },
+		{ Name = "Shadow", Weight = 16, Income = 2.5 },
+		{ Name = "Golden", Weight = 10, Income = 3 },
+		{ Name = "Storm", Weight = 6, Income = 4 },
+		{ Name = "Cosmic", Weight = 3, Income = 6 },
 	},
 
 	HouseSpots = 5, -- fighters that can earn at once in the first house

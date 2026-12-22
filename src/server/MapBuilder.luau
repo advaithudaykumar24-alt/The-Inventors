@@ -2,6 +2,7 @@
 -- Builds one island per player when the server starts: a house, a fighter stand, and a
 -- parkour course that can be swapped for another level without touching anyone else's.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -17,6 +18,12 @@ export type Plot = {
 	Sign: TextLabel, -- on the gate, for the owner's name
 	Spawn: SpawnLocation,
 	Prompt: ProximityPrompt,
+
+	Fighter: Fighters.Fighter, -- the one waiting on the stand
+	Display: Model,
+	Stand: BasePart,
+	StandLabel: TextLabel,
+	Odds: TextLabel,
 
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
@@ -40,6 +47,13 @@ type Step = {
 	Width: number,
 	X: number, -- sideways position on the island
 	Rise: number, -- height gained from the platform before
+
+	-- At most one of these. Simulation/CourseMotion does the moving.
+	Slide: number?, -- moves this many studs to each side
+	Spinner: boolean?, -- a bar turns on top, to jump over
+	Vanish: boolean?, -- comes and goes, flashing first
+	Period: number?, -- seconds for one full movement
+	Phase: number?, -- where in the movement it starts, from 0 to 1
 }
 
 type Course = {
@@ -105,6 +119,51 @@ local COURSES: { Course } = {
 		},
 		LastGap = 5,
 	},
+	{ -- Level 3: moving platforms
+		Color = Color3.fromRGB(95, 190, 235),
+		Steps = {
+			{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
+			{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5 },
+			{ Gap = 4.5, Length = 7, Width = 9, X = 0, Rise = 1.5 },
+			{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 6, Period = 5, Phase = 0.3 },
+			{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0 },
+			{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 1.5, Slide = 6, Period = 4.5 },
+			{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
+			{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 7, Period = 5, Phase = 0.6 },
+			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
+		},
+		LastGap = 4.5,
+	},
+	{ -- Level 4: spinning bars and vanishing platforms
+		Color = Color3.fromRGB(235, 110, 70),
+		Steps = {
+			{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
+			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4 },
+			{ Gap = 4.5, Length = 7, Width = 7, X = 3, Rise = 0 },
+			{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.4 },
+			{ Gap = 5, Length = 7, Width = 7, X = -3, Rise = 0, Vanish = true, Period = 4, Phase = 0.3 },
+			{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 0 },
+			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.6 },
+			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
+		},
+		LastGap = 5,
+	},
+	{ -- Level 5: everything together, on small platforms
+		Color = Color3.fromRGB(90, 60, 130),
+		Steps = {
+			{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
+			{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4 },
+			{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 1.5 },
+			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
+			{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
+			{ Gap = 5.5, Length = 6, Width = 6, X = -2, Rise = 0 },
+			{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 1.5, Slide = 6, Period = 4, Phase = 0.5 },
+			{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
+			{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.5 },
+			{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
+		},
+		LastGap = 5.5,
+	},
 }
 
 local STONE = Color3.fromRGB(110, 115, 135)
@@ -130,7 +189,7 @@ local function setup(part: BasePart, parent: Instance, name: string, size: Vecto
 end
 
 -- maxDistance keeps other islands' labels off the screen.
-local function addLabel(parent: BasePart, text: string, height: number, color: Color3, maxDistance: number)
+local function addLabel(parent: BasePart, text: string, height: number, color: Color3, maxDistance: number): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
 	gui.Size = UDim2.fromOffset(240, 70)
@@ -148,6 +207,18 @@ local function addLabel(parent: BasePart, text: string, height: number, color: C
 	label.Parent = gui
 
 	gui.Parent = parent
+	return label
+end
+
+-- Marks a part for Simulation/CourseMotion to move.
+local function addMotion(part: BasePart, motion: string, step: Step)
+	part:SetAttribute("Motion", motion)
+	part:SetAttribute("Home", part.CFrame)
+	part:SetAttribute("Color", part.Color)
+	part:SetAttribute("Period", step.Period or 4)
+	part:SetAttribute("Phase", step.Phase or 0)
+	part:SetAttribute("Distance", step.Slide or 0)
+	CollectionService:AddTag(part, "MovingPart")
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
@@ -170,6 +241,16 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 			Vector3.new(x + step.X, top - 1, edge - step.Length / 2),
 			course.Color
 		)
+		if step.Slide then
+			addMotion(part, "Slide", step)
+		elseif step.Vanish then
+			addMotion(part, "Vanish", step)
+		elseif step.Spinner then
+			local bar = Instance.new("Part")
+			local length = math.min(step.Width, step.Length) - 1
+			setup(bar, folder, "Spinner", Vector3.new(length, 2.5, 1), part.Position + Vector3.new(0, 2.25, 0), UiStyle.Colors.Red)
+			addMotion(bar, "Spin", step)
+		end
 		if index == 1 then
 			addLabel(part, `LEVEL {level}`, 9, UiStyle.Colors.Yellow, 100)
 		end
@@ -282,6 +363,60 @@ local function placeSpots(parent: Instance, spots: { BasePart }, places: { CFram
 	end
 end
 
+-- Puts a different fighter on one island's stand.
+function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
+	plot.Display:Destroy()
+	local display = FighterModels.create(fighter, true)
+	display:PivotTo(CFrame.new(plot.X, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
+	display.Parent = plot.Folder
+
+	plot.Display = display
+	plot.Fighter = fighter
+	plot.Stand.Color = fighter.AccentColor
+	plot.Prompt.ObjectText = fighter.Name
+	plot.StandLabel.Text = `{fighter.Name}\n{fighter.Rarity}`
+	for _, rarity in Config.Rarities do
+		if rarity.Name == fighter.Rarity then
+			plot.StandLabel.TextColor3 = rarity.Color
+		end
+	end
+end
+
+-- A board beside the stand with the chance of each rarity, facing the spawn.
+local function addOddsBoard(parent: Instance, x: number): TextLabel
+	local board = Instance.new("Part")
+	setup(board, parent, "OddsBoard", Vector3.new(11, 9, 0.6), Vector3.new(x + 15, GROUND + 6, -14), UiStyle.Colors.Purple)
+	for _, side in { -4, 4 } do
+		setup(Instance.new("Part"), parent, "OddsPost", Vector3.new(0.8, 2, 0.6), Vector3.new(x + 15 + side, GROUND + 1, -14), WOOD)
+	end
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "OddsGui"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextSize = 46
+	label.RichText = true
+	UiStyle.text(label, 4)
+	label.Parent = gui
+	gui.Parent = board
+	return label
+end
+
+local function showOdds(label: TextLabel, level: number)
+	local lines = { `LEVEL {level} HEROES` }
+	for index, rarity in Config.Rarities do
+		-- The rarest stays a secret until someone finds one.
+		local name = if index == #Config.Rarities then "???" else rarity.Name
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{name}  {Config.Levels[level].Odds[index]}%</font>`)
+	end
+	label.Text = table.concat(lines, "\n")
+end
+
 local function buildIsland(parent: Instance, index: number, x: number, fighter: Fighters.Fighter): Plot
 	local folder = Instance.new("Folder")
 	folder.Name = `Island{index}`
@@ -305,11 +440,9 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 
 	local stand = Instance.new("Part")
 	setup(stand, folder, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(x, GROUND + 0.5, -6), fighter.AccentColor)
-	addLabel(stand, `{fighter.Name}\n¥{fighter.Reward}`, 8, Color3.new(1, 1, 1), 100)
-
-	local display = FighterModels.create(fighter, true)
-	display:PivotTo(CFrame.new(x, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
-	display.Parent = folder
+	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
+	local odds = addOddsBoard(folder, x)
+	showOdds(odds, 1)
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -319,7 +452,6 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PickupPrompt"
 	prompt.ActionText = "Pick up"
-	prompt.ObjectText = fighter.Name
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = Config.PickupDistance
 	prompt.RequiresLineOfSight = false
@@ -332,11 +464,16 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 	local course, safeZone = buildCourse(folder, x, 1)
 	folder.Parent = parent
 
-	return {
+	local plot: Plot = {
 		Spots = spots,
 		Sign = sign,
 		Spawn = spawnPad,
 		Prompt = prompt,
+		Fighter = fighter,
+		Display = Instance.new("Model"),
+		Stand = stand,
+		StandLabel = standLabel,
+		Odds = odds,
 		HouseSize = 1,
 		House = house,
 		Level = 1,
@@ -345,6 +482,8 @@ local function buildIsland(parent: Instance, index: number, x: number, fighter: 
 		Folder = folder,
 		X = x,
 	}
+	MapBuilder.setFighter(plot, fighter)
+	return plot
 end
 
 -- Swaps one island's house for another size. Placed fighters keep their spots.
@@ -371,6 +510,7 @@ function MapBuilder.setLevel(plot: Plot, level: number)
 	plot.Course:Destroy()
 	plot.Level = level
 	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level)
+	showOdds(plot.Odds, level)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map
