@@ -39,8 +39,9 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #32, plus the `anime-heroes` branch, which is not in `main` yet. On 2026-12-22 every script matched one of the two, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #34. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
+- **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
 ## Technical rules
 
@@ -51,6 +52,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for bubbly outlined text, `box` for panels and buttons, `pop` for a bounce, and `Colors`.
 - **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
+- **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
@@ -61,6 +63,10 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
 - Buying a level changes only that player's course. It never changes in the middle of a run.
+- **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Unlocking a level after choosing a lower one goes to the new level. Not tested: two or more players, and a real phone.
+- **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next level's world and price. It is green when the player can afford it, needs a short hold, and goes away once every level is unlocked. It uses `PlayerData.buy`, like the shop in Town.
+- **Equip best** (AsianPo's request): a button at the top of the House menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
+- Tested by Claude with one player: Equip best filled 12 of 12 spots and raised the income from 749 to 1,302 Yen a second, the island button refused a level that cost too much, and buying one worked with a made-up save. Not tested: a real purchase with the island button, two or more players, and a real phone.
 - `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
 
@@ -127,6 +133,28 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - Abilities use the jump button in the air: ninjas double jump, swordsmen dash and sorcerers glide while it is held. Robots are slowed less instead.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` builds every fighter, including its modifier look.
+
+## How the worlds work
+
+Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own originals.
+
+| Level | World | Its rarest hero |
+|---|---|---|
+| 1 | Lanternwood: giant trees, huts and lanterns | Kaede, the Thousand-Leaf Shadow |
+| 2 | Bellfall Dunes: buried bells, chimes and glass | Shiro, the Last Bell of the Dead |
+| 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
+| 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
+| 5 | Tidewall: a sea fort of coral and frozen waves | Captain Marrow, the Storm Tyrant |
+
+- `CourseWorlds` turns the plain platforms into part of the world (stumps, bells, moon rock, rooftops, clocks and rafts), and adds arches, scenery and a landmark behind the safe zone. All of it is walk-through, so nobody can use it to skip the parkour. The jumps themselves have not changed.
+- Anything wider than its platform must stay well below the top, so it never looks like a place to land. Looks on moving platforms are welded to them.
+- `WorldVfx` makes the particles, light beams and lights, and marks parts that swing, float or turn. `Client/WorldEffects` moves those on each device, and plays a burst when you land on a platform.
+- Each world has six heroes: two Rare and one of every other rarity. They have a `Title`, and `World = true`. The 25 older heroes stay in the game, because their ids are saved.
+- `HeroRolls` picks the rarity first, with the same odds as before. Then `Config.WorldHeroShare` (75%) decides whether it is a hero of that world.
+- To add a hero, add it to `Shared/Fighters` and give it a design with the same id in `FighterModels/Designs`, `WorldHeroes1` or `WorldHeroes2`. `Kit` makes the blocks and `Pieces` has shared faces, hair and clothes. `Effects` adds the effects for its rarity, and `Client/HeroEffects` moves them on each device.
+- **Tested by Claude with one player:** all 55 heroes build without errors, 10,000 rolls on Level 2 landed close to the table, all five worlds were checked by eye, and one hero was picked up and delivered. The test moved the player to the safe zone, so nobody has jumped through the finished courses yet. It ran at 60 frames per second on AsianPo's computer.
+- **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
+- **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
 
 ## How to work on a feature
 
@@ -318,7 +346,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds each level from its entry in `LEVELS`, one line per platform. `Simulation/CourseMotion` moves the platforms.
 
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
-- **Own course:** each player has their own copy on their own island, at the highest level they have unlocked.
+- **Own course:** each player has their own copy on their own island, at the highest level they have unlocked, or a lower one they choose.
 - **Falling** loses the carried fighters and returns the player to their island.
 - **Time limit:** 30 seconds on Level 1. Later levels can have their own limit, tested the same way.
 - **Two routes (proposed):** a safer main route, and a shorter, riskier one that helps beat the clock.

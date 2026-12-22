@@ -1,0 +1,237 @@
+--!strict
+-- Shortcuts: a button on every island that buys the next level, and "Equip best" in the House
+-- menu, which fills the house with the best earners. PlayerData still decides and charges.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Studs = require(ReplicatedStorage.Shared.Studs)
+local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
+local HouseService = require(script.Parent.HouseService)
+local MapBuilder = require(script.Parent.MapBuilder)
+local PlayerData = require(script.Parent.PlayerData)
+
+local equipEvent = ReplicatedStorage.Shared:WaitForChild("EquipBest") :: RemoteEvent
+local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
+
+local EQUIP_COOLDOWN = 1.5 -- seconds. It can rebuild every hero in the house.
+local BUY_COOLDOWN = 0.5
+-- From the island's spawn, in the space Decorations keeps clear around the odds board.
+local PLACE = Vector3.new(18, 0, -16)
+local STONE = Color3.fromRGB(110, 115, 135)
+
+type Stand = { Model: Model, Cap: BasePart, Label: TextLabel, Prompt: ProximityPrompt }
+
+local QuickActions = {}
+
+local stands: { [MapBuilder.Plot]: Stand } = {}
+local lastEquip: { [Player]: number } = {}
+local lastBuy: { [Player]: number } = {}
+
+local function addPart(parent: Instance, name: string, size: Vector3, place: CFrame, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = place
+	part.Color = color
+	Studs.apply(part)
+	part.Parent = parent
+	return part
+end
+
+local function buildStand(plot: MapBuilder.Plot): Stand
+	local ground = plot.Spawn.Position - Vector3.new(0, plot.Spawn.Size.Y / 2, 0)
+	local place = CFrame.new(ground + PLACE)
+	local model = Instance.new("Model")
+	model.Name = "LevelButton"
+	addPart(model, "Base", Vector3.new(5, 1.4, 5), place * CFrame.new(0, 0.7, 0), STONE)
+	addPart(model, "Rim", Vector3.new(4, 0.5, 4), place * CFrame.new(0, 1.6, 0), UiStyle.Colors.Yellow)
+	local cap = addPart(model, "Cap", Vector3.new(1, 3.2, 3.2), place * CFrame.new(0, 2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), UiStyle.Colors.Grey)
+	cap.Shape = Enum.PartType.Cylinder
+	for _, side in { -3.4, 3.4 } do
+		addPart(model, "Post", Vector3.new(0.7, 8, 0.7), place * CFrame.new(side, 4, -3.7), STONE)
+	end
+	local board = addPart(model, "Board", Vector3.new(8, 4.4, 0.6), place * CFrame.new(0, 6.6, -3), UiStyle.Colors.Purple)
+	Studs.apply(board, Enum.NormalId.Back) -- flat behind the writing
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.94, 0.94)
+	label.Position = UDim2.fromScale(0.03, 0.03)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.RichText = true
+	UiStyle.text(label, 4)
+	label.Parent = gui
+	gui.Parent = board
+
+	local point = Instance.new("Attachment")
+	point.Name = "PromptPoint"
+	point.Parent = model:FindFirstChild("Base")
+	point.WorldPosition = (place * CFrame.new(0, 3.4, 0)).Position
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "BuyLevel"
+	prompt.ActionText = "Unlock"
+	prompt.HoldDuration = 0.6 -- so nobody spends their Yen by accident
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = point
+
+	return { Model = model, Cap = cap, Label = label, Prompt = prompt }
+end
+
+-- 6,000 rather than 6000
+local function withCommas(value: number): string
+	local text = tostring(value)
+	local count
+	repeat
+		text, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return text
+end
+
+local function getYen(player: Player): number
+	local stats = player:FindFirstChild("leaderstats")
+	local yen = stats and stats:FindFirstChild("Yen")
+	return if yen and yen:IsA("IntValue") then yen.Value else 0
+end
+
+-- Shows the next level's price. The button is taken away once every level is unlocked.
+local function show(player: Player)
+	local plot = HouseService.getPlot(player)
+	local stand = plot and stands[plot]
+	if not plot or not stand or not PlayerData.isLoaded(player) then
+		return
+	end
+	local level = PlayerData.getUpgrades(player).HighestLevel + 1
+	local info = Config.Levels[level]
+	stand.Model.Parent = if info then plot.Folder else nil
+	if not info then
+		return
+	end
+	local canBuy = getYen(player) >= info.Price
+	stand.Prompt.Enabled = true
+	stand.Prompt.ObjectText = `Level {level}: {info.World}`
+	stand.Cap.Color = if canBuy then UiStyle.Colors.Green else UiStyle.Colors.Red
+	stand.Label.Text = `UNLOCK LEVEL {level}\n{info.World}\n<font color="#{UiStyle.Colors.Yellow:ToHex()}">¥{withCommas(info.Price)}</font>`
+end
+
+local function buyLevel(player: Player, plot: MapBuilder.Plot)
+	local now = os.clock()
+	if HouseService.getPlot(player) ~= plot or now - (lastBuy[player] or 0) < BUY_COOLDOWN then
+		return
+	end
+	lastBuy[player] = now
+	local level = PlayerData.getUpgrades(player).HighestLevel + 1
+	local info = Config.Levels[level]
+	if not info then
+		return
+	end
+	if PlayerData.buy(player, "Level") then
+		-- The course never changes in the middle of a run.
+		local later = if player:GetAttribute("Carrying") then " It starts after this run." else ""
+		notify:FireClient(player, "Success", `Level {level} unlocked: {info.World}!{later}`)
+	else
+		notify:FireClient(player, "Fail", `You need ¥{withCommas(math.max(info.Price - getYen(player), 0))} more.`)
+	end
+end
+
+-- Puts the best earners in the house. Only the ones that change are moved.
+local function equipBest(player: Player)
+	local now = os.clock()
+	if now - (lastEquip[player] or 0) < EQUIP_COOLDOWN or not PlayerData.isLoaded(player) then
+		return
+	end
+	lastEquip[player] = now
+
+	local fighters = PlayerData.getFighters(player)
+	if #fighters == 0 then
+		notify:FireClient(player, "Fail", "Deliver a hero first!")
+		return
+	end
+	local income: { [string]: number } = {}
+	for _, fighter in fighters do
+		income[fighter.Key] = Economy.getIncome(fighter)
+	end
+	table.sort(fighters, function(a, b)
+		if income[a.Key] ~= income[b.Key] then
+			return income[a.Key] > income[b.Key]
+		elseif (a.Spot ~= nil) ~= (b.Spot ~= nil) then
+			return a.Spot ~= nil -- between equals, keep the one already in the house
+		end
+		return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
+	end)
+
+	local spots = Economy.getHouseSpots(PlayerData.getUpgrades(player).House)
+	local before, after, moved = 0, 0, 0
+	-- Out first, to make room. Never waits, so nothing can change in between.
+	for index, fighter in fighters do
+		if fighter.Spot then
+			before += income[fighter.Key]
+			if index > spots then
+				PlayerData.removeFighter(player, fighter.Key)
+			end
+		end
+	end
+	for index = 1, math.min(spots, #fighters) do
+		local fighter = fighters[index]
+		after += income[fighter.Key]
+		if not fighter.Spot and PlayerData.placeFighter(player, fighter.Key) then
+			moved += 1
+		end
+	end
+	if moved == 0 then
+		notify:FireClient(player, "Success", "Your best heroes are already in the house!")
+	else
+		notify:FireClient(player, "Success", `Best heroes placed! +¥{withCommas(math.floor(after - before))}/s`)
+	end
+end
+
+function QuickActions.start(map: MapBuilder.Map)
+	for _, plot in map.Plots do
+		local stand = buildStand(plot)
+		stands[plot] = stand
+		stand.Prompt.Triggered:Connect(function(player)
+			buyLevel(player, plot)
+		end)
+	end
+	equipEvent.OnServerEvent:Connect(equipBest)
+	PlayerData.onChanged(show) -- a save loaded, or something was bought
+
+	local function onPlayerAdded(player: Player)
+		local stats = player:WaitForChild("leaderstats", 30)
+		local yen = stats and stats:WaitForChild("Yen", 30)
+		if not yen or not yen:IsA("IntValue") then
+			return
+		end
+		local couldBuy: boolean? = nil
+		yen.Changed:Connect(function()
+			-- Yen changes every second, but the button only when it becomes affordable or not.
+			local info = Config.Levels[PlayerData.getUpgrades(player).HighestLevel + 1]
+			local canBuy = info ~= nil and yen.Value >= info.Price
+			if canBuy ~= couldBuy then
+				couldBuy = canBuy
+				show(player)
+			end
+		end)
+		show(player)
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastEquip[player] = nil
+		lastBuy[player] = nil
+	end)
+end
+
+return QuickActions

@@ -11,6 +11,7 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Studs = require(ReplicatedStorage.Shared.Studs)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
+local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 
 export type Plot = {
@@ -59,7 +60,6 @@ type Step = {
 }
 
 type Course = {
-	Color: Color3,
 	Steps: { Step },
 	LastGap: number, -- from the last step to the end platform
 }
@@ -91,7 +91,6 @@ local HOUSES: { HouseLook } = {
 -- Every level must be possible with one fighter and no boosts, within Config.RunTime.
 local COURSES: { Course } = {
 	{ -- Level 1: wide and gentle, short enough for a stack of five
-		Color = Color3.fromRGB(190, 130, 80),
 		Steps = {
 			{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
 			{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
@@ -106,7 +105,6 @@ local COURSES: { Course } = {
 		LastGap = 4,
 	},
 	{ -- Level 2: narrow beams, longer gaps, steps up and down
-		Color = Color3.fromRGB(150, 110, 230),
 		Steps = {
 			{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
 			{ Gap = 5, Length = 14, Width = 4, X = 0, Rise = 0 },
@@ -122,7 +120,6 @@ local COURSES: { Course } = {
 		LastGap = 5,
 	},
 	{ -- Level 3: moving platforms
-		Color = Color3.fromRGB(95, 190, 235),
 		Steps = {
 			{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
 			{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5 },
@@ -137,7 +134,6 @@ local COURSES: { Course } = {
 		LastGap = 4.5,
 	},
 	{ -- Level 4: spinning bars and vanishing platforms
-		Color = Color3.fromRGB(235, 110, 70),
 		Steps = {
 			{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
 			{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4 },
@@ -151,7 +147,6 @@ local COURSES: { Course } = {
 		LastGap = 5,
 	},
 	{ -- Level 5: everything together, on small platforms
-		Color = Color3.fromRGB(90, 60, 130),
 		Steps = {
 			{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
 			{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4 },
@@ -223,6 +218,7 @@ end
 -- The course runs in the -Z direction, which is the way players face on spawning.
 local function buildCourse(parent: Instance, x: number, level: number): (Folder, BasePart)
 	local course = COURSES[level]
+	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
 
@@ -238,8 +234,10 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 			`Step{index}`,
 			Vector3.new(step.Width, 2, step.Length),
 			Vector3.new(x + step.X, top - 1, edge - step.Length / 2),
-			course.Color
+			world.Step
 		)
+		local kind = if step.Slide then "Slide" elseif step.Vanish then "Vanish" elseif step.Spinner then "Spinner" else nil
+		CourseWorlds.dress(folder, level, part, index, kind)
 		if step.Slide then
 			addMotion(part, "Slide", step)
 		elseif step.Vanish then
@@ -251,7 +249,7 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 			addMotion(bar, "Spin", step)
 		end
 		if index == 1 then
-			addLabel(part, `LEVEL {level}`, 9, UiStyle.Colors.Yellow, 100)
+			addLabel(part, `LEVEL {level}\n{world.Name}`, 9, UiStyle.Colors.Yellow, 100)
 		end
 		edge -= step.Length
 	end
@@ -265,6 +263,7 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 	safeZone.CanCollide = false
 	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
 
+	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
 	folder.Parent = parent
 	return folder, safeZone
 end
@@ -374,7 +373,8 @@ function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
 	plot.Fighter = fighter
 	plot.Stand.Color = fighter.AccentColor
 	plot.Prompt.ObjectText = fighter.Name
-	plot.StandLabel.Text = `{fighter.Name}\n{fighter.Rarity}`
+	local title = if fighter.Title then `{fighter.Name}, {fighter.Title}` else fighter.Name
+	plot.StandLabel.Text = `{title}\n{fighter.Rarity}`
 	for _, rarity in Config.Rarities do
 		if rarity.Name == fighter.Rarity then
 			plot.StandLabel.TextColor3 = rarity.Color

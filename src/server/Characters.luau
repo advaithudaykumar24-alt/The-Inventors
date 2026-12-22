@@ -2,6 +2,7 @@
 -- Spawns everyone as a classic R6 character with their own avatar, whatever rig they use.
 -- Roblox's own spawning is turned off, because it would follow the place's Avatar Settings.
 
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 
 local AVATAR_RULES = {
@@ -10,6 +11,12 @@ local AVATAR_RULES = {
 	},
 }
 local RETRY_DELAY = 2
+
+-- Players walk through each other. With Server Authority, a device shows other players a
+-- moment late, so bumping into one felt like an invisible block, then threw you sideways.
+local GROUP = "Players"
+PhysicsService:RegisterCollisionGroup(GROUP)
+PhysicsService:CollisionGroupSetCollidable(GROUP, GROUP, false)
 
 -- Set as soon as this loads, before anyone can spawn the usual way.
 Players.CharacterAutoLoads = false
@@ -29,12 +36,28 @@ local function isR6(player: Player): boolean
 	return humanoid ~= nil and (humanoid :: Humanoid).RigType == Enum.HumanoidRigType.R6
 end
 
+local function passThroughOthers(character: Model)
+	local function add(item: Instance)
+		if item:IsA("BasePart") then
+			item.CollisionGroup = GROUP
+		end
+	end
+	character.DescendantAdded:Connect(add)
+	for _, item in character:GetDescendants() do
+		add(item)
+	end
+end
+
 -- Keeps one player spawned until they leave.
 local function run(player: Player)
 	if running[player] then
 		return
 	end
 	running[player] = true
+	player.CharacterAdded:Connect(passThroughOthers)
+	if player.Character then
+		passThroughOthers(player.Character)
+	end
 	while player.Parent do
 		if not isAlive(player) or not isR6(player) then
 			local ok, problem = pcall(function()
