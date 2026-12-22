@@ -21,6 +21,7 @@ local Colors = UiStyle.Colors
 local ARRIVE_TIME = 0.45 -- the crate drops in
 local SHAKE_TIME = 2 -- it shakes harder and harder
 local CLOSE_DELAY = 0.7 -- after the burst, so a tap meant to skip doesn't also close it
+local FLY_SPEED = 1.8 -- how fast the lid and the base leave
 local FIELD_OF_VIEW = 40
 local LID_HEIGHT = 0.5 -- where the crate splits, measured from its middle
 local RELIC_HEIGHT = 0.36 -- share of the screen from the top
@@ -306,8 +307,9 @@ local function play(crateName: string, relicName: string)
 		if time < 1.5 then
 			-- The lid flies off, and the rest drops out of the way.
 			aimAtCrate()
-			local drop = CFrame.new(0, -9 * time * time - 0.5 * time, 0)
-			local lid = CFrame.new(1.6 * time, 11 * time - 5 * time * time, 2 * time) * CFrame.Angles(-5 * time, 0, -4 * time)
+			local fly = time * FLY_SPEED
+			local drop = CFrame.new(0, -9 * fly * fly - 0.5 * fly, 0)
+			local lid = CFrame.new(1.6 * fly, 11 * fly, 2 * fly) * CFrame.Angles(-5 * fly, 0, -4 * fly)
 			movePieces(pieces, drop, lid)
 			moveSparks(sparks, time)
 		end
