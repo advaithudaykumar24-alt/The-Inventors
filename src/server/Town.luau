@@ -104,7 +104,7 @@ local function addPortal(parent: Instance, place: CFrame, text: string, action: 
 	water.Shape = Enum.PartType.Cylinder
 	water.CanCollide = false
 
-	local whirlpool = addPart(portal, "Whirlpool", Vector3.new(8, 8, 0.4), middle, PORTAL)
+	local whirlpool = addPart(portal, "Whirlpool", Vector3.new(9.4, 9.4, 0.4), middle, PORTAL)
 	whirlpool.Transparency = 1
 	whirlpool.CanCollide = false
 	local light = Instance.new("PointLight")
