@@ -27,8 +27,8 @@ type Delivery = {
 local CHECK_INTERVAL = 0.1
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
-local FIRST_OFFSET = CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, math.rad(90))
-local NEXT_OFFSET = CFrame.new(2.05, 0, 0)
+local FIRST_OFFSET = CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90))
+local NEXT_OFFSET = CFrame.new(2.4, 0, 0)
 
 local CarryService = {}
 
