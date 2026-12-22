@@ -1,8 +1,8 @@
 --!strict
--- Makes every portal look like the world of its island's level: the colours of the ring and the
--- whirlpool, the pieces around it, and its effects. The portal in Town matches the level the
+-- Decorates every portal, and makes it look like the world of its island's level: the colours of
+-- the frame and the swirl, the pieces around it, and its effects. The portal in Town matches the level the
 -- player is on. For show only. Town builds the portals and does the teleporting, and Portals
--- paints the whirlpool.
+-- paints the swirl.
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -29,12 +29,23 @@ local player = Players.LocalPlayer
 
 type Look = { Texture: string, Color: Color3, Color2: Color3?, Size: number, Grow: number?, Rate: number, Life: number, Speed: number?, Spread: number?, Pull: Vector3?, Light: number?, Fade: number?, Turn: number? }
 
--- Moves around a point of the portal. Spin turns forever, Swing goes back and forth, and Orbit
--- circles the ring.
-type Mover = { Part: BasePart, Rest: CFrame, Pivot: CFrame, Kind: string, Speed: number, Amount: number, Phase: number }
+-- Moves around a point of the portal. Spin turns forever, Swing goes back and forth, Orbit goes
+-- in a circle, Lap follows the edge of the frame, Bob floats up and down, Push goes in and out of
+-- the swirl, and Turn goes round like a merry-go-round.
+type Mover = { Scale: number, Part: BasePart, Rest: CFrame, Pivot: CFrame, Kind: string, Speed: number, Amount: number, Phase: number }
 
--- The portal's middle is at 0, its front faces -Z, the ground is at -5.9 and the ring's outside
--- is 5.7 away. The sign on top is 10.5 wide, from 5.5 up to 7.9.
+-- The portal's middle is at 0, its front faces -Z and the ground is at -7.2. The frame is made of
+-- 1.8 stud blocks, 10.8 wide, 14.4 high and 5.4 deep. The sign on top is 10.5 wide, from 7.2 up to 9.6.
+local BLOCK, HALF_WIDE, HALF_HIGH = 1.8, 5.4, 7.2
+local FRONT = 2.7 -- the frame's front and back are this far from the middle
+local GROUND = -HALF_HIGH
+
+-- The great portal in town (Town/GrandPortal) has a swirl on each of its four sides. Seen from
+-- the middle of one swirl, the wall's front is at -1.6, the middle of the building is 5.6 behind,
+-- the ground is at -12 and the crystal on top floats above 23.
+local GRAND_SCALE = 4 / 3 -- how much bigger its openings are
+local GRAND_FRONT, GRAND_BACK, GRAND_GROUND, GRAND_TOP = -1.6, 5.6, -12, 23
+
 type Tool = {
 	Put: (size: Vector3, at: CFrame, color: Color3, kind: string?, shape: string?) -> BasePart,
 	Move: (kind: string, parts: { BasePart }, pivot: CFrame, speed: number, amount: number?, phase: number?) -> (),
@@ -42,10 +53,10 @@ type Tool = {
 }
 
 type World = {
-	Stones: { Color3 }, -- the ring, taking turns
+	Stone: Color3, -- a hint of this in the dark blocks of the frame
 	Sign: Color3,
 	Floor: Color3,
-	Water: { Color3 }, -- foam, bright, middle, deep
+	Water: { Color3 }, -- foam, bright, middle, deep. They tint the purple swirl.
 	Glow: Color3,
 	Air: Look, -- drifts around the portal
 	Dress: (t: Tool) -> (),
@@ -61,6 +72,35 @@ local function drum(t: Tool, diameter: number, high: number, at: CFrame, color: 
 	return t.Put(V(high, diameter, diameter), at * A(0, 0, PI / 2), color, kind or "Flat", "Cylinder")
 end
 
+-- A place on the edge of the frame, pointing outwards. Share goes round from 0 to 1, starting at
+-- the middle of the top and going right.
+local function rim(share: number, out: number): CFrame
+	local wide, high = HALF_WIDE + out, HALF_HIGH + out
+	local along = share % 1 * 4 * (wide + high)
+	if along < wide then
+		return C(along, high, 0)
+	end
+	along -= wide
+	if along < high * 2 then
+		return C(wide, high - along, 0) * A(0, 0, -PI / 2)
+	end
+	along -= high * 2
+	if along < wide * 2 then
+		return C(wide - along, -high, 0) * A(0, 0, PI)
+	end
+	along -= wide * 2
+	if along < high * 2 then
+		return C(-wide, along - high, 0) * A(0, 0, PI / 2)
+	end
+	return C(along - high * 2 - wide, high, 0)
+end
+
+-- The same on a bigger frame, for lights that run along it.
+local function lap(share: number, out: number, scale: number): CFrame
+	local place = rim(share, out)
+	return place.Rotation + place.Position * scale
+end
+
 local function village(t: Tool)
 	local wood, plank, rope = rgb(150, 98, 60), rgb(208, 158, 100), rgb(225, 195, 140)
 	local cloth = { rgb(245, 90, 85), rgb(255, 200, 70), rgb(60, 185, 200) }
@@ -68,31 +108,31 @@ local function village(t: Tool)
 	for _, side in { -1, 1 } do
 		-- Scaffolding on each side, with a pennant on top.
 		for _, z in { -0.9, 0.9 } do
-			t.Put(V(0.6, 14, 0.6), C(side * 7.4, 1, z), wood)
+			t.Put(V(0.6, 15.6, 0.6), C(side * 7.4, 0.6, z), wood)
 		end
 		for level = 0, 2 do
-			t.Put(V(2.2, 0.4, 3), C(side * 7.6, -3.4 + level * 4, 0), plank)
-			t.Put(V(0.35, 4.3, 0.35), C(side * 7.4, -1.4 + level * 4, -1) * A(level % 2 * 0.9 - 0.45, 0, 0), wood, "Flat")
+			t.Put(V(2.6, 0.4, 3), C(side * 7.4, -4 + level * 4.4, 0), plank)
+			t.Put(V(0.35, 4.6, 0.35), C(side * 7.4, -1.8 + level * 4.4, -1) * A(0, 0, level % 2 * 0.7 - 0.35), wood, "Flat")
 		end
-		local pole = C(side * 7.4, 8, -0.9)
+		local pole = C(side * 7.4, 8.4, -0.9)
 		t.Put(V(0.25, 4, 0.25), pole * C(0, 1.6, 0), wood, "Flat")
 		t.Move("Swing", { t.Put(V(2.4, 1.5, 0.15), pole * C(side * 1.3, 2.7, 0), cloth[1], "Flat") }, pole * C(0, 2.7, 0), 2.6, 0.12, side)
 		-- Crates at the foot, and a hanging one.
-		t.Put(V(2, 2, 2), C(side * 7.8, -4.9, -2.7) * A(0, side * 0.3, 0), plank)
-		t.Put(V(1.4, 1.4, 1.4), C(side * 7.6, -3.2, -2.6) * A(0, side * -0.4, 0), wood)
-		local hook = C(side * 8.9, 3.6, -1.8)
+		t.Put(V(2, 2, 2), C(side * 8.2, GROUND + 1, -2.4) * A(0, side * 0.3, 0), plank)
+		t.Put(V(1.4, 1.4, 1.4), C(side * 8, GROUND + 2.7, -2.3) * A(0, side * -0.4, 0), wood)
+		local hook = C(side * 8.9, 4.2, -1.6)
 		t.Move("Swing", {
 			t.Put(V(0.12, 2, 0.12), hook * C(0, -1, 0), rope, "Flat"),
 			t.Put(V(1.2, 1.2, 1.2), hook * C(0, -2.5, 0), cloth[3]),
 		}, hook, 1.5, 0.2, side)
-		-- Flags along the ring.
-		for index = 0, 4 do
-			local turn = side * (0.7 + index * 0.32)
-			t.Put(V(0.9, 1.1, 0.12), C(math.sin(turn) * 5.4, math.cos(turn) * 5.4, -1.25) * A(0, 0, -turn), cloth[index % 3 + 1], "Flat")
-		end
+	end
+	-- Flags under the sign.
+	t.Put(V(7, 0.12, 0.12), C(0, 7, -2.9), rope, "Flat")
+	for index = -3, 3 do
+		t.Put(V(0.72, 0.9, 0.12), C(index * 0.98, 6.5, -2.9), cloth[index % 3 + 1], "Flat")
 	end
 	-- Three small stone heads on the sign, ready to topple.
-	local at = C(0, 8.9, 0)
+	local at = C(0, 11.35, 0.2)
 	for index = 0, 2 do
 		local size = 2.9 - index * 0.5
 		at *= A(0, 0, if index % 2 == 0 then 0.1 else -0.2)
@@ -113,33 +153,23 @@ local function lanternwood(t: Tool)
 	local bark, leaf, leaf2 = rgb(112, 74, 48), rgb(86, 165, 70), rgb(140, 200, 80)
 	for _, side in { -1, 1 } do
 		-- A crooked trunk on each side, with roots and a crown of leaves.
-		for index = 0, 3 do
-			t.Put(V(1.9 - index * 0.2, 3.2, 1.9 - index * 0.2), C(side * (7.1 - index * 0.25), -4.4 + index * 2.9, 0.4) * A(0, index * 0.3, side * 0.09), bark:Lerp(rgb(150, 105, 65), index * 0.15))
+		for index = 0, 4 do
+			t.Put(V(1.9 - index * 0.2, 3.2, 1.9 - index * 0.2), C(side * (7.2 - index * 0.2), -5.7 + index * 2.9, 0.4) * A(0, index * 0.3, side * 0.09), bark:Lerp(rgb(150, 105, 65), index * 0.15))
 		end
 		for root = -1, 1 do
-			t.Put(V(0.8, 1.6, 2.2), C(side * 7.3 + root * 0.9, -5.4, root * 0.9 - 0.4) * A(0, root * 0.9, 0), bark, nil, "Wedge")
+			t.Put(V(0.8, 1.6, 2.2), C(side * 7.4 + root * 0.9, GROUND + 0.5, root * 0.9 - 0.4) * A(0, root * 0.9, 0), bark, nil, "Wedge")
 		end
 		for index = 1, 6 do
 			local turn = index / 6 * 2 * PI
-			t.Put(V(2.6, 1.3, 2.6), C(side * 6.7 + math.cos(turn) * 1.3, 7.2 + index % 3 * 0.8, 0.5 + math.sin(turn) * 1.2) * A(0, turn, 0), if index % 2 == 0 then leaf else leaf2)
+			t.Put(V(2.6, 1.3, 2.6), C(side * 6.9 + math.cos(turn) * 1.3, 8.4 + index % 3 * 0.8, 0.5 + math.sin(turn) * 1.2) * A(0, turn, 0), if index % 2 == 0 then leaf else leaf2)
 		end
-		-- Leaves growing over the ring.
+		-- Leaves growing over the frame.
 		for index = 0, 5 do
-			local turn = side * (0.55 + index * 0.36)
-			t.Put(V(1.5, 0.6, 2.3), C(math.sin(turn) * 5.85, math.cos(turn) * 5.85, 0) * A(0, 0, -turn + index % 2 * 0.3), if index % 2 == 0 then leaf2 else leaf)
+			t.Put(V(1.5, 0.6, 2.3), rim(side * (0.13 + index * 0.05), 0.1) * A(0, 0, index % 2 * 0.3), if index % 2 == 0 then leaf2 else leaf)
 		end
-		-- A lantern hanging from a branch.
-		t.Put(V(2.2, 0.45, 0.5), C(side * 6.2, 4.9, -1.5), bark, "Flat")
-		local hook = C(side * 5.6, 4.7, -1.5)
-		t.Move("Swing", {
-			t.Put(V(0.12, 1, 0.12), hook * C(0, -0.5, 0), rgb(60, 45, 40), "Flat"),
-			t.Put(V(1.3, 0.3, 1.3), hook * C(0, -1.05, 0), rgb(150, 50, 45), "Flat"),
-			t.Put(V(0.95, 1.2, 0.95), hook * C(0, -1.8, 0), rgb(255, 200, 105), "Neon"),
-			t.Put(V(1.3, 0.25, 1.3), hook * C(0, -2.5, 0), rgb(150, 50, 45), "Flat"),
-		}, hook, 1.6, 0.16, side)
 		-- Glowing mushrooms at the foot.
 		for index = 0, 2 do
-			local at = C(side * (4.6 + index * 0.9), -5.5, -2.6 - index % 2 * 0.8)
+			local at = C(side * (6.9 + index * 0.9), GROUND + 0.4, -1.8 - index % 2 * 0.8)
 			drum(t, 0.35, 0.8 + index * 0.2, at, rgb(245, 235, 215))
 			drum(t, 1.1, 0.4, at * C(0, 0.55 + index * 0.1, 0), rgb(40, 200, 90), "Neon")
 		end
@@ -148,20 +178,23 @@ end
 
 local function midnight(t: Tool)
 	local bronze, dark, glass, teal = rgb(178, 118, 70), rgb(92, 58, 52), rgb(165, 225, 240), rgb(90, 245, 220)
-	-- The glass ribs of a whale, curling around the ring.
 	for _, side in { -1, 1 } do
+		-- The glass ribs of a whale, curling around the frame.
 		for z = 0, 1 do
-			for piece = 0, 4 do
-				local turn = side * (2.35 - piece * 0.42)
-				t.Put(V(0.95 - piece * 0.12, 3.1, 0.95 - piece * 0.12), C(math.sin(turn) * (7.2 + z * 0.5), math.cos(turn) * 7.2 + 0.4, z * 2 - 0.4) * A(0, 0, -turn + PI / 2), glass, "Glass")
+			local at = C(side * (7.4 + z * 0.4), GROUND, z * 2 - 0.4)
+			for piece = 0, 5 do
+				local thick = 1.1 - piece * 0.13
+				at *= A(0, 0, side * (if piece < 2 then -0.05 else 0.17))
+				t.Put(V(thick, 3, thick), at * C(0, 1.5, 0), glass, "Glass")
+				at *= C(0, 2.85, 0)
 			end
 		end
 		-- Dark sand with light under it.
-		t.Put(V(5, 2, 4), C(side * 6.6, -5.1, -1.6) * A(0, side * PI / 2, 0), rgb(82, 48, 98), nil, "Wedge")
-		t.Put(V(0.25, 0.15, 3.2), C(side * 6.4, -4.75, -1.6) * A(0, 0, side * 0.38), teal, "Neon")
+		t.Put(V(4.4, 2, 3.4), C(side * 7.6, GROUND + 0.8, -1.4) * A(0, side * PI / 2, 0), rgb(82, 48, 98), nil, "Wedge")
+		t.Put(V(0.25, 0.15, 2.8), C(side * 7.4, GROUND + 1.15, -1.4) * A(0, 0, side * 0.38), teal, "Neon")
 		-- A silent bell on each side.
-		local hook = C(side * 9, 3.2, -1)
-		t.Put(V(3.4, 0.4, 0.4), C(side * 8, 3.3, -1), dark, "Flat")
+		local hook = C(side * 9, 3.6, -1.2)
+		t.Put(V(4, 0.4, 0.4), C(side * 7.4, 3.7, -1.2), dark, "Flat")
 		t.Move("Swing", {
 			drum(t, 0.25, 1, hook * C(0, -0.5, 0), dark),
 			drum(t, 1.1, 0.9, hook * C(0, -1.3, 0), bronze, "Metal"),
@@ -170,7 +203,7 @@ local function midnight(t: Tool)
 		}, hook, 0.9, 0.12, side)
 	end
 	-- A cracked bell, leaning on the sign.
-	local bell = C(0, 8.4, 0.2) * A(0, 0, -0.18)
+	local bell = C(0, 10.1, 0.2) * A(0, 0, -0.18)
 	drum(t, 4.4, 0.7, bell, bronze, "Metal")
 	drum(t, 3.7, 1.5, bell * C(0, 1, 0), bronze, "Metal")
 	drum(t, 3, 1.3, bell * C(0, 2.3, 0), bronze, "Metal")
@@ -185,14 +218,14 @@ local function bellfall(t: Tool)
 	local sand, dark, clay = rgb(232, 190, 122), rgb(196, 146, 84), rgb(190, 92, 58)
 	for _, side in { -1, 1 } do
 		-- Pillars with worn steps, and a golden bell on an arm.
-		t.Put(V(2.8, 1.2, 2.8), C(side * 7.6, -5.3, 0), dark)
-		for index = 0, 3 do
-			t.Put(V(1.9, 2.6, 1.9), C(side * 7.6, -3.4 + index * 2.6, 0), if index % 2 == 0 then sand else dark)
+		t.Put(V(2.8, 1.2, 2.8), C(side * 7.6, GROUND + 0.6, 0), dark)
+		for index = 0, 4 do
+			t.Put(V(1.9, 2.6, 1.9), C(side * 7.6, -4.7 + index * 2.6, 0), if index % 2 == 0 then sand else dark)
 		end
-		t.Put(V(2.6, 0.7, 2.6), C(side * 7.6, 6.1, 0), clay)
-		t.Put(V(1.8, 1.4, 1.8), C(side * 7.6, 7.1, 0) * A(0, PI / 4, 0), sand)
-		t.Put(V(0.5, 0.5, 2.6), C(side * 7.6, 4.6, -2), clay, "Flat")
-		local hook = C(side * 7.6, 4.4, -3)
+		t.Put(V(2.6, 0.7, 2.6), C(side * 7.6, 7.35, 0), clay)
+		t.Put(V(1.8, 1.4, 1.8), C(side * 7.6, 8.35, 0) * A(0, PI / 4, 0), sand)
+		t.Put(V(0.5, 0.5, 2.6), C(side * 7.6, 5.2, -2), clay, "Flat")
+		local hook = C(side * 7.6, 5, -3)
 		t.Move("Swing", {
 			drum(t, 0.3, 0.7, hook * C(0, -0.3, 0), dark),
 			drum(t, 1, 0.6, hook * C(0, -0.9, 0), GOLD, "Metal"),
@@ -200,12 +233,12 @@ local function bellfall(t: Tool)
 			drum(t, 2, 0.35, hook * C(0, -2.2, 0), rgb(255, 225, 130), "Metal"),
 			t.Put(V(0.55, 0.55, 0.55), hook * C(0, -2.5, 0), rgb(150, 240, 225), "Neon", "Ball"),
 		}, hook, 1.9, 0.28, side * 0.8)
-		-- Sand blown against the ring.
-		t.Put(V(4, 1.5, 3.4), C(side * 5, -5.2, -2.3) * A(0, side * PI / 2, 0), sand, nil, "Wedge")
-		t.Put(V(3, 1, 3), C(side * 8.4, -5.4, -2.4) * A(0, side * PI / 2, 0), rgb(242, 205, 140), nil, "Wedge")
+		-- Sand blown against the frame.
+		t.Put(V(4, 1.5, 3.4), C(side * 6.8, GROUND + 0.7, -2) * A(0, side * PI / 2, 0), sand, nil, "Wedge")
+		t.Put(V(3, 1, 3), C(side * 8.4, GROUND + 0.5, -2.4) * A(0, side * PI / 2, 0), rgb(242, 205, 140), nil, "Wedge")
 	end
 	-- A sun behind the sign.
-	local sun = C(0, 7.6, 1.3)
+	local sun = C(0, 9.6, 1.3)
 	t.Put(V(0.4, 5.4, 5.4), sun * A(0, PI / 2, 0), GOLD, "Metal", "Cylinder")
 	local rays = {}
 	for index = 1, 12 do
@@ -216,11 +249,11 @@ end
 
 local function shardmoon(t: Tool)
 	local rock, colors = rgb(88, 74, 132), { rgb(190, 120, 255), rgb(120, 225, 255), rgb(255, 140, 235) }
-	-- Crystals growing out of the ring.
+	-- Crystals growing out of the frame.
 	for index = 0, 13 do
-		local turn = 0.85 + index / 13 * (2 * PI - 1.7)
 		local high = 1.5 + index * 7 % 5 * 0.45
-		local at = C(math.sin(turn) * 5.6, math.cos(turn) * 5.6, (index % 3 - 1) * 0.5) * A((index % 3 - 1) * -0.3, 0, -turn + index % 2 * 0.3 - 0.15)
+		local side = if index < 7 then 1 else -1
+		local at = rim(side * (0.125 + index % 7 * 0.046), -0.1) * C(0, 0, (index % 3 - 1) * 0.5) * A((index % 3 - 1) * -0.3, 0, index % 2 * 0.5 - 0.25)
 		local color = colors[index % 3 + 1]
 		t.Put(V(0.75, high, 0.75), at * C(0, high / 2, 0) * A(0, PI / 4, 0), color, "Glass")
 		t.Put(V(0.36, high * 0.8, 0.36), at * C(0, high / 2, 0) * A(0, PI / 4, 0), color:Lerp(WHITE, 0.4), "Neon")
@@ -229,17 +262,17 @@ local function shardmoon(t: Tool)
 		end
 	end
 	for _, side in { -1, 1 } do
-		t.Put(V(3.2, 1.8, 3), C(side * 6.8, -5.1, 0) * A(0, side * 0.4, 0), rock)
-		t.Put(V(2, 1.6, 2), C(side * 7, -3.6, 0.3) * A(0, side * 0.9, 0.15), rock:Lerp(WHITE, 0.12))
+		t.Put(V(3.2, 1.8, 3), C(side * 7.4, GROUND + 0.8, 0) * A(0, side * 0.4, 0), rock)
+		t.Put(V(2, 1.6, 2), C(side * 7.6, GROUND + 2.3, 0.3) * A(0, side * 0.9, 0.15), rock:Lerp(WHITE, 0.12))
 	end
 	-- Moon rocks circling the portal.
 	for index = 0, 5 do
 		local size = 0.8 + index % 3 * 0.35
-		local stone = t.Put(V(size, size * 0.8, size), C(0, 8.4, 0) * A(index, index * 2, 0), rock:Lerp(WHITE, index % 2 * 0.25), if size < 0.9 then "Flat" else nil)
-		t.Move("Orbit", { stone }, C(0, 0, 0.9), 0.32, 8.3, index / 6 * 2 * PI)
+		local stone = t.Put(V(size, size * 0.8, size), C(0, 9.6, 0) * A(index, index * 2, 0), rock:Lerp(WHITE, index % 2 * 0.25), if size < 0.9 then "Flat" else nil)
+		t.Move("Orbit", { stone }, C(0, 1, 1.6), 0.32, 9.6, index / 6 * 2 * PI)
 	end
 	-- A broken moon over the sign.
-	local moon = C(0, 9.6, 0.4)
+	local moon = C(0, 12, 0.4)
 	for index = 0, 8 do
 		local turn = PI / 2 + 0.5 + index / 8 * (2 * PI - 2.2)
 		local wide = 0.5 + math.sin(index / 8 * PI) * 0.75
@@ -249,14 +282,17 @@ end
 
 local function oddwick(t: Tool)
 	local iron, brass, pink = rgb(52, 42, 68), rgb(225, 170, 80), rgb(255, 90, 160)
-	-- The ring is a clock that runs backwards.
+	-- A clock over the sign that runs backwards.
+	local face = C(0, 11.5, 0)
+	disc(t, 4.9, 0.8, face, brass, "Metal")
+	disc(t, 4.2, 1, face, rgb(255, 240, 205))
 	for hour = 1, 12 do
 		local big = hour % 3 == 0
-		t.Put(V(if big then 0.55 else 0.35, if big then 1.1 else 0.75, 0.3), A(0, 0, hour / 12 * 2 * PI) * C(0, 5, -1.1), brass, if big then "Neon" else "Metal")
+		t.Put(V(if big then 0.3 else 0.18, if big then 0.6 else 0.4, 0.2), face * A(0, 0, hour / 12 * 2 * PI) * C(0, 1.7, -0.5), iron, "Flat")
 	end
-	t.Move("Spin", { t.Put(V(0.32, 3.9, 0.16), C(0, 1.7, -0.75), iron, "Flat"), t.Put(V(0.9, 0.9, 0.16), C(0, 3.7, -0.75) * A(0, 0, PI / 4), pink, "Neon") }, C(), 0.9)
-	t.Move("Spin", { t.Put(V(0.42, 2.6, 0.16), C(0, 1.1, -0.95), iron, "Flat") }, C(), 0.2)
-	disc(t, 0.95, 0.3, C(0, 0, -1), brass, "Metal")
+	t.Move("Spin", { t.Put(V(0.2, 1.7, 0.12), face * C(0, 0.7, -0.62), iron, "Flat"), t.Put(V(0.4, 0.4, 0.12), face * C(0, 1.5, -0.62) * A(0, 0, PI / 4), pink, "Neon") }, face, 0.9)
+	t.Move("Spin", { t.Put(V(0.28, 1.1, 0.12), face * C(0, 0.45, -0.7), iron, "Flat") }, face, 0.2)
+	disc(t, 0.5, 0.3, face * C(0, 0, -0.65), brass, "Metal")
 
 	local function gear(at: CFrame, radius: number, teeth: number, color: Color3, speed: number)
 		local parts = { disc(t, radius * 2, 0.5, at, color, "Metal"), disc(t, radius, 0.6, at, iron), disc(t, radius * 0.45, 0.72, at, pink, "Neon") }
@@ -266,32 +302,32 @@ local function oddwick(t: Tool)
 		t.Move("Spin", parts, at, speed)
 	end
 	for _, side in { -1, 1 } do
-		gear(C(side * 6.9, -2.6, -0.3), 1.8, 10, brass, side * 0.8)
-		gear(C(side * 7.6, 0.75, 0.2), 1.25, 8, rgb(190, 120, 75), side * -1.12)
+		gear(C(side * 7.2, -2.6, -0.3), 1.8, 10, brass, side * 0.8)
+		gear(C(side * 7.4, 0.9, 0.2), 1.25, 8, rgb(190, 120, 75), side * -1.12)
 		-- A crooked lamp post.
-		t.Put(V(0.55, 6, 0.55), C(side * 8.9, -3, -1) * A(0, 0, side * -0.08), iron, "Flat")
+		t.Put(V(0.55, 7.2, 0.55), C(side * 8.9, -3.7, -1) * A(0, 0, side * -0.08), iron, "Flat")
 		t.Put(V(0.45, 3, 0.45), C(side * 8.9, 1.3, -1) * A(0, 0, side * 0.22), iron, "Flat")
 		t.Put(V(1, 1.2, 1), C(side * 8.5, 3.4, -1) * A(0, 0, side * 0.12), rgb(255, 225, 130), "Neon")
 		t.Put(V(1.5, 0.35, 1.5), C(side * 8.4, 4.15, -1) * A(0, 0, side * 0.12), iron, "Flat")
 	end
 	-- A top hat, tipped over the corner of the sign.
-	local hat = C(3.4, 8.3, 0) * A(0, 0, -0.3)
-	drum(t, 4, 0.35, hat, iron)
-	drum(t, 2.6, 2.4, hat * C(0, 1.3, 0), iron)
-	drum(t, 2.7, 0.55, hat * C(0, 0.5, 0), pink)
+	local hat = C(4.1, 10, 0) * A(0, 0, -0.3)
+	drum(t, 3.2, 0.35, hat, iron)
+	drum(t, 2.1, 2.4, hat * C(0, 1.3, 0), iron)
+	drum(t, 2.2, 0.55, hat * C(0, 0.5, 0), pink)
 	-- A little chimney on the other corner.
-	t.Put(V(1.3, 2, 1.3), C(-3.6, 8.8, 0) * A(0, 0, 0.12), rgb(130, 65, 85))
-	t.Emit(C(-3.7, 10, 0), V(0.6, 0.2, 0.6), { Texture = SMOKE, Color = rgb(200, 150, 220), Size = 0.8, Grow = 2.6, Rate = 4, Life = 2.4, Speed = 2, Spread = 12, Fade = 0.55 })
+	t.Put(V(1.3, 2, 1.3), C(-4, 10.5, 0) * A(0, 0, 0.12), rgb(130, 65, 85))
+	t.Emit(C(-4.1, 11.7, 0), V(0.6, 0.2, 0.6), { Texture = SMOKE, Color = rgb(200, 150, 220), Size = 0.8, Grow = 2.6, Rate = 4, Life = 2.4, Speed = 2, Spread = 12, Fade = 0.55 })
 end
 
 local function tidewall(t: Tool)
 	local sea, foam, coral = rgb(45, 150, 205), rgb(235, 252, 255), { rgb(255, 125, 125), rgb(255, 170, 95), rgb(240, 120, 190) }
 	for _, side in { -1, 1 } do
-		-- A frozen wave that curls over the ring.
-		local at = C(side * 8.6, -6, 0.9)
-		for index = 0, 8 do
+		-- A frozen wave that curls over the frame.
+		local at = C(side * 8.4, GROUND - 0.1, 0.9)
+		for index = 0, 9 do
 			local long, thick = 2, 2.5 - index * 0.2
-			local bend = side * (if index < 3 then 0.02 else 0.27)
+			local bend = side * (if index < 5 then 0.02 else 0.27)
 			at *= A(0, 0, bend)
 			t.Put(V(thick, long, 2.6 - index * 0.12), at * C(0, long / 2, 0), sea:Lerp(rgb(110, 225, 240), index / 9))
 			t.Put(V(0.4, long, 2.7 - index * 0.12), at * C(-side * thick / 2, long / 2, 0), foam, "Flat")
@@ -304,29 +340,29 @@ local function tidewall(t: Tool)
 		for index = 0, 4 do
 			local lean = (index - 2) * 0.32
 			local high = 2.6 - math.abs(index - 2) * 0.5
-			local stem = C(side * 5.3, -5.8, -2.6) * A(0, index * 0.7, 0) * A(0, 0, lean)
+			local stem = C(side * 7.7, GROUND + 0.1, -2) * A(0, index * 0.7, 0) * A(0, 0, lean)
 			t.Put(V(0.5, high, 0.5), stem * C(0, high / 2, 0), coral[index % 3 + 1], "Flat")
 			t.Put(V(0.7, 0.7, 0.7), stem * C(0, high, 0), coral[index % 3 + 1]:Lerp(rgb(200, 40, 90), 0.4), "Neon", "Ball")
 		end
 	end
 	-- A shell with a pearl on the sign.
-	local shell = C(0, 7.9, -0.3)
+	local shell = C(0, 9.6, -0.3)
 	for index = -3, 3 do
 		t.Put(V(0.95, 3 - math.abs(index) * 0.22, 0.6), shell * A(0, 0, index * 0.36) * C(0, 1.5, 0), if index % 2 == 0 then rgb(255, 190, 200) else rgb(255, 225, 220), "Flat")
 	end
 	t.Put(V(1.4, 1.4, 1.4), shell * C(0, 0.5, -0.5), rgb(110, 205, 215), "Neon", "Ball")
-	t.Emit(C(0, -5.4, -1), V(9, 0.4, 2), { Texture = SMOKE, Color = foam, Size = 1.3, Grow = 2, Rate = 7, Life = 1.8, Speed = 1.6, Spread = 40, Fade = 0.6 })
+	t.Emit(C(0, GROUND + 0.5, -1), V(9, 0.4, 2), { Texture = SMOKE, Color = foam, Size = 1.3, Grow = 2, Rate = 7, Life = 1.8, Speed = 1.6, Spread = 40, Fade = 0.6 })
 end
 
 local SPARE_LANTERNWOOD: World = {
-		Stones = { rgb(128, 86, 54), rgb(98, 66, 44) }, Sign = rgb(74, 128, 58), Floor = rgb(120, 130, 105),
+		Stone = rgb(128, 86, 54), Sign = rgb(74, 128, 58), Floor = rgb(120, 130, 105),
 		Water = { rgb(250, 255, 215), rgb(180, 245, 120), rgb(50, 165, 85), rgb(10, 70, 50) }, Glow = rgb(190, 255, 120),
 		Air = { Texture = STAR, Color = rgb(255, 230, 120), Color2 = rgb(170, 255, 130), Size = 0.45, Rate = 9, Life = 4, Speed = 1, Spread = 180, Light = 1 },
 		Dress = lanternwood,
 }
 -- Bellfall Dunes by day.
 local SPARE_DAYTIME_DUNES: World = {
-	Stones = { rgb(228, 184, 116), rgb(198, 148, 88) }, Sign = rgb(186, 88, 54), Floor = rgb(222, 184, 128),
+	Stone = rgb(228, 184, 116), Sign = rgb(186, 88, 54), Floor = rgb(222, 184, 128),
 	Water = { rgb(255, 250, 215), rgb(255, 205, 95), rgb(225, 125, 45), rgb(110, 45, 30) }, Glow = rgb(255, 195, 90),
 	Air = { Texture = SQUARE, Color = rgb(255, 220, 150), Size = 0.18, Rate = 22, Life = 2.6, Speed = 4, Spread = 60, Pull = V(3, 0.6, 0), Turn = 200 },
 	Dress = bellfall,
@@ -336,31 +372,31 @@ local _ = SPARE_LANTERNWOOD, SPARE_DAYTIME_DUNES
 -- In the same order as Config.Levels.
 local WORLDS: { World } = {
 	{
-		Stones = { rgb(190, 184, 172), rgb(150, 144, 138) }, Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
+		Stone = rgb(190, 184, 172), Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
 		Water = { rgb(255, 255, 235), rgb(130, 230, 235), rgb(40, 155, 220), rgb(20, 60, 140) }, Glow = rgb(255, 215, 110),
 		Air = { Texture = SQUARE, Color = rgb(245, 90, 85), Color2 = rgb(255, 205, 85), Size = 0.26, Rate = 10, Life = 4, Speed = 1.6, Spread = 180, Pull = V(0.5, -0.4, 0), Turn = 160 },
 		Dress = village,
 	},
 	{
-		Stones = { rgb(120, 82, 74), rgb(84, 58, 78) }, Sign = rgb(74, 42, 98), Floor = rgb(104, 72, 122),
+		Stone = rgb(120, 82, 74), Sign = rgb(74, 42, 98), Floor = rgb(104, 72, 122),
 		Water = { rgb(215, 255, 245), rgb(90, 240, 215), rgb(85, 70, 190), rgb(26, 12, 58) }, Glow = rgb(90, 245, 220),
 		Air = { Texture = GLOW, Color = rgb(90, 245, 220), Color2 = rgb(180, 140, 255), Size = 0.7, Grow = 0.4, Rate = 5, Life = 5, Speed = 0.9, Spread = 40, Pull = V(0, 0.2, 0), Light = 1, Fade = 0.2 },
 		Dress = midnight,
 	},
 	{
-		Stones = { rgb(104, 86, 156), rgb(74, 60, 118) }, Sign = rgb(62, 46, 116), Floor = rgb(128, 116, 165),
+		Stone = rgb(104, 86, 156), Sign = rgb(62, 46, 116), Floor = rgb(128, 116, 165),
 		Water = { rgb(255, 240, 255), rgb(225, 150, 255), rgb(125, 70, 225), rgb(35, 15, 90) }, Glow = rgb(200, 130, 255),
 		Air = { Texture = STAR, Color = rgb(255, 200, 255), Color2 = rgb(130, 225, 255), Size = 0.7, Grow = 0, Rate = 12, Life = 3, Speed = 0.8, Spread = 180, Light = 1, Turn = 90 },
 		Dress = shardmoon,
 	},
 	{
-		Stones = { rgb(88, 64, 112), rgb(62, 46, 82) }, Sign = rgb(120, 44, 92), Floor = rgb(92, 82, 108),
+		Stone = rgb(88, 64, 112), Sign = rgb(120, 44, 92), Floor = rgb(92, 82, 108),
 		Water = { rgb(255, 240, 200), rgb(255, 125, 185), rgb(135, 45, 150), rgb(28, 14, 58) }, Glow = rgb(255, 120, 185),
 		Air = { Texture = STAR, Color = rgb(255, 215, 120), Color2 = rgb(255, 100, 170), Size = 0.55, Grow = 0, Rate = 10, Life = 2.4, Speed = 2.2, Spread = 180, Light = 1, Turn = 160 },
 		Dress = oddwick,
 	},
 	{
-		Stones = { rgb(245, 138, 124), rgb(96, 168, 178) }, Sign = rgb(36, 82, 140), Floor = rgb(205, 200, 180),
+		Stone = rgb(245, 138, 124), Sign = rgb(36, 82, 140), Floor = rgb(205, 200, 180),
 		Water = { rgb(245, 255, 255), rgb(130, 240, 250), rgb(30, 150, 215), rgb(10, 45, 110) }, Glow = rgb(120, 235, 255),
 		Air = { Texture = TEXTURES .. "forcefield_glow_main.dds", Color = rgb(215, 250, 255), Size = 0.5, Grow = 1.5, Rate = 9, Life = 3.4, Speed = 1.8, Spread = 25, Pull = V(0, 0.8, 0), Light = 0.6 },
 		Dress = tidewall,
@@ -369,6 +405,9 @@ local WORLDS: { World } = {
 
 type Portal = {
 	Marker: BasePart,
+	Side: number, -- 1 to 4 on the great portal in town, or 0 on the ones at home
+	Scale: number,
+	SeeThrough: boolean,
 	Folder: Folder,
 	Movers: { Mover },
 	Busy: { [ParticleEmitter]: number }, -- faster while the prompt is held, with the normal rate
@@ -411,24 +450,205 @@ local function makeEmitter(parent: Instance, look: Look): ParticleEmitter
 	return emitter
 end
 
+-- The colours of the dark blocks.
+local function getDark(world: World): (Color3, Color3, Color3, Color3)
+	local violet = rgb(112, 38, 235) -- neon looks much brighter than its colour
+	local stone = rgb(48, 36, 74):Lerp(world.Stone, 0.12)
+	return violet, violet:Lerp(world.Glow, 0.06), stone, stone:Lerp(Color3.new(), 0.35)
+end
+
+-- A lantern that swings on a chain.
+local function addLantern(t: Tool, world: World, hook: CFrame, scale: number, phase: number)
+	local iron = rgb(58, 54, 72)
+	local lantern = {}
+	for link = 0, 2 do
+		table.insert(lantern, t.Put((if link % 2 == 0 then V(0.34, 0.4, 0.12) else V(0.12, 0.4, 0.34)) * scale, hook * C(0, (-0.2 - link * 0.36) * scale, 0), iron, "Flat"))
+	end
+	table.insert(lantern, t.Put(V(0.7, 0.3, 0.7) * scale, hook * C(V(0, -1.3, 0) * scale), iron, "Flat"))
+	table.insert(lantern, t.Put(V(1.2, 0.25, 1.2) * scale, hook * C(V(0, -1.55, 0) * scale), iron, "Flat"))
+	table.insert(lantern, t.Put(V(0.85, 1.05, 0.85) * scale, hook * C(V(0, -2.2, 0) * scale), world.Glow, "Neon"))
+	for _, x in { -0.5, 0.5 } do
+		for _, z in { -0.5, 0.5 } do
+			table.insert(lantern, t.Put(V(0.16, 1.05, 0.16) * scale, hook * C(V(x, -2.2, z) * scale), iron, "Flat"))
+		end
+	end
+	table.insert(lantern, t.Put(V(1.2, 0.25, 1.2) * scale, hook * C(V(0, -2.85, 0) * scale), iron, "Flat"))
+	t.Move("Swing", lantern, hook, 1.4, 0.09, phase)
+end
+
+-- A fire made of blocks in a stone bowl.
+local function addFire(t: Tool, world: World, fire: CFrame, scale: number)
+	local violet, _, stone, dark = getDark(world)
+	t.Put(V(2, 0.7, 2) * scale, fire * C(0, 0.35 * scale, 0), dark)
+	t.Put(V(1.4, 1.1, 1.4) * scale, fire * C(0, 1.2 * scale, 0), stone)
+	t.Put(V(2, 0.5, 2) * scale, fire * C(0, 2 * scale, 0), dark)
+	for index, flame in { V(0, 1.5, 0), V(0.5, 0.95, 0.2), V(-0.45, 1.1, -0.2), V(0.1, 0.8, -0.55), V(-0.15, 0.9, 0.5) } do
+		local color = if index == 1 then rgb(205, 120, 255) elseif index % 2 == 0 then violet else world.Glow
+		local at = fire * C(V(flame.X, 2.1 + flame.Y / 2, flame.Z) * scale)
+		t.Move("Bob", { t.Put(V(0.55, flame.Y, 0.55) * scale, at, color, "Neon") }, at, 5 + index, 0.18 * scale, index * 1.3)
+	end
+	t.Emit(fire * C(0, 2.8 * scale, 0), V(1, 0.4, 1), { Texture = SQUARE, Color = violet, Color2 = world.Glow, Size = 0.35 * scale, Grow = 0.2, Rate = 6, Life = 1.3, Speed = 3 * scale, Spread = 12, Light = 1 })
+end
+
+-- Blocks that push in and out of the swirl, lined up with its pixels.
+local function addPixels(t: Tool, world: World, pixel: number, rest: number, count: number)
+	local random = Random.new(12)
+	local colors = { rgb(92, 34, 190), rgb(124, 48, 226), rgb(160, 84, 250), rgb(190, 118, 255):Lerp(world.Water[2], 0.3) }
+	local taken: { [number]: boolean } = {}
+	for index = 1, count do
+		local column, row = random:NextInteger(0, 7), random:NextInteger(0, 11)
+		if taken[column * 100 + row] then
+			continue
+		end
+		taken[column * 100 + row] = true
+		local at = C((column * 2 + 1 - 8) * pixel, (row * 2 + 1 - 12) * pixel, rest)
+		local part = t.Put(V(pixel * 2, pixel * 2, pixel * 3), at, colors[index % #colors + 1], "Flat")
+		part.Name = "Pixel"
+		t.Move("Push", { part }, at, random:NextNumber(0.7, 1.5), pixel * 2.2, random:NextNumber(0, 2 * PI))
+	end
+end
+
+-- What every portal has: a dark frame that glows through its cracks, with lanterns, fires and
+-- blocks that have come loose.
+local function addFrame(t: Tool, world: World)
+	local violet, light, stone, dark = getDark(world)
+	local iron = rgb(58, 54, 72)
+	-- Glowing cracks made of small squares, on the front and the back.
+	local cracks = {
+		{ V(0, 0.45, 0), V(0.3, 0.15, 0), V(0.3, -0.15, 0), V(0, -0.45, 0) },
+		{ V(-0.45, -0.3, 0), V(-0.15, -0.3, 0), V(0.15, 0, 0), V(0.15, 0.3, 0), V(0.45, 0.6, 0) },
+		{ V(-0.3, 0.45, 0), V(-0.3, 0.15, 0), V(0, -0.15, 0) },
+	}
+	local count = 0
+	for column = 0, 5 do
+		for row = 0, 7 do
+			local corner = (column == 0 or column == 5) and (row == 0 or row == 7)
+			if not corner and (column == 0 or column == 5 or row == 0 or row == 7) then
+				count += 1
+				local x, y = (column + 0.5) * BLOCK - HALF_WIDE, (row + 0.5) * BLOCK - HALF_HIGH
+				for _, face in { -1, 1 } do
+					if (count + face) % 3 ~= 0 then
+						for _, spot in cracks[(count + face) % #cracks + 1] do
+							t.Put(V(0.3, 0.3, 0.08), C(x, y, face * (FRONT + 0.02)) * A(0, 0, count % 4 * PI / 2) * C(spot), light, "Neon")
+						end
+					end
+				end
+			end
+		end
+	end
+	for _, side in { -1, 1 } do
+		-- Bigger corners with a glowing rune.
+		for _, up in { -1, 1 } do
+			local at = C(side * (HALF_WIDE - BLOCK / 2), up * (HALF_HIGH - BLOCK / 2), 0)
+			t.Put(V(2.3, 2.3, FRONT * 2 + 0.6), at, dark)
+			for _, face in { -1, 1 } do
+				t.Put(V(0.55, 0.55, 0.1), at * C(0, 0, face * (FRONT + 0.32)) * A(0, 0, PI / 4), world.Glow:Lerp(violet, 0.35), "Neon")
+				for _, spot in { V(1, 1, 0), V(1, -1, 0), V(-1, 1, 0), V(-1, -1, 0) } do
+					t.Put(V(0.5, 0.2, 0.1), at * C(spot.X * 0.62, spot.Y * 0.78, face * (FRONT + 0.32)), light, "Neon")
+					t.Put(V(0.2, 0.5, 0.1), at * C(spot.X * 0.78, spot.Y * 0.62, face * (FRONT + 0.32)), light, "Neon")
+				end
+			end
+		end
+		-- Steps climbing up to the sides of the frame.
+		t.Put(V(1.6, 1.8, 6.6), C(side * 6.1, GROUND + 0.9, 0), stone)
+		t.Put(V(1.2, 0.9, 5), C(side * 5.9, GROUND + 2.2, 0), dark)
+		-- Glowing lines on the walls inside the gateway, and cracks down the outside.
+		for _, z in { -2, 2 } do
+			t.Put(V(0.1, 10.8, 0.3), C(side * (HALF_WIDE - BLOCK - 0.03), 0, z), light, "Neon")
+		end
+		t.Put(V(3.6, 0.1, 0.3), C(side * 1.8, HALF_HIGH - BLOCK - 0.03, -2), light, "Neon")
+		for index = 0, 5 do
+			for step, spot in cracks[index % #cracks + 1] do
+				t.Put(V(0.08, 0.3, 0.3), C(side * (HALF_WIDE + 0.02), -4 + index * 1.7 + spot.Y, spot.X * 1.2 + (index % 3 - 1) * 1.7), if step == 1 then world.Glow else light, "Neon")
+			end
+		end
+		-- A lantern on a chain, in front of each side.
+		t.Put(V(0.45, 0.45, 2), C(side * 4.5, 4.6, -3.5), iron, "Flat")
+		t.Put(V(0.3, 0.3, 1.5), C(side * 4.5, 4, -3.3) * A(-0.7, 0, 0), iron, "Flat")
+		local hook = C(side * 4.5, 4.4, -4.2)
+		addLantern(t, world, hook, 1, side)
+		addFire(t, world, C(side * 5.6, GROUND, -5.9), 1)
+		-- Blocks that have come loose and float away.
+		for index, spot in { V(6.9, 6.6, 0.2), V(8.3, 8.6, -0.5), V(6.7, 10.2, 2.2), V(9, 11.4, 1.4), V(7.4, 7.4, -3), V(6.2, 11.6, -2.4) } do
+			local size = 1.3 - index * 0.13
+			local at = C(side * spot.X, spot.Y + side * 0.3, spot.Z) * A(index * 0.4, index * 0.9 + side, 0.3)
+			t.Move("Bob", {
+				t.Put(V(size, size, size), at, if index % 2 == 0 then stone else dark),
+				t.Put(V(size * 0.4, size * 0.4, size + 0.08), at, light, "Neon"),
+			}, at, 1.1 + index * 0.15, 0.35, index * 1.7 + side)
+		end
+	end
+end
+
+-- The moving parts of the great portal in town. Each side adds its own share, and the first one
+-- adds what is on the roof.
+local function addGrand(t: Tool, world: World, face: number)
+	local violet, light, stone, dark = getDark(world)
+	for _, side in { -1, 1 } do
+		addFire(t, world, C(side * 6.4, GRAND_GROUND, -9.4), 1.5)
+		addLantern(t, world, C(side * 4.2, 9.3, -4), 1.4, side + face)
+		-- Glowing lines up the corners, and cracks between them.
+		t.Put(V(0.3, 13, 0.1), C(side * 7.1, -0.5, GRAND_FRONT - 0.03), light, "Neon")
+		for index = 0, 4 do
+			local at = C(side * (1 + index * 0.9), if index % 2 == 0 then 8.3 else -8.3, GRAND_FRONT - 0.03)
+			for step = -1, 1 do
+				t.Put(V(0.35, 0.35, 0.1), at * C(step * 0.35, (step + index % 2) * 0.35, 0), light, "Neon")
+			end
+		end
+	end
+	if face ~= 1 then
+		return
+	end
+	-- A great crystal that turns above the roof, inside two rings of blocks.
+	local middle = C(0, GRAND_TOP + 4, GRAND_BACK)
+	local tilt = A(math.atan(math.sqrt(0.5)), 0, PI / 4) -- a cube standing on one corner
+	t.Move("Turn", {
+		t.Put(V(3.6, 3.6, 3.6), middle * tilt, world.Glow:Lerp(violet, 0.5), "Glass"),
+		t.Put(V(2.3, 2.3, 2.3), middle * tilt, violet, "Neon"),
+	}, middle, 0.6)
+	for ring = 0, 1 do
+		local parts = {}
+		for index = 1, 12 do
+			local size = if ring == 0 then 0.9 else 0.6
+			local at = middle * A(0, index / 12 * 2 * PI, 0) * C(0, 0, 4.6 + ring * 1.5) * A(0, 0, index)
+			table.insert(parts, t.Put(V(size, size, size), at, if index % 3 == 0 then world.Glow elseif index % 3 == 1 then GOLD else stone, if index % 3 == 0 then "Neon" else "Flat"))
+		end
+		t.Move("Turn", parts, middle * A(0.35 - ring * 0.7, 0, 0), if ring == 0 then 0.7 else -0.45)
+	end
+	-- Broken blocks that circle the whole building.
+	for index = 0, 9 do
+		local size = 1.1 + index % 3 * 0.5
+		local center = C(0, 13 + index % 4 * 3, GRAND_BACK) -- above the swirls
+		local at = center * A(0, index / 10 * 2 * PI, 0) * C(0, 0, 15 + index % 3) * A(index, index * 2, 0)
+		t.Move("Turn", {
+			t.Put(V(size, size, size), at, if index % 2 == 0 then stone else dark),
+			t.Put(V(size * 0.4, size * 0.4, size + 0.1), at, light, "Neon"),
+		}, center, 0.12)
+	end
+end
+
 -- What every portal has, in the colours of its world.
 local function addMagic(portal: Portal, t: Tool, world: World)
 	local glow, foam = world.Glow, world.Water[1]
-	-- Two rings of light, turning against each other.
-	for ring = 0, 1 do
-		local count = if ring == 0 then 18 else 12
-		local parts = {}
-		for index = 1, count do
-			local at = A(0, 0, index / count * 2 * PI) * C(0, 4.5 - ring * 0.42, -0.45 - ring * 0.2)
-			table.insert(parts, t.Put(if ring == 0 then V(0.85, 0.2, 0.2) else V(0.3, 0.3, 0.15), at, if ring == 0 then glow else foam, "Neon"))
-		end
-		t.Move("Spin", parts, C(), if ring == 0 then 0.9 else -1.5)
+	local grand = portal.Side > 0
+	local scale = portal.Scale
+	local front = if grand then GRAND_FRONT else -FRONT
+	if grand then
+		addGrand(t, world, portal.Side)
+		addPixels(t, world, 0.6, 0, 40)
+	else
+		addFrame(t, world)
+		addPixels(t, world, 0.45, 0, 34)
+	end
+	-- Squares of light that run around the opening, and the other way around the outside.
+	for index = 0, 11 do
+		t.Move("Lap", { t.Put(V(if index % 3 == 0 then 1 else 0.45, 0.24, 0.24), C(), if index % 3 == 0 then foam else glow, "Neon") }, C(0, 0, front), -0.045, -BLOCK - 0.05, index / 12)
 	end
 	-- Comets racing around the outside.
 	for index = 0, 2 do
-		local comet = t.Put(V(0.4, 0.4, 0.4), C(0, 6.1, -1.2), foam, "Neon", "Ball")
+		local comet = t.Put(V(0.4, 0.4, 0.4), C(0, HALF_HIGH, -FRONT - 0.6), foam, "Neon")
 		local low, high = Instance.new("Attachment"), Instance.new("Attachment")
-		low.Position, high.Position = V(0, 0, -0.22), V(0, 0, 0.22)
+		low.Position, high.Position = V(0, -0.22, 0), V(0, 0.22, 0)
 		low.Parent, high.Parent = comet, comet
 		local trail = Instance.new("Trail")
 		trail.Attachment0, trail.Attachment1 = low, high
@@ -440,24 +660,26 @@ local function addMagic(portal: Portal, t: Tool, world: World)
 		trail.Transparency = NumberSequence.new(0.1, 1)
 		trail.WidthScale = NumberSequence.new(1, 0)
 		trail.Parent = comet
-		t.Move("Orbit", { comet }, C(0, 0, -1.25), 2.3, 6.05, index / 3 * 2 * PI)
+		t.Move("Lap", { comet }, C(0, 0, front - 0.6), 0.16, if grand then -BLOCK + 0.3 else -0.1, index / 3)
 	end
-	-- A soft glow behind the ring.
-	t.Emit(C(0, 0, 1.6), Vector3.zero, { Texture = GLOW, Color = glow, Size = 15, Grow = 1.15, Rate = 0.8, Life = 3, Turn = 25, Light = 1, Fade = 0.72 })
-	-- Sparks pulled into the water.
-	local pull = t.Emit(C(0, 0, -2.4), V(11, 11, 5), { Texture = STAR, Color = foam, Color2 = glow, Size = 0.75, Grow = 0.1, Rate = 14, Life = 1.1, Speed = 5, Light = 1 })
+	-- A soft glow behind the frame.
+	if portal.Side <= 1 then
+		t.Emit(C(0, if grand then GRAND_TOP + 4 else 0, if grand then GRAND_BACK else 3.4), Vector3.zero, { Texture = GLOW, Color = glow, Size = 19, Grow = 1.15, Rate = 0.8, Life = 3, Turn = 25, Light = 1, Fade = 0.72 })
+	end
+	-- Pixels pulled into the swirl.
+	local pull = t.Emit(C(0, 0, front - 0.7), V(9, 12, 6) * scale, { Texture = SQUARE, Color = rgb(225, 150, 255), Color2 = glow, Size = 0.38, Grow = 0.2, Rate = 16, Life = 1.1, Speed = 5, Light = 1 })
 	pull.Shape = Enum.ParticleEmitterShape.Sphere
 	pull.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 	pull.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
 	portal.Busy[pull] = pull.Rate
 	-- Rings of light spreading over the ground in front.
-	local pulse = t.Emit(C(0, -5.75, -4.6), Vector3.zero, { Texture = WAVE, Color = glow, Size = 1.5, Grow = 5, Rate = 0.7, Life = 1.8, Light = 1, Fade = 0.35 })
+	local pulse = t.Emit(if grand then C(0, GRAND_GROUND + 0.5, -10) else C(0, GROUND + 0.15, -8), Vector3.zero, { Texture = WAVE, Color = glow, Size = 1.5, Grow = 5, Rate = 0.7, Life = 1.8, Light = 1, Fade = 0.35 })
 	pulse.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	portal.Busy[pulse] = pulse.Rate
-	local air = t.Emit(C(0, 0.5, -1), V(17, 12, 6), world.Air)
+	local air = t.Emit(C(0, 0.5, -1), V(17, 15, 9) * scale, world.Air)
 	portal.Busy[air] = air.Rate
 	-- Only when someone goes through.
-	local burst = t.Emit(C(0, 0, -1), V(5, 5, 0.5), { Texture = STAR, Color = foam, Color2 = glow, Size = 1.5, Grow = 0, Rate = 0, Life = 0.9, Speed = 20, Spread = 180, Light = 1 })
+	local burst = t.Emit(C(0, 0, -1), V(6, 10, 0.5), { Texture = SQUARE, Color = foam, Color2 = glow, Size = 0.7, Grow = 0, Rate = 0, Life = 0.9, Speed = 20, Spread = 180, Light = 1 })
 	local flash = t.Emit(C(0, 0, -1), Vector3.zero, { Texture = WAVE, Color = foam, Color2 = glow, Size = 3, Grow = 6, Rate = 0, Life = 0.6, Light = 1 })
 	portal.Burst = { burst, flash }
 end
@@ -465,35 +687,34 @@ end
 -- Colours what the server and Portals built. They can arrive one by one.
 local function paint(portal: Portal, item: Instance)
 	local world = WORLDS[portal.Level]
-	if item:IsA("UIGradient") then
+	if item:IsA("SurfaceGui") and item.Parent == portal.Marker then
+		-- Always purple, and closer to the world's own colours in the bright parts.
 		local foam, bright, middle, deep = world.Water[1], world.Water[2], world.Water[3], world.Water[4]
-		item.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, foam),
-			ColorSequenceKeypoint.new(0.1, bright),
-			ColorSequenceKeypoint.new(0.27, middle),
-			ColorSequenceKeypoint.new(0.42, deep:Lerp(middle, 0.2)),
-			ColorSequenceKeypoint.new(0.5, deep),
-			ColorSequenceKeypoint.new(0.57, deep:Lerp(middle, 0.2)),
-			ColorSequenceKeypoint.new(0.66, middle:Lerp(deep, 0.35)),
-			ColorSequenceKeypoint.new(0.8, bright:Lerp(middle, 0.4)),
-			ColorSequenceKeypoint.new(1, foam:Lerp(bright, 0.3)),
-		})
-	elseif item:IsA("SurfaceGui") and item.Parent == portal.Marker then
+		item:SetAttribute("Shade1", rgb(38, 10, 84):Lerp(deep, 0.3))
+		item:SetAttribute("Shade2", rgb(74, 22, 150):Lerp(middle, 0.12))
+		item:SetAttribute("Shade3", rgb(116, 40, 214):Lerp(middle, 0.15))
+		item:SetAttribute("Shade4", rgb(162, 72, 250):Lerp(bright, 0.12))
+		item:SetAttribute("Shade5", rgb(206, 130, 255):Lerp(bright, 0.45))
+		item:SetAttribute("Shade6", foam)
 		item.MaxDistance = if Settings.get("LowGraphics") then 60 else 600
 	elseif item:IsA("PointLight") and item.Parent == portal.Marker then
-		item.Color = world.Glow
+		item.Color = rgb(170, 80, 255):Lerp(world.Glow, 0.35)
 		portal.Lamp = item
 	elseif item:IsA("BasePart") then
-		if item.Name == "RingStone" then
+		if item.Name == "FrameBlock" then
 			local at = portal.Marker.CFrame:PointToObjectSpace(item.Position)
-			local index = math.round(math.atan2(at.X, at.Y) / (2 * PI) * 16)
-			item.Color = world.Stones[index % 2 + 1]
-		elseif item.Name == "Top" then
+			local light = (math.round((at.X + HALF_WIDE) / BLOCK + 0.5) + math.round((at.Y + HALF_HIGH) / BLOCK + 0.5)) % 2 == 1
+			item.Color = (if light then rgb(58, 43, 88) else rgb(40, 30, 62)):Lerp(world.Stone, 0.12)
+		elseif item.Name == "Top" or item.Name == "WorldSign" then
 			item.Color = world.Sign
-		elseif item.Name == "Base" or item.Name == "Step" then
+		elseif portal.Side == 0 and (item.Name == "Base" or item.Name == "Step") then
 			item.Color = world.Floor
+		elseif item.Name == "WorldBanner" then
+			item.Color = world.Sign:Lerp(world.Glow, 0.15)
+		elseif item.Name == "WorldGlow" then
+			item.Color = rgb(112, 38, 235):Lerp(world.Glow, 0.35)
 		elseif item.Name == "Water" then
-			item.Color = world.Water[4]
+			item.Color = rgb(38, 10, 84):Lerp(world.Water[4], 0.3)
 		end
 	end
 end
@@ -508,6 +729,7 @@ local function dress(portal: Portal, level: number)
 		return
 	end
 	portal.Level = level
+	portal.SeeThrough = false
 	portal.Folder:ClearAllChildren()
 	table.clear(portal.Movers)
 	table.clear(portal.Busy)
@@ -544,9 +766,11 @@ local function dress(portal: Portal, level: number)
 			for _, part in parts do
 				if kind == "Orbit" then -- already in its place, so its trail doesn't jump
 					part.CFrame = base * pivot * orbit(phase or 0, amount or 0)
+				elseif kind == "Lap" then
+					part.CFrame = base * pivot * lap(phase or 0, amount or 0, portal.Scale)
 				end
 				local rest = pivot:Inverse() * base:ToObjectSpace(part.CFrame)
-				table.insert(portal.Movers, { Part = part, Rest = rest, Pivot = pivot, Kind = kind, Speed = speed, Amount = amount or 0, Phase = phase or 0 })
+				table.insert(portal.Movers, { Part = part, Rest = rest, Pivot = pivot, Scale = portal.Scale, Kind = kind, Speed = speed, Amount = amount or 0, Phase = phase or 0 })
 			end
 		end,
 		Emit = function(at, size, look)
@@ -571,7 +795,9 @@ local function dress(portal: Portal, level: number)
 			return emitter
 		end,
 	}
-	world.Dress(t)
+	if portal.Side == 0 then -- the great portal only takes the world's colours
+		world.Dress(t)
+	end
 	addMagic(portal, t, world)
 	local model = portal.Marker.Parent
 	if model then
@@ -588,8 +814,9 @@ local function add(marker: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Portal"
 	folder.Parent = home
+	local side = marker:GetAttribute("Grand")
 	local portal: Portal =
-		{ Marker = marker, Folder = folder, Movers = {}, Busy = {}, Burst = {}, Lamp = nil, Level = 0, Clock = 0, Boost = 0, Held = false, Links = {} }
+		{ Marker = marker, Side = if type(side) == "number" then side else 0, Scale = if side then GRAND_SCALE else 1, SeeThrough = false, Folder = folder, Movers = {}, Busy = {}, Burst = {}, Lamp = nil, Level = 0, Clock = 0, Boost = 0, Held = false, Links = {} }
 	portals[marker] = portal
 
 	-- An island has a Level. The portal in Town follows the player's own level.
@@ -623,9 +850,9 @@ local function remove(marker: Instance)
 	end
 end
 
-CollectionService:GetInstanceAddedSignal("Whirlpool"):Connect(add)
-CollectionService:GetInstanceRemovedSignal("Whirlpool"):Connect(remove)
-for _, marker in CollectionService:GetTagged("Whirlpool") do
+CollectionService:GetInstanceAddedSignal("PortalSurface"):Connect(add)
+CollectionService:GetInstanceRemovedSignal("PortalSurface"):Connect(remove)
+for _, marker in CollectionService:GetTagged("PortalSurface") do
 	add(marker)
 end
 
@@ -682,11 +909,33 @@ RunService.RenderStepped:Connect(function(deltaTime: number)
 			portal.Lamp.Brightness = 1 + math.sin(portal.Clock * 2) * 0.2 + portal.Boost * 2
 		end
 		local base = marker.CFrame
+		-- The blocks in the swirl hide when the camera is right next to them, and when Portals hides
+		-- the swirl because it is in the player's way.
+		local swirl = marker:FindFirstChild("Swirl")
+		local seeThrough = swirl ~= nil and swirl:IsA("SurfaceGui") and not swirl.Enabled
+		local near = base:PointToObjectSpace(eye)
+		seeThrough = seeThrough or (math.abs(near.Z) < 5 and math.abs(near.X) < marker.Size.X / 2 + 1 and math.abs(near.Y) < marker.Size.Y / 2 + 1)
+		if portal.SeeThrough ~= seeThrough then
+			portal.SeeThrough = seeThrough
+			for _, mover in portal.Movers do
+				if mover.Kind == "Push" then
+					mover.Part.LocalTransparencyModifier = if seeThrough then 1 else 0
+				end
+			end
+		end
 		for _, mover in portal.Movers do
 			local turn = portal.Clock * mover.Speed + mover.Phase
 			local place
 			if mover.Kind == "Orbit" then
 				place = orbit(turn, mover.Amount)
+			elseif mover.Kind == "Lap" then
+				place = lap(turn, mover.Amount, mover.Scale)
+			elseif mover.Kind == "Push" then
+				place = CFrame.new(0, 0, math.sin(turn) * mover.Amount)
+			elseif mover.Kind == "Turn" then
+				place = CFrame.Angles(0, turn % (2 * PI), 0) * mover.Rest
+			elseif mover.Kind == "Bob" then
+				place = CFrame.new(0, math.sin(turn) * mover.Amount, 0) * mover.Rest
 			elseif mover.Kind == "Swing" then
 				place = CFrame.Angles(0, 0, math.sin(turn) * mover.Amount) * mover.Rest
 			else

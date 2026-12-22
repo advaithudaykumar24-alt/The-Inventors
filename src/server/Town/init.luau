@@ -19,6 +19,7 @@ local FighterModels = require(script.Parent.FighterModels)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local GrandPortal = require(script.GrandPortal)
 local Ground = require(script.Ground)
 local Scenery = require(script.Scenery)
 local addSign = require(script.addSign)
@@ -29,18 +30,21 @@ local TOWN_Z = 6000 -- far past Workspace.StreamingTargetRadius from every islan
 local TOWN_RADIUS = 1000 -- anyone this close to the middle is in town
 local RESCUE_DEPTH = 9 -- studs below the ground. CarryService sends players home at Config.FallHeight.
 local PRELOAD_COOLDOWN = 1
-local PORTAL_OFFSET = Vector3.new(-23, 0, -4) -- from an island's spawn
+local PORTAL_OFFSET = Vector3.new(-22, 0, -4) -- from an island's spawn
 local PORTAL_HOLD = 1.2 -- seconds to hold the prompt
-local RING_RADIUS = 5
-local RING_STONES = 16
+local PORTAL_BLOCK = 1.8 -- studs. Client/PortalWorlds is made for these three numbers.
+local PORTAL_COLUMNS, PORTAL_ROWS = 6, 8 -- blocks, with the frame
+local PORTAL_LAYERS = 3 -- blocks from front to back
 local LAYOUT_SEED = 7 -- change this to move the trees and flowers around
 local TELEPORT_COOLDOWN = 1
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
 local STONE = Color3.fromRGB(190, 185, 210)
 local WOOD = Color3.fromRGB(150, 95, 60)
-local PORTAL = Color3.fromRGB(110, 235, 255)
-local DEEP = Color3.fromRGB(20, 30, 95)
+local PORTAL = Color3.fromRGB(190, 110, 255)
+local DEEP = Color3.fromRGB(38, 10, 84)
+local OBSIDIAN = Color3.fromRGB(40, 30, 62)
+local OBSIDIAN_LIGHT = Color3.fromRGB(58, 43, 88)
 
 local Town = {}
 
@@ -77,37 +81,44 @@ local function addPrompt(parent: BasePart, offset: Vector3, action: string, obje
 	return prompt
 end
 
--- A round stone ring that faces the front of its place. Portals on each player's device
--- draws the whirlpool inside it, wherever it finds the tag.
+-- A deep gateway of dark blocks that faces the front of its place. On each player's device,
+-- Portals paints the swirl inside it wherever it finds the tag, and PortalWorlds decorates it.
 local function addPortal(parent: Instance, place: CFrame, text: string, action: string): ProximityPrompt
 	local portal = Instance.new("Model")
 	portal.Name = "Portal"
-	local middle = place * CFrame.new(0, RING_RADIUS + 0.9, 0)
-	addPart(portal, "Base", Vector3.new(11, 0.6, 6), place * CFrame.new(0, 0.3, 0), STONE)
-	addPart(portal, "Step", Vector3.new(7, 0.5, 4), place * CFrame.new(0, 0.8, 0), STONE)
-	for index = 1, RING_STONES do
-		local turn = CFrame.Angles(0, 0, index / RING_STONES * 2 * math.pi)
-		local shade = if index % 2 == 0 then UiStyle.Colors.Purple else UiStyle.Colors.Dark
-		addPart(portal, "RingStone", Vector3.new(2.1, 1.3, 2), middle * turn * CFrame.new(0, RING_RADIUS, 0), shade)
+	local wide, high = PORTAL_COLUMNS * PORTAL_BLOCK, PORTAL_ROWS * PORTAL_BLOCK
+	local middle = place * CFrame.new(0, high / 2, 0)
+	addPart(portal, "Base", Vector3.new(wide + 3.2, 0.6, 10.4), place * CFrame.new(0, 0.3, -1.2), STONE)
+	addPart(portal, "Step", Vector3.new(wide - 1.2, 0.6, 8.2), place * CFrame.new(0, 0.9, -0.7), STONE)
+	for column = 1, PORTAL_COLUMNS do
+		for row = 1, PORTAL_ROWS do
+			if column == 1 or column == PORTAL_COLUMNS or row == 1 or row == PORTAL_ROWS then
+				for layer = 1, PORTAL_LAYERS do
+					local spot = Vector3.new(column - (PORTAL_COLUMNS + 1) / 2, row - (PORTAL_ROWS + 1) / 2, layer - (PORTAL_LAYERS + 1) / 2)
+					local shade = if (column + row + layer) % 2 == 0 then OBSIDIAN else OBSIDIAN_LIGHT
+					addPart(portal, "FrameBlock", Vector3.one * PORTAL_BLOCK, middle * CFrame.new(spot * PORTAL_BLOCK), shade)
+				end
+			end
+		end
 	end
-	addSign(addPart(portal, "Top", Vector3.new(10.5, 2.4, 1.8), middle * CFrame.new(0, RING_RADIUS + 1.7, 0), UiStyle.Colors.Purple), text)
+	addSign(addPart(portal, "Top", Vector3.new(10.5, 2.4, 4.4), middle * CFrame.new(0, high / 2 + 1.2, 0), UiStyle.Colors.Purple), text)
 
-	-- The dark water at the back. A cylinder's flat sides point along X, so it is turned.
-	local water = addPart(portal, "Water", Vector3.new(0.3, 9.4, 9.4), middle * CFrame.new(0, 0, 0.8) * CFrame.Angles(0, math.pi / 2, 0), DEEP, Enum.Material.SmoothPlastic)
-	water.Shape = Enum.PartType.Cylinder
+	-- The dark sheet behind the swirl, a little thinner than the part the swirl is painted on.
+	local opening = Vector3.new(wide - PORTAL_BLOCK * 2, high - PORTAL_BLOCK * 2, 0.4)
+	local water = addPart(portal, "Water", opening - Vector3.new(0, 0, 0.1), middle, DEEP, Enum.Material.SmoothPlastic)
 	water.CanCollide = false
 
-	local whirlpool = addPart(portal, "Whirlpool", Vector3.new(9.4, 9.4, 0.4), middle, PORTAL)
-	whirlpool.Transparency = 1
-	whirlpool.CanCollide = false
+	local surface = addPart(portal, "Surface", opening, middle, PORTAL)
+	surface.Transparency = 1
+	surface.CanCollide = false
 	local light = Instance.new("PointLight")
 	light.Color = PORTAL
-	light.Range = 14
-	light.Parent = whirlpool
-	CollectionService:AddTag(whirlpool, "Whirlpool")
+	light.Range = 18
+	light.Parent = surface
+	CollectionService:AddTag(surface, "PortalSurface")
 	portal.Parent = parent
 
-	local prompt = addPrompt(whirlpool, Vector3.new(0, -2, -1.5), action, text)
+	local prompt = addPrompt(surface, Vector3.new(0, 4 - high / 2, -3.2), action, text)
 	prompt.HoldDuration = PORTAL_HOLD
 	return prompt
 end
@@ -224,17 +235,20 @@ function Town.start(map: MapBuilder.Map)
 	local relics = buildRelicShop(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
 	relics:SetAttribute("Menu", "Crates")
 
-	-- Behind the arrival spot.
-	local home = addPortal(town, floor * CFrame.new(0, 0, 41), "MY ISLAND", "Go home")
-	home.PromptButtonHoldBegan:Connect(function(player)
-		local plot = HouseService.getPlot(player)
-		if plot then
-			preload(player, plot.Spawn.Position)
-		end
-	end)
-	home.Triggered:Connect(function(player)
-		teleport(player, home, nil)
-	end)
+	-- Behind the arrival spot, with a way home on every side.
+	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, 47), "MY ISLAND") do
+		local home = addPrompt(marker, Vector3.new(0, 4 - marker.Size.Y / 2, -3), "Go home", "MY ISLAND")
+		home.HoldDuration = PORTAL_HOLD
+		home.PromptButtonHoldBegan:Connect(function(player)
+			local plot = HouseService.getPlot(player)
+			if plot then
+				preload(player, plot.Spawn.Position)
+			end
+		end)
+		home.Triggered:Connect(function(player)
+			teleport(player, home, nil)
+		end)
+	end
 
 	town.Parent = Workspace
 
