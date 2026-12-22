@@ -52,7 +52,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 ## How the stack works
 
-- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and plays the pickup sound.
+- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and time bar, and plays the pickup sound.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
 - A run lasts `RunTime` (30 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
@@ -163,7 +163,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
-1. [ ] First playable: 30 second run timer (built), a short Level 1 parkour course (built), giving delivered fighters, five-spot house plots, and applying the speed boost.
+1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
 2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
 3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
@@ -232,13 +232,13 @@ What each level adds (all proposed):
 
 The smallest version of the whole loop: one short parkour level, Rookie Ninja only, five house spots and one upgrade.
 
-1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
-2. [ ] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). A delivery pays Yen and adds every carried fighter to the inventory (built; tested with real saves and one player, including a rejoin, a full inventory and a save that is still loading). When time runs out, the fighters are lost and the player goes back to the start.
-3. [ ] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
-4. [ ] **AsianPo**, covering for ninjaeshan: one house plot per player, with five marked spots and a street to walk there from the level (built; tested by Claude with one player). Servers hold 60 players, so there are 60 houses on a street 780 studs long. *Recommend:* lower the server size to about 12.
-5. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
-6. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
-7. [ ] **Everyone:** test with 2+ players and on a phone.
+1. [x] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend (#6 and #8).
+2. [x] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). A delivery pays Yen and adds every carried fighter to the inventory (built; tested with real saves and one player, including a rejoin, a full inventory and a save that is still loading). When time runs out, the fighters are lost and the player goes back to the start.
+3. [x] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
+4. [x] **AsianPo**, covering for ninjaeshan: one house plot per player, with five marked spots and a street to walk there from the level (built; tested by Claude with one player). AsianPo wants 6 players per server, so there are 6 houses (`Config.ServerSize`). **The place setting still says 50.** A person has to change it to 6, because Claude has no permission to.
+5. [x] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second (#8). **AsianPo** added a time bar in `StackClient` that drains, turns from green to red, and flashes in the last 10 seconds. Still to do: owner names on the house signs.
+6. [x] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying (built; tested by Claude with one player: 16 to 16.8, also while carrying and after a respawn).
+7. [ ] **Everyone, next:** test the whole loop with 2+ players and on a phone.
 
 **Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
 
