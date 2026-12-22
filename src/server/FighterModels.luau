@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Studs = require(ReplicatedStorage.Shared.Studs)
 
 type Look = {
 	Material: Enum.Material,
@@ -24,7 +25,7 @@ local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local LOOKS: { [string]: Look } = {
 	Frozen = { Material = Enum.Material.Ice, Color = Color3.fromRGB(160, 225, 255), Blend = 0.7, Texture = SMOKE, Particles = Color3.fromRGB(220, 245, 255), Speed = 0.5 },
 	Blazing = { Material = Enum.Material.CrackedLava, Color = Color3.fromRGB(255, 130, 60), Blend = 1, Texture = FIRE, Particles = Color3.fromRGB(255, 150, 50), Speed = 3 },
-	Shadow = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(15, 10, 25), Blend = 0.85, Texture = SMOKE, Particles = Color3.fromRGB(45, 25, 70), Speed = 1.5 },
+	Shadow = { Material = Enum.Material.Plastic, Color = Color3.fromRGB(15, 10, 25), Blend = 0.85, Texture = SMOKE, Particles = Color3.fromRGB(45, 25, 70), Speed = 1.5 },
 	Golden = { Material = Enum.Material.Foil, Color = Color3.fromRGB(255, 200, 40), Blend = 0.9, Texture = SPARKLE, Particles = Color3.fromRGB(255, 235, 140), Speed = 1 },
 	Storm = { Material = Enum.Material.Neon, Color = Color3.fromRGB(90, 150, 255), Blend = 0.6, Texture = SPARKLE, Particles = Color3.fromRGB(255, 255, 120), Speed = 7 },
 	Cosmic = { Material = Enum.Material.Neon, Color = Color3.fromRGB(95, 30, 150), Blend = 0.75, Texture = SPARKLE, Particles = Color3.fromRGB(230, 200, 255), Speed = 0.6, Glow = true },
@@ -77,9 +78,10 @@ function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modi
 		part.Size = size
 		part.CFrame = if typeof(offset) == "CFrame" then offset else CFrame.new(offset)
 		part.Color = color
-		part.Material = material or Enum.Material.SmoothPlastic
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
+		Studs.apply(part)
+		if material then
+			part.Material = material
+		end
 		part.Anchored = anchored
 		part.CanCollide = false
 		part.CanTouch = false

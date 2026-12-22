@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local RelicModels = require(ReplicatedStorage.Shared.RelicModels)
+local Studs = require(ReplicatedStorage.Shared.Studs)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseService = require(script.Parent.HouseService)
@@ -37,7 +38,10 @@ local function addPart(parent: Instance, name: string, size: Vector3, place: CFr
 	part.Size = size
 	part.CFrame = place
 	part.Color = color
-	part.Material = material or Enum.Material.SmoothPlastic
+	Studs.apply(part)
+	if material then
+		part.Material = material
+	end
 	part.Parent = parent
 	return part
 end
@@ -46,6 +50,7 @@ end
 local function addSign(part: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
+	Studs.apply(part, Enum.NormalId.Front) -- flat behind the writing
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
@@ -94,7 +99,7 @@ end
 local function addStall(parent: Instance, name: string, place: CFrame, color: Color3, text: string, keeper: Fighters.Fighter): (Model, BasePart)
 	local stall = Instance.new("Model")
 	stall.Name = name
-	addPart(stall, "Floor", Vector3.new(24, 0.6, 14), place * CFrame.new(0, 0.3, 0), WOOD, Enum.Material.WoodPlanks)
+	addPart(stall, "Floor", Vector3.new(24, 0.6, 14), place * CFrame.new(0, 0.3, 0), WOOD)
 	addPart(stall, "BackWall", Vector3.new(24, 12, 1), place * CFrame.new(0, 6, 6.5), color)
 	local counter = addPart(stall, "Counter", Vector3.new(18, 3.4, 2.5), place * CFrame.new(0, 2, -2.5), WOOD)
 	addPart(stall, "CounterTop", Vector3.new(19, 0.5, 3.2), place * CFrame.new(0, 3.9, -2.5), STONE)

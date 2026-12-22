@@ -2,6 +2,8 @@
 -- Builds the models for relics and the crates they come from. Every design is ours.
 -- It is shared so the server can put them in the world and screens can show them.
 
+local Studs = require(script.Parent.Studs)
+
 local RelicModels = {}
 
 type Piece = {
@@ -9,11 +11,11 @@ type Piece = {
 	Size: Vector3,
 	At: CFrame, -- from the middle of the model
 	Color: Color3,
-	Material: Enum.Material?, -- smooth plastic if left out
+	Material: Enum.Material?, -- studded plastic if left out
 }
 
 local BLOCK, BALL, CYLINDER = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
-local METAL, NEON, WOOD = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.WoodPlanks
+local METAL, NEON, PLASTIC = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Plastic
 
 local GOLD = Color3.fromRGB(255, 200, 60)
 local DARK = Color3.fromRGB(60, 45, 70)
@@ -114,13 +116,13 @@ local DESIGNS: { [string]: () -> { Piece } } = {
 	["Phoenix Crown"] = phoenixCrown,
 
 	["Wooden Crate"] = function()
-		return crate(Color3.fromRGB(180, 120, 70), Color3.fromRGB(110, 70, 45), WOOD, Enum.Material.SmoothPlastic)
+		return crate(Color3.fromRGB(180, 120, 70), Color3.fromRGB(110, 70, 45), PLASTIC, PLASTIC)
 	end,
 	["Silver Crate"] = function()
-		return crate(Color3.fromRGB(95, 115, 175), Color3.fromRGB(215, 225, 240), Enum.Material.SmoothPlastic, METAL, Color3.fromRGB(120, 220, 255))
+		return crate(Color3.fromRGB(95, 115, 175), Color3.fromRGB(215, 225, 240), PLASTIC, METAL, Color3.fromRGB(120, 220, 255))
 	end,
 	["Golden Crate"] = function()
-		return crate(Color3.fromRGB(150, 45, 75), GOLD, Enum.Material.SmoothPlastic, METAL, Color3.fromRGB(255, 120, 220))
+		return crate(Color3.fromRGB(150, 45, 75), GOLD, PLASTIC, METAL, Color3.fromRGB(255, 120, 220))
 	end,
 }
 
@@ -150,9 +152,10 @@ function RelicModels.create(name: string): Model
 		part.Size = info.Size
 		part.CFrame = info.At
 		part.Color = info.Color
-		part.Material = info.Material or Enum.Material.SmoothPlastic
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
+		Studs.apply(part)
+		if info.Material then
+			part.Material = info.Material
+		end
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
