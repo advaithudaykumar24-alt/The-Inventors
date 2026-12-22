@@ -23,14 +23,15 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 3. Only one person at a time changes place-wide settings, and everyone else stops editing until they say it is done.
 4. Read the live script in Studio before editing it. It may have changed since your last look.
 5. Never delete a teammate's work. Disable it or move it to ServerStorage.
-6. Commit and push after every working feature. Never commit passwords, tokens or personal email addresses.
+6. Use one branch and one pull request per feature. Never push straight to `main`.
+7. Never commit passwords, tokens or personal email addresses.
 
 ## Rojo
 
 SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, edits made directly in Studio to synced scripts can be overwritten.
 
 - Before someone edits a synced script in Studio, SenzTenBoi disconnects Rojo.
-- Before reconnecting, copy the changed scripts from this repo into the Rojo project files.
+- Reconnect Rojo only after the changes are merged and pulled from `main`.
 
 ## Current state
 
@@ -53,16 +54,44 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 1. Explain the approach briefly.
 2. Build one feature at a time, and keep working features working.
 3. Playtest it, including falling, dying and resetting.
-4. Commit and push.
+4. Push the branch and open a pull request.
 5. Tell the team which scripts changed.
 6. Wait for a person to test it before starting the next feature.
 
-## Build order
+## Action plan
 
-1. Wobbling fighter stack, with sounds
-2. Dropped fighters that anyone can grab
-3. Saving, then strength and speed upgrades
-4. Eight fighters, the Anime Index and a personal dojo
-5. Risky shortcut and timed events: Gravity Surge, Spirit Storm, Slippery Bridge
-6. Analytics, a small public test, and icon and thumbnail tests
-7. Weekly updates, friend bonuses and fair monetization
+**Goal:** a game strangers want to replay. 1 million players at once is the long-term dream, not a launch target.
+
+**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo.
+
+**To confirm:** the owners in this file are a suggestion until SenzTenBoi and ninjaeshan agree.
+
+### Now: is it fun?
+
+1. **Everyone:** agree on the stack rules. Proposed: carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
+2. **AsianPo:** put the drafted wobbling stack in Studio, test it, open a pull request. Rojo stays off until then.
+3. **Everyone:** test with 2+ players and on a phone. Neither has been tested yet.
+4. **AsianPo:** dropped fighters stay on the bridge for anyone to grab.
+
+Move on when testers retry without being asked.
+
+### Next: a reason to come back
+
+5. **SenzTenBoi:** save Yen and progress, then strength and speed upgrades.
+6. **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
+7. **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
+8. **ninjaeshan** builds the personal dojo, and **SenzTenBoi** adds its Yen earnings.
+
+Move on when progress survives rejoining, and players name the fighter they want next.
+
+### Then: variety and launch
+
+9. **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
+10. **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
+11. **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
+12. **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
+
+### Every feature
+
+- Update from `main`, make a branch, build one feature, playtest it, then open a pull request.
+- Tell the team when Studio edits start and finish.
