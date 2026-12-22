@@ -1,5 +1,5 @@
 --!strict
--- Buttons, labels, rows and lists shared by the pages of the house panel.
+-- Buttons, labels, rows and lists shared by every menu.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,6 +51,23 @@ function Widgets.createLabel(parent: Instance, name: string, size: UDim2, positi
 	label.Position = position
 	label.BackgroundTransparency = 1
 	styleText(label, 22)
+	label.Parent = parent
+	return label
+end
+
+-- A tight line of text for cards, with no space around it.
+function Widgets.createText(parent: Instance, name: string, size: UDim2, position: UDim2, maxSize: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = size
+	label.Position = position
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.ZIndex = 2 -- above the pictures
+	UiStyle.text(label, 1.5)
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = label
 	label.Parent = parent
 	return label
 end
@@ -118,27 +135,21 @@ function Widgets.getKind(fighter: Economy.Owned): string
 	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}`
 end
 
--- A small picture of a model that faces -Z and has its middle at 0, 0, 0.
-function Widgets.createPicture(parent: Instance, model: Instance, size: UDim2, position: UDim2, distance: number): ViewportFrame
+-- A small picture of a relic or crate.
+function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
 	local frame = Instance.new("ViewportFrame")
-	frame.Name = "Picture"
+	frame.Name = "Icon"
 	frame.Size = size
 	frame.Position = position
 	frame.BackgroundTransparency = 1
 	frame.Ambient = Color3.fromRGB(190, 190, 200)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(-0.24, 0.2, -1) * distance, Vector3.new(0, 0.1, 0))
+	camera.CFrame = CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0))
 	camera.Parent = frame
 	frame.CurrentCamera = camera
-	model.Parent = frame
+	RelicModels.create(name).Parent = frame
 	frame.Parent = parent
-	return frame
-end
-
--- A small picture of a relic or crate.
-function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
-	Widgets.createPicture(parent, RelicModels.create(name), size, position, 5)
 end
 
 return Widgets

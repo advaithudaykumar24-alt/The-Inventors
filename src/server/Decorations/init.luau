@@ -16,6 +16,8 @@ local CLOUDS = 3
 local PATH = 8 -- half the width of the way from the house to the course
 local BOARD_RIGHT = 22 -- the odds board, and the view of it from the spawn
 local BOARD_BACK = 2
+local PORTAL_Z = 10 -- the portal to town, on the left, and the way to it
+local PORTAL_HALF = 6.5
 
 local HALF_WIDTH, HALF_LENGTH = 29, 24
 local CLOUD = Color3.fromRGB(250, 252, 255)
@@ -38,6 +40,9 @@ local function isFree(placed: { Placed }, x: number, z: number, radius: number):
 		return false
 	end
 	if x > 0 and x - radius < BOARD_RIGHT and z - radius < BOARD_BACK then
+		return false
+	end
+	if x < 0 and math.abs(z - PORTAL_Z) - radius < PORTAL_HALF then
 		return false
 	end
 	for _, other in placed do

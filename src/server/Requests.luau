@@ -53,9 +53,9 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			PlayerData.equipRelic(player, key, relicName)
 		end
 	end,
-	RemoveRelics = function(player, key)
-		if type(key) == "string" then
-			PlayerData.removeRelics(player, key)
+	RemoveRelic = function(player, key, relicName)
+		if type(key) == "string" and type(relicName) == "string" then
+			PlayerData.removeRelic(player, key, relicName)
 		end
 	end,
 	Buy = function(player, itemId)

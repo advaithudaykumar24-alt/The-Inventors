@@ -8,6 +8,7 @@ local Fighters = require(script.Parent.Fighters)
 export type ShopItem = {
 	Id: string,
 	Name: string,
+	OwnedName: string, -- in the list of things the player has
 	Attribute: string, -- the player attribute that shows the level they own
 	Levels: { { [string]: any } }, -- the next level to buy is Levels[owned level + 1]
 	Describe: (level: { [string]: any }, number: number) -> string,
@@ -23,6 +24,7 @@ Economy.Shop = {
 	{
 		Id = "House",
 		Name = "Bigger house",
+		OwnedName = "House",
 		Attribute = "HouseSize",
 		Levels = Config.Houses :: any,
 		Describe = function(level: { [string]: any })
@@ -32,6 +34,7 @@ Economy.Shop = {
 	{
 		Id = "Level",
 		Name = "New level",
+		OwnedName = "Highest level",
 		Attribute = "HighestLevel",
 		Levels = Config.Levels :: any,
 		Describe = function(_, number: number)
@@ -41,6 +44,7 @@ Economy.Shop = {
 	{
 		Id = "Speed",
 		Name = "Speed boost",
+		OwnedName = "Speed boost",
 		Attribute = "SpeedLevel",
 		Levels = Config.SpeedBoosts :: any,
 		Describe = function(level: { [string]: any })
@@ -50,6 +54,7 @@ Economy.Shop = {
 	{
 		Id = "Jump",
 		Name = "Jump boost",
+		OwnedName = "Jump boost",
 		Attribute = "JumpLevel",
 		Levels = Config.JumpBoosts :: any,
 		Describe = function(level: { [string]: any })
@@ -59,6 +64,7 @@ Economy.Shop = {
 	{
 		Id = "DeliveryBonus",
 		Name = "Delivery bonus",
+		OwnedName = "Delivery bonus",
 		Attribute = "DeliveryLevel",
 		Levels = Config.DeliveryBonuses :: any,
 		Describe = function(level: { [string]: any })
