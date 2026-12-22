@@ -41,6 +41,9 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
+- **The live place matches the `relic-models` branch**, not `main`, until #22 and #23 are merged. It is not published.
+- **Don't publish** until income uses rarity, level and modifier. Every fighter still earns 1 Yen per second.
+
 ## Technical rules
 
 - The server controls currency, rewards, fighter ownership, upgrades and saving. Validate and rate-limit player requests.
@@ -53,7 +56,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 ## How the islands work
 
-Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying a level was only simulated, because the shop doesn't sell levels yet. Not tested: two or more players, and a phone.
+Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying Levels 2 to 5 was tested by SenzTenBoi's Claude in a separate test place with a made-up save. Not tested: two or more players, and a phone.
 
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
@@ -91,7 +94,9 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 
 **Goal:** a game strangers want to replay. 1 million players at once is the long-term dream, not a launch target.
 
-**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (merged in #9).
+**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
+
+**Built, waiting to be merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
 **Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
@@ -100,16 +105,17 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 1. [x] **Stack rules:** agreed between AsianPo and SenzTenBoi. Carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
 2. [x] **AsianPo:** fighter stack built and tested by one player on a keyboard (#5). Merged, along with the prompt fix (#4). Its wobble was later removed at AsianPo's request.
 3. [x] **Everyone:** test the merged stack. AsianPo reports that it passed and that they wanted another go after their tower fell. Still to do: a real phone, once publishing is allowed. Known issue: the top of a 4 or 5 fighter tower is off screen at the default zoom.
-4. [ ] **AsianPo:** dropped fighters stay on the course for anyone to grab.
+4. [ ] **AsianPo:** dropped fighters stay on the course for anyone to grab. On hold: with separate islands, nobody else can reach them (see Q12).
 
 Move on when testers retry without being asked.
 
 ### Next: a reason to come back
 
-5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; SenzTenBoi's Claude tested it in Studio with real saves and one player, but moving between live servers is only simulated), then speed, jump and delivery bonus upgrades. Strength waits until later.
-6. [ ] **ninjaeshan:** a fuller Level 1 parkour course with a risky shortcut, and eight original fighters. The first simple course comes with the first playable version.
+5. [x] **SenzTenBoi:** save Yen and progress (#3), then speed, jump and delivery bonus upgrades (#20). Tested in Studio with real saves and one player. Moving between live servers is only simulated. Strength waits until later.
+6. [ ] **ninjaeshan:** a fuller Level 1 parkour course with a risky shortcut.
+   - [x] **AsianPo**, covering for ninjaeshan: 25 original fighters, instead of the planned eight.
 7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
-8. [ ] **ninjaeshan** builds the personal house (the dojo), and **SenzTenBoi** adds its Yen earnings. It starts with the first playable version, before steps 4, 6 and 7.
+8. [x] **AsianPo**, covering for ninjaeshan, built the personal house (the dojo) in five sizes, and **SenzTenBoi** added its Yen earnings.
 
 Move on when progress survives rejoining, and players name the fighter they want next.
 
@@ -120,7 +126,7 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 **Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
 
 9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
-10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5 (built, test results in **Level design: parkour**), each harder than the last (see **Level design: parkour**). Every level has its own heroes, and later levels have better ones.
+10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
 11. [x] **AsianPo:** the server rolls which heroes appear, using each level's own odds, shown on a board on each island. 10,000 test rolls per level landed close to the table.
 12. [ ] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
@@ -185,13 +191,13 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
-2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They are sold in the Shop tab (#20), which is not in the live place yet.
+2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. Sold in the Shop tab (#20). SenzTenBoi's Claude bought a house and a jump boost in the live place.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
 3. [x] Rarity rolls, 25 fighters (one per rarity on each level), and Levels 3 to 5. Tested by Claude with one player.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
 4. [x] Luck, modifier rolls and modifier looks. Tested by Claude with one player: the chance falls from 30% as time passes, and a forced Golden modifier reached the inventory.
-5. [ ] Relic and crate models.
-6. [ ] Hero abilities are done. **Dropped fighters and sabotage are waiting for AsianPo:** nobody else can reach your course now that everyone has their own island, so Q9 to Q12 need new answers first.
+5. [x] Relic and crate models: `RelicModels.create(name)` in `Shared`, with the names from the relic and crate table. Checked by eye in Studio. Nothing uses them until SenzTenBoi's Claude builds crates.
+6. [ ] Hero abilities are done. **Dropped fighters and sabotage are waiting for AsianPo:** nobody else can reach your course now that everyone has their own island, so Q9 to Q12 need new answers first. Claude suggests leaving both out for now, and maybe adding a shared course for them later.
 
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
 
@@ -213,7 +219,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
   - `isLoaded(player)`: true once the save is ready.
   - `canHold(player, count)`: whether the inventory has room.
   - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
-  - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and (still to add) `House`, the house size from 1 to 5. After a house or level is bought, call `announceChange`. After a jump boost is bought, change the `JumpLevel` attribute.
+  - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and `House`, the house size from 1 to 5. Purchases go through `PlayerData.buy`, which updates all of these.
 - `MapBuilder` returns a list of plots, one island each, with its house spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
 - `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
 - Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.
@@ -255,7 +261,7 @@ What each level adds (all proposed):
 | 4 (built) | Spinning bars to jump over, and platforms that flash, then vanish |
 | 5 (built) | Everything combined, on small platforms |
 
-An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. Not tested by people, on a phone, with lag, or with a full stack.
+An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. The Level 4 runner carried a robot, which is slowed less. Not tested by people, on a phone, with lag, or with a full stack.
 
 **Done when:** a new player finishes Level 1 with one fighter within a few tries, on a computer and a phone, and each later level takes testers more tries than the one before.
 
@@ -271,7 +277,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 6. [x] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying (built; tested by Claude with one player: 16 to 16.8, also while carrying and after a respawn).
 7. [ ] **Everyone, now:** test the whole loop with 2+ players and on a phone. AsianPo has published the group test. Results are not in yet.
 
-**Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
+**Left out of the first version, and mostly added since:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
 
 **Done when:** a new player delivers a fighter, places it, sees Yen rise every second, buys the speed boost, rejoins, and still has everything.
 
@@ -283,10 +289,10 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Offline:** on rejoining, a message shows the Yen earned while away.
 - **Save:** the time the player left. Income itself is calculated from the placed fighters. **Depends on:** systems 2 and 3.
 - **Tasks:**
-  1. [ ] **ninjaeshan:** add `Rarity`, `Level` and `BaseIncome` to each entry in `Shared/Fighters`.
-  2. [ ] **SenzTenBoi:** calculate and pay income on the server, then show it.
-  3. [ ] **SenzTenBoi:** offline income, using server time only.
-  4. [ ] **AsianPo:** roll which fighter appears, using each level's odds (step 11).
+  1. [x] **AsianPo**, covering for ninjaeshan: add `Rarity`, `Level` and `BaseIncome` to each entry in `Shared/Fighters`.
+  2. [ ] **SenzTenBoi**, next: use rarity, level and modifier in the income. Paying it every second and showing the total already work.
+  3. [x] **SenzTenBoi:** offline income, using server time only (#21). Tested in a separate test place with a made-up save.
+  4. [x] **AsianPo:** roll which fighter appears, using each level's odds (step 11).
 - **Done when:** the Yen earned in 60 seconds matches the formula for a mixed house, and 10 hours away pays for only 8.
 
 ### System 2: Safe zone and inventory
@@ -294,10 +300,10 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Player sees:** fighters brought into the safe zone appear in the inventory, where the player chooses which to place or sell. It holds 50 unplaced fighters.
 - **Save:** for each owned fighter, a unique ID, its `Shared/Fighters` ID, its modifier and its relics. **Depends on:** `CarryService` deliveries and `SaveStore`.
 - **Tasks:**
-  1. [ ] **SenzTenBoi:** inventory data and server functions.
-  2. [ ] **AsianPo:** give the delivered fighters once per delivery.
-  3. [ ] **SenzTenBoi:** a phone-friendly inventory screen, sorted by income.
-  4. [ ] **SenzTenBoi:** selling and the limit. **AsianPo:** block pickups that would not fit.
+  1. [x] **SenzTenBoi:** inventory data and server functions.
+  2. [x] **AsianPo:** give the delivered fighters once per delivery.
+  3. [ ] **SenzTenBoi:** sort the inventory screen by income. The screen itself is built and fits a simulated iPhone 13.
+  4. [x] **SenzTenBoi:** selling and the limit (#21). **AsianPo:** block pickups that would not fit.
 - **Done when:** delivering three fighters adds exactly three, and they survive a rejoin. A full inventory blocks pickups, and a sold fighter pays once.
 
 ### System 3: House
@@ -305,8 +311,8 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Player sees:** their own house with 5 spots to start. Bigger houses have more.
 - **Save:** house size, and which fighter is in which spot. **Depends on:** system 2, and system 4 for buying.
 - **Tasks:**
-  1. [ ] **ninjaeshan:** house plots, spots and a model for each size, with enough plots for a full server.
-  2. [ ] **SenzTenBoi:** assign a plot on joining, free it on leaving, and handle placing, removing and the limit.
+  1. [x] **AsianPo**, covering for ninjaeshan: house plots, spots and a model for each size, with six plots for a full server.
+  2. [x] **SenzTenBoi:** assign a plot on joining, free it on leaving, and handle placing, removing and the limit.
 - **Done when:** a sixth fighter is refused in the first house, and accepted after upgrading. Moving to a bigger house keeps every placed fighter.
 
 ### System 4: Yen shop and progression
@@ -314,10 +320,10 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Player sees:** a shop for bigger houses, permanent speed and jump boosts, delivery bonus upgrades and relic crates, and a Yen price on each locked level.
 - **Save:** house size, speed level, jump level, delivery bonus level and highest unlocked level. **Depends on:** `PlayerData`.
 - **Tasks:**
-  1. [ ] **SenzTenBoi:** one server purchase function, then the shop screen.
-  2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
+  1. [x] **SenzTenBoi:** one server purchase function, then the shop screen (#20).
+  2. [x] **AsianPo:** apply the speed and jump boosts. Jump uses the standard `JumpHeight`, because Roblox's Character Controller Library needs a place-wide setting change.
   3. [x] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
-  4. [ ] **AsianPo**, covering for ninjaeshan: levels that can be finished without any boosts.
+  4. [x] **AsianPo**, covering for ninjaeshan: levels that can be finished without any boosts. Checked with an automatic runner, not yet by people.
   5. [x] **AsianPo:** each player's course shows only levels they have unlocked, so no gates are needed.
 - **Done when:** each purchase charges the right price once, is refused without enough Yen, and survives a rejoin.
 
@@ -329,7 +335,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Details (proposed):** relics can be moved between fighters for free, and return to the inventory if the fighter is sold.
 - **Robux:** crates are for earned Yen only. If Yen, crates or luck are ever sold for Robux, the paid random item rules above apply first.
 - **Tasks:**
-  1. [ ] **ninjaeshan:** original relic and crate designs.
+  1. [x] **AsianPo**, covering for ninjaeshan: original relic and crate designs.
   2. [ ] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
 - **Done when:** a +10% relic raises only its own fighter's income by 10%, a third relic is refused, and 10,000 simulated crates land close to the table.
 
@@ -339,9 +345,9 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Rule:** luck is only the chance of getting a modifier. It never changes fighter rarity or which modifier is rolled.
 - **Save:** nothing. **Depends on:** `CarryService`.
 - **Tasks:**
-  1. [ ] **AsianPo:** time runs on the server, and turn the return time into a chance.
-  2. [ ] **SenzTenBoi:** show the timer and chance, clear of the phone controls.
-  3. [ ] **ninjaeshan:** suggest a time limit for each new level.
+  1. [x] **AsianPo:** time runs on the server, and turn the return time into a chance.
+  2. [x] **AsianPo:** show the timer and chance in the stack panel. Not checked on a phone.
+  3. [ ] **Everyone:** decide each level's time limit after people play them. All five use 30 seconds for now.
 - **Done when:** the server's return time picks the right row of the table, and running out of time loses the fighters and returns the player to the start.
 
 ### System 7: Modifiers
@@ -350,15 +356,16 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Roll:** for each delivered fighter, first roll the luck chance. If it passes, roll which modifier using the relative chances.
 - **Save:** the modifier on the owned fighter. **Depends on:** systems 1, 2 and 6.
 - **Tasks:**
-  1. [ ] **AsianPo:** both server rolls.
-  2. [ ] **ninjaeshan:** a visual effect for each modifier that runs well on phones.
-  3. [ ] **SenzTenBoi:** save it, include it in income, and show it in the inventory and the reveal.
+  1. [x] **AsianPo:** both server rolls.
+  2. [x] **AsianPo**, covering for ninjaeshan: a look for each modifier. Not checked on a phone.
+  3. [ ] **SenzTenBoi**, next: include it in income, and show its look in the house. Saving it, its name in the inventory and the reveal message already work.
 - **Done when:** 10,000 simulated rolls land close to the table, and a modified fighter keeps its look and income after rejoining.
 
 ### System 8: Dropped fighters and sabotage
 
 - **Player sees:** a dropped fighter stays on the course for a short time, and anyone can pick it up (step 4). Later, some abilities let players sabotage others.
 - **Rule:** fighters lost to the time limit or a fall off the map are gone. Fighters in an inventory or house can never be stolen.
+- **Status:** on hold until AsianPo decides how players can meet on a course.
 - **Save:** nothing. **Depends on:** step 4 for dropped fighters, and step 9 for abilities.
 - **Sabotage ideas (proposed):** a ninja's smoke cloud, a sorcerer's gust that pushes players, a robot's magnet that pulls in dropped fighters.
 - **Tasks:**
@@ -469,4 +476,4 @@ On the Level 1 course, an automatic test runner took 10.6 seconds with one fight
 
 - **Q10. Can friends drop and re-grab a fighter near the safe zone for easy luck?** With a fresh timer, they could. *Recommend:* a re-grabbed fighter's modifier chance can never be higher than when it was dropped.
 - **Q11. What are the limits on sabotage?** *Recommend:* none in the safe zone, houses or Level 1, a visible warning first, a cooldown, and a few seconds of protection after being hit.
-- **Q12. How do fighters get dropped on the course?** Towers no longer topple, and falling or running out of time removes the fighters. *Recommend:* only sabotage makes players drop fighters, so step 4 is built together with sabotage.
+- **Q12. How do fighters get dropped on the course, and who can reach them?** Every player now has their own island, so other players can't. Towers no longer topple, and falling or running out of time removes the fighters. *Recommend:* only sabotage makes players drop fighters, so step 4 is built together with sabotage.
