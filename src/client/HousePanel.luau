@@ -18,6 +18,11 @@ local player = Players.LocalPlayer
 
 local Colors = UiStyle.Colors
 
+local function getColor(fighter: OwnedFighter): Color3
+	local rarity = Economy.getRarity(fighter.Id)
+	return if rarity then rarity.Color else Colors.Blue
+end
+
 local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
 
 local HousePanel = {}
@@ -59,14 +64,14 @@ local function createLabel(parent: Instance, name: string, size: UDim2, position
 	return label
 end
 
--- 750 stays 750, 4000 becomes 4K and 1200000 becomes 1.2M, so prices fit on a phone.
+-- 7.5 and 750 stay the same, 4000 becomes 4K and 1200000 becomes 1.2M, so prices fit on a phone.
 local function shortNumber(value: number): string
 	if value >= 1e6 then
 		return `{math.floor(value / 1e5) / 10}M`
 	elseif value >= 1000 then
 		return `{math.floor(value / 100) / 10}K`
 	end
-	return tostring(value)
+	return tostring(math.floor(value * 10) / 10)
 end
 
 local function describe(fighter: OwnedFighter): string
@@ -230,7 +235,8 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	end
 
 	local function updateIncome()
-		open.Text = `House\n+¥{player:GetAttribute("Income") or 0}/s`
+		local income = player:GetAttribute("Income")
+		open.Text = `House\n+¥{shortNumber(if type(income) == "number" then income else 0)}/s`
 	end
 
 	local function updateCanPlace()
@@ -255,7 +261,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			if fighter.Spot then
 				shownInSpot[fighter.Spot] = fighter
 				placedCount += 1
-				income += Economy.getIncome(fighter.Id)
+				income += Economy.getIncome(fighter)
 			else
 				waitingCount += 1
 				local kind = `{fighter.Id}/{fighter.Modifier or ""}`
@@ -268,12 +274,12 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			end
 		end
 
-		title.Text = `Placed {placedCount}/{spotCount}  +¥{income}/s\nInventory {waitingCount}/{Config.InventoryLimit}`
+		title.Text = `Placed {placedCount}/{spotCount}  +¥{shortNumber(income)}/s\nInventory {waitingCount}/{Config.InventoryLimit}`
 		for spot = 1, spotCount do
 			local button = getSpotButton(spot)
 			local fighter = shownInSpot[spot]
 			button.Text = if fighter then `{describe(fighter)}\nTake out` else "Empty"
-			button.BackgroundColor3 = if fighter then Colors.Blue else Colors.Dark
+			button.BackgroundColor3 = if fighter then getColor(fighter) else Colors.Dark
 		end
 
 		for _, child in list:GetChildren() do
@@ -283,12 +289,14 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		end
 		local full = placedCount >= spotCount
 		for kind, group in groups do
-			local earns = Economy.getIncome(group.First.Id)
+			local earns = Economy.getIncome(group.First)
+			local rarity = Economy.getRarity(group.First.Id)
 			local row = createRow(list, "Row", -math.round(earns * 100)) -- best earners first
 
 			local label = createLabel(row, "Fighter", UDim2.new(1, -206, 1, 0), UDim2.fromOffset(4, 0))
 			label.TextXAlignment = Enum.TextXAlignment.Left
-			label.Text = `{describe(group.First)} x{group.Count}\n+¥{earns}/s`
+			label.Text = `{describe(group.First)} x{group.Count}\n{if rarity then rarity.Name else ""}  +¥{shortNumber(earns)}/s`
+			label.TextColor3 = getColor(group.First)
 
 			local color = if full then Colors.Grey else Colors.Green
 			local place = createButton(row, "Place", UDim2.fromOffset(92, 40), UDim2.new(1, -200, 0, 5), color)
@@ -302,7 +310,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			local sell = createButton(row, "Sell", UDim2.fromOffset(92, 40), UDim2.new(1, -98, 0, 5), Colors.Orange)
 			local function showSell()
 				local sure = sellKind == kind and os.clock() < sellUntil
-				sell.Text = if sure then "Sell? Tap!" else `Sell ¥{shortNumber(Economy.getSellPrice(group.First.Id))}`
+				sell.Text = if sure then "Sell? Tap!" else `Sell ¥{shortNumber(Economy.getSellPrice(group.First))}`
 				sell.BackgroundColor3 = if sure then Colors.Red else Colors.Orange
 			end
 			showSell()
