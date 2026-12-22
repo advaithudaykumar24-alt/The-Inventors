@@ -1,6 +1,6 @@
 --!strict
--- The House button and panel. The House tab has placed fighters and the inventory, and the
--- Shop tab sells everything in Economy.Shop.
+-- The House button and panel. The House tab has placed fighters and the inventory, the Shop
+-- tab sells everything in Economy.Shop, and RelicPage and IndexPage fill the other two.
 -- It only sends requests. The server decides, then sends back the new inventory.
 
 local Players = game:GetService("Players")
@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local IndexPage = require(script.Parent:WaitForChild("IndexPage"))
 local RelicPage = require(script.Parent:WaitForChild("RelicPage"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
@@ -45,13 +46,15 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	limit.Parent = panel
 	panel.Parent = gui
 
-	local houseTab = Widgets.createButton(panel, "HouseTab", UDim2.fromOffset(76, 44), UDim2.fromOffset(10, 8), Colors.Blue)
+	local houseTab = Widgets.createButton(panel, "HouseTab", UDim2.fromOffset(62, 44), UDim2.fromOffset(8, 8), Colors.Blue)
 	houseTab.Text = "House"
-	local shopTab = Widgets.createButton(panel, "ShopTab", UDim2.fromOffset(76, 44), UDim2.fromOffset(94, 8), Colors.Dark)
+	local shopTab = Widgets.createButton(panel, "ShopTab", UDim2.fromOffset(62, 44), UDim2.fromOffset(76, 8), Colors.Dark)
 	shopTab.Text = "Shop"
-	local relicTab = Widgets.createButton(panel, "RelicTab", UDim2.fromOffset(76, 44), UDim2.fromOffset(178, 8), Colors.Dark)
+	local relicTab = Widgets.createButton(panel, "RelicTab", UDim2.fromOffset(62, 44), UDim2.fromOffset(144, 8), Colors.Dark)
 	relicTab.Text = "Relics"
-	local title = Widgets.createLabel(panel, "Title", UDim2.new(1, -318, 0, 44), UDim2.fromOffset(258, 8))
+	local indexTab = Widgets.createButton(panel, "IndexTab", UDim2.fromOffset(62, 44), UDim2.fromOffset(212, 8), Colors.Dark)
+	indexTab.Text = "Index"
+	local title = Widgets.createLabel(panel, "Title", UDim2.new(1, -334, 0, 44), UDim2.fromOffset(276, 8))
 	local close = Widgets.createButton(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -54, 0, 8), Colors.Red)
 	close.Text = "X"
 
@@ -68,6 +71,8 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	local shopPage = createPage("Shop")
 	local relicPage = createPage("Relics")
 	local updateRelics = RelicPage.create(relicPage, request)
+	local indexPage = createPage("Index")
+	local updateIndex = IndexPage.create(indexPage)
 
 	-- Scrolls sideways once there are more than five spots.
 	local spots = Widgets.createList(housePage, "Spots", UDim2.new(1, 0, 0, 76), UDim2.new(), true)
@@ -83,9 +88,11 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		housePage.Visible = page == housePage
 		shopPage.Visible = page == shopPage
 		relicPage.Visible = page == relicPage
+		indexPage.Visible = page == indexPage
 		houseTab.BackgroundColor3 = if page == housePage then Colors.Blue else Colors.Dark
 		shopTab.BackgroundColor3 = if page == shopPage then Colors.Blue else Colors.Dark
 		relicTab.BackgroundColor3 = if page == relicPage then Colors.Blue else Colors.Dark
+		indexTab.BackgroundColor3 = if page == indexPage then Colors.Blue else Colors.Dark
 	end
 	showPage(housePage)
 
@@ -258,6 +265,9 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	relicTab.Activated:Connect(function()
 		showPage(relicPage)
 	end)
+	indexTab.Activated:Connect(function()
+		showPage(indexPage)
+	end)
 
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateCanPlace)
@@ -265,10 +275,11 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	updateIncome()
 	updateCanPlace()
 	showInventory()
-	inventoryEvent.OnClientEvent:Connect(function(owned: { OwnedFighter }, relics: { [string]: number })
+	inventoryEvent.OnClientEvent:Connect(function(owned: { OwnedFighter }, relics: { [string]: number }, index: { [string]: boolean })
 		latest = owned
 		showInventory()
 		updateRelics(owned, relics)
+		updateIndex(index)
 	end)
 end
 

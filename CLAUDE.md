@@ -41,7 +41,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place matches `main` at #24.** Relic crates (`relic-crates`) are not in it yet. It is not published.
+- **The live place matches `main` at #25** (relic crates). The Anime Index (`anime-index`) is not in it yet. It is not published.
 - **Don't publish** until income uses rarity, level and modifier. Every fighter still earns 1 Yen per second.
 
 ## Technical rules
@@ -114,7 +114,7 @@ Move on when testers retry without being asked.
 5. [x] **SenzTenBoi:** save Yen and progress (#3), then speed, jump and delivery bonus upgrades (#20). Tested in Studio with real saves and one player. Moving between live servers is only simulated. Strength waits until later.
 6. [ ] **ninjaeshan:** a fuller Level 1 parkour course with a risky shortcut.
    - [x] **AsianPo**, covering for ninjaeshan: 25 original fighters, instead of the planned eight.
-7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
+7. [x] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
 8. [x] **AsianPo**, covering for ninjaeshan, built the personal house (the dojo) in five sizes, and **SenzTenBoi** added its Yen earnings.
 
 Move on when progress survives rejoining, and players name the fighter they want next.
@@ -128,7 +128,7 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
 10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
 11. [x] **AsianPo:** the server rolls which heroes appear, using each level's own odds, shown on a board on each island. 10,000 test rolls per level landed close to the table.
-12. [ ] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
+12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
 - With a stack, only the first hero's ability works, so choosing it matters. Claude built it this way from the plan's suggestion.
@@ -208,9 +208,9 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Shop tab in the house panel for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [ ] The Anime Index. Modifiers and unlocked levels are saved already.
+4. [x] The Anime Index, in an Index tab of the house panel. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Rarity, level and modifier count towards income, selling and offline income. `HousePanel` shows rarity by colour, and placed fighters keep their modifier look. Tested by Claude in a separate test place with one player and a made-up save.
-5. [x] Relic crates, equipping two relics per fighter, and their income, in a Relics tab of the house panel. `Config.Crates` and `Config.Relics` hold the numbers. `RelicPage` is the tab, and `Widgets` has the buttons and rows every tab shares. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
+5. [x] Relic crates, equipping two relics per fighter, and their income, in a Relics tab of the house panel. `Config.Crates` and `Config.Relics` hold the numbers. `RelicPage` is the tab, and `Widgets` has the buttons and rows every tab shares. Tested by Claude in the live place with one player and real Studio saves: buying Wooden crates, equipping a relic, and keeping both after a restart.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
 

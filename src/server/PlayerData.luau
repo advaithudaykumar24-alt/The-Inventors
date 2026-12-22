@@ -102,8 +102,13 @@ local function prepare(data: SaveStore.Data)
 	data.NextFighter = wholeNumber(data.NextFighter, 1)
 	-- Relics nobody is wearing, by name: { ["Jade Fan"] = 2 }
 	data.Relics = if type(data.Relics) == "table" then data.Relics else {}
+	-- Every fighter they have ever owned: { RookieNinja = true }. Selling one keeps it here.
+	data.Index = if type(data.Index) == "table" then data.Index else {}
 	local usedSpots: { [number]: boolean } = {}
 	for key, fighter in data.Fighters do
+		if Fighters[fighter.Id] then
+			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
+		end
 		if type(fighter.Relics) ~= "table" then
 			fighter.Relics = nil
 		end
@@ -328,6 +333,7 @@ function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boole
 	for _, fighter in fighters do
 		data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
 		data.NextFighter += 1
+		data.Index[fighter.Id] = true
 	end
 	announceChange(player)
 	return true
@@ -389,6 +395,12 @@ local function returnRelics(data: SaveStore.Data, fighter: { [string]: any })
 		data.Relics[name] = (data.Relics[name] or 0) + 1
 	end
 	fighter.Relics = nil
+end
+
+-- Every fighter the player has ever owned, by id. This is a copy.
+function PlayerData.getIndex(player: Player): { [string]: boolean }
+	local data = getData(player)
+	return if data then table.clone(data.Index) else {}
 end
 
 -- Spare relics by name, with how many. This is a copy.

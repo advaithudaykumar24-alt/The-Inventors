@@ -118,21 +118,27 @@ function Widgets.getKind(fighter: Economy.Owned): string
 	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}`
 end
 
--- A small picture of a relic or crate.
-function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+-- A small picture of a model that faces -Z and has its middle at 0, 0, 0.
+function Widgets.createPicture(parent: Instance, model: Instance, size: UDim2, position: UDim2, distance: number): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
-	frame.Name = "Icon"
+	frame.Name = "Picture"
 	frame.Size = size
 	frame.Position = position
 	frame.BackgroundTransparency = 1
 	frame.Ambient = Color3.fromRGB(190, 190, 200)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0))
+	camera.CFrame = CFrame.lookAt(Vector3.new(-0.24, 0.2, -1) * distance, Vector3.new(0, 0.1, 0))
 	camera.Parent = frame
 	frame.CurrentCamera = camera
-	RelicModels.create(name).Parent = frame
+	model.Parent = frame
 	frame.Parent = parent
+	return frame
+end
+
+-- A small picture of a relic or crate.
+function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+	Widgets.createPicture(parent, RelicModels.create(name), size, position, 5)
 end
 
 return Widgets
