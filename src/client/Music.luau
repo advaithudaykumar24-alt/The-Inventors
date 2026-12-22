@@ -1,6 +1,6 @@
 --!strict
 -- Background music, on this device only. Lobby songs rotate at home and in Town, and fade to
--- the run songs while the player carries fighters. The songs are listed in Shared/Sounds.
+-- the level's run songs while the player carries fighters. The songs are listed in Shared/Sounds.
 -- MusicMenu starts this and changes the choice.
 
 local Players = game:GetService("Players")
@@ -20,9 +20,9 @@ local output = Instance.new("AudioDeviceOutput")
 output.Name = "MusicOutput"
 output.Parent = SoundService
 
--- A playlist keeps its place while it is paused.
 type Playlist = {
 	Songs: { string },
+	KeepsPlace: boolean, -- carry on after a pause, instead of starting the next song
 	Only: string?, -- repeat this song instead of shuffling
 	Queue: { string },
 	Last: string?,
@@ -32,12 +32,15 @@ type Playlist = {
 	LoadingSince: number,
 }
 
-local function createPlaylist(songs: { string }): Playlist
-	return { Songs = songs, Only = nil, Queue = {}, Last = nil, Current = nil, Next = nil, Active = false, LoadingSince = 0 }
+local function createPlaylist(songs: { string }, keepsPlace: boolean): Playlist
+	return { Songs = songs, KeepsPlace = keepsPlace, Only = nil, Queue = {}, Last = nil, Current = nil, Next = nil, Active = false, LoadingSince = 0 }
 end
 
-local lobby = createPlaylist(Sounds.Lobby)
-local run = createPlaylist(Sounds.Run)
+local lobby = createPlaylist(Sounds.Lobby, true)
+local runs: { [number]: Playlist } = {}
+for level, songs in Sounds.Run do
+	runs[level] = createPlaylist(songs, false) -- runs are short, so each one gets the next song
+end
 local random = Random.new()
 local warned: { [string]: boolean } = {}
 
@@ -124,9 +127,16 @@ local function setActive(list: Playlist, active: boolean)
 			advance(list, RUN_FADE)
 		end
 	elseif current then
-		fade(current, 0, RUN_FADE, function()
-			current:Stop() -- keeps its place
-		end)
+		if list.KeepsPlace then
+			fade(current, 0, RUN_FADE, function()
+				current:Stop()
+			end)
+		else
+			list.Current = nil
+			fade(current, 0, RUN_FADE, function()
+				current:Destroy()
+			end)
+		end
 	end
 end
 
@@ -165,7 +175,9 @@ local function refresh()
 	local isOn = choice ~= Music.Off
 	local isRunning = player:GetAttribute("Carrying") ~= nil
 	setActive(lobby, isOn and not isRunning)
-	setActive(run, isOn and isRunning)
+	for level, list in runs do
+		setActive(list, isOn and isRunning and player:GetAttribute("PlayLevel") == level)
+	end
 end
 
 function Music.getChoice(): string
@@ -208,12 +220,15 @@ function Music.start()
 	end
 	started = true
 	player:GetAttributeChangedSignal("Carrying"):Connect(refresh)
+	player:GetAttributeChangedSignal("PlayLevel"):Connect(refresh)
 	refresh()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
 			update(lobby)
-			update(run)
+			for _, list in runs do
+				update(list)
+			end
 		end
 	end)
 end
