@@ -63,6 +63,7 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
 - Buying a level changes only that player's course. It never changes in the middle of a run.
+- **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Not tested: unlocking a level after choosing a lower one, two or more players, and a real phone.
 - `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
 
@@ -297,7 +298,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 Decided by AsianPo: every level is a parkour course, and each one is harder than the last. `MapBuilder` builds each level from its entry in `LEVELS`, one line per platform. `Simulation/CourseMotion` moves the platforms.
 
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
-- **Own course:** each player has their own copy on their own island, at the highest level they have unlocked.
+- **Own course:** each player has their own copy on their own island, at the highest level they have unlocked, or a lower one they choose.
 - **Falling** loses the carried fighters and returns the player to their island.
 - **Time limit:** 30 seconds on Level 1. Later levels can have their own limit, tested the same way.
 - **Two routes (proposed):** a safer main route, and a shorter, riskier one that helps beat the clock.

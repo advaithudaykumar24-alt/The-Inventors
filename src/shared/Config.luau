@@ -35,11 +35,11 @@ return {
 	-- Income multiplies what the level's fighters earn and pay on delivery. Odds are the
 	-- percent chance of each rarity, in the same order as Rarities.
 	Levels = {
-		{ Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
-		{ Price = 6000, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 } },
-		{ Price = 50000, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 } },
-		{ Price = 400000, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 } },
-		{ Price = 3000000, Income = 81, Odds = { 40, 32, 18, 8, 2 } },
+		{ World = "Lanternwood", Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
+		{ World = "Bellfall Dunes", Price = 6000, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 } },
+		{ World = "Shardmoon", Price = 50000, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 } },
+		{ World = "Oddwick", Price = 400000, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 } },
+		{ World = "Tidewall", Price = 3000000, Income = 81, Odds = { 40, 32, 18, 8, 2 } },
 	},
 
 	-- Chance that a hero on the stand is one made for its level's world, once its rarity is picked.
