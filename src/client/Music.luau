@@ -1,7 +1,7 @@
 --!strict
 -- Background music, on this device only. Lobby songs rotate at home and in Town, and fade to
 -- the level's run songs while the player carries fighters. The songs are listed in Shared/Sounds.
--- MusicMenu starts this and changes the choice.
+-- MusicMenu starts this, and changes the choice and the volume.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,12 +13,22 @@ local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("So
 local SONG_FADE = 3 -- seconds, from one song to the next
 local RUN_FADE = 1 -- seconds, when a run starts or ends
 local LOAD_TIMEOUT = 15 -- seconds before a song that won't load is skipped
+local NORMAL_VOLUME = 50 -- percent, which plays songs as loud as Shared/Sounds says
 
 local player = Players.LocalPlayer
 
 local output = Instance.new("AudioDeviceOutput")
 output.Name = "MusicOutput"
 output.Parent = SoundService
+
+-- Every song goes through this, for the player's own volume.
+local fader = Instance.new("AudioFader")
+fader.Name = "MusicVolume"
+fader.Parent = output
+local faderWire = Instance.new("Wire")
+faderWire.SourceInstance = fader
+faderWire.TargetInstance = output
+faderWire.Parent = fader
 
 type Playlist = {
 	Songs: { string },
@@ -69,7 +79,7 @@ local function createSong(name: string): AudioPlayer
 	song.Asset = Sounds.List[name].Asset
 	local wire = Instance.new("Wire")
 	wire.SourceInstance = song
-	wire.TargetInstance = output
+	wire.TargetInstance = fader
 	wire.Parent = song
 	song.Parent = output
 	return song
@@ -165,14 +175,21 @@ end
 local Music = {}
 
 Music.Shuffle = "Shuffle"
-Music.Off = "Off"
+Music.MaxVolume = 100 -- percent
 
 local choice = Music.Shuffle
+local isOn = true
+local volume = NORMAL_VOLUME
 local started = false
-local listeners: { (string) -> () } = {}
+local listeners: { () -> () } = {}
+
+local function tellListeners()
+	for _, listener in listeners do
+		task.spawn(listener)
+	end
+end
 
 local function refresh()
-	local isOn = choice ~= Music.Off
 	local isRunning = player:GetAttribute("Carrying") ~= nil
 	setActive(lobby, isOn and not isRunning)
 	for level, list in runs do
@@ -184,13 +201,10 @@ function Music.getChoice(): string
 	return choice
 end
 
--- Shuffle, Off, or the name of a lobby song to repeat.
+-- Shuffle, or the name of a lobby song to repeat. Choosing also turns the music back on.
 function Music.choose(new: string)
-	if new == choice then
-		return
-	end
-	choice = new
-	if new ~= Music.Off then
+	if new ~= choice then
+		choice = new
 		lobby.Only = if new == Music.Shuffle then nil else new
 		if lobby.Next then
 			lobby.Next:Destroy()
@@ -204,13 +218,34 @@ function Music.choose(new: string)
 			end
 		end
 	end
+	isOn = true
 	refresh()
-	for _, listener in listeners do
-		task.spawn(listener, new)
-	end
+	tellListeners()
 end
 
-function Music.onChanged(listener: (string) -> ())
+function Music.isOn(): boolean
+	return isOn
+end
+
+function Music.setOn(on: boolean)
+	isOn = on
+	refresh()
+	tellListeners()
+end
+
+-- In percent, from 0 to MaxVolume.
+function Music.getVolume(): number
+	return volume
+end
+
+function Music.setVolume(percent: number)
+	volume = math.clamp(percent, 0, Music.MaxVolume)
+	fader.Volume = volume / NORMAL_VOLUME
+	tellListeners()
+end
+
+-- Runs after any change to the choice, the volume, or on and off.
+function Music.onChanged(listener: () -> ())
 	table.insert(listeners, listener)
 end
 
