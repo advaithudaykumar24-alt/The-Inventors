@@ -117,12 +117,14 @@ Requested by AsianPo. **In progress on the `anime-heroes` branch, not merged.** 
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
 | 5 | Tidewall: a sea fort of coral and frozen waves | Captain Marrow, the Storm Tyrant |
 
-- `CourseWorlds` builds the scenery beside each course and a landmark behind the safe zone. All of it is walk-through, so nobody can use it to skip the parkour. The jumps themselves have not changed.
+- `CourseWorlds` turns the plain platforms into part of the world (stumps, bells, moon rock, rooftops, clocks and rafts), and adds arches, scenery and a landmark behind the safe zone. All of it is walk-through, so nobody can use it to skip the parkour. The jumps themselves have not changed.
+- Anything wider than its platform must stay well below the top, so it never looks like a place to land. Looks on moving platforms are welded to them.
+- `WorldVfx` makes the particles, light beams and lights, and marks parts that swing, float or turn. `Client/WorldEffects` moves those on each device, and plays a burst when you land on a platform.
 - Each world has six heroes: two Rare and one of every other rarity. They have a `Title`, and `World = true`. The 25 older heroes stay in the game, because their ids are saved.
 - `HeroRolls` picks the rarity first, with the same odds as before. Then `Config.WorldHeroShare` (75%) decides whether it is a hero of that world.
 - To add a hero, add it to `Shared/Fighters` and give it a design with the same id in `FighterModels/Designs`, `WorldHeroes1` or `WorldHeroes2`. `Kit` makes the blocks and `Pieces` has shared faces, hair and clothes. `Effects` adds the effects for its rarity, and `Client/HeroEffects` moves them on each device.
-- **Tested by Claude with one player:** all 55 heroes build and were seen in a playtest without errors, and 10,000 rolls on Level 2 landed close to the table.
-- **Not tested yet:** how the worlds look, four hero fixes made after that playtest, carrying and delivering the new heroes, frame rate, two or more players, and a real phone.
+- **Tested by Claude with one player:** all 55 heroes build without errors, 10,000 rolls on Level 2 landed close to the table, all five worlds were checked by eye, and one hero was picked up and delivered. The test moved the player to the safe zone, so nobody has jumped through the finished courses yet. It ran at 60 frames per second on AsianPo's computer.
+- **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
 
 ## How to work on a feature

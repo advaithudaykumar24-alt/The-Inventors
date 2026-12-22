@@ -236,12 +236,8 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 			Vector3.new(x + step.X, top - 1, edge - step.Length / 2),
 			world.Step
 		)
-		if not step.Slide and not step.Vanish then
-			local trim = Instance.new("Part")
-			local size = Vector3.new(step.Width - 1.2, 0.8, step.Length - 1.2)
-			setup(trim, folder, "StepTrim", size, part.Position - Vector3.new(0, 1.4, 0), world.Trim)
-			trim.CanCollide = false
-		end
+		local kind = if step.Slide then "Slide" elseif step.Vanish then "Vanish" elseif step.Spinner then "Spinner" else nil
+		CourseWorlds.dress(folder, level, part, index, kind)
 		if step.Slide then
 			addMotion(part, "Slide", step)
 		elseif step.Vanish then
