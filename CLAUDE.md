@@ -71,7 +71,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 **Goal:** a game strangers want to replay. 1 million players at once is the long-term dream, not a launch target.
 
-**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (built, waiting to merge).
+**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (merged in #9).
 
 **Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
@@ -234,7 +234,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
 2. [ ] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). Written, but not tested in Studio yet: a delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
-3. [ ] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (built; tested by Claude with one player, waiting for a person to test).
+3. [ ] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
 4. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
 5. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
 6. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
