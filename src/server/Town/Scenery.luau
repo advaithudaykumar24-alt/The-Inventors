@@ -709,7 +709,7 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 
 	-- Petals drifting over the plaza.
 	WorldVfx.emit(WorldVfx.area(parent, center * C(0, 26, 0), V(100, 2, 100)), {
-		Texture = WorldVfx.Petal, Color = PINK, Color2 = WHITE, Size = 0.4, Rate = 14, Life = 11, Speed = 0.5, Pull = V(0.25, -0.35, 0.15), Turn = 90,
+		Texture = WorldVfx.Square, Flutter = true, Color = PINK, Color2 = WHITE, Size = 0.3, Rate = 18, Life = 11, Speed = 0.5, Pull = V(0.25, -0.35, 0.15), Turn = 90,
 	})
 
 	-- The rivers pour down the cliffs, over whatever shape those have.

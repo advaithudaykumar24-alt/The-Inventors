@@ -32,6 +32,7 @@ export type Look = {
 	Turn: number?,
 	Direction: Enum.NormalId?,
 	Flat: boolean?, -- lies on the ground
+	Flutter: boolean?, -- turns over as it falls, like a petal or a leaf
 }
 
 function WorldVfx.emit(parent: Instance, look: Look): ParticleEmitter
@@ -59,6 +60,13 @@ function WorldVfx.emit(parent: Instance, look: Look): ParticleEmitter
 	if parent:IsA("BasePart") then
 		emitter.Shape = Enum.ParticleEmitterShape.Box
 		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	end
+	if look.Flutter then
+		local folds = {}
+		for index = 0, 10 do
+			table.insert(folds, NumberSequenceKeypoint.new(index / 10, if index % 2 == 0 then 0.35 else 1.5))
+		end
+		emitter.Squash = NumberSequence.new(folds)
 	end
 	if look.Flat then
 		emitter.Orientation = Enum.ParticleOrientation.VelocityPerpendicular

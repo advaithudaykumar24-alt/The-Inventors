@@ -672,7 +672,7 @@ local world: Kit.World = {
 	OwnOnly = true,
 	Glow = GOLD,
 	Air = {
-		{ Texture = WorldVfx.Square, Color = CLOTH[1], Color2 = CLOTH[2], Size = 0.4, Rate = 4, Life = 8, Speed = 2, Spread = 60, Pull = V(0.6, -0.5, 0), Turn = 140 },
+		{ Texture = WorldVfx.Square, Flutter = true, Color = CLOTH[1], Color2 = CLOTH[2], Size = 0.4, Rate = 4, Life = 8, Speed = 2, Spread = 60, Pull = V(0.6, -0.5, 0), Turn = 140 },
 		{ Texture = WorldVfx.Star, Color = rgb(255, 245, 190), Size = 0.6, Rate = 5, Life = 5, Speed = 1.2, Spread = 180, Light = 1 },
 	},
 }

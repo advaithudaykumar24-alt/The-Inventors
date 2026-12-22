@@ -267,7 +267,7 @@ local function oldTree(t: Tool)
 	end)
 	local crown = t.Put(V(26, 2, 26), V(0, 24, 0), WHITE, "Flat", M.SmoothPlastic)
 	crown.Transparency = 1
-	WorldVfx.emit(crown, { Texture = WorldVfx.Petal, Color = leaves[2], Color2 = leaves[3], Size = 0.9, Rate = 5, Life = 10, Speed = 1, Pull = V(0.5, -0.8, 0.2), Turn = 90 })
+	WorldVfx.emit(crown, { Texture = WorldVfx.Square, Flutter = true, Color = leaves[2], Color2 = leaves[3], Size = 0.9, Rate = 5, Life = 10, Speed = 1, Pull = V(0.5, -0.8, 0.2), Turn = 90 })
 end
 
 local function house(t: Tool)

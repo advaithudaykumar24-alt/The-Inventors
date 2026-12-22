@@ -173,7 +173,7 @@ local function branchArch(t: Tool, index: number)
 end
 
 local world: Kit.World = { Name = "LANTERNWOOD", Step = rgb(190, 130, 80), Platform = stump, Arch = branchArch, Side = giantTree, Finale = lanternGate, Glow = LANTERNS[1], Air = {
-	{ Texture = WorldVfx.Square, Color = rgb(225, 130, 60), Color2 = rgb(130, 180, 70), Size = 0.55, Rate = 6, Life = 9, Speed = 1.5, Spread = 60, Pull = V(0.5, -0.7, 0), Turn = 120 },
+	{ Texture = WorldVfx.Square, Flutter = true, Color = rgb(225, 130, 60), Color2 = rgb(130, 180, 70), Size = 0.55, Rate = 6, Life = 9, Speed = 1.5, Spread = 60, Pull = V(0.5, -0.7, 0), Turn = 120 },
 	{ Texture = WorldVfx.Star, Color = rgb(255, 235, 120), Size = 0.8, Rate = 6, Life = 5, Speed = 1.5, Spread = 180, Light = 1 },
 } }
 
