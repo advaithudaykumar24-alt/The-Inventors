@@ -23,18 +23,18 @@ type Step = {
 	Width: number,
 	X: number, -- sideways position
 	Rise: number, -- height gained from the platform before
-	Rest: boolean?, -- a wide, brighter platform for steadying the tower
 }
 
 -- Level 1. A default jump clears about 7 studs with one fighter and 4 with five.
+-- Kept short enough that a stack of five can beat Config.RunTime.
 local LEVEL_1: { Step } = {
-	{ Gap = 3, Length = 14, Width = 16, X = 0, Rise = 0 },
-	{ Gap = 3, Length = 10, Width = 12, X = 0, Rise = 0 },
-	{ Gap = 4, Length = 10, Width = 12, X = 6, Rise = 1.5 },
-	{ Gap = 4, Length = 14, Width = 20, X = 0, Rise = 0, Rest = true },
+	{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
+	{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
+	{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
+	{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
 	{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
 	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-	{ Gap = 4, Length = 14, Width = 20, X = 0, Rise = 0, Rest = true },
+	{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
 	{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
 	{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
 }
@@ -88,7 +88,6 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 
 	local stone = Color3.fromRGB(110, 115, 135)
 	local wood = Color3.fromRGB(190, 130, 80)
-	local teal = Color3.fromRGB(90, 190, 200)
 	local green = Color3.fromRGB(80, 230, 130)
 
 	-- The course runs in the -Z direction, which is the way players face on spawning.
@@ -101,10 +100,10 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		top += step.Rise
 		setup(
 			Instance.new("Part"),
-			if step.Rest then `RestStep{index}` else `Step{index}`,
+			`Step{index}`,
 			Vector3.new(step.Width, 2, step.Length),
 			Vector3.new(step.X, top - 1, edge - step.Length / 2),
-			if step.Rest then teal else wood
+			wood
 		)
 		edge -= step.Length
 	end
@@ -113,7 +112,7 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 	setup(Instance.new("Part"), "EndPlatform", Vector3.new(60, 4, 40), Vector3.new(0, top - 2, edge - 20), stone)
 
 	local safeZone = Instance.new("Part")
-	setup(safeZone, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(0, top + 0.1, edge - 21), green)
+	setup(safeZone, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(0, top + 0.1, edge - 17), green)
 	safeZone.Material = Enum.Material.Neon
 	safeZone.CanCollide = false
 	addLabel(safeZone, "SAFE ZONE", 10, green)
