@@ -13,6 +13,9 @@ export type ShopItem = {
 	Describe: (level: { [string]: any }, number: number) -> string,
 }
 
+-- A fighter someone owns. Relics is a list of names from Config.Relics.
+export type Owned = { Id: string, Modifier: string?, Relics: { string }? }
+
 local Economy = {}
 
 -- In the order the shop shows them.
@@ -78,7 +81,7 @@ function Economy.getHouseSpots(houseSize: number): number
 	return Config.Houses[math.clamp(houseSize, 1, #Config.Houses)].Spots
 end
 
--- Finds the entry with this name in Config.Rarities or Config.Modifiers.
+-- Finds the entry with this name in a list from Config.
 local function findNamed(list: { { [string]: any } }, name: string?): { [string]: any }?
 	for _, entry in list do
 		if entry.Name == name then
@@ -93,23 +96,54 @@ function Economy.getRarity(fighterId: string): { [string]: any }?
 	return if fighter then findNamed(Config.Rarities :: any, fighter.Rarity) else nil
 end
 
--- Yen per second while placed in a house: base x rarity x level x modifier. Relics join in later.
-function Economy.getIncome(owned: { Id: string, Modifier: string? }): number
+function Economy.getRelic(name: string): { [string]: any }?
+	return findNamed(Config.Relics :: any, name)
+end
+
+function Economy.getCrate(name: string): { [string]: any }?
+	return findNamed(Config.Crates :: any, name)
+end
+
+-- Turns a random number from 0 to 1 into the relic a crate gives.
+function Economy.pickRelic(crate: { [string]: any }, roll: number): string
+	local left = roll * 100
+	local picked = 1
+	for index, chance in crate.Odds do
+		if chance > 0 then
+			picked = index
+			left -= chance
+			if left < 0 then
+				break
+			end
+		end
+	end
+	return Config.Relics[picked].Name
+end
+
+-- Yen per second while placed in a house:
+-- base x rarity x level x modifier x (1 + its relic bonuses).
+function Economy.getIncome(owned: Owned): number
 	local fighter = Fighters[owned.Id]
 	if not fighter then
 		return 0
 	end
 	local rarity = Economy.getRarity(owned.Id)
 	local modifier = findNamed(Config.Modifiers :: any, owned.Modifier)
+	local bonus = 0
+	for _, name in owned.Relics or {} do
+		local relic = Economy.getRelic(name)
+		bonus += if relic then relic.Bonus else 0
+	end
 	return fighter.BaseIncome
 		* (if rarity then rarity.Income else 1)
 		* Config.Levels[fighter.Level].Income
 		* (if modifier then modifier.Income else 1)
+		* (1 + bonus)
 end
 
--- Yen for selling a fighter.
-function Economy.getSellPrice(owned: { Id: string, Modifier: string? }): number
-	return math.floor(Economy.getIncome(owned) * Config.SellSeconds)
+-- Yen for selling a fighter. Relics don't count, because the player gets them back.
+function Economy.getSellPrice(owned: Owned): number
+	return math.floor(Economy.getIncome({ Id = owned.Id, Modifier = owned.Modifier }) * Config.SellSeconds)
 end
 
 return Economy

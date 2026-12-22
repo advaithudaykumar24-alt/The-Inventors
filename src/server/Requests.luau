@@ -17,7 +17,7 @@ local Requests = {}
 
 local lastRequest: { [Player]: number } = {}
 
-local handlers: { [string]: (Player, unknown) -> () } = {
+local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	Place = function(player, key)
 		if type(key) == "string" then
 			PlayerData.placeFighter(player, key)
@@ -41,6 +41,23 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
 		end
 	end,
+	OpenCrate = function(player, crateName)
+		local relicName = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
+		local relic = relicName and Economy.getRelic(relicName)
+		if relic then
+			notify:FireClient(player, "Success", `You got a {relic.Name}! +{math.round(relic.Bonus * 100)}% income`)
+		end
+	end,
+	EquipRelic = function(player, key, relicName)
+		if type(key) == "string" and type(relicName) == "string" then
+			PlayerData.equipRelic(player, key, relicName)
+		end
+	end,
+	RemoveRelics = function(player, key)
+		if type(key) == "string" then
+			PlayerData.removeRelics(player, key)
+		end
+	end,
 	Buy = function(player, itemId)
 		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil
 		if not item or not PlayerData.buy(player, item.Id) then
@@ -59,7 +76,7 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 }
 
 function Requests.start()
-	requestEvent.OnServerEvent:Connect(function(player: Player, action: unknown, key: unknown)
+	requestEvent.OnServerEvent:Connect(function(player: Player, action: unknown, first: unknown, second: unknown)
 		local now = os.clock()
 		if now - (lastRequest[player] or 0) < COOLDOWN then
 			return
@@ -68,7 +85,7 @@ function Requests.start()
 
 		local handler = if type(action) == "string" then handlers[action] else nil
 		if handler then
-			handler(player, key)
+			handler(player, first, second)
 		end
 	end)
 

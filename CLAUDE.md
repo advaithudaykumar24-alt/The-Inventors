@@ -41,7 +41,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place matches the `relic-models` branch**, not `main`, until #22 and #23 are merged. It is not published.
+- **The live place matches `main` at #24.** Relic crates (`relic-crates`) are not in it yet. It is not published.
 - **Don't publish** until income uses rarity, level and modifier. Every fighter still earns 1 Yen per second.
 
 ## Technical rules
@@ -96,7 +96,7 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 
 **Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
 
-**Built, waiting to be merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
+**Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
 **Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
@@ -196,7 +196,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 3. [x] Rarity rolls, 25 fighters (one per rarity on each level), and Levels 3 to 5. Tested by Claude with one player.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
 4. [x] Luck, modifier rolls and modifier looks. Tested by Claude with one player: the chance falls from 30% as time passes, and a forced Golden modifier reached the inventory.
-5. [x] Relic and crate models: `RelicModels.create(name)` in `Shared`, with the names from the relic and crate table. Checked by eye in Studio. Nothing uses them until SenzTenBoi's Claude builds crates.
+5. [x] Relic and crate models: `RelicModels.create(name)` in `Shared`, with the names from the relic and crate table. Checked by eye in Studio.
 6. [ ] Hero abilities are done. **Dropped fighters and sabotage are waiting for AsianPo:** nobody else can reach your course now that everyone has their own island, so Q9 to Q12 need new answers first. Claude suggests leaving both out for now, and maybe adding a shared course for them later.
 
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
@@ -210,7 +210,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
 4. [ ] The Anime Index. Modifiers and unlocked levels are saved already.
    - [x] Rarity, level and modifier count towards income, selling and offline income. `HousePanel` shows rarity by colour, and placed fighters keep their modifier look. Tested by Claude in a separate test place with one player and a made-up save.
-5. [ ] Relic crates, equipping two relics per fighter, and their income.
+5. [x] Relic crates, equipping two relics per fighter, and their income, in a Relics tab of the house panel. `Config.Crates` and `Config.Relics` hold the numbers. `RelicPage` is the tab, and `Widgets` has the buttons and rows every tab shares. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
 
@@ -291,7 +291,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Save:** the time the player left. Income itself is calculated from the placed fighters. **Depends on:** systems 2 and 3.
 - **Tasks:**
   1. [x] **AsianPo**, covering for ninjaeshan: add `Rarity`, `Level` and `BaseIncome` to each entry in `Shared/Fighters`.
-  2. [ ] **SenzTenBoi**, next: use rarity, level and modifier in the income. Paying it every second and showing the total already work.
+  2. [x] **SenzTenBoi:** rarity, level and modifier count towards the income.
   3. [x] **SenzTenBoi:** offline income, using server time only (#21). Tested in a separate test place with a made-up save.
   4. [x] **AsianPo:** roll which fighter appears, using each level's odds (step 11).
 - **Done when:** the Yen earned in 60 seconds matches the formula for a mixed house, and 10 hours away pays for only 8.
@@ -337,7 +337,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Robux:** crates are for earned Yen only. If Yen, crates or luck are ever sold for Robux, the paid random item rules above apply first.
 - **Tasks:**
   1. [x] **AsianPo**, covering for ninjaeshan: original relic and crate designs.
-  2. [ ] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
+  2. [x] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
 - **Done when:** a +10% relic raises only its own fighter's income by 10%, a third relic is refused, and 10,000 simulated crates land close to the table.
 
 ### System 6: Time limit and luck
@@ -359,7 +359,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Tasks:**
   1. [x] **AsianPo:** both server rolls.
   2. [x] **AsianPo**, covering for ninjaeshan: a look for each modifier. Not checked on a phone.
-  3. [ ] **SenzTenBoi**, next: include it in income, and show its look in the house. Saving it, its name in the inventory and the reveal message already work.
+  3. [x] **SenzTenBoi:** it counts towards income, and its look shows in the house.
 - **Done when:** 10,000 simulated rolls land close to the table, and a modified fighter keeps its look and income after rejoining.
 
 ### System 8: Dropped fighters and sabotage

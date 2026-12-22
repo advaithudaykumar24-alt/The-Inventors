@@ -25,6 +25,7 @@ export type OwnedFighter = {
 	Id: string,
 	Modifier: string?,
 	Spot: number?, -- its place in the house, or nil if it's in the inventory
+	Relics: { string }?, -- names from Config.Relics
 }
 
 export type Upgrades = {
@@ -99,8 +100,13 @@ local function prepare(data: SaveStore.Data)
 	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja", Spot = 2 } }
 	data.Fighters = if type(data.Fighters) == "table" then data.Fighters else {}
 	data.NextFighter = wholeNumber(data.NextFighter, 1)
+	-- Relics nobody is wearing, by name: { ["Jade Fan"] = 2 }
+	data.Relics = if type(data.Relics) == "table" then data.Relics else {}
 	local usedSpots: { [number]: boolean } = {}
 	for key, fighter in data.Fighters do
+		if type(fighter.Relics) ~= "table" then
+			fighter.Relics = nil
+		end
 		data.NextFighter = math.max(data.NextFighter, (tonumber(key) or 0) + 1)
 		if fighter.Spot then
 			if usedSpots[fighter.Spot] then
@@ -333,7 +339,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot })
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil })
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -377,6 +383,68 @@ function PlayerData.removeFighter(player: Player, key: string): boolean
 	return true
 end
 
+-- Moves a fighter's relics back to the player's spare ones.
+local function returnRelics(data: SaveStore.Data, fighter: { [string]: any })
+	for _, name in fighter.Relics or {} do
+		data.Relics[name] = (data.Relics[name] or 0) + 1
+	end
+	fighter.Relics = nil
+end
+
+-- Spare relics by name, with how many. This is a copy.
+function PlayerData.getRelics(player: Player): { [string]: number }
+	local data = getData(player)
+	return if data then table.clone(data.Relics) else {}
+end
+
+-- Buys and opens a crate, and returns the relic's name, or nil if it wasn't bought.
+-- The price is taken and the relic given together.
+function PlayerData.openCrate(player: Player, crateName: string): string?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local crate = Economy.getCrate(crateName)
+	if not visit or not data or not crate or data.Yen < crate.Price then
+		return nil
+	end
+	local relic = Economy.pickRelic(crate, math.random())
+	data.Yen -= crate.Price
+	data.Relics[relic] = (data.Relics[relic] or 0) + 1
+	show(visit)
+	announceChange(player)
+	return relic
+end
+
+-- Puts a spare relic on a fighter. Works for placed fighters and ones in the inventory.
+function PlayerData.equipRelic(player: Player, key: string, relicName: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or not Economy.getRelic(relicName) then
+		return false
+	end
+	local spare = data.Relics[relicName] or 0
+	local worn = chosen.Relics or {}
+	if spare < 1 or #worn >= Config.RelicsPerFighter then
+		return false
+	end
+	table.insert(worn, relicName)
+	chosen.Relics = worn
+	data.Relics[relicName] = if spare > 1 then spare - 1 else nil
+	announceChange(player)
+	return true
+end
+
+-- Takes every relic off a fighter.
+function PlayerData.removeRelics(player: Player, key: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or not chosen.Relics then
+		return false
+	end
+	returnRelics(data, chosen)
+	announceChange(player)
+	return true
+end
+
 -- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
 -- Placed fighters must be taken out first, so nobody sells one by accident.
 function PlayerData.sellFighter(player: Player, key: string): number?
@@ -387,6 +455,7 @@ function PlayerData.sellFighter(player: Player, key: string): number?
 		return nil
 	end
 	local price = Economy.getSellPrice(chosen)
+	returnRelics(data, chosen)
 	data.Fighters[key] = nil
 	data.Yen += price
 	show(visit)
