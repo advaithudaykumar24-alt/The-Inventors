@@ -1,10 +1,12 @@
 --!strict
--- Paints one big swirl of pixels in every portal, and speeds it up while the player holds the
--- prompt. Each device paints its own, so it costs the server nothing. The server's Town script
--- builds the portals and does the teleporting, and PortalWorlds picks the colours.
+-- Paints a dark hole with a glowing, swirling ring in every portal, and speeds it up while the
+-- player holds the prompt. PortalEffects adds the mist and sparks around it. Each device paints its
+-- own, so it costs the server nothing. The server's Town script builds the portals and does the
+-- teleporting, and PortalWorlds picks the colours.
 --
--- It is a grid of squares on one flat surface. Each square takes one of a few colours, and only
--- the squares that change are touched, so it stays cheap on a phone.
+-- It is a stack of circles on one flat surface, each smaller than the last and with its colours
+-- turned a little further, so they blend into a swirl. Every circle is drawn where it would be if
+-- it were deeper inside the portal, as seen from the camera, so it looks like a real tunnel.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -13,12 +15,15 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TAG = "PortalSurface"
-local COLUMNS, ROWS = 16, 24
-local FRAME_TIME = 1 / 15 -- seconds. Pixels look best a little choppy.
-local FAR_FRAME_TIME = 1 / 5
+local RINGS = 32
+local CANVAS = 512 -- square, so the circles stretch to the shape of the opening
+local OUTSIDE, HOLE = 1.5, 0.62 -- sizes, as a share of the opening. The first also fills the corners.
+local DEPTH = 9 -- studs from the front to the hole
+local TWIST = 300 -- degrees that the colours turn on the way in
+local FAR_FRAME_TIME = 1 / 5 -- seconds
 local NEAR = 45 -- studs
 local DRAW_DISTANCE = 130 -- studs. Farther ones stand still.
-local ARMS, TWIST = 2, 13 -- of the swirl. More twist winds it tighter.
+local HOLE_COLOR, LIGHTNING_COLOR = Color3.fromRGB(9, 7, 20), Color3.fromRGB(70, 205, 255)
 local HOLD_SPEED = 5 -- how much faster it goes while the prompt is held
 local SEE_THROUGH = 0.85 -- for the surface, when it is between the camera and the player
 local EDGE = 2 -- studs around the opening that also count as in the way
@@ -36,8 +41,8 @@ local COLORS = {
 
 type Surface = {
 	Gui: SurfaceGui,
-	Squares: { Frame },
-	Shown: { number }, -- the shade of each square now
+	Rings: { Frame }, -- from the front to the hole
+	Gradients: { UIGradient },
 	Colors: { Color3 },
 	Clock: number,
 	Boost: number, -- 0 to 1, while the prompt is held
@@ -50,30 +55,63 @@ local Portals = {}
 
 local surfaces: { [BasePart]: Surface } = {}
 
-local function paint(surface: Surface)
-	local now, boost = surface.Clock, surface.Boost
-	local index = 0
-	for row = 1, ROWS do
-		local y = (row - 0.5 - ROWS / 2) / COLUMNS
-		for column = 1, COLUMNS do
-			index += 1
-			local x = (column - 0.5 - COLUMNS / 2) / COLUMNS
-			-- One swirl with two arms around the middle. It turns outwards, and its middle glows.
-			local away = math.sqrt(x * x + y * y)
-			local swirl = math.sin(math.atan2(y, x) * ARMS + away * TWIST - now * 2.2)
-			local glow = math.max(0, 1 - away * 5)
-			local cloud = math.noise(x * 3.1, y * 3.1 - now * 0.35, now * 0.3)
-			local spark = math.noise(column * 0.73, row * 0.73 + now * 1.3, now * 0.9)
-			local value = 2.7 + swirl * 1.7 + cloud * 0.9 + glow * 3 + boost * 1.1
-			if spark > 0.42 then
-				value += 2
-			end
-			local shade = math.clamp(math.round(value), 1, #COLORS)
-			if surface.Shown[index] ~= shade then
-				surface.Shown[index] = shade
-				surface.Squares[index].BackgroundColor3 = surface.Colors[shade]
-			end
+-- A colour between the six shades, such as 2.5 for halfway from the second to the third.
+local function blend(colors: { Color3 }, shade: number): Color3
+	local at = math.clamp(shade, 1, #colors)
+	local low = math.min(math.floor(at), #colors - 1)
+	return colors[low]:Lerp(colors[low + 1], at - low)
+end
+
+-- Dark at the front and brighter further in, then lightning around the edge of the hole.
+local function recolor(surface: Surface)
+	local colors = surface.Colors
+	local white = colors[#colors]
+	for index, gradient in surface.Gradients do
+		local left = RINGS - index -- how many are deeper than this one
+		local dark, bright
+		if left == 0 then
+			dark, bright = HOLE_COLOR, HOLE_COLOR
+		elseif left == 1 then
+			dark, bright = HOLE_COLOR, colors[2]
+		elseif left == 2 then
+			dark, bright = colors[3], LIGHTNING_COLOR
+		elseif left == 3 then
+			dark, bright = white, LIGHTNING_COLOR
+		else
+			local shade = 1.2 + ((index - 1) / (RINGS - 5)) ^ 1.4 * 4.6
+			dark, bright = blend(colors, shade - 1), blend(colors, shade + 1.1)
 		end
+		local middle = dark:Lerp(bright, 0.5)
+		gradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, bright),
+			ColorSequenceKeypoint.new(0.22, middle),
+			ColorSequenceKeypoint.new(0.42, dark),
+			ColorSequenceKeypoint.new(0.62, middle),
+			ColorSequenceKeypoint.new(0.8, bright),
+			ColorSequenceKeypoint.new(1, dark),
+		})
+	end
+end
+
+-- Eye is the camera, seen from the portal.
+local function paint(surface: Surface, size: Vector3, eye: Vector3)
+	local now, boost = surface.Clock, surface.Boost
+	local away = math.max(math.abs(eye.Z), 4)
+	-- Where the camera is, across the picture. The picture is mirrored on the front.
+	local side = if surface.Gui.Face == Enum.NormalId.Front then -1 else 1
+	local eyeX = math.clamp(eye.X * side / size.X, -away / size.X, away / size.X)
+	local eyeY = math.clamp(-eye.Y / size.Y, -away / size.Y, away / size.Y)
+	for index, ring in surface.Rings do
+		local way = (index - 1) / (RINGS - 1) -- 0 at the front, 1 at the hole
+		local deep = way ^ 1.3 * DEPTH
+		local shrink = away / (away + deep)
+		local width = OUTSIDE + (HOLE + boost * 0.1 - OUTSIDE) * way ^ 0.75
+		-- Each circle breathes and drifts a little, so the ring is never perfectly round.
+		local wave = math.noise(way * 3, now * 0.5) * 0.1 * way
+		local driftX, driftY = math.noise(way * 2.5, now * 0.4, 5) * 0.07 * way, math.noise(way * 2.5, now * 0.4, 9) * 0.07 * way
+		ring.Size = UDim2.fromScale((width + wave) * shrink, (width - wave) * shrink)
+		ring.Position = UDim2.fromScale(0.5 + driftX * shrink + eyeX * (1 - shrink), 0.5 + driftY * shrink + eyeY * (1 - shrink))
+		surface.Gradients[index].Rotation = (way * TWIST - now * 40) % 360
 	end
 end
 
@@ -85,15 +123,16 @@ local function add(marker: Instance)
 	gui.Name = "Swirl"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(COLUMNS * 16, ROWS * 16) -- whole pixels, so no gaps show
+	gui.CanvasSize = Vector2.new(CANVAS, CANVAS)
+	gui.ClipsDescendants = true
 	gui.LightInfluence = 0
 	gui.Brightness = 1.25
 	gui.MaxDistance = 600
 
 	local surface: Surface = {
 		Gui = gui,
-		Squares = {},
-		Shown = {},
+		Rings = {},
+		Gradients = {},
 		Colors = table.clone(COLORS),
 		Clock = math.random() * 100,
 		Boost = 0,
@@ -101,28 +140,34 @@ local function add(marker: Instance)
 		Held = false,
 		SeeThrough = false,
 	}
-	for row = 1, ROWS do
-		for column = 1, COLUMNS do
-			local square = Instance.new("Frame")
-			square.Position = UDim2.fromOffset((column - 1) * 16, (row - 1) * 16)
-			square.Size = UDim2.fromOffset(16, 16)
-			square.BorderSizePixel = 0
-			square.Parent = gui
-			table.insert(surface.Squares, square)
-		end
+	for index = 1, RINGS do
+		local ring = Instance.new("Frame")
+		ring.Name = "Ring"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.BackgroundColor3 = Color3.new(1, 1, 1)
+		ring.BorderSizePixel = 0
+		ring.ZIndex = index
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = ring
+		local gradient = Instance.new("UIGradient")
+		gradient.Parent = ring
+		ring.Parent = gui
+		table.insert(surface.Rings, ring)
+		table.insert(surface.Gradients, gradient)
 	end
 	gui.AttributeChanged:Connect(function(name)
 		local shade = table.find(SHADES, name)
 		local color = gui:GetAttribute(name)
 		if shade and typeof(color) == "Color3" then
 			surface.Colors[shade] = color
-			table.clear(surface.Shown) -- paint every square again
-			surface.Wait = 0
+			recolor(surface)
 		end
 	end)
 
 	surfaces[marker] = surface
-	paint(surface)
+	recolor(surface)
+	paint(surface, marker.Size, Vector3.new(0, 0, -20))
 	gui.Parent = marker
 end
 
@@ -209,8 +254,8 @@ function Portals.start()
 			surface.Clock += deltaTime * (1 + (HOLD_SPEED - 1) * surface.Boost)
 			surface.Wait -= deltaTime
 			if surface.Wait <= 0 and not surface.SeeThrough then
-				surface.Wait = if distance < NEAR then FRAME_TIME else FAR_FRAME_TIME
-				paint(surface)
+				surface.Wait = if distance < NEAR then 0 else FAR_FRAME_TIME
+				paint(surface, marker.Size, eye)
 			end
 		end
 	end)

@@ -1,6 +1,7 @@
 --!strict
--- Purple particles that fly out of every portal's swirl, more of them while the player holds the
--- prompt. For show only, on this device. Low graphics turns particles off by itself.
+-- Glowing mist and sparks that fly out of the ring in every portal, more of them while the player
+-- holds the prompt. Portals paints the ring itself. For show only, on this device. Low graphics
+-- turns particles off by itself.
 
 local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -9,36 +10,37 @@ local Workspace = game:GetService("Workspace")
 local TAG = "PortalSurface"
 local TEXTURES = "rbxasset://textures/particles/"
 local HOLD_RATE = 3 -- how many times more particles while the prompt is held
-local BRIGHT, PURPLE, DEEP = Color3.fromRGB(190, 90, 255), Color3.fromRGB(145, 40, 245), Color3.fromRGB(85, 15, 190)
+local POINTS = 10 -- around the ring
+local RING = 0.6 -- how far out they are, as a share of the opening
+local PINK, PURPLE, BLUE = Color3.fromRGB(255, 190, 255), Color3.fromRGB(150, 50, 250), Color3.fromRGB(60, 40, 230)
 
 type Effect = { Points: { Attachment }, Emitters: { [ParticleEmitter]: number } } -- with the normal rate
 local effects: { [BasePart]: Effect } = {}
 
-local function createEmitter(point: Attachment, texture: string, rate: number, size: NumberSequence, speed: NumberRange, life: NumberRange): ParticleEmitter
+local function createEmitter(point: Attachment, texture: string, rate: number, size: NumberSequence, speed: NumberRange, life: NumberRange, colors: { Color3 }, clear: number): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = TEXTURES .. texture
 	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, BRIGHT),
-		ColorSequenceKeypoint.new(0.35, PURPLE),
-		ColorSequenceKeypoint.new(1, DEEP),
+		ColorSequenceKeypoint.new(0, colors[1]),
+		ColorSequenceKeypoint.new(0.35, colors[2]),
+		ColorSequenceKeypoint.new(1, colors[3]),
 	})
 	emitter.Size = size
 	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.6),
-		NumberSequenceKeypoint.new(0.15, 0.05),
-		NumberSequenceKeypoint.new(0.7, 0.2),
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, clear),
+		NumberSequenceKeypoint.new(0.6, clear + (1 - clear) * 0.3),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	emitter.EmissionDirection = Enum.NormalId.Front
 	emitter.Speed = speed
-	emitter.SpreadAngle = Vector2.new(38, 38)
+	emitter.SpreadAngle = Vector2.new(25, 25)
 	emitter.Drag = 1.2
-	emitter.Acceleration = Vector3.new(0, 1.5, 0)
 	emitter.Lifetime = life
 	emitter.Rate = rate
 	emitter.Rotation = NumberRange.new(0, 360)
 	emitter.RotSpeed = NumberRange.new(-120, 120)
-	emitter.LightEmission = 0.15 -- more turns the purple white
+	emitter.LightEmission = 0.4 -- more turns the purple white
 	emitter.LightInfluence = 0
 	emitter.Parent = point
 	return emitter
@@ -52,16 +54,22 @@ local function add(marker: Instance)
 	-- The portals on the islands are open on both sides. The one in town has a wall behind each swirl.
 	local sides = if marker:GetAttribute("Grand") then { 0 } else { 0, math.pi }
 	for _, turn in sides do
-		local point = Instance.new("Attachment")
-		point.Name = "PortalParticles"
-		point.CFrame = CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, -0.6)
-		point.Parent = marker
-		table.insert(effect.Points, point)
-		local share = 1 / #sides
-		local pixels = createEmitter(point, "SquareParticle.png", 34 * share, NumberSequence.new(0.75, 0.15), NumberRange.new(6, 13), NumberRange.new(1.2, 2.2))
-		local sparks = createEmitter(point, "sparkles_main.dds", 15 * share, NumberSequence.new(1.2, 0.3), NumberRange.new(4, 9), NumberRange.new(1.4, 2.4))
-		effect.Emitters[pixels] = pixels.Rate
-		effect.Emitters[sparks] = sparks.Rate
+		for index = 1, POINTS do
+			local angle = index / POINTS * 2 * math.pi
+			local away = Vector3.new(math.cos(angle) * marker.Size.X, math.sin(angle) * marker.Size.Y, 0) / 2
+			local point = Instance.new("Attachment")
+			point.Name = "PortalParticles"
+			-- Faces outwards from the ring, and a little towards the player.
+			local at = away * RING - Vector3.zAxis * 0.8
+			point.CFrame = CFrame.Angles(0, turn, 0) * CFrame.lookAt(at, at + away.Unit - Vector3.zAxis * 0.7)
+			point.Parent = marker
+			table.insert(effect.Points, point)
+			local share = 1 / #sides
+			local mist = createEmitter(point, "smoke_main.dds", 6 * share, NumberSequence.new(1.6, 4.2), NumberRange.new(3, 6), NumberRange.new(0.9, 1.5), { PINK, PURPLE, BLUE }, 0.25)
+			local sparks = createEmitter(point, "sparkles_main.dds", 4 * share, NumberSequence.new(0.9, 0.2), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
+			effect.Emitters[mist] = mist.Rate
+			effect.Emitters[sparks] = sparks.Rate
+		end
 	end
 	effects[marker] = effect
 end
