@@ -33,4 +33,13 @@ return {
 	SpeedBoosts = {
 		{ Bonus = 0.05, Price = 500 },
 	},
+
+	-- Permanent. Multiplier is the total at that level: 1.25 means deliveries pay 25% more.
+	DeliveryBonuses = {
+		{ Multiplier = 1.25, Price = 750 },
+		{ Multiplier = 1.5, Price = 4000 },
+		{ Multiplier = 2, Price = 30000 },
+		{ Multiplier = 2.5, Price = 200000 },
+		{ Multiplier = 3, Price = 1200000 },
+	},
 }

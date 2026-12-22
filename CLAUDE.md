@@ -166,7 +166,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
-2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
+2. [ ] Bigger house models and jump boosts.
+   - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It can't be bought until SenzTenBoi's Claude adds it to the shop, so a saved bonus is not tested.
 3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
 5. [ ] Relic and crate models.
@@ -288,7 +289,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Tasks:**
   1. [ ] **SenzTenBoi:** one server purchase function, then the shop screen.
   2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
-  3. [ ] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
+  3. [x] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
   4. [ ] **ninjaeshan:** level gates, and levels that can be finished without any boosts.
   5. [ ] **AsianPo:** the server refuses entry and pickups on locked levels.
 - **Done when:** each purchase charges the right price once, is refused without enough Yen, and survives a rejoin.

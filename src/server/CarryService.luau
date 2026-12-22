@@ -61,12 +61,13 @@ local function distanceTo(zone: BasePart, position: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
-local function getReward(delivery: Delivery): number
+local function getReward(player: Player, delivery: Delivery): number
 	local total = 0
 	for _, fighter in delivery.Stack do
 		total += fighter.Reward
 	end
-	return math.floor(total * Config.StackMultipliers[#delivery.Stack])
+	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
+	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * (if bonus then bonus.Multiplier else 1))
 end
 
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
@@ -86,7 +87,7 @@ end
 -- Attributes are display copies for the client. The delivery table is the truth.
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
-	player:SetAttribute("StackReward", if delivery then getReward(delivery) else 0)
+	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
 end
@@ -219,7 +220,7 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 
 	if os.clock() >= delivery.EarliestFinish and isInside(map.SafeZone, root.Position) then
 		local count = #delivery.Stack
-		local reward = getReward(delivery)
+		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
 		for _, fighter in delivery.Stack do
 			table.insert(delivered, { Id = fighter.Id })
