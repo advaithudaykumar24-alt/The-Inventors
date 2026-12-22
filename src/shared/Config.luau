@@ -12,4 +12,16 @@ return {
 
 	-- Anyone below this height has fallen off and is returned to the start.
 	FallHeight = 35,
+
+	-- Stacking
+	MaxStack = 5,
+	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
+	ExtraSlowShare = 0.4, -- fighters after the first slow the carrier by this share of their Slow
+
+	-- Wobble runs from 0 (steady) to 1 (topples). A single fighter never topples.
+	WalkWobble = { 0, 0.04, 0.08, 0.13, 0.19 }, -- per second at full speed, by stack size
+	TurnWobble = 0.06, -- per radian turned, for each fighter above the first
+	AirWobble = 0.12, -- per second in the air, for each fighter above the first
+	SteadyRate = 0.5, -- lost per second while standing still
+	WobbleWarning = 0.6, -- the player is told to stop above this
 }
