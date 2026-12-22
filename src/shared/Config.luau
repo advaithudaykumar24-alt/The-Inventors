@@ -34,8 +34,6 @@ return {
 		{ Price = 6000 },
 	},
 
-	HouseSpots = 5, -- fighters that can earn at once in the first house
-
 	-- Each house replaces the one before. Spots is how many fighters can earn at once.
 	Houses = {
 		{ Spots = 5, Price = 0 },
@@ -48,6 +46,10 @@ return {
 	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.
 	SpeedBoosts = {
 		{ Bonus = 0.05, Price = 500 },
+		{ Bonus = 0.1, Price = 3000 },
+		{ Bonus = 0.15, Price = 20000 },
+		{ Bonus = 0.2, Price = 150000 },
+		{ Bonus = 0.25, Price = 1000000 },
 	},
 
 	-- Permanent, and sold separately from speed. Bonus is the total at that level.

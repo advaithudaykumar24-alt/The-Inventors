@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -27,25 +28,20 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 			PlayerData.removeFighter(player, key)
 		end
 	end,
-	BuySpeed = function(player)
-		if PlayerData.buySpeed(player) then
-			notify:FireClient(player, "Success", "Speed boost bought!")
+	Buy = function(player, itemId)
+		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil
+		if not item or not PlayerData.buy(player, item.Id) then
+			return
 		end
-	end,
-	BuyDeliveryBonus = function(player)
-		if PlayerData.buyDeliveryBonus(player) then
-			notify:FireClient(player, "Success", "Delivery bonus bought!")
-		end
-	end,
-	BuyLevel = function(player)
-		if PlayerData.buyLevel(player) then
-			local text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+		local text = `{item.Name} bought!`
+		if item.Id == "Level" then
+			text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
 			-- The course never changes in the middle of a run.
 			if player:GetAttribute("Carrying") then
 				text ..= " It starts after this run."
 			end
-			notify:FireClient(player, "Success", text)
 		end
+		notify:FireClient(player, "Success", text)
 	end,
 }
 

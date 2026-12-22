@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local SaveStore = require(script.Parent.SaveStore)
 
@@ -30,6 +31,7 @@ export type Upgrades = {
 	Speed: number,
 	Jump: number,
 	DeliveryBonus: number,
+	House: number, -- 1 is the first house
 	HighestLevel: number,
 }
 
@@ -54,6 +56,10 @@ local visits: { [Player]: Visit } = {}
 local listeners: { (Player) -> () } = {}
 local unfinished = 0 -- visits that are still loading or making their final save
 
+local function getOwnedLevel(data: SaveStore.Data, itemId: string): number
+	return if itemId == "Level" then data.HighestLevel else data.Upgrades[itemId]
+end
+
 local function show(visit: Visit)
 	local data = visit.Data
 	if not data then
@@ -61,9 +67,9 @@ local function show(visit: Visit)
 	end
 	local player = visit.Player
 	player:SetAttribute("Yen", data.Yen)
-	player:SetAttribute("SpeedLevel", data.Upgrades.Speed)
-	player:SetAttribute("DeliveryLevel", data.Upgrades.DeliveryBonus)
-	player:SetAttribute("HighestLevel", data.HighestLevel)
+	for _, item in Economy.Shop do
+		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
+	end
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
 	if yen and yen:IsA("IntValue") then
@@ -108,6 +114,7 @@ local function prepare(data: SaveStore.Data)
 	upgrades.Speed = wholeNumber(upgrades.Speed, 0)
 	upgrades.Jump = wholeNumber(upgrades.Jump, 0)
 	upgrades.DeliveryBonus = wholeNumber(upgrades.DeliveryBonus, 0)
+	upgrades.House = wholeNumber(upgrades.House, 1)
 	data.Upgrades = upgrades
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 end
@@ -319,7 +326,7 @@ function PlayerData.placeFighter(player: Player, key: string): boolean
 			usedSpots[fighter.Spot] = true
 		end
 	end
-	for spot = 1, Config.HouseSpots do
+	for spot = 1, Economy.getHouseSpots(data.Upgrades.House) do
 		if not usedSpots[spot] then
 			chosen.Spot = spot
 			announceChange(player)
@@ -341,53 +348,33 @@ function PlayerData.removeFighter(player: Player, key: string): boolean
 	return true
 end
 
--- Buys the next level of an upgrade. The price is taken and the level given together.
-local function buyUpgrade(player: Player, upgrade: "Speed" | "DeliveryBonus", prices: { { Price: number } }): boolean
+-- Buys the next level of something in Economy.Shop. The price is taken and the level given
+-- together. The item's attribute changes, and onChanged listeners run, when this works.
+function PlayerData.buy(player: Player, itemId: string): boolean
 	local visit = visits[player]
 	local data = visit and visit.Data
-	if not visit or not data then
+	local item = Economy.getShopItem(itemId)
+	if not visit or not data or not item then
 		return false
 	end
-	local upgrades: { [string]: number } = data.Upgrades :: any
-	local nextLevel = prices[upgrades[upgrade] + 1]
+	local owned = getOwnedLevel(data, itemId)
+	local nextLevel = item.Levels[owned + 1]
 	if not nextLevel or data.Yen < nextLevel.Price then
 		return false
 	end
+
 	data.Yen -= nextLevel.Price
-	upgrades[upgrade] += 1
-	show(visit)
-	return true
-end
-
--- The "SpeedLevel" attribute changes when this works.
-function PlayerData.buySpeed(player: Player): boolean
-	return buyUpgrade(player, "Speed", Config.SpeedBoosts :: any)
-end
-
--- The "DeliveryLevel" attribute changes when this works.
-function PlayerData.buyDeliveryBonus(player: Player): boolean
-	return buyUpgrade(player, "DeliveryBonus", Config.DeliveryBonuses :: any)
-end
-
--- Unlocks the next parkour level. IslandService hears the change and swaps the course.
-function PlayerData.buyLevel(player: Player): boolean
-	local visit = visits[player]
-	local data = visit and visit.Data
-	if not visit or not data then
-		return false
+	if itemId == "Level" then
+		data.HighestLevel = owned + 1
+	else
+		data.Upgrades[itemId] = owned + 1
 	end
-	local nextLevel = Config.Levels[data.HighestLevel + 1]
-	if not nextLevel or data.Yen < nextLevel.Price then
-		return false
-	end
-	data.Yen -= nextLevel.Price
-	data.HighestLevel += 1
 	show(visit)
 	announceChange(player)
 	return true
 end
 
--- Runs when a save loads, or when a player's fighters or highest level change.
+-- Runs when a save loads, or when a player's fighters or purchases change.
 function PlayerData.onChanged(listener: (Player) -> ())
 	table.insert(listeners, listener)
 end
@@ -396,12 +383,13 @@ end
 function PlayerData.getUpgrades(player: Player): Upgrades
 	local data = getData(player)
 	if not data then
-		return { Speed = 0, Jump = 0, DeliveryBonus = 0, HighestLevel = 1 }
+		return { Speed = 0, Jump = 0, DeliveryBonus = 0, House = 1, HighestLevel = 1 }
 	end
 	return {
 		Speed = data.Upgrades.Speed,
 		Jump = data.Upgrades.Jump,
 		DeliveryBonus = data.Upgrades.DeliveryBonus,
+		House = data.Upgrades.House,
 		HighestLevel = data.HighestLevel,
 	}
 end
