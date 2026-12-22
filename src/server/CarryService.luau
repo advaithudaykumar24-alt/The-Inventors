@@ -252,9 +252,11 @@ local function checkPlayer(player: Player)
 	end
 end
 
-local function updateSpeed(player: Player)
+local function updateMovement(player: Player)
 	local _, humanoid = getLivingCharacter(player)
 	if humanoid then
+		local jump = Config.JumpBoosts[PlayerData.getUpgrades(player).Jump]
+		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0))
 		local delivery = deliveries[player]
 		humanoid.WalkSpeed = if delivery then getCarrySpeed(player, delivery) else getWalkSpeed(player)
 	end
@@ -264,16 +266,18 @@ local function onPlayerAdded(player: Player)
 	local function onCharacterAdded(character: Model)
 		character:WaitForChild("Humanoid", 10)
 		character:WaitForChild("HumanoidRootPart", 10)
-		updateSpeed(player)
+		updateMovement(player)
 	end
 	player.CharacterAdded:Connect(onCharacterAdded)
 	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(function()
 		showStack(player, deliveries[player]) -- the reward on screen includes the bonus
 	end)
-	-- Changes when the save loads and when a boost is bought.
-	player:GetAttributeChangedSignal("SpeedLevel"):Connect(function()
-		updateSpeed(player)
-	end)
+	-- These change when the save loads and when a boost is bought.
+	for _, boost in { "SpeedLevel", "JumpLevel" } do
+		player:GetAttributeChangedSignal(boost):Connect(function()
+			updateMovement(player)
+		end)
+	end
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)
 	end

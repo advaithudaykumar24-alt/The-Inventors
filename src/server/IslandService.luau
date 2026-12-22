@@ -1,5 +1,6 @@
 --!strict
--- Keeps each player on their own island: where they spawn, and which level their course is.
+-- Keeps each player on their own island: where they spawn, their house, and which level
+-- their course is.
 
 local Players = game:GetService("Players")
 
@@ -33,6 +34,15 @@ local function updateLevel(player: Player)
 	end
 end
 
+-- Matches the island to the player's save. PlayerData will add House once houses are sold.
+local function update(player: Player)
+	local plot = HouseService.getPlot(player)
+	if plot then
+		MapBuilder.setHouse(plot, (PlayerData.getUpgrades(player) :: any).House or 1)
+	end
+	updateLevel(player)
+end
+
 local function onPlayerAdded(player: Player)
 	local function onCharacterAdded(character: Model)
 		character:WaitForChild("HumanoidRootPart", 10)
@@ -54,15 +64,15 @@ local function onPlayerAdded(player: Player)
 		return -- they left
 	end
 	player.RespawnLocation = plot.Spawn
-	updateLevel(player) -- also clears the last owner's level
+	update(player) -- also clears the last owner's house and level
 	if player.Character then
 		onCharacterAdded(player.Character)
 	end
 end
 
 function IslandService.start()
-	-- Runs when a save loads, and when a level is bought.
-	PlayerData.onChanged(updateLevel)
+	-- Runs when a save loads, and when a house or level is bought.
+	PlayerData.onChanged(update)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
