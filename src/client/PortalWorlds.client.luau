@@ -61,6 +61,54 @@ local function drum(t: Tool, diameter: number, high: number, at: CFrame, color: 
 	return t.Put(V(high, diameter, diameter), at * A(0, 0, PI / 2), color, kind or "Flat", "Cylinder")
 end
 
+local function village(t: Tool)
+	local wood, plank, rope = rgb(150, 98, 60), rgb(208, 158, 100), rgb(225, 195, 140)
+	local cloth = { rgb(245, 90, 85), rgb(255, 200, 70), rgb(60, 185, 200) }
+	local rock, dark = rgb(172, 168, 160), rgb(92, 88, 92)
+	for _, side in { -1, 1 } do
+		-- Scaffolding on each side, with a pennant on top.
+		for _, z in { -0.9, 0.9 } do
+			t.Put(V(0.6, 14, 0.6), C(side * 7.4, 1, z), wood)
+		end
+		for level = 0, 2 do
+			t.Put(V(2.2, 0.4, 3), C(side * 7.6, -3.4 + level * 4, 0), plank)
+			t.Put(V(0.35, 4.3, 0.35), C(side * 7.4, -1.4 + level * 4, -1) * A(level % 2 * 0.9 - 0.45, 0, 0), wood, "Flat")
+		end
+		local pole = C(side * 7.4, 8, -0.9)
+		t.Put(V(0.25, 4, 0.25), pole * C(0, 1.6, 0), wood, "Flat")
+		t.Move("Swing", { t.Put(V(2.4, 1.5, 0.15), pole * C(side * 1.3, 2.7, 0), cloth[1], "Flat") }, pole * C(0, 2.7, 0), 2.6, 0.12, side)
+		-- Crates at the foot, and a hanging one.
+		t.Put(V(2, 2, 2), C(side * 7.8, -4.9, -2.7) * A(0, side * 0.3, 0), plank)
+		t.Put(V(1.4, 1.4, 1.4), C(side * 7.6, -3.2, -2.6) * A(0, side * -0.4, 0), wood)
+		local hook = C(side * 8.9, 3.6, -1.8)
+		t.Move("Swing", {
+			t.Put(V(0.12, 2, 0.12), hook * C(0, -1, 0), rope, "Flat"),
+			t.Put(V(1.2, 1.2, 1.2), hook * C(0, -2.5, 0), cloth[3]),
+		}, hook, 1.5, 0.2, side)
+		-- Flags along the ring.
+		for index = 0, 4 do
+			local turn = side * (0.7 + index * 0.32)
+			t.Put(V(0.9, 1.1, 0.12), C(math.sin(turn) * 5.4, math.cos(turn) * 5.4, -1.25) * A(0, 0, -turn), cloth[index % 3 + 1], "Flat")
+		end
+	end
+	-- Three small stone heads on the sign, ready to topple.
+	local at = C(0, 8.9, 0)
+	for index = 0, 2 do
+		local size = 2.9 - index * 0.5
+		at *= A(0, 0, if index % 2 == 0 then 0.1 else -0.2)
+		t.Put(V(size * 1.15, size, size), at, rock:Lerp(WHITE, index * 0.12))
+		t.Put(V(size * 0.2, size * 0.24, 0.3), at * C(0, 0, -size / 2 - 0.1), rgb(205, 200, 190), "Flat")
+		for _, side in { -1, 1 } do
+			t.Put(V(size * 0.13, size * 0.2, 0.1), at * C(side * size * 0.26, size * 0.14, -size / 2 - 0.02), dark, "Flat")
+			t.Put(V(size * 0.24, size * 0.09, 0.1), at * C(side * size * 0.17, -size * 0.27, -size / 2 - 0.02) * A(0, 0, side * 0.45), dark, "Flat")
+		end
+		at *= C(0, size * 0.93, 0)
+	end
+	t.Put(V(1.9, 0.35, 1.9), at * C(0, -0.8, 0), rgb(105, 190, 80))
+end
+
+-- Not used by a level now. It is kept with the Lanternwood course, which is ready for another
+-- level: see SPARE_LANTERNWOOD below.
 local function lanternwood(t: Tool)
 	local bark, leaf, leaf2 = rgb(112, 74, 48), rgb(86, 165, 70), rgb(140, 200, 80)
 	for _, side in { -1, 1 } do
@@ -98,6 +146,41 @@ local function lanternwood(t: Tool)
 	end
 end
 
+local function midnight(t: Tool)
+	local bronze, dark, glass, teal = rgb(178, 118, 70), rgb(92, 58, 52), rgb(165, 225, 240), rgb(90, 245, 220)
+	-- The glass ribs of a whale, curling around the ring.
+	for _, side in { -1, 1 } do
+		for z = 0, 1 do
+			for piece = 0, 4 do
+				local turn = side * (2.35 - piece * 0.42)
+				t.Put(V(0.95 - piece * 0.12, 3.1, 0.95 - piece * 0.12), C(math.sin(turn) * (7.2 + z * 0.5), math.cos(turn) * 7.2 + 0.4, z * 2 - 0.4) * A(0, 0, -turn + PI / 2), glass, "Glass")
+			end
+		end
+		-- Dark sand with light under it.
+		t.Put(V(5, 2, 4), C(side * 6.6, -5.1, -1.6) * A(0, side * PI / 2, 0), rgb(82, 48, 98), nil, "Wedge")
+		t.Put(V(0.25, 0.15, 3.2), C(side * 6.4, -4.75, -1.6) * A(0, 0, side * 0.38), teal, "Neon")
+		-- A silent bell on each side.
+		local hook = C(side * 9, 3.2, -1)
+		t.Put(V(3.4, 0.4, 0.4), C(side * 8, 3.3, -1), dark, "Flat")
+		t.Move("Swing", {
+			drum(t, 0.25, 1, hook * C(0, -0.5, 0), dark),
+			drum(t, 1.1, 0.9, hook * C(0, -1.3, 0), bronze, "Metal"),
+			drum(t, 1.6, 0.8, hook * C(0, -2.1, 0), bronze, "Metal"),
+			drum(t, 2.1, 0.3, hook * C(0, -2.6, 0), rgb(205, 150, 100), "Metal"),
+		}, hook, 0.9, 0.12, side)
+	end
+	-- A cracked bell, leaning on the sign.
+	local bell = C(0, 8.4, 0.2) * A(0, 0, -0.18)
+	drum(t, 4.4, 0.7, bell, bronze, "Metal")
+	drum(t, 3.7, 1.5, bell * C(0, 1, 0), bronze, "Metal")
+	drum(t, 3, 1.3, bell * C(0, 2.3, 0), bronze, "Metal")
+	drum(t, 1.6, 0.6, bell * C(0, 3.2, 0), dark)
+	for index, bend in { 0.35, -0.4, 0.3 } do
+		t.Put(V(0.34, 1.15, 0.2), bell * C(bend * 0.4, index * 1 - 1, -2.25 + index * 0.18) * A(0, 0, bend), teal, "Neon")
+	end
+end
+
+-- Not used by a level now. See SPARE_DAYTIME_DUNES below.
 local function bellfall(t: Tool)
 	local sand, dark, clay = rgb(232, 190, 122), rgb(196, 146, 84), rgb(190, 92, 58)
 	for _, side in { -1, 1 } do
@@ -235,19 +318,34 @@ local function tidewall(t: Tool)
 	t.Emit(C(0, -5.4, -1), V(9, 0.4, 2), { Texture = SMOKE, Color = foam, Size = 1.3, Grow = 2, Rate = 7, Life = 1.8, Speed = 1.6, Spread = 40, Fade = 0.6 })
 end
 
--- In the same order as Config.Levels.
-local WORLDS: { World } = {
-	{
+local SPARE_LANTERNWOOD: World = {
 		Stones = { rgb(128, 86, 54), rgb(98, 66, 44) }, Sign = rgb(74, 128, 58), Floor = rgb(120, 130, 105),
 		Water = { rgb(250, 255, 215), rgb(180, 245, 120), rgb(50, 165, 85), rgb(10, 70, 50) }, Glow = rgb(190, 255, 120),
 		Air = { Texture = STAR, Color = rgb(255, 230, 120), Color2 = rgb(170, 255, 130), Size = 0.45, Rate = 9, Life = 4, Speed = 1, Spread = 180, Light = 1 },
 		Dress = lanternwood,
+}
+-- Bellfall Dunes by day.
+local SPARE_DAYTIME_DUNES: World = {
+	Stones = { rgb(228, 184, 116), rgb(198, 148, 88) }, Sign = rgb(186, 88, 54), Floor = rgb(222, 184, 128),
+	Water = { rgb(255, 250, 215), rgb(255, 205, 95), rgb(225, 125, 45), rgb(110, 45, 30) }, Glow = rgb(255, 195, 90),
+	Air = { Texture = SQUARE, Color = rgb(255, 220, 150), Size = 0.18, Rate = 22, Life = 2.6, Speed = 4, Spread = 60, Pull = V(3, 0.6, 0), Turn = 200 },
+	Dress = bellfall,
+}
+local _ = SPARE_LANTERNWOOD, SPARE_DAYTIME_DUNES
+
+-- In the same order as Config.Levels.
+local WORLDS: { World } = {
+	{
+		Stones = { rgb(190, 184, 172), rgb(150, 144, 138) }, Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
+		Water = { rgb(255, 255, 235), rgb(130, 230, 235), rgb(40, 155, 220), rgb(20, 60, 140) }, Glow = rgb(255, 215, 110),
+		Air = { Texture = SQUARE, Color = rgb(245, 90, 85), Color2 = rgb(255, 205, 85), Size = 0.26, Rate = 10, Life = 4, Speed = 1.6, Spread = 180, Pull = V(0.5, -0.4, 0), Turn = 160 },
+		Dress = village,
 	},
 	{
-		Stones = { rgb(228, 184, 116), rgb(198, 148, 88) }, Sign = rgb(186, 88, 54), Floor = rgb(222, 184, 128),
-		Water = { rgb(255, 250, 215), rgb(255, 205, 95), rgb(225, 125, 45), rgb(110, 45, 30) }, Glow = rgb(255, 195, 90),
-		Air = { Texture = SQUARE, Color = rgb(255, 220, 150), Size = 0.18, Rate = 22, Life = 2.6, Speed = 4, Spread = 60, Pull = V(3, 0.6, 0), Turn = 200 },
-		Dress = bellfall,
+		Stones = { rgb(120, 82, 74), rgb(84, 58, 78) }, Sign = rgb(74, 42, 98), Floor = rgb(104, 72, 122),
+		Water = { rgb(215, 255, 245), rgb(90, 240, 215), rgb(85, 70, 190), rgb(26, 12, 58) }, Glow = rgb(90, 245, 220),
+		Air = { Texture = GLOW, Color = rgb(90, 245, 220), Color2 = rgb(180, 140, 255), Size = 0.7, Grow = 0.4, Rate = 5, Life = 5, Speed = 0.9, Spread = 40, Pull = V(0, 0.2, 0), Light = 1, Fade = 0.2 },
+		Dress = midnight,
 	},
 	{
 		Stones = { rgb(104, 86, 156), rgb(74, 60, 118) }, Sign = rgb(62, 46, 116), Floor = rgb(128, 116, 165),
