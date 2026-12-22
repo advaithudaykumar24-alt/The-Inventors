@@ -41,7 +41,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #29: the Anime Index (#26), the town and menus (#27), studs, decorations and R6 (#28), and pets (#29). Its scripts matched this branch on 2026-12-22, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #30: the Anime Index (#26), the town and menus (#27), studs, decorations and R6 (#28), pets (#29) and the crate opening (#30). Its scripts matched `main` on 2026-12-22, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 
 ## Technical rules
@@ -86,6 +86,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them.
+- **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
 
 ## How the stack works
 
@@ -119,9 +120,11 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 **Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
 
-**Waiting to merge (#28):** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo. The town has studs too, checked by eye in a playtest without its scripts running.
+**Merged (#28):** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo. Tested by SenzTenBoi's Claude together with the town and menus, with one player: portals, shops, pictures and respawning.
 
-**Waiting to merge, needs #28 first (#29):** pets and upper-body hero pictures, by SenzTenBoi. Tested by Claude in the live place with one player and real Studio saves: matching pets, a delivery with pets, and keeping them after a rejoin. Not tested: seeing another player's pets, and a real phone.
+**Merged (#29):** pets and upper-body hero pictures, by SenzTenBoi. Tested by Claude in the live place with one player and real Studio saves: matching pets, a delivery with pets, and keeping them after a rejoin. Not tested: seeing another player's pets, and a real phone.
+
+**Merged (#30):** the crate opening animation and the boxed cross on worn relics, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, and on a simulated iPhone 13 in a separate test place. Not tested: two crates bought at once, reduced motion, and a real phone. It has no sounds.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 

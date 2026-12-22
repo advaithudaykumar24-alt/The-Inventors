@@ -34,6 +34,11 @@ function Menus.toggle(name: string)
 	Menus.open(if current == name then nil else name)
 end
 
+-- Hides whatever is open without closing it, while something plays on top.
+function Menus.setHidden(hidden: boolean)
+	gui.Enabled = not hidden
+end
+
 function Menus.getOpen(): string?
 	return current
 end
