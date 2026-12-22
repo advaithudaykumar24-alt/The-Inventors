@@ -138,6 +138,16 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 		return
 	end
 
+	-- Checked before every pickup, so a delivery always fits in the inventory.
+	if not PlayerData.isLoaded(player) then
+		notify:FireClient(player, "Fail", "Your save is still loading. Try again in a moment.")
+		return
+	end
+	if not PlayerData.canHold(player, (if delivery then #delivery.Stack else 0) + 1) then
+		notify:FireClient(player, "Fail", "Your inventory is full.")
+		return
+	end
+
 	-- A few extra studs allow for network delay.
 	local stand = map.Prompt:FindFirstAncestorWhichIsA("BasePart")
 	if not stand or (root.Position - stand.Position).Magnitude > Config.PickupDistance + 6 then
@@ -204,8 +214,17 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 	if os.clock() >= delivery.EarliestFinish and isInside(map.SafeZone, root.Position) then
 		local count = #delivery.Stack
 		local reward = getReward(delivery)
+		local delivered: { PlayerData.NewFighter } = {}
+		for _, fighter in delivery.Stack do
+			table.insert(delivered, { Id = fighter.Id })
+		end
+
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
+		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
+			if not PlayerData.addFighters(player, delivered) then
+				warn(`Paid {player.UserId}, but the delivered fighters could not be added`)
+			end
 			local text = if count == 1
 				then `{delivery.Stack[1].Name} delivered! +¥{reward}`
 				else `{count} fighters delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
