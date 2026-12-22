@@ -1,0 +1,221 @@
+--!strict
+-- Background music, on this device only. Lobby songs rotate at home and in Town, and fade to
+-- the run songs while the player carries fighters. The songs are listed in Shared/Sounds.
+-- MusicMenu starts this and changes the choice.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
+
+local SONG_FADE = 3 -- seconds, from one song to the next
+local RUN_FADE = 1 -- seconds, when a run starts or ends
+local LOAD_TIMEOUT = 15 -- seconds before a song that won't load is skipped
+
+local player = Players.LocalPlayer
+
+local output = Instance.new("AudioDeviceOutput")
+output.Name = "MusicOutput"
+output.Parent = SoundService
+
+-- A playlist keeps its place while it is paused.
+type Playlist = {
+	Songs: { string },
+	Only: string?, -- repeat this song instead of shuffling
+	Queue: { string },
+	Last: string?,
+	Current: AudioPlayer?,
+	Next: AudioPlayer?, -- loaded early, so there is no gap
+	Active: boolean,
+	LoadingSince: number,
+}
+
+local function createPlaylist(songs: { string }): Playlist
+	return { Songs = songs, Only = nil, Queue = {}, Last = nil, Current = nil, Next = nil, Active = false, LoadingSince = 0 }
+end
+
+local lobby = createPlaylist(Sounds.Lobby)
+local run = createPlaylist(Sounds.Run)
+local random = Random.new()
+local warned: { [string]: boolean } = {}
+
+local function pick(list: Playlist): string
+	if list.Only then
+		list.Last = list.Only
+		return list.Only
+	end
+	if #list.Queue == 0 then
+		list.Queue = table.clone(list.Songs)
+		random:Shuffle(list.Queue)
+		-- Songs are taken from the end. Never the same one twice in a row.
+		if #list.Queue > 1 and list.Queue[#list.Queue] == list.Last then
+			list.Queue[1], list.Queue[#list.Queue] = list.Queue[#list.Queue], list.Queue[1]
+		end
+	end
+	local name = table.remove(list.Queue) :: string
+	list.Last = name
+	return name
+end
+
+local function createSong(name: string): AudioPlayer
+	local song = Instance.new("AudioPlayer")
+	song.Name = name
+	song.Volume = 0
+	song.Asset = Sounds.List[name].Asset
+	local wire = Instance.new("Wire")
+	wire.SourceInstance = song
+	wire.TargetInstance = output
+	wire.Parent = song
+	song.Parent = output
+	return song
+end
+
+-- onDone runs only if nothing else starts another fade first.
+local function fade(song: AudioPlayer, volume: number, duration: number, onDone: (() -> ())?)
+	local tween = TweenService:Create(song, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Volume = volume })
+	if onDone then
+		tween.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed then
+				onDone()
+			end
+		end)
+	end
+	tween:Play()
+end
+
+local function start(list: Playlist, song: AudioPlayer, duration: number)
+	list.LoadingSince = os.clock()
+	song:Play()
+	fade(song, Sounds.List[song.Name].Volume, duration)
+end
+
+-- Fades from the current song to the next one.
+local function advance(list: Playlist, duration: number)
+	local old = list.Current
+	local new = list.Next or createSong(pick(list))
+	list.Current = new
+	list.Next = nil
+	if old then
+		if old.IsPlaying then
+			fade(old, 0, duration, function()
+				old:Destroy()
+			end)
+		else
+			old:Destroy()
+		end
+	end
+	if list.Active then
+		start(list, new, duration)
+	end
+end
+
+local function setActive(list: Playlist, active: boolean)
+	if list.Active == active or #list.Songs == 0 then
+		return
+	end
+	list.Active = active
+	local current = list.Current
+	if active then
+		if current then
+			start(list, current, RUN_FADE)
+		else
+			advance(list, RUN_FADE)
+		end
+	elseif current then
+		fade(current, 0, RUN_FADE, function()
+			current:Stop() -- keeps its place
+		end)
+	end
+end
+
+local function update(list: Playlist)
+	local current = list.Current
+	if not list.Active or not current then
+		return
+	end
+	if current.IsReady and current.TimeLength > 0 then
+		list.LoadingSince = os.clock()
+		if not list.Next then
+			list.Next = createSong(pick(list))
+		end
+		if not current.IsPlaying or current.TimePosition >= current.TimeLength - SONG_FADE then
+			advance(list, SONG_FADE)
+		end
+	elseif os.clock() - list.LoadingSince > LOAD_TIMEOUT then
+		if not warned[current.Name] then
+			warned[current.Name] = true
+			warn(`Music: {current.Name} did not load, so it was skipped`)
+		end
+		advance(list, SONG_FADE)
+	end
+end
+
+local Music = {}
+
+Music.Shuffle = "Shuffle"
+Music.Off = "Off"
+
+local choice = Music.Shuffle
+local started = false
+local listeners: { (string) -> () } = {}
+
+local function refresh()
+	local isOn = choice ~= Music.Off
+	local isRunning = player:GetAttribute("Carrying") ~= nil
+	setActive(lobby, isOn and not isRunning)
+	setActive(run, isOn and isRunning)
+end
+
+function Music.getChoice(): string
+	return choice
+end
+
+-- Shuffle, Off, or the name of a lobby song to repeat.
+function Music.choose(new: string)
+	if new == choice then
+		return
+	end
+	choice = new
+	if new ~= Music.Off then
+		lobby.Only = if new == Music.Shuffle then nil else new
+		if lobby.Next then
+			lobby.Next:Destroy()
+			lobby.Next = nil
+		end
+		local current = lobby.Current
+		if current then
+			lobby.Last = current.Name
+			if lobby.Only and current.Name ~= lobby.Only then
+				advance(lobby, RUN_FADE)
+			end
+		end
+	end
+	refresh()
+	for _, listener in listeners do
+		task.spawn(listener, new)
+	end
+end
+
+function Music.onChanged(listener: (string) -> ())
+	table.insert(listeners, listener)
+end
+
+function Music.start()
+	if started then
+		return
+	end
+	started = true
+	player:GetAttributeChangedSignal("Carrying"):Connect(refresh)
+	refresh()
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			update(lobby)
+			update(run)
+		end
+	end)
+end
+
+return Music
