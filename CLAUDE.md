@@ -25,6 +25,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 5. Never delete a teammate's work. Disable it or move it to ServerStorage.
 6. Use one branch and one pull request per feature. Never push straight to `main`.
 7. Never commit passwords, tokens or personal email addresses.
+8. Update this file after every finished step, in the same pull request as the work: mark the step, and say what was and was not tested.
 
 ## Rojo
 
@@ -49,6 +50,13 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
+## How the stack works
+
+- `CarryService` decides everything: stacking, speed, wobble, toppling and payouts. `StackClient` only draws the panel, the swaying and the sound.
+- The server sets these player attributes for display: `StackCount`, `StackReward`, `Wobble` (0 to 1) and `Carrying`.
+- Walking, turning and jumping add wobble. Standing still removes it. At 1 the tower topples. A single fighter never topples.
+- All the numbers are in `Shared/Config`.
+
 ## How to work on a feature
 
 1. Explain the approach briefly.
@@ -62,34 +70,34 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 **Goal:** a game strangers want to replay. 1 million players at once is the long-term dream, not a launch target.
 
-**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo.
+**Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, wobbling stack (built, waiting to merge).
 
-**To confirm:** the owners in this file are a suggestion until SenzTenBoi and ninjaeshan agree.
+**Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
 ### Now: is it fun?
 
-1. **Everyone:** agree on the stack rules. Proposed: carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
-2. **AsianPo:** put the drafted wobbling stack in Studio, test it, open a pull request. Rojo stays off until then.
-3. **Everyone:** test with 2+ players and on a phone. Neither has been tested yet.
-4. **AsianPo:** dropped fighters stay on the bridge for anyone to grab.
+1. [x] **Stack rules:** agreed between AsianPo and SenzTenBoi. Carry up to 5 fighters for 25, 60, 112, 200 or 375 Yen in total. A fall loses the whole stack, never saved Yen.
+2. [x] **AsianPo:** wobbling stack built and tested by one player on a keyboard (#5). It needs the prompt fix in #4 before players can pick up more than one.
+3. [ ] **Everyone, next:** merge #4 and #5, then test the stack with 2+ players and on a phone. Also check jumping, sharp turns, the Reset Character button and the pickup sound. Known issue: the top of a 4 or 5 fighter tower is off screen at the default zoom.
+4. [ ] **AsianPo:** dropped fighters stay on the bridge for anyone to grab.
 
 Move on when testers retry without being asked.
 
 ### Next: a reason to come back
 
-5. **SenzTenBoi:** save Yen and progress, then strength and speed upgrades.
-6. **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
-7. **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
-8. **ninjaeshan** builds the personal dojo, and **SenzTenBoi** adds its Yen earnings.
+5. [ ] **SenzTenBoi:** save Yen and progress (written in #3, needs testing in Studio before merging), then strength and speed upgrades.
+6. [ ] **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
+7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
+8. [ ] **ninjaeshan** builds the personal dojo, and **SenzTenBoi** adds its Yen earnings.
 
 Move on when progress survives rejoining, and players name the fighter they want next.
 
 ### Then: variety and launch
 
-9. **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
-10. **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
-11. **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
-12. **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
+9. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
+10. [ ] **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
+11. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
+12. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
 
 ### Every feature
 
