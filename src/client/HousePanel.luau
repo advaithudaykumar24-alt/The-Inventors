@@ -130,8 +130,9 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	local empty = createLabel(panel, "Empty", UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 134))
 	empty.Text = "Deliver fighters to add them here!"
 
-	local speed = createButton(panel, "Speed", UDim2.new(0.5, -15, 0, 52), UDim2.new(0, 10, 1, -62), Colors.Grey)
-	local bonus = createButton(panel, "DeliveryBonus", UDim2.new(0.5, -15, 0, 52), UDim2.new(0.5, 5, 1, -62), Colors.Grey)
+	local speed = createButton(panel, "Speed", UDim2.new(1 / 3, -14, 0, 52), UDim2.new(0, 10, 1, -62), Colors.Grey)
+	local bonus = createButton(panel, "DeliveryBonus", UDim2.new(1 / 3, -14, 0, 52), UDim2.new(1 / 3, 7, 1, -62), Colors.Grey)
+	local level = createButton(panel, "Level", UDim2.new(1 / 3, -14, 0, 52), UDim2.new(2 / 3, 4, 1, -62), Colors.Grey)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -186,10 +187,20 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		local nextBonus = if type(bonusLevel) == "number" then Config.DeliveryBonuses[bonusLevel + 1] else nil
 		showUpgrade(
 			bonus,
-			"Delivery pay",
+			"Delivery",
 			bonusLevel,
 			if nextBonus then `x{nextBonus.Multiplier}` else nil,
 			if nextBonus then nextBonus.Price else nil
+		)
+
+		local highest = player:GetAttribute("HighestLevel")
+		local nextLevel = if type(highest) == "number" then Config.Levels[highest + 1] else nil
+		showUpgrade(
+			level,
+			"Level",
+			highest,
+			if type(highest) == "number" and nextLevel then `{highest + 1}` else nil,
+			if nextLevel then nextLevel.Price else nil
 		)
 	end
 
@@ -274,10 +285,14 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	bonus.Activated:Connect(function()
 		request:FireServer("BuyDeliveryBonus")
 	end)
+	level.Activated:Connect(function()
+		request:FireServer("BuyLevel")
+	end)
 
 	player:GetAttributeChangedSignal("Yen"):Connect(updateUpgrades)
 	player:GetAttributeChangedSignal("SpeedLevel"):Connect(updateUpgrades)
 	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(updateUpgrades)
+	player:GetAttributeChangedSignal("HighestLevel"):Connect(updateUpgrades)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateCanPlace)
 	updateUpgrades()

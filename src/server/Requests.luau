@@ -37,6 +37,16 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 			notify:FireClient(player, "Success", "Delivery bonus bought!")
 		end
 	end,
+	BuyLevel = function(player)
+		if PlayerData.buyLevel(player) then
+			local text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+			-- The course never changes in the middle of a run.
+			if player:GetAttribute("Carrying") then
+				text ..= " It starts after this run."
+			end
+			notify:FireClient(player, "Success", text)
+		end
+	end,
 }
 
 function Requests.start()
