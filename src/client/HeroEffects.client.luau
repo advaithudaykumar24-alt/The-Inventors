@@ -7,6 +7,8 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Settings = require(script.Parent:WaitForChild("Settings"))
+
 local DRAW_DISTANCE = 110
 
 type Moving = { Model: Model, Body: BasePart }
@@ -45,7 +47,7 @@ watch("HeroStreak", streaks)
 
 RunService.RenderStepped:Connect(function()
 	local camera = Workspace.CurrentCamera
-	if not camera then
+	if not camera or Settings.get("LowGraphics") then
 		return
 	end
 	local eye = camera.CFrame.Position

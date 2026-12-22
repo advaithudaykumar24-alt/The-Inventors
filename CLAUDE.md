@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #35. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #35, plus the unmerged settings and portal looks from `settings-and-portals`. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -85,7 +85,7 @@ Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on 
 Requested by SenzTenBoi after the team test. Tested by Claude in a separate test place with one player, a made-up save and a simulated iPhone 13. In the live place, with one player and real Studio saves: portals, a crate, and a relic. Not tested: two or more players, and a real phone.
 
 - `Town` builds one shared island behind the houses, with an upgrade shop and a relic crate shop. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
-- A portal is a stone ring with an invisible part tagged `Whirlpool`. `Client.Portals` paints the whirlpool on it, on each device, and spins it faster while the prompt is held. It is a `SurfaceGui` with a stack of circles, each with the same striped gradient turned a little further. Change `WATER` for other colours. It hides when the camera is behind the portal. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
+- A portal is a stone ring with an invisible part tagged `Whirlpool`. `Client.Portals` paints the whirlpool on it, on each device, and spins it faster while the prompt is held. It is a `SurfaceGui` with a stack of circles, each with the same striped gradient turned a little further. `PortalWorlds` then gives it the colours of the island's world. It hides when the camera is behind the portal. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
 - **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
@@ -94,6 +94,18 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
+
+## How settings and portal looks work
+
+Requested by AsianPo. In the live place, not merged yet.
+
+- **Settings:** the Settings button opens a menu with one row for each entry in `Client/Settings`. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
+- **Low graphics** (`Client/LowGraphics`) turns off particles, trails, beams, lights, shadows and screen effects. It also hides the scenery beside every course, and walk-through decorations on other players' islands. Solid parts are never hidden, so nobody bumps into something invisible. `WorldEffects`, `HeroEffects` and `PortalWorlds` stop moving things while it is on.
+- **Settings are not saved yet.** They go back to normal after rejoining. SenzTenBoi's Claude has been asked for a way to save them.
+- **Portals match the island's level.** `Client/PortalWorlds` colours what `Town` and `Portals` build, and adds pieces and effects for each world: a lantern tree, swinging bells and a sun, crystals and moon rocks, a backwards clock with gears, or frozen waves and coral. The portal in Town matches the level the player is on. It follows the `Level` attribute on each island's folder.
+- Portal effects speed up while the prompt is held, and burst when someone goes through. Pieces stay still if the player has reduced motion on. Sounds and the arrival flash are still Crisp1237's.
+- **Tested by Claude in the live place with one player:** all five looks by eye, both portals changing with the level, travelling both ways, and low graphics on, during a level change, and off again. It hid about 11,000 of 14,000 parts and all 436 effects, and put everything back. It ran at 60 frames per second either way on AsianPo's computer. The menu was checked on a simulated iPhone 6 Plus.
+- **Not tested:** two or more players, reduced motion, and a real phone, so nobody knows yet how much faster low graphics is on a slow one.
 
 ## How sound and effects work
 
@@ -182,6 +194,8 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 **Merged (#32):** the Index grid and hero titles, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, together with `anime-heroes`: 11 heroes per level without overlapping, and a new hero appearing in the Index after a delivery. Titles, and the layout on a simulated iPhone 13, were checked in a separate test place with a made-up save. Not tested: two or more players, and a real phone.
 
 **Merged (#35):** a much more cartoony look for every screen and sign, by AsianPo. Only `Shared/UiStyle` changed, and it is in the live place. Checked by Claude in the live place with one player: the goal, Yen counter, buttons, House, Index, Levels, both shops, the stack panel and the world signs. Crates, the House menu and the stack panel were also checked on a simulated iPhone 6 Plus. Not tested: the crate opening animation, a real run with the stack panel, and a real phone.
+
+**In review:** the Settings button, low graphics mode and portals that match each level, by AsianPo. See **How settings and portal looks work** for the tests.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 

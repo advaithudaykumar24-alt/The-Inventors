@@ -428,6 +428,7 @@ local function buildIsland(
 ): Plot
 	local folder = Instance.new("Folder")
 	folder.Name = `Island{index}`
+	folder:SetAttribute("Level", 1) -- Client/PortalWorlds matches the portal to it
 
 	-- The ground on top, with rock tapering away underneath.
 	setup(Instance.new("Part"), folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), theme.Ground)
@@ -518,6 +519,7 @@ function MapBuilder.setLevel(plot: Plot, level: number)
 	end
 	plot.Course:Destroy()
 	plot.Level = level
+	plot.Folder:SetAttribute("Level", level)
 	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level)
 	showOdds(plot.Odds, level)
 end
