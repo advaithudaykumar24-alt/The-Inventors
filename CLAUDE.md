@@ -53,7 +53,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 
 ## How the islands work
 
-Requested by AsianPo. In progress on `player-islands`: written, not tested yet.
+Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying a level was only simulated, because the shop doesn't sell levels yet. Not tested: two or more players, and a phone.
 
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - Reaching the safe zone pays out, then teleports the player back to their island. Falling or running out of time also returns them there.
@@ -178,7 +178,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
 2. [ ] Bigger house models and jump boosts.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
-3. [ ] **In progress:** player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. Then rarity rolls, and Levels 3 to 5 one at a time.
+3. [ ] Rarity rolls, and Levels 3 to 5 one at a time.
+   - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
 4. [ ] Luck, modifier rolls and modifier looks.
 5. [ ] Relic and crate models.
 6. [ ] Dropped fighters, hero abilities, then sabotage.
@@ -237,7 +238,7 @@ What each level adds (all proposed):
 | Level | New challenge |
 |---|---|
 | 1 (built) | Nine wide platforms, gaps of 3 to 4.5 studs, three small steps up |
-| 2 (written, not tested) | Narrow beams, gaps of 4 to 5.5 studs, steps up and down |
+| 2 (built) | Narrow beams, gaps of 4 to 5.5 studs, steps up and down |
 | 3 | Moving platforms |
 | 4 | Spinning obstacles and platforms that vanish on a rhythm |
 | 5 | Everything combined, on small platforms |
@@ -303,7 +304,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
   2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
   3. [x] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
   4. [ ] **AsianPo**, covering for ninjaeshan: levels that can be finished without any boosts.
-  5. [ ] **AsianPo:** each player's course shows only levels they have unlocked, so no gates are needed.
+  5. [x] **AsianPo:** each player's course shows only levels they have unlocked, so no gates are needed.
 - **Done when:** each purchase charges the right price once, is refused without enough Yen, and survives a rejoin.
 
 ### System 5: Relics and crates
