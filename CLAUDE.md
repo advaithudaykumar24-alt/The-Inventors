@@ -118,7 +118,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 **Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
 
-**Waiting to merge:** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo.
+**Waiting to merge (#28):** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo. The town has studs too, checked by eye in a playtest without its scripts running.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
