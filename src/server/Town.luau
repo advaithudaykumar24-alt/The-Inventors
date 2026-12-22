@@ -1,0 +1,222 @@
+--!strict
+-- The shared island in the middle, with the upgrade shop and the relic crate shop, and the
+-- portals that take players there and back. The shops' screens open on the player's device.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local RelicModels = require(ReplicatedStorage.Shared.RelicModels)
+local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
+local FighterModels = require(script.Parent.FighterModels)
+local HouseService = require(script.Parent.HouseService)
+local IslandService = require(script.Parent.IslandService)
+local MapBuilder = require(script.Parent.MapBuilder)
+
+local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
+
+local TOWN_Z = 170 -- behind the houses, clear of every course
+local PORTAL_OFFSET = Vector3.new(-23, 0, -4) -- from an island's spawn
+local TELEPORT_COOLDOWN = 1
+local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
+
+local STONE = Color3.fromRGB(190, 185, 210)
+local ROCK = Color3.fromRGB(130, 105, 95)
+local GRASS = Color3.fromRGB(110, 200, 95)
+local WOOD = Color3.fromRGB(150, 95, 60)
+local PORTAL = Color3.fromRGB(110, 235, 255)
+
+local Town = {}
+
+local lastTeleport: { [Player]: number } = {}
+
+local function addPart(parent: Instance, name: string, size: Vector3, place: CFrame, color: Color3, material: Enum.Material?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = place
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Parent = parent
+	return part
+end
+
+-- Text on the front (-Z) of a part.
+local function addSign(part: BasePart, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	UiStyle.text(label, 5)
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = part
+end
+
+local function addPrompt(parent: BasePart, offset: Vector3, action: string, object: string): ProximityPrompt
+	local point = Instance.new("Attachment")
+	point.Name = "PromptPoint"
+	point.Position = offset
+	point.Parent = parent
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = point
+	return prompt
+end
+
+-- A glowing arch that faces the front of its place.
+local function addPortal(parent: Instance, place: CFrame, text: string, action: string): ProximityPrompt
+	local portal = Instance.new("Model")
+	portal.Name = "Portal"
+	addPart(portal, "Base", Vector3.new(10, 0.6, 5), place * CFrame.new(0, 0.3, 0), STONE)
+	for _, side in { -4, 4 } do
+		addPart(portal, "Pillar", Vector3.new(1.4, 9, 1.4), place * CFrame.new(side, 4.5, 0), UiStyle.Colors.Purple)
+	end
+	addSign(addPart(portal, "Top", Vector3.new(10.5, 2.4, 1.8), place * CFrame.new(0, 10, 0), UiStyle.Colors.Purple), text)
+	local glow = addPart(portal, "Glow", Vector3.new(6.6, 8.2, 0.4), place * CFrame.new(0, 4.7, 0), PORTAL, Enum.Material.Neon)
+	glow.Transparency = 0.35
+	glow.CanCollide = false
+	portal.Parent = parent
+	return addPrompt(glow, Vector3.new(0, -1, -1), action, text)
+end
+
+-- A stall with a counter, striped roof and shopkeeper. Returns the counter.
+local function addStall(parent: Instance, name: string, place: CFrame, color: Color3, text: string, keeper: Fighters.Fighter): (Model, BasePart)
+	local stall = Instance.new("Model")
+	stall.Name = name
+	addPart(stall, "Floor", Vector3.new(24, 0.6, 14), place * CFrame.new(0, 0.3, 0), WOOD, Enum.Material.WoodPlanks)
+	addPart(stall, "BackWall", Vector3.new(24, 12, 1), place * CFrame.new(0, 6, 6.5), color)
+	local counter = addPart(stall, "Counter", Vector3.new(18, 3.4, 2.5), place * CFrame.new(0, 2, -2.5), WOOD)
+	addPart(stall, "CounterTop", Vector3.new(19, 0.5, 3.2), place * CFrame.new(0, 3.9, -2.5), STONE)
+	for _, side in { -11.3, 11.3 } do
+		addPart(stall, "Post", Vector3.new(1, 12, 1), place * CFrame.new(side, 6, -6), WOOD)
+	end
+	for stripe = 0, 7 do
+		local stripeColor = if stripe % 2 == 0 then color else UiStyle.Colors.White
+		addPart(stall, "Roof", Vector3.new(3.2, 0.5, 15.5), place * CFrame.new(stripe * 3.2 - 11.2, 12.4, -0.6) * CFrame.Angles(math.rad(-6), 0, 0), stripeColor)
+	end
+	addSign(addPart(stall, "SignBoard", Vector3.new(18, 3.6, 0.6), place * CFrame.new(0, 15, -7.4), color), text)
+
+	local model = FighterModels.create(keeper, true)
+	model.Name = "Shopkeeper"
+	-- On a box between the things on the counter, so everyone can see them.
+	addPart(stall, "Box", Vector3.new(3, 2, 2.5), place * CFrame.new(3, 1.6, 1), STONE)
+	model:PivotTo(place * CFrame.new(3, 5.6, 1))
+	model.Parent = stall
+	stall.Parent = parent
+	return stall, counter
+end
+
+local function buildUpgradeShop(parent: Instance, place: CFrame): ProximityPrompt
+	local stall, counter = addStall(parent, "UpgradeShop", place, UiStyle.Colors.Blue, "UPGRADES", Fighters.GearGuardian)
+	-- A little house, and an arrow for the boosts.
+	addPart(stall, "HouseWalls", Vector3.new(2.6, 2, 2), place * CFrame.new(-6, 5.1, -2.5), UiStyle.Colors.White)
+	for _, side in { -1, 1 } do
+		addPart(stall, "HouseRoof", Vector3.new(2.2, 0.4, 2.5), place * CFrame.new(-6 + side * 0.8, 6.6, -2.5) * CFrame.Angles(0, 0, side * -0.7), UiStyle.Colors.Red)
+	end
+	addPart(stall, "HouseDoor", Vector3.new(0.7, 1.2, 0.2), place * CFrame.new(-6, 4.7, -3.55), WOOD)
+	addPart(stall, "Arrow", Vector3.new(0.9, 2.2, 0.6), place * CFrame.new(6, 5.2, -2.5), UiStyle.Colors.Green, Enum.Material.Neon)
+	for _, side in { -1, 1 } do
+		addPart(stall, "Arrow", Vector3.new(2, 0.8, 0.6), place * CFrame.new(6 + side * 0.6, 6.3, -2.5) * CFrame.Angles(0, 0, side * -0.8), UiStyle.Colors.Green, Enum.Material.Neon)
+	end
+	return addPrompt(counter, Vector3.new(0, 2.5, -3), "Shop", "Upgrades")
+end
+
+local function buildRelicShop(parent: Instance, place: CFrame): ProximityPrompt
+	local stall, counter = addStall(parent, "RelicShop", place, UiStyle.Colors.Purple, "RELIC CRATES", Fighters.InkWitch)
+	for index, name in { "Wooden Crate", "Golden Crate", "Silver Crate" } do
+		local crate = RelicModels.create(name)
+		crate:PivotTo(place * CFrame.new((index - 2) * 6, 5.5, -2.5))
+		crate.Parent = stall
+	end
+	local crown = RelicModels.create("Phoenix Crown")
+	crown:ScaleTo(1.8)
+	crown:PivotTo(place * CFrame.new(0, 19, -7.4))
+	crown.Parent = stall
+	return addPrompt(counter, Vector3.new(0, 2.5, -3), "Open crates", "Relic shop")
+end
+
+local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?)
+	local now = os.clock()
+	if now - (lastTeleport[player] or 0) < TELEPORT_COOLDOWN then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local point = prompt.Parent :: Attachment
+	if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if (root.Position - point.WorldPosition).Magnitude > TELEPORT_REACH then
+		return
+	end
+	if player:GetAttribute("Carrying") then
+		notify:FireClient(player, "Fail", "Deliver your fighters first!")
+		return
+	end
+	lastTeleport[player] = now
+	if goal then
+		character:PivotTo(goal)
+		root.AssemblyLinearVelocity = Vector3.zero
+	else
+		IslandService.sendHome(player)
+	end
+end
+
+function Town.start(map: MapBuilder.Map)
+	local ground = map.Plots[1].Spawn.Position.Y - map.Plots[1].Spawn.Size.Y / 2
+	-- Turned around, so the shops are ahead for someone who was facing their course.
+	local center = CFrame.new(0, ground, TOWN_Z) * CFrame.Angles(0, math.pi, 0)
+
+	local town = Instance.new("Model")
+	town.Name = "Town"
+	town.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- there before anyone arrives
+
+	addPart(town, "Ground", Vector3.new(100, 4, 74), center * CFrame.new(0, -2, 0), GRASS)
+	addPart(town, "Rock", Vector3.new(84, 6, 60), center * CFrame.new(0, -7, 0), ROCK)
+	addPart(town, "Rock", Vector3.new(54, 6, 38), center * CFrame.new(0, -13, 0), ROCK)
+	addPart(town, "Plaza", Vector3.new(64, 0.3, 30), center * CFrame.new(0, 0.15, -8), STONE)
+
+	-- Both shops face the plaza, turned a little towards the middle.
+	local upgrades = buildUpgradeShop(town, center * CFrame.new(-22, 0, 20) * CFrame.Angles(0, math.rad(-12), 0))
+	upgrades:SetAttribute("Menu", "Upgrades")
+	local relics = buildRelicShop(town, center * CFrame.new(22, 0, 20) * CFrame.Angles(0, math.rad(12), 0))
+	relics:SetAttribute("Menu", "Crates")
+
+	-- Behind the arrival spot, facing the shops.
+	local home = addPortal(town, center * CFrame.new(0, 0, -30) * CFrame.Angles(0, math.pi, 0), "MY ISLAND", "Go home")
+	home.Triggered:Connect(function(player)
+		teleport(player, home, nil)
+	end)
+
+	town.Parent = Workspace
+
+	for index, plot in map.Plots do
+		local place = CFrame.new(plot.X, ground, plot.Spawn.Position.Z) * CFrame.new(PORTAL_OFFSET) * CFrame.Angles(0, math.rad(-90), 0)
+		local portal = addPortal(plot.Folder, place, "TOWN", "Go to town")
+		-- Side by side, so friends arriving together don't land on each other.
+		local arrival = center * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, -16) * CFrame.Angles(0, math.pi, 0)
+		portal.Triggered:Connect(function(player)
+			if HouseService.getPlot(player) == plot then
+				teleport(player, portal, arrival)
+			end
+		end)
+	end
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		lastTeleport[player] = nil
+	end)
+end
+
+return Town

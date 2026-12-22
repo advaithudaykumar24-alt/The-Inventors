@@ -7,10 +7,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local HousePanel = require(script:WaitForChild("HousePanel"))
 local Hud = require(script:WaitForChild("Hud"))
+local ShopMenus = require(script:WaitForChild("ShopMenus"))
 
 local player = Players.LocalPlayer
 
 Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
+ShopMenus.start(Shared:WaitForChild("Request") :: RemoteEvent)
 HousePanel.start(Shared:WaitForChild("Request") :: RemoteEvent, Shared:WaitForChild("Inventory") :: RemoteEvent)
 
 -- Hide pickup prompts once the player can't carry any more. The server checks this too.
