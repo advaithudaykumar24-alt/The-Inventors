@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #32, plus the `anime-heroes` branch, which is not in `main` yet. On 2026-12-22 every script matched one of the two, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #34. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -136,7 +136,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 
 ## How the worlds work
 
-Requested by AsianPo. **On the `anime-heroes` branch, waiting for review.** All worlds, names and heroes are our own originals.
+Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own originals.
 
 | Level | World | Its rarest hero |
 |---|---|---|
