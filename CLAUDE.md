@@ -41,7 +41,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #30: the Anime Index (#26), the town and menus (#27), studs, decorations and R6 (#28), pets (#29) and the crate opening (#30). Its scripts matched `main` on 2026-12-22, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #32, plus the `anime-heroes` branch, which is not in `main` yet. On 2026-12-22 every script matched one of the two, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 
 ## Technical rules
@@ -129,9 +129,9 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 **Merged (#30):** the crate opening animation and the boxed cross on worn relics, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, and on a simulated iPhone 13 in a separate test place. Not tested: two crates bought at once, reduced motion, and a real phone. It has no sounds.
 
-**Waiting to merge:** round whirlpool portals that need a hold, by SenzTenBoi. Tested by Claude in a separate test place with one player and on a simulated iPhone 13. Not in the live place yet.
+**Merged (#31):** round whirlpool portals that need a hold, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save: a short press does nothing, a hold works both ways, and it is refused while carrying. The layout was checked on a simulated iPhone 13 in a separate test place. Not tested: two or more players, and a real phone.
 
-**Waiting to merge:** the Index grid and hero titles, by SenzTenBoi, built on the portals branch. Tested by Claude in a separate test place with one player and a made-up save: the 25 heroes on `main` on a computer screen, and the 55 heroes of `anime-heroes` on a computer screen and a simulated iPhone 13. Not tested: a new hero appearing in the Index after a delivery, two or more players, and a real phone. Not in the live place yet.
+**Merged (#32):** the Index grid and hero titles, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, together with `anime-heroes`: 11 heroes per level without overlapping, and a new hero appearing in the Index after a delivery. Titles, and the layout on a simulated iPhone 13, were checked in a separate test place with a made-up save. Not tested: two or more players, and a real phone.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
@@ -245,7 +245,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Upgrade shop in Town for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [x] The Anime Index, opened by its own Index button. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. In the live place it showed the heroes from an older save. Not tested: a new hero's card unlocking after a delivery.
+4. [x] The Anime Index, opened by its own Index button. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. In the live place it showed the heroes from an older save. A new hero's card also unlocked there after a delivery.
    - [x] Rarity, level and modifier count towards income, selling and offline income. `HousePanel` shows rarity by colour, and placed fighters keep their modifier look. Tested by Claude in a separate test place with one player and a made-up save.
 5. [x] Relic crates, sold in Town, and equipping three relics per fighter with the + slots in the House menu. `Config.Crates` and `Config.Relics` hold the numbers. The first version (two relics, in a tab) was tested by Claude in the live place with one player and real Studio saves.
 6. [ ] Sabotage cooldowns and messages on screen.
