@@ -45,7 +45,7 @@ function Hud.start(notify: RemoteEvent)
 
 	-- On the right, because Roblox's chat covers the top left. This is below the
 	-- leaderboard and above the phone jump button.
-	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -6), Vector2.new(1, 1), Colors.Dark)
+	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -22), Vector2.new(1, 1), Colors.Dark)
 	yen.TextColor3 = Colors.Yellow
 
 	local top = Vector2.new(0.5, 0)

@@ -1,5 +1,5 @@
 --!strict
--- The Index tab: every fighter by level. Ones the player hasn't found are dark shapes, and
+-- The Anime Index: every fighter by level. Ones the player hasn't found are dark shapes, and
 -- the rarest stay a complete secret. Display only.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
@@ -30,17 +31,15 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		card.Text = ""
 		local name = Widgets.createLabel(card, "FighterName", UDim2.new(1, 8, 0, 32), UDim2.new(0, -4, 1, -30))
 		name.ZIndex = 2
-		local picture: ViewportFrame? = nil
+		local picture = HeroCards.createPicture(card, fighter.Id, nil, UDim2.new(1, 0, 0, 58), UDim2.new())
 
 		local function update()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
 			card.BackgroundColor3 = if isFound then rarity.Color else UNKNOWN
 			name.Text = if isFound then fighter.Name else "???"
-			if picture then
-				picture.Visible = not isSecret
-				picture.ImageColor3 = if isFound then Colors.White else Color3.new(0, 0, 0)
-			end
+			picture.Visible = not isSecret
+			picture.ImageColor3 = if isFound then Colors.White else Color3.new(0, 0, 0)
 		end
 		table.insert(updates, update)
 		update()
@@ -56,13 +55,6 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 					else `??? {rarity.Name} {fighter.Class}\nDeliver one from Level {fighter.Level} to find it!`
 				info.TextColor3 = Colors.White
 			end
-		end)
-
-		-- The models can arrive after this screen is built.
-		task.spawn(function()
-			local model = ReplicatedStorage:WaitForChild("FighterPictures"):WaitForChild(fighter.Id)
-			picture = Widgets.createPicture(card, model:Clone(), UDim2.new(1, 0, 0, 58), UDim2.new(), 11)
-			update()
 		end)
 	end
 

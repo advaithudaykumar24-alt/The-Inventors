@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
+local FighterPictures = require(script.Parent.FighterPictures)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -60,6 +61,7 @@ local function refresh(player: Player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
 	for _, fighter in owned do
+		FighterPictures.add(fighter.Id, fighter.Modifier)
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1

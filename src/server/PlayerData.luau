@@ -445,14 +445,20 @@ function PlayerData.equipRelic(player: Player, key: string, relicName: string): 
 	return true
 end
 
--- Takes every relic off a fighter.
-function PlayerData.removeRelics(player: Player, key: string): boolean
+-- Takes one relic off a fighter and makes it spare again.
+function PlayerData.removeRelic(player: Player, key: string, relicName: string): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
-	if not data or not chosen or not chosen.Relics then
+	local worn = chosen and chosen.Relics
+	local index = worn and table.find(worn, relicName)
+	if not data or not chosen or not worn or not index then
 		return false
 	end
-	returnRelics(data, chosen)
+	table.remove(worn, index)
+	if #worn == 0 then
+		chosen.Relics = nil
+	end
+	data.Relics[relicName] = (data.Relics[relicName] or 0) + 1
 	announceChange(player)
 	return true
 end

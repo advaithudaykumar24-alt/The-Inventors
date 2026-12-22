@@ -41,8 +41,8 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place matches `main` at #25** (relic crates). The Anime Index (`anime-index`) is not in it yet. It is not published.
-- **Don't publish** until income uses rarity, level and modifier. Every fighter still earns 1 Yen per second.
+- **The live place** had `main` at #25 before AsianPo's Claude began the studs look. The Anime Index (#26) and the town and new menus (`town-and-menus`) are not in it yet. It is not published.
+- **Don't publish** until the town and new menus are in the live place and tested there.
 
 ## Technical rules
 
@@ -63,6 +63,16 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Buying a level changes only that player's course. It never changes in the middle of a run.
 - `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
+
+## How the town and menus work
+
+Requested by SenzTenBoi after the team test. Tested by Claude in a separate test place with one player, a made-up save and a simulated iPhone 13. Not tested: the live place, two or more players, and a real phone.
+
+- `Town` builds one shared island behind the houses, with an upgrade shop and a relic crate shop. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
+- A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
+- `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
+- `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
+- `HeroCards` draws the moving pictures. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 
 ## How the stack works
 
@@ -205,12 +215,12 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
 3. [x] Shop, selling, inventory limit and offline income. Still to test: the live place with real saves, two or more players, and a real phone.
    - [x] Selling (60 seconds of income), a limit of 50 unplaced fighters, and offline income (25% for up to 8 hours). Placed fighters don't count towards the limit. Tested by Claude in a separate test place with one player and a made-up save.
-   - [x] Shop tab in the house panel for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
+   - [x] Upgrade shop in Town for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [x] The Anime Index, in an Index tab of the house panel. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
+4. [x] The Anime Index, opened by its own Index button. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Rarity, level and modifier count towards income, selling and offline income. `HousePanel` shows rarity by colour, and placed fighters keep their modifier look. Tested by Claude in a separate test place with one player and a made-up save.
-5. [x] Relic crates, equipping two relics per fighter, and their income, in a Relics tab of the house panel. `Config.Crates` and `Config.Relics` hold the numbers. `RelicPage` is the tab, and `Widgets` has the buttons and rows every tab shares. Tested by Claude in the live place with one player and real Studio saves: buying Wooden crates, equipping a relic, and keeping both after a restart.
+5. [x] Relic crates, sold in Town, and equipping three relics per fighter with the + slots in the House menu. `Config.Crates` and `Config.Relics` hold the numbers. The first version (two relics, in a tab) was tested by Claude in the live place with one player and real Studio saves.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
 
@@ -330,7 +340,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 ### System 5: Relics and crates
 
-- **Player sees:** crates sold for Yen, each showing its exact chances. A relic goes on one fighter and raises that fighter's income. Each fighter wears up to 2.
+- **Player sees:** crates sold for Yen, each showing its exact chances. A relic goes on one fighter and raises that fighter's income. Each fighter wears up to 3.
 - **Rule:** rarer crates cost more Yen and have better chances of rare relics. The server takes the Yen, rolls the relic and saves it together.
 - **Save:** unused relics, and the relics on each owned fighter. **Depends on:** systems 1, 2 and 4.
 - **Details (proposed):** relics can be moved between fighters for free, and return to the inventory if the fighter is sold.
@@ -338,7 +348,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Tasks:**
   1. [x] **AsianPo**, covering for ninjaeshan: original relic and crate designs.
   2. [x] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
-- **Done when:** a +10% relic raises only its own fighter's income by 10%, a third relic is refused, and 10,000 simulated crates land close to the table.
+- **Done when:** a +10% relic raises only its own fighter's income by 10%, a fourth relic is refused, and 10,000 simulated crates land close to the table.
 
 ### System 6: Time limit and luck
 
@@ -464,7 +474,7 @@ On the Level 1 course, an automatic test runner took 10.6 seconds with one fight
 ### Decisions by AsianPo
 
 - **Q1. Time runs out:** the carried fighters are lost and the player goes back to the start. Saved progress is safe.
-- **Q2. Relics:** up to 2 on each fighter, from crates bought with Yen. Rarer crates cost more.
+- **Q2. Relics:** up to 3 on each fighter (changed from 2 by SenzTenBoi after the team test), from crates bought with Yen. Rarer crates cost more.
 - **Q3. Offline income:** 25% of normal income for up to 8 hours. This needs a saved leaving time.
 - **Q4. Inventory:** a limit of 50 unplaced fighters, and fighters can be sold. Proposed: a sale pays 60 seconds of income without relics, and pickups that would not fit are blocked.
 - **Q5. Modifiers:** one at most for each fighter.

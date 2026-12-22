@@ -117,7 +117,7 @@ return {
 
 	-- Bonuses are added together, so two of 0.1 make a fighter earn 20% more.
 	-- Names are saved with players' relics, so never change or remove one.
-	RelicsPerFighter = 2,
+	RelicsPerFighter = 3,
 	Relics = {
 		{ Name = "Cracked Charm", Bonus = 0.1 },
 		{ Name = "Jade Fan", Bonus = 0.2 },
