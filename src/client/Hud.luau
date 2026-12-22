@@ -3,28 +3,25 @@
 -- Everything stays clear of the chat, mobile thumbstick and jump button.
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+
+local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
 
 local Hud = {}
 
-local function createLabel(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2): TextLabel
+local function createLabel(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
 	label.Size = size
 	label.Position = position
 	label.AnchorPoint = anchor
-	label.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
-	label.BackgroundTransparency = 0.2
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = label
+	UiStyle.box(label, color)
+	UiStyle.text(label)
 
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 10)
@@ -34,7 +31,7 @@ local function createLabel(parent: Instance, name: string, size: UDim2, position
 	padding.Parent = label
 
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 22
+	limit.MaxTextSize = 26
 	limit.Parent = label
 
 	label.Parent = parent
@@ -48,16 +45,13 @@ function Hud.start(notify: RemoteEvent)
 
 	-- On the right, because Roblox's chat covers the top left. This is below the
 	-- leaderboard and above the phone jump button.
-	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -4), Vector2.new(1, 1))
-	yen.TextColor3 = Color3.fromRGB(255, 220, 90)
+	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -6), Vector2.new(1, 1), Colors.Dark)
+	yen.TextColor3 = Colors.Yellow
 
 	local top = Vector2.new(0.5, 0)
-	local goal = createLabel(gui, "Goal", UDim2.new(0.45, 0, 0, 40), UDim2.new(0.5, 0, 0, 8), top)
-	local message = createLabel(gui, "Message", UDim2.new(0.6, 0, 0, 44), UDim2.new(0.5, 0, 0, 58), top)
+	local goal = createLabel(gui, "Goal", UDim2.new(0.45, 0, 0, 40), UDim2.new(0.5, 0, 0, 8), top, Colors.Purple)
+	local message = createLabel(gui, "Message", UDim2.new(0.6, 0, 0, 44), UDim2.new(0.5, 0, 0, 60), top, Colors.Green)
 	message.Visible = false
-
-	local yenScale = Instance.new("UIScale")
-	yenScale.Parent = yen
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -71,7 +65,7 @@ function Hud.start(notify: RemoteEvent)
 			if type(endsAt) == "number" then
 				local left = math.max(math.ceil(endsAt - Workspace:GetServerTimeNow()), 0)
 				goal.Text = `Get to the SAFE ZONE!  {left}s`
-				goal.TextColor3 = if left <= 10 then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
+				goal.TextColor3 = if left <= 10 then Colors.Yellow else Colors.White
 				return
 			end
 			goal.Text = "Carry it to the green SAFE ZONE!"
@@ -80,7 +74,7 @@ function Hud.start(notify: RemoteEvent)
 		else
 			goal.Text = "Pick up the fighter"
 		end
-		goal.TextColor3 = Color3.new(1, 1, 1)
+		goal.TextColor3 = Colors.White
 	end
 	player:GetAttributeChangedSignal("Yen"):Connect(updateYen)
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateGoal)
@@ -104,12 +98,11 @@ function Hud.start(notify: RemoteEvent)
 		local success = kind == "Success"
 
 		message.Text = text
-		message.BackgroundColor3 = if success then Color3.fromRGB(30, 130, 70) else Color3.fromRGB(165, 45, 45)
+		message.BackgroundColor3 = if success then Colors.Green else Colors.Red
 		message.Visible = true
-
+		UiStyle.pop(message)
 		if success then
-			yenScale.Scale = 1.3
-			TweenService:Create(yenScale, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			UiStyle.pop(yen)
 		end
 
 		task.delay(2.5, function()

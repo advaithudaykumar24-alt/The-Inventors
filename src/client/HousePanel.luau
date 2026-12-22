@@ -1,5 +1,5 @@
 --!strict
--- The House button and panel: placed fighters, the inventory, and the speed boost.
+-- The House button and panel: placed fighters, the inventory, and the upgrades for sale.
 -- It only sends requests. The server decides, then sends back the new inventory.
 
 local Players = game:GetService("Players")
@@ -9,30 +9,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
 
 type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number? }
 
 local player = Players.LocalPlayer
 
-local DARK = Color3.fromRGB(25, 25, 40)
-local MID = Color3.fromRGB(55, 55, 80)
-local GREEN = Color3.fromRGB(35, 140, 80)
-local GREY = Color3.fromRGB(80, 80, 95)
-local YELLOW = Color3.fromRGB(255, 220, 90)
+local Colors = UiStyle.Colors
 
 local HousePanel = {}
 
-local function style(item: GuiObject, color: Color3)
-	item.BackgroundColor3 = color
-	item.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = item
-end
-
 local function styleText(item: TextLabel | TextButton, maxSize: number)
-	item.Font = Enum.Font.GothamBold
-	item.TextColor3 = Color3.new(1, 1, 1)
+	UiStyle.text(item, 2)
 	item.TextScaled = true
 	item.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
@@ -51,8 +39,8 @@ local function createButton(parent: Instance, name: string, size: UDim2, positio
 	button.Name = name
 	button.Size = size
 	button.Position = position
-	style(button, color)
-	styleText(button, 18)
+	UiStyle.box(button, color, 14, 3)
+	styleText(button, 20)
 	button.Parent = parent
 	return button
 end
@@ -63,9 +51,19 @@ local function createLabel(parent: Instance, name: string, size: UDim2, position
 	label.Size = size
 	label.Position = position
 	label.BackgroundTransparency = 1
-	styleText(label, 20)
+	styleText(label, 22)
 	label.Parent = parent
 	return label
+end
+
+-- 750 stays 750, 4000 becomes 4K and 1200000 becomes 1.2M, so prices fit on a phone.
+local function shortNumber(value: number): string
+	if value >= 1e6 then
+		return `{math.floor(value / 1e5) / 10}M`
+	elseif value >= 1000 then
+		return `{math.floor(value / 100) / 10}K`
+	end
+	return tostring(value)
 end
 
 local function describe(fighter: OwnedFighter): string
@@ -81,7 +79,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	gui.DisplayOrder = 5 -- above the other panels
 
 	-- Under the Yen counter, clear of the chat, thumbstick and jump button.
-	local open = createButton(gui, "Open", UDim2.fromOffset(110, 44), UDim2.new(1, -122, 0.45, 4), MID)
+	local open = createButton(gui, "Open", UDim2.fromOffset(110, 44), UDim2.new(1, -122, 0.45, 6), Colors.Blue)
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
@@ -90,7 +88,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	panel.Size = UDim2.fromScale(0.9, 0.94)
 	panel.Active = true -- taps on the panel don't reach the game behind it
 	panel.Visible = false
-	style(panel, DARK)
+	UiStyle.box(panel, Colors.Purple, 20)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(460, 360)
 	limit.Parent = panel
@@ -98,35 +96,42 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 
 	local title = createLabel(panel, "Title", UDim2.new(1, -72, 0, 44), UDim2.fromOffset(8, 6))
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	local close = createButton(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -52, 0, 6), GREY)
+	local close = createButton(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -50, 0, 6), Colors.Red)
 	close.Text = "X"
 
 	local spots = Instance.new("Frame")
 	spots.Name = "Spots"
 	spots.Size = UDim2.new(1, -16, 0, 60)
-	spots.Position = UDim2.fromOffset(8, 56)
+	spots.Position = UDim2.fromOffset(8, 60)
 	spots.BackgroundTransparency = 1
 	spots.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Inventory"
-	list.Size = UDim2.new(1, -16, 1, -184)
-	list.Position = UDim2.fromOffset(8, 124)
+	list.Size = UDim2.new(1, -16, 1, -198)
+	list.Position = UDim2.fromOffset(8, 128)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.Parent = panel
+	-- Room for the thick borders, which the list would otherwise cut off.
+	local listPadding = Instance.new("UIPadding")
+	listPadding.PaddingLeft = UDim.new(0, 4)
+	listPadding.PaddingTop = UDim.new(0, 4)
+	listPadding.PaddingBottom = UDim.new(0, 4)
+	listPadding.Parent = list
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
-	local empty = createLabel(panel, "Empty", UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 128))
+	local empty = createLabel(panel, "Empty", UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 134))
 	empty.Text = "Deliver fighters to add them here!"
 
-	local speed = createButton(panel, "Speed", UDim2.new(1, -16, 0, 44), UDim2.new(0, 8, 1, -52), GREEN)
+	local speed = createButton(panel, "Speed", UDim2.new(0.5, -15, 0, 52), UDim2.new(0, 10, 1, -62), Colors.Grey)
+	local bonus = createButton(panel, "DeliveryBonus", UDim2.new(0.5, -15, 0, 52), UDim2.new(0.5, 5, 1, -62), Colors.Grey)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -138,9 +143,9 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		local button = createButton(
 			spots,
 			`Spot{spot}`,
-			UDim2.new(share, -4, 1, 0),
-			UDim2.new(share * (spot - 1), 2, 0, 0),
-			MID
+			UDim2.new(share, -10, 1, 0),
+			UDim2.new(share * (spot - 1), 5, 0, 0),
+			Colors.Dark
 		)
 		button.Activated:Connect(function()
 			local fighter = shownInSpot[spot]
@@ -151,22 +156,41 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		table.insert(spotButtons, button)
 	end
 
-	local function updateSpeed()
-		local level = player:GetAttribute("SpeedLevel")
+	-- Green when it can be bought, grey when it can't.
+	local function showUpgrade(button: TextButton, name: string, level: unknown, offer: string?, price: number?)
 		local yen = player:GetAttribute("Yen")
 		if type(level) ~= "number" or type(yen) ~= "number" then
-			speed.Text = "Loading..."
-			speed.BackgroundColor3 = GREY
-			return
-		end
-		local nextBoost = Config.SpeedBoosts[level + 1]
-		if nextBoost then
-			speed.Text = `Speed +{math.round(nextBoost.Bonus * 100)}%   ¥{nextBoost.Price}`
-			speed.BackgroundColor3 = if yen >= nextBoost.Price then GREEN else GREY
+			button.Text = "Loading..."
+			button.BackgroundColor3 = Colors.Grey
+		elseif offer and price then
+			button.Text = `{name} {offer}\n¥{shortNumber(price)}`
+			button.BackgroundColor3 = if yen >= price then Colors.Green else Colors.Grey
 		else
-			speed.Text = "Speed MAX"
-			speed.BackgroundColor3 = GREY
+			button.Text = `{name} MAX`
+			button.BackgroundColor3 = Colors.Grey
 		end
+	end
+
+	local function updateUpgrades()
+		local speedLevel = player:GetAttribute("SpeedLevel")
+		local boost = if type(speedLevel) == "number" then Config.SpeedBoosts[speedLevel + 1] else nil
+		showUpgrade(
+			speed,
+			"Speed",
+			speedLevel,
+			if boost then `+{math.round(boost.Bonus * 100)}%` else nil,
+			if boost then boost.Price else nil
+		)
+
+		local bonusLevel = player:GetAttribute("DeliveryLevel")
+		local nextBonus = if type(bonusLevel) == "number" then Config.DeliveryBonuses[bonusLevel + 1] else nil
+		showUpgrade(
+			bonus,
+			"Delivery pay",
+			bonusLevel,
+			if nextBonus then `x{nextBonus.Multiplier}` else nil,
+			if nextBonus then nextBonus.Price else nil
+		)
 	end
 
 	local function updateIncome()
@@ -174,7 +198,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	end
 
 	local function updateCanPlace()
-		open.BackgroundColor3 = if player:GetAttribute("CanPlace") then GREEN else MID
+		open.BackgroundColor3 = if player:GetAttribute("CanPlace") then Colors.Green else Colors.Blue
 	end
 
 	local function showInventory(owned: { OwnedFighter })
@@ -202,7 +226,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		for spot, button in spotButtons do
 			local fighter = shownInSpot[spot]
 			button.Text = if fighter then `{describe(fighter)}\nTake out` else "Empty"
-			button.BackgroundColor3 = if fighter then MID else GREY
+			button.BackgroundColor3 = if fighter then Colors.Blue else Colors.Dark
 		end
 
 		for _, child in list:GetChildren() do
@@ -215,15 +239,15 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			local earns = Economy.getIncome(group.First.Id)
 			local row = Instance.new("Frame")
 			row.Name = "Row"
-			row.Size = UDim2.new(1, -10, 0, 48)
+			row.Size = UDim2.new(1, -14, 0, 50)
 			row.LayoutOrder = -math.round(earns * 100) -- best earners first
-			style(row, MID)
+			UiStyle.box(row, Colors.Dark, 14, 3)
 
 			local label = createLabel(row, "Fighter", UDim2.new(1, -110, 1, 0), UDim2.fromOffset(4, 0))
 			label.TextXAlignment = Enum.TextXAlignment.Left
 			label.Text = `{describe(group.First)} x{group.Count}   +¥{earns}/s`
 
-			local place = createButton(row, "Place", UDim2.fromOffset(96, 44), UDim2.new(1, -98, 0, 2), if full then GREY else GREEN)
+			local place = createButton(row, "Place", UDim2.fromOffset(96, 40), UDim2.new(1, -102, 0, 5), if full then Colors.Grey else Colors.Green)
 			place.Text = if full then "House full" else "Place"
 			place.Activated:Connect(function()
 				if not full then
@@ -237,6 +261,9 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible
+		if panel.Visible then
+			UiStyle.pop(panel)
+		end
 	end)
 	close.Activated:Connect(function()
 		panel.Visible = false
@@ -244,12 +271,16 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	speed.Activated:Connect(function()
 		request:FireServer("BuySpeed")
 	end)
+	bonus.Activated:Connect(function()
+		request:FireServer("BuyDeliveryBonus")
+	end)
 
-	player:GetAttributeChangedSignal("Yen"):Connect(updateSpeed)
-	player:GetAttributeChangedSignal("SpeedLevel"):Connect(updateSpeed)
+	player:GetAttributeChangedSignal("Yen"):Connect(updateUpgrades)
+	player:GetAttributeChangedSignal("SpeedLevel"):Connect(updateUpgrades)
+	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(updateUpgrades)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateCanPlace)
-	updateSpeed()
+	updateUpgrades()
 	updateIncome()
 	updateCanPlace()
 	showInventory({})
