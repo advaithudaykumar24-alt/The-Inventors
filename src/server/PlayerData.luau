@@ -63,6 +63,7 @@ local function show(visit: Visit)
 	player:SetAttribute("Yen", data.Yen)
 	player:SetAttribute("SpeedLevel", data.Upgrades.Speed)
 	player:SetAttribute("DeliveryLevel", data.Upgrades.DeliveryBonus)
+	player:SetAttribute("HighestLevel", data.HighestLevel)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
 	if yen and yen:IsA("IntValue") then
@@ -368,7 +369,25 @@ function PlayerData.buyDeliveryBonus(player: Player): boolean
 	return buyUpgrade(player, "DeliveryBonus", Config.DeliveryBonuses :: any)
 end
 
--- Runs when a save loads, or when a player's fighters change.
+-- Unlocks the next parkour level. IslandService hears the change and swaps the course.
+function PlayerData.buyLevel(player: Player): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data then
+		return false
+	end
+	local nextLevel = Config.Levels[data.HighestLevel + 1]
+	if not nextLevel or data.Yen < nextLevel.Price then
+		return false
+	end
+	data.Yen -= nextLevel.Price
+	data.HighestLevel += 1
+	show(visit)
+	announceChange(player)
+	return true
+end
+
+-- Runs when a save loads, or when a player's fighters or highest level change.
 function PlayerData.onChanged(listener: (Player) -> ())
 	table.insert(listeners, listener)
 end
