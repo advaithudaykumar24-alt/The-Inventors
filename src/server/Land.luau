@@ -106,51 +106,74 @@ end
 -- Land made of heights, with the sea around it. column says how high the ground is somewhere, and
 -- cover what lies on top of it there. slope is how far it drops over one stud. Everything that was
 -- in the box before is replaced. Corners have to be at multiples of 4.
+-- pool gives water its own height in some places, such as a river. isNew skips the empty air
+-- above the land, which is much quicker, for places where nothing was built before.
 export type Column = (x: number, z: number) -> number
 export type Cover = (x: number, z: number, height: number, slope: number) -> (Enum.Material, Enum.Material)
 
-function Land.heights(low: Vector3, high: Vector3, water: number, column: Column, cover: Cover)
-	local sizeX, sizeY, sizeZ = math.round((high.X - low.X) / CELL), math.round((high.Y - low.Y) / CELL), math.round((high.Z - low.Z) / CELL)
-	-- One more on every side, to work out the slopes.
-	local tops: { { number } } = {}
-	for x = 0, sizeX + 1 do
-		local row = table.create(sizeZ + 2, 0)
-		for z = 0, sizeZ + 1 do
-			row[z + 1] = column(low.X + (x - 0.5) * CELL, low.Z + (z - 0.5) * CELL)
-		end
-		tops[x + 1] = row
+function Land.heights(low: Vector3, high: Vector3, water: number, column: Column, cover: Cover, pool: ((x: number, z: number) -> number?)?, isNew: boolean?)
+	local getPool = pool or function(): number?
+		return nil
 	end
-	local materials: { { { Enum.Material } } }, solid: { { { number } } }, liquid: { { { number } } } = {}, {}, {}
-	for x = 1, sizeX do
-		local kinds, fulls, wets = {}, {}, {}
-		for y = 1, sizeY do
-			kinds[y] = table.create(sizeZ, M.Air)
-			fulls[y] = table.create(sizeZ, 0)
-			local wet = math.clamp((water - (low.Y + (y - 1) * CELL)) / CELL, 0, 1)
-			wets[y] = table.create(sizeZ, wet)
+	local function writeChunk(startX: number, startZ: number, sizeX: number, sizeZ: number)
+		-- One more on every side, to work out the slopes.
+		local tops: { { number } } = {}
+		local highest = water
+		for x = 0, sizeX + 1 do
+			local row = table.create(sizeZ + 2, 0)
+			for z = 0, sizeZ + 1 do
+				local top = column(startX + (x - 0.5) * CELL, startZ + (z - 0.5) * CELL)
+				row[z + 1] = top
+				highest = math.max(highest, top)
+			end
+			tops[x + 1] = row
 		end
-		for z = 1, sizeZ do
-			local top = tops[x + 1][z + 1]
-			local across = tops[x + 2][z + 1] - tops[x][z + 1]
-			local along = tops[x + 1][z + 2] - tops[x + 1][z]
-			local slope = math.sqrt(across * across + along * along) / (CELL * 2)
-			local surface, below = cover(low.X + (x - 0.5) * CELL, low.Z + (z - 0.5) * CELL, top, slope)
+		local ceiling = if isNew then math.min(high.Y, math.ceil(highest / CELL + 1) * CELL) else high.Y
+		local sizeY = math.round((ceiling - low.Y) / CELL)
+		local materials: { { { Enum.Material } } }, solid: { { { number } } }, liquid: { { { number } } } = {}, {}, {}
+		for x = 1, sizeX do
+			local kinds, fulls, wets = {}, {}, {}
 			for y = 1, sizeY do
-				local middle = low.Y + (y - 0.5) * CELL
-				local full = math.clamp((top - middle) / CELL, 0, 1)
-				if full <= 0 then
-					break
-				end
-				kinds[y][z] = if top - middle < 7 then surface else below
-				fulls[y][z] = full
-				if full >= 1 then
-					wets[y][z] = 0
+				kinds[y] = table.create(sizeZ, M.Air)
+				fulls[y] = table.create(sizeZ, 0)
+				local wet = math.clamp((water - (low.Y + (y - 1) * CELL)) / CELL, 0, 1)
+				wets[y] = table.create(sizeZ, wet)
+			end
+			for z = 1, sizeZ do
+				local top = tops[x + 1][z + 1]
+				local across = tops[x + 2][z + 1] - tops[x][z + 1]
+				local along = tops[x + 1][z + 2] - tops[x + 1][z]
+				local slope = math.sqrt(across * across + along * along) / (CELL * 2)
+				local worldX, worldZ = startX + (x - 0.5) * CELL, startZ + (z - 0.5) * CELL
+				local surface, below = cover(worldX, worldZ, top, slope)
+				local level = getPool(worldX, worldZ)
+				for y = 1, sizeY do
+					local middle = low.Y + (y - 0.5) * CELL
+					if level then
+						wets[y][z] = math.clamp((level - middle) / CELL + 0.5, 0, 1)
+					end
+					local full = math.clamp((top - middle) / CELL, 0, 1)
+					if full > 0 then
+						kinds[y][z] = if top - middle < 7 then surface else below
+						fulls[y][z] = full
+						if full >= 1 then
+							wets[y][z] = 0
+						end
+					elseif not level then
+						break
+					end
 				end
 			end
+			materials[x], solid[x], liquid[x] = kinds, fulls, wets
 		end
-		materials[x], solid[x], liquid[x] = kinds, fulls, wets
+		local region = Region3.new(Vector3.new(startX, low.Y, startZ), Vector3.new(startX + sizeX * CELL, ceiling, startZ + sizeZ * CELL))
+		terrain:WriteVoxelChannels(region, CELL, { SolidMaterial = materials, SolidOccupancy = solid, LiquidOccupancy = liquid })
 	end
-	terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterial = materials, SolidOccupancy = solid, LiquidOccupancy = liquid })
+	for startX = low.X, high.X - CELL, CHUNK * CELL do
+		for startZ = low.Z, high.Z - CELL, CHUNK * CELL do
+			writeChunk(startX, startZ, math.min(CHUNK, math.round((high.X - startX) / CELL)), math.min(CHUNK, math.round((high.Z - startZ) / CELL)))
+		end
+	end
 end
 
 -- From 0 to 1, slowly at both ends, while value goes from low to high.

@@ -153,8 +153,7 @@ local function addSky(parent: Instance, base: CFrame, theme: Theme, random: Rand
 			* CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
 		local tool = Props.tool(parent, at, random:NextNumber(0.85, 1.15), random, false, theme.Moss)
 		-- Rocks hanging upside down, with a cap of ground that spills over the edge.
-		tool.Model("Rock1", Vector3.new(12.5, 13, 12.5), CFrame.new(0, -6.6, 0) * CFrame.Angles(math.pi, 0, 0), theme.Rock)
-		tool.Model("Rock2", Vector3.new(7, 13, 7), CFrame.new(1.6, -9, 1) * CFrame.Angles(math.pi, 1, 0.1), theme.Rock)
+		Brush.hanging(tool, CFrame.new(0, -0.6, 0), 6.5, 13, theme.Rock)
 		tool.Oval(Vector3.new(13, 2.2, 13), Vector3.new(0, -0.6, 0), theme.Ground, nil, theme.Land)
 		for step = 1, 7 do
 			local size = random:NextNumber(2.6, 4)
@@ -182,8 +181,11 @@ function Decorations.cloud(t: Props.Tool, wide: number, tall: number)
 	local function puff(x: number, y: number, z: number, size: number)
 		t.Oval(Vector3.new(size * t.Random:NextNumber(1.15, 1.45), size, size * 1.15), Vector3.new(x, y, z), CLOUD, "Flat", M.SmoothPlastic)
 	end
-	-- What the puffs sit on, so the bottom is flat.
-	t.Oval(Vector3.new(wide, tall * 0.42, wide * 0.36), Vector3.new(0, 0, 0), CLOUD:Lerp(Color3.fromRGB(150, 170, 210), 0.35), "Flat", M.SmoothPlastic)
+	-- What the puffs sit on: flatter ones in the shade.
+	for index = -2, 2 do
+		local size = wide * (0.4 - math.abs(index) * 0.07)
+		t.Oval(Vector3.new(size, tall * (0.44 - math.abs(index) * 0.07), size * 0.62), Vector3.new(index * wide * 0.19, tall * 0.06, t.Random:NextNumber(-0.03, 0.03) * wide), CLOUD:Lerp(Color3.fromRGB(150, 170, 210), 0.22), "Flat", M.SmoothPlastic)
+	end
 	local puffs = 9
 	for index = 1, puffs do
 		local along = (index - 0.5) / puffs * 2 - 1

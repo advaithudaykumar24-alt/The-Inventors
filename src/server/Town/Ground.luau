@@ -1,57 +1,40 @@
 --!strict
--- The shape of the town's island, seen from above: what each spot is made of and how high it
--- is. Spots are 4 studs wide, and neighbours of the same kind are joined into big blocks, so
--- the whole island takes few parts.
+-- The land around the town: its island, with a river, hills and cliffs, and the mountains far
+-- behind it. All of it is terrain. The plaza, the paving stones and the river's banks lie on top.
 --
 -- Everywhere in the town, places are given as x (to the right) and forward, for someone who
--- has just arrived. The middle of the plaza is 0, 0.
+-- has just arrived. The middle of the plaza is 0, 0, and heights are from the grass around it.
 
-local Props = require(script.Parent.Parent.Decorations.Props)
+local Brush = require(script.Parent.Parent.Decorations.Brush)
+local Land = require(script.Parent.Parent.Land)
+local Mountains = require(script.Parent.Mountains)
 
 type Line = { Points: { Vector2 }, Width: number }
 type Oval = { X: number, Forward: number, Wide: number, Long: number }
-type Kind = { Top: number, Color: Color3 }
+type Hill = { Place: Oval, Height: number, Flat: number } -- Flat is the share of it that is level
 
-local RGB = Color3.fromRGB
+local V, C, A, RGB = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
+local PI = math.pi
+local M = Enum.Material
 local at = Vector2.new
+local ease = Land.ease
 
-local CELL = 4
-local REACH = 168 -- the grid covers this far from the middle
-local BOTTOM = -7
-local BED = -3.2 -- the bottom of the river
+local BED = -3.2 -- the bottom of the river. Any deeper, and players would swim.
 local WATER_TOP = -0.9
-
-local KINDS: { [string]: Kind } = {
-	Grass = { Top = 0, Color = RGB(92, 170, 78) },
-	Meadow = { Top = 0, Color = RGB(108, 184, 84) },
-	Plaza = { Top = 0.4, Color = RGB(176, 164, 154) },
-	Path = { Top = 0.2, Color = RGB(196, 170, 136) },
-	Gravel = { Top = 0.2, Color = RGB(178, 180, 188) },
-	Hill1 = { Top = 4, Color = RGB(98, 176, 82) },
-	Hill2 = { Top = 8, Color = RGB(104, 182, 86) },
-	Hill3 = { Top = 12, Color = RGB(110, 188, 90) },
-	Water = { Top = BED, Color = RGB(120, 150, 175) },
-}
-local WATER = RGB(74, 172, 240)
-local ROCK = RGB(140, 118, 112)
-local ROCKS = {
-	{ Share = 0.92, Top = -7, Height = 8 },
-	{ Share = 0.72, Top = -15, Height = 10 },
-	{ Share = 0.45, Top = -25, Height = 12 },
-}
-local TILE = RGB(190, 84, 104)
-local TILE_LIGHT = RGB(226, 150, 172)
+local SEA = -60 -- the same height as the sea at home
+local FLOOR = -72 -- the bottom of the sea
+local REACH, HIGHEST = 696, 236 -- of the box that the land is written in. Multiples of 4.
+local PLAZA_TOP = 0.4
 
 local Ground = {}
 
 -- The plaza, and round places where the ground is different.
 Ground.PlazaRadius = 42
-local HILL: { Oval } = {
-	{ X = 0, Forward = 112, Wide = 52, Long = 40 },
-	{ X = 0, Forward = 112, Wide = 42, Long = 32 },
-	{ X = 0, Forward = 112, Wide = 32, Long = 24 },
+local HILLS: { Hill } = {
+	{ Place = { X = 0, Forward = 112, Wide = 54, Long = 41 }, Height = 12, Flat = 0.6 }, -- the shrine
+	{ Place = { X = -72, Forward = 92, Wide = 26, Long = 24 }, Height = 4, Flat = 0.7 }, -- the pagoda
+	{ Place = { X = 54, Forward = 85, Wide = 24, Long = 15 }, Height = 22, Flat = 0.68 }, -- the waterfall
 }
-local PAGODA_HILL: Oval = { X = -72, Forward = 92, Wide = 22, Long = 20 }
 local GRAVEL: { Oval } = {
 	{ X = 68, Forward = -66, Wide = 25, Long = 22 }, -- the hot spring
 	{ X = -64, Forward = -66, Wide = 20, Long = 18 }, -- the campfire
@@ -77,180 +60,305 @@ local PATHS: { Line } = {
 	{ Width = 8, Points = { at(-8, 68), at(-44, 74), at(-60, 78) } }, -- the pagoda
 }
 
-local function inside(oval: Oval, x: number, forward: number): boolean
-	return ((x - oval.X) / oval.Wide) ^ 2 + ((forward - oval.Forward) / oval.Long) ^ 2 < 1
+-- How far a spot is outside an oval, in studs. Below 0 is inside. Not exact, but close.
+local function pastOval(oval: Oval, x: number, forward: number): number
+	local share = math.sqrt(((x - oval.X) / oval.Wide) ^ 2 + ((forward - oval.Forward) / oval.Long) ^ 2)
+	return (share - 1) * math.min(oval.Wide, oval.Long)
 end
 
-local function isOn(line: Line, x: number, forward: number): boolean
+local function pastLine(line: Line, x: number, forward: number): number
 	local spot = at(x, forward)
+	local nearest = math.huge
 	for index = 1, #line.Points - 1 do
 		local from, to = line.Points[index], line.Points[index + 1]
 		local along = math.clamp((spot - from):Dot(to - from) / (to - from):Dot(to - from), 0, 1)
-		if (spot - from:Lerp(to, along)).Magnitude < line.Width / 2 then
-			return true
-		end
+		nearest = math.min(nearest, (spot - from:Lerp(to, along)).Magnitude)
 	end
-	return false
+	return nearest - line.Width / 2
 end
 
-local function isIsland(x: number, forward: number): boolean
+local function pastAll(ovals: { Oval }, lines: { Line }, x: number, forward: number): number
+	local nearest = math.huge
+	for _, oval in ovals do
+		nearest = math.min(nearest, pastOval(oval, x, forward))
+	end
+	for _, line in lines do
+		nearest = math.min(nearest, pastLine(line, x, forward))
+	end
+	return nearest
+end
+
+-- How far past the edge of the island. Below 0 is on it.
+local function pastEdge(x: number, forward: number): number
 	local angle = math.atan2(x, forward - 14)
 	local wobble = 1 + 0.045 * math.sin(3 * angle + 0.6) + 0.03 * math.sin(5 * angle + 2.1)
-	return (x / 132) ^ 2 + ((forward - 14) / 141) ^ 2 < wobble * wobble
-end
-
-local function isAny(places: { any }, test: (any, number, number) -> boolean, x: number, forward: number): boolean
-	for _, place in places do
-		if test(place, x, forward) then
-			return true
-		end
-	end
-	return false
+	return (math.sqrt((x / 132) ^ 2 + ((forward - 14) / 141) ^ 2) / wobble - 1) * 136
 end
 
 -- What the ground is made of, or nil past the edge.
 function Ground.getKind(x: number, forward: number): string?
-	if not isIsland(x, forward) then
+	if pastEdge(x, forward) > 0 then
 		return nil
-	end
-	if isAny(POOLS, inside, x, forward) or isAny(RIVERS, isOn, x, forward) then
+	elseif at(x, forward).Magnitude < Ground.PlazaRadius then
+		return "Plaza"
+	elseif pastAll(POOLS, RIVERS, x, forward) < 0 then
 		return "Water"
 	end
-	if at(x, forward).Magnitude < Ground.PlazaRadius then
-		return "Plaza"
-	end
-	for level = #HILL, 1, -1 do
-		if inside(HILL[level], x, forward) then
-			return `Hill{level}`
+	for _, hill in HILLS do
+		if pastOval(hill.Place, x, forward) < 0 then
+			return "Hill"
 		end
 	end
-	if inside(PAGODA_HILL, x, forward) then
-		return "Hill1"
-	end
-	if isAny(PATHS, isOn, x, forward) then
+	if pastAll({}, PATHS, x, forward) < 0 then
 		return "Path"
 	end
-	if isAny(GRAVEL, inside, x, forward) then
-		return "Gravel"
-	end
-	-- Lighter patches, so the grass isn't one flat colour.
-	local patch = math.sin(x * 0.055 + 1.3) + math.sin(forward * 0.06 - 0.7) + math.sin((x + forward) * 0.035)
-	return if patch > 0.75 then "Meadow" else "Grass"
+	return if pastAll(GRAVEL, {}, x, forward) < 0 then "Gravel" else "Grass"
 end
 
+-- The top of what players walk on.
 function Ground.getHeight(x: number, forward: number): number
-	local kind = Ground.getKind(x, forward)
-	return if kind then KINDS[kind].Top else 0
+	if at(x, forward).Magnitude < Ground.PlazaRadius then
+		return PLAZA_TOP
+	end
+	local height = 0
+	for _, hill in HILLS do
+		local share = math.sqrt(((x - hill.Place.X) / hill.Place.Wide) ^ 2 + ((forward - hill.Place.Forward) / hill.Place.Long) ^ 2)
+		height = math.max(height, hill.Height * (1 - ease(hill.Flat, 1, share)))
+	end
+	local bank = pastAll(POOLS, RIVERS, x, forward)
+	if bank < 2.5 then
+		height = BED + (height - BED) * ease(-2.5, 2.5, bank)
+	end
+	return height
+end
+
+-- The same for the terrain, which also goes down to the sea and up into the mountains.
+local function landAt(x: number, forward: number): number
+	local past = pastEdge(x, forward)
+	if past > 40 then
+		return Mountains.getHeight(x, forward) or FLOOR
+	end
+	local height = if at(x, forward).Magnitude < Ground.PlazaRadius - 1 then -0.8 else Ground.getHeight(x, forward)
+	if past < -3 then
+		return height
+	end
+	-- Cliffs all the way round, with ledges and gullies.
+	local rough = math.noise(x * 0.045, forward * 0.045, 3.7) * 9 + math.noise(x * 0.13, forward * 0.13, 8.1) * 4
+	local down = ease(-1, 17, past + rough * math.clamp((past + 3) / 8, 0, 1))
+	local ledge = math.noise(x * 0.09, forward * 0.09, 1.3) * 16 * math.sin(down * PI)
+	return height + (FLOOR - height) * down + ledge
 end
 
 -- True if everything within the radius is plain ground at one height.
 function Ground.isOpen(x: number, forward: number, radius: number): boolean
-	local first = Ground.getKind(x, forward)
-	if first ~= "Grass" and first ~= "Meadow" then
+	if Ground.getKind(x, forward) ~= "Grass" then
 		return false
 	end
 	for step = 0, 7 do
-		local turn = step * math.pi / 4
-		local kind = Ground.getKind(x + math.cos(turn) * radius, forward + math.sin(turn) * radius)
-		if kind ~= "Grass" and kind ~= "Meadow" then
+		local turn = step * PI / 4
+		local sideX, sideForward = x + math.cos(turn) * radius, forward + math.sin(turn) * radius
+		if Ground.getKind(sideX, sideForward) ~= "Grass" or pastEdge(sideX, sideForward) > -2 then
 			return false
 		end
 	end
 	return true
 end
 
--- Joins neighbouring spots of the same kind into rectangles, and draws each one.
-local function eachBlock(
-	cell: number,
-	reach: number,
-	getKind: (x: number, forward: number) -> string?,
-	draw: (kind: string, x: number, forward: number, width: number, length: number) -> ()
-)
-	local count = math.floor(reach * 2 / cell)
-	local rows: { { string } } = {}
-	for row = 1, count do
-		rows[row] = {}
-		for column = 1, count do
-			rows[row][column] = getKind((column - 0.5) * cell - reach, (row - 0.5) * cell - reach) or ""
+-- Where a river leaves the island, from the middle of its last points: a place on the edge and
+-- the way it flows.
+function Ground.getMouths(): { { Edge: Vector2, Flow: Vector2, Width: number } }
+	local mouths = {}
+	for _, river in RIVERS do
+		local points = river.Points
+		local from, to = points[#points - 1], points[#points]
+		local flow = (to - from).Unit
+		local spot = from
+		while pastEdge(spot.X, spot.Y) < 0 do
+			spot += flow * 0.5
+		end
+		table.insert(mouths, { Edge = spot, Flow = flow, Width = river.Width })
+	end
+	return mouths
+end
+
+Ground.landAt = landAt
+
+-- What the ground looks like close up ------------------------------------------------------
+
+local STONE, STONE_DARK = RGB(168, 160, 150), RGB(126, 120, 118)
+local TILE, TILE_DARK, TILE_LIGHT = RGB(214, 138, 158), RGB(146, 82, 98), RGB(236, 186, 198)
+
+-- A round floor of old paving with a cherry blossom in the middle.
+local function plaza(t: Brush.Tool)
+	local radius = Ground.PlazaRadius
+	t.Round(V(radius * 2, 1.4, radius * 2), V(0, PLAZA_TOP - 0.7, 0), STONE, "Solid", M.Cobblestone)
+	local function ring(wide: number, step: number, color: Color3, material: Enum.Material)
+		t.Round(V(wide, 0.1, wide), V(0, PLAZA_TOP + step * 0.03 - 0.02, 0), color, "Flat", material)
+	end
+	ring(79, 1, STONE_DARK, M.Slate)
+	ring(76.5, 2, STONE:Lerp(TILE_LIGHT, 0.15), M.Cobblestone)
+	ring(64, 3, STONE_DARK, M.Slate)
+	ring(62.8, 4, RGB(188, 178, 166), M.Cobblestone)
+	for petal = 1, 5 do
+		local turn = A(0, petal * 2 * PI / 5, 0)
+		t.Round(V(18.4, 0.1, 22), turn * C(0, PLAZA_TOP + 0.13, 17.5), TILE_DARK, "Flat", M.Slate)
+		t.Round(V(16.8, 0.1, 20.4), turn * C(0, PLAZA_TOP + 0.15 + petal * 0.004, 17.5), TILE, "Flat", M.Marble)
+		t.Round(V(9, 0.1, 13), turn * C(0, PLAZA_TOP + 0.19, 15.5), TILE_LIGHT, "Flat", M.Marble)
+		-- The notch at the tip of the petal.
+		t.Round(V(4.4, 0.1, 5), turn * C(0, PLAZA_TOP + 0.2, 27.6), RGB(188, 178, 166), "Flat", M.Cobblestone)
+	end
+	t.Round(V(25, 0.1, 25), V(0, PLAZA_TOP + 0.22, 0), TILE_DARK, "Flat", M.Slate)
+	t.Round(V(24, 0.1, 24), V(0, PLAZA_TOP + 0.24, 0), RGB(188, 178, 166), "Flat", M.Cobblestone)
+	t.Round(V(15.4, 0.1, 15.4), V(0, PLAZA_TOP + 0.26, 0), STONE_DARK, "Flat", M.Slate)
+	t.Round(V(14.6, 0.1, 14.6), V(0, PLAZA_TOP + 0.28, 0), STONE:Lerp(TILE_LIGHT, 0.2), "Flat", M.Cobblestone)
+	for index = 1, 20 do -- the threads in the middle of a blossom
+		local long = if index % 2 == 0 then 3.6 else 2.4
+		local turn = A(0, index / 20 * 2 * PI, 0)
+		t.Put(V(0.3, 0.1, long), turn * C(0, PLAZA_TOP + 0.25, 7.8 + long / 2), TILE_DARK, "Flat", M.Slate)
+		t.Round(V(0.9, 0.1, 0.9), turn * C(0, PLAZA_TOP + 0.255, 7.8 + long), TILE, "Flat", M.Marble)
+	end
+	-- Kerb stones around the edge. A few have sunk, or are gone.
+	local count = 52
+	for index = 1, count do
+		if t.Random:NextNumber() > 0.08 then
+			local place = A(0, index / count * 2 * PI, 0) * C(0, PLAZA_TOP - 0.12 + t.Random:NextNumber(-0.14, 0.05), radius + 0.1) * A(t.Random:NextNumber(-0.05, 0.05), t.Random:NextNumber(-0.04, 0.04), 0)
+			t.Put(V(4.7, 0.7, 1.7), place, Brush.vary(t, STONE), nil, M.Slate)
 		end
 	end
-	for row = 1, count do
-		for column = 1, count do
-			local kind = rows[row][column]
-			if kind == "" then
-				continue
-			end
-			local width = 1
-			while rows[row][column + width] == kind do
-				width += 1
-			end
-			local length = 1
-			while row + length <= count do
-				local next = rows[row + length]
-				local matches = true
-				for step = 0, width - 1 do
-					matches = matches and next[column + step] == kind
+	-- Cracks, and grass that has come up between the stones.
+	for index = 1, 16 do
+		local spot = A(0, index * 2.4, 0) * C(0, PLAZA_TOP + 0.13, t.Random:NextNumber(28, 40))
+		Brush.crack(t, spot * Brush.spin(t) * A(PI / 2, 0, 0), t.Random:NextNumber(3, 6.5), RGB(84, 78, 74))
+	end
+	for index = 1, 34 do
+		local size = t.Random:NextNumber(0.7, 1.5)
+		local far = if index % 3 == 0 then t.Random:NextNumber(31, 39) else radius + t.Random:NextNumber(-0.6, 1)
+		t.Leaf(V(size * 1.5, size * 0.6, size * 1.2), Brush.spin(t) * C(0, PLAZA_TOP + size * 0.12, far), Brush.vary(t, Brush.Moss))
+	end
+end
+
+-- Worn paving stones along the paths. Many have gone.
+local function paving(t: Brush.Tool)
+	for _, path in PATHS do
+		for index = 1, #path.Points - 1 do
+			local from, to = path.Points[index], path.Points[index + 1]
+			local length = (to - from).Magnitude
+			local count = math.floor(length / 2.7)
+			for row = 1, count do
+				local spot = from:Lerp(to, (row - 0.5) / count)
+				for side = -1, 1 do
+					local place = spot + at(-(to - from).Unit.Y, (to - from).Unit.X) * (side * path.Width * 0.27 + t.Random:NextNumber(-0.5, 0.5))
+					local kind = Ground.getKind(place.X, place.Y)
+					if (kind == "Path" or kind == "Gravel") and t.Random:NextNumber() < 0.62 then
+						local size = t.Random:NextNumber(1.9, 3)
+						local turn = C(place.X, Ground.getHeight(place.X, place.Y) + 0.03, -place.Y) * Brush.spin(t) * A(t.Random:NextNumber(-0.03, 0.03), 0, t.Random:NextNumber(-0.03, 0.03))
+						t.Round(V(size, 0.22, size * t.Random:NextNumber(0.7, 0.95)), turn, Brush.vary(t, STONE), "Flat", M.Slate)
+					end
 				end
-				if not matches then
-					break
-				end
-				length += 1
 			end
-			for down = 0, length - 1 do
-				for step = 0, width - 1 do
-					rows[row + down][column + step] = ""
-				end
-			end
-			draw(kind, (column - 1 + width / 2) * cell - reach, (row - 1 + length / 2) * cell - reach, width * cell, length * cell)
 		end
 	end
 end
 
--- A cherry blossom in the plaza's floor, and a ring around the edge.
-local function getMosaic(x: number, forward: number): string?
-	local far = at(x, forward).Magnitude
-	if far > 37 and far < 40 then
-		return "Tile"
-	end
-	for petal = 1, 5 do
-		local turn = petal * 2 * math.pi / 5
-		local along = x * math.sin(turn) + forward * math.cos(turn)
-		local across = x * math.cos(turn) - forward * math.sin(turn)
-		local size = ((along - 21) / 11.5) ^ 2 + (across / 8.5) ^ 2
-		local notch = along > 27 and math.abs(across) < (along - 27) * 0.7
-		if size < 1 and not notch then
-			return if size > 0.55 then "Tile" else "TileLight"
+-- Stones, reeds and flowers along the water.
+local function banks(t: Brush.Tool)
+	local function decorate(x: number, forward: number)
+		local kind = Ground.getKind(x, forward)
+		if kind ~= "Grass" or pastAll({}, PATHS, x, forward) < 2.5 or pastEdge(x, forward) > -3 then
+			return
+		end
+		local spot = C(x, Ground.getHeight(x, forward) - 0.2, -forward)
+		local chance = t.Random:NextNumber()
+		if chance < 0.62 then
+			local size = t.Random:NextNumber(1.2, 3.4)
+			Brush.rock(t, spot, V(size * 1.3, size * 0.8, size * 1.1), Brush.vary(t, RGB(140, 138, 140)))
+			if chance < 0.25 then
+				t.Leaf(V(size, size * 0.35, size * 0.9), spot * C(0, size * 0.62, 0), Brush.vary(t, Brush.Moss))
+			end
+		elseif chance < 0.84 then
+			for _ = 1, 5 do
+				local tall = t.Random:NextNumber(2.4, 4.4)
+				local reed = spot * C(t.Random:NextNumber(-0.9, 0.9), 0, t.Random:NextNumber(-0.9, 0.9)) * A(t.Random:NextNumber(-0.14, 0.14), 0, t.Random:NextNumber(-0.14, 0.14))
+				t.Round(V(0.16, tall, 0.16), reed * C(0, tall / 2, 0), Brush.vary(t, RGB(122, 146, 74)), "Flat", M.SmoothPlastic)
+				if tall > 3.3 then
+					t.Round(V(0.4, 0.95, 0.4), reed * C(0, tall, 0), RGB(112, 74, 48), "Flat", M.Fabric)
+				end
+			end
+		else
+			t.Leaf(V(2.6, 1.6, 2.2), spot * C(0, 0.7, 0) * Brush.spin(t), Brush.vary(t, RGB(82, 124, 58)))
 		end
 	end
-	return nil
+	for _, river in RIVERS do
+		for index = 1, #river.Points - 1 do
+			local from, to = river.Points[index], river.Points[index + 1]
+			local flow = (to - from).Unit
+			for along = 0, (to - from).Magnitude, 3.6 do
+				for _, side in { -1, 1 } do
+					local spot = from + flow * along + at(-flow.Y, flow.X) * side * (river.Width / 2 + t.Random:NextNumber(0.3, 1.8))
+					decorate(spot.X, spot.Y)
+				end
+			end
+		end
+	end
+	for _, pool in POOLS do
+		for index = 1, 26 do
+			local turn = index / 26 * 2 * PI
+			local far = t.Random:NextNumber(1.04, 1.12)
+			decorate(pool.X + math.cos(turn) * pool.Wide * far, pool.Forward + math.sin(turn) * pool.Long * far)
+		end
+	end
 end
 
 -- center faces the way players look when they arrive.
 function Ground.build(parent: Instance, center: CFrame, random: Random)
-	local t = Props.tool(parent, center, 1, random, true)
-
-	eachBlock(CELL, REACH, Ground.getKind, function(kind, x, forward, width, length)
-		local look = KINDS[kind]
-		local height = look.Top - BOTTOM
-		t.Put(Vector3.new(width, height, length), Vector3.new(x, BOTTOM + height / 2, -forward), look.Color, "Solid")
-		if kind == "Water" then
-			-- Walk-through, so players wade across the bed below.
-			t.Put(Vector3.new(width, 0.6, length), Vector3.new(x, WATER_TOP - 0.3, -forward), WATER, "Flat")
-		end
-	end)
-	eachBlock(2, 44, getMosaic, function(kind, x, forward, width, length)
-		local color = if kind == "Tile" then TILE else TILE_LIGHT
-		t.Put(Vector3.new(width, 0.3, length), Vector3.new(x, KINDS.Plaza.Top + 0.05, -forward), color, "Flat")
-	end)
-
-	-- Rock that hangs underneath, narrower lower down.
-	for index, layer in ROCKS do
-		eachBlock(12, REACH, function(x, forward)
-			return if isIsland(x / layer.Share, 14 + (forward - 14) / layer.Share) then "Rock" else nil
-		end, function(_, x, forward, width, length)
-			t.Put(Vector3.new(width, layer.Height, length), Vector3.new(x, layer.Top - layer.Height / 2, -forward), ROCK:Lerp(Color3.new(), index * 0.06), "Solid")
-		end)
+	local middle = center.Position
+	local function toTown(x: number, z: number): (number, number)
+		local spot = center:PointToObjectSpace(V(x, middle.Y, z))
+		return spot.X, -spot.Z
 	end
+	Land.sea(V(middle.X, 0, middle.Z), 1024, middle.Y + SEA)
+	Land.heights(
+		V(Land.snap(middle.X - REACH), middle.Y + FLOOR, Land.snap(middle.Z - REACH)),
+		V(Land.snap(middle.X + REACH), middle.Y + HIGHEST, Land.snap(middle.Z + REACH)),
+		middle.Y + SEA,
+		function(x, z)
+			return middle.Y + landAt(toTown(x, z))
+		end,
+		function(worldX, worldZ, worldHeight, slope)
+			local x, forward = toTown(worldX, worldZ)
+			local height = worldHeight - middle.Y
+			if pastEdge(x, forward) > 40 then
+				return Mountains.getCover(x, forward, height, slope)
+			end
+			local kind = Ground.getKind(x, forward)
+			if not kind or height < BED - 1 or slope > 1.3 then
+				return M.Rock, M.Rock
+			elseif kind == "Water" then
+				return M.Sand, M.Ground
+			elseif kind == "Path" or kind == "Plaza" then
+				return M.Ground, M.Ground
+			elseif kind == "Gravel" then
+				return M.Pavement, M.Ground
+			end
+			return M.Grass, M.Ground
+		end,
+		function(worldX, worldZ)
+			local x, forward = toTown(worldX, worldZ)
+			if pastEdge(x, forward) < -1 and pastAll(POOLS, RIVERS, x, forward) < 4 then
+				return middle.Y + WATER_TOP
+			end
+			return nil
+		end,
+		true
+	)
+
+	local model = Instance.new("Model")
+	model.Name = "Ground"
+	local t = Brush.tool(model, center, 1, random, true)
+	plaza(t)
+	paving(t)
+	banks(t)
+	model.Parent = parent
 end
 
 return Ground

@@ -189,6 +189,18 @@ function Brush.rock(t: Tool, at: CFrame, size: Vector3, color: Color3, kind: str
 	t.Model(name, size, at * C(0, size.Y * 0.38, 0) * spin(t), color, kind)
 end
 
+-- The underside of a floating island: a point of rock with rounder ones around its edge. top is the
+-- middle of the ground's surface. The flat ends of the rocks stay hidden inside.
+function Brush.hanging(t: Tool, top: CFrame, radius: number, depth: number, color: Color3)
+	t.Model("Rock1", V(radius * 1.32, depth, radius * 1.32), top * C(0, -depth / 2 - radius * 0.1, 0) * A(PI, t.Random:NextNumber(0, 6), 0), vary(t, color))
+	t.Model("Rock2", V(radius * 0.8, depth * 0.95, radius * 0.8), top * C(radius * 0.24, -depth * 0.68, radius * 0.16) * A(PI, t.Random:NextNumber(0, 6), 0.1), vary(t, color:Lerp(BLACK, 0.12)))
+	around(t, math.clamp(math.round(radius * 0.9), 6, 13), function(turn, index)
+		local size = radius * t.Random:NextNumber(0.5, 0.74)
+		local place = turn * C(0, -radius * (0.2 + index % 2 * 0.12), radius * 0.68)
+		t.Model("Boulder", V(size, size * t.Random:NextNumber(0.8, 1.25), size), top * place * spin(t), vary(t, color:Lerp(BLACK, index % 3 * 0.06)))
+	end)
+end
+
 -- Wear and tear -------------------------------------------------------------------------
 
 -- Moss that grows over the edge of something. at is a point on the edge, facing out along -Z.

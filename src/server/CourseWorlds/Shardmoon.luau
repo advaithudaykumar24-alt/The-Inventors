@@ -26,8 +26,13 @@ end
 
 -- A rock that floats, with its point down. top is the height of its flat side.
 local function floatingRock(t: Tool, top: number, wide: number, deep: number, tall: number)
-	t.Model("Rock1", V(wide, tall, deep), C(0, top - tall / 2, 0) * A(PI, t.Random:NextNumber(0, 6), 0), vary(t, ROCK))
-	t.Model("Rock2", V(wide * 0.55, tall * 0.85, deep * 0.6), C(wide * 0.2, top - tall * 0.62, -deep * 0.1) * A(PI, t.Random:NextNumber(0, 6), 0.12), vary(t, ROCK:Lerp(BLACK, 0.12)))
+	t.Model("Rock1", V(wide * 0.68, tall, deep * 0.68), C(0, top - tall / 2, 0) * A(PI, t.Random:NextNumber(0, 6), 0), vary(t, ROCK))
+	t.Model("Rock2", V(wide * 0.45, tall * 0.85, deep * 0.45), C(wide * 0.12, top - tall * 0.62, -deep * 0.08) * A(PI, t.Random:NextNumber(0, 6), 0.12), vary(t, ROCK:Lerp(BLACK, 0.12)))
+	Brush.around(t, 5, function(turn)
+		local size = (wide + deep) * 0.24
+		local out = (turn * C(0, 0, 1)).Position
+		t.Model("Boulder", V(size, size, size), C(out.X * wide * 0.3, top - size * 0.42, out.Z * deep * 0.3) * turn, vary(t, ROCK))
+	end)
 end
 
 -- Drifting stones with a splinter of crystal in them.

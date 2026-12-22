@@ -25,6 +25,8 @@ Build.Tile = RGB(72, 92, 122)
 Build.Plaster = RGB(236, 226, 204)
 Build.Brass = RGB(198, 156, 76)
 Build.Paper = RGB(236, 156, 86)
+Build.Water = RGB(98, 162, 178)
+Build.Foam = RGB(226, 240, 246)
 
 -- Roofs ---------------------------------------------------------------------------------
 
@@ -192,19 +194,13 @@ end
 
 -- Gates ---------------------------------------------------------------------------------
 
--- A shrine gate with round pillars. Its paint is worn off near the ground.
-function Build.torii(t: Tool, width: number, height: number, color: Color3?)
+-- A shrine gate with round pillars. Its paint is worn off near the ground. broken is the side (-1
+-- or 1) where the pillar has snapped and the beams have come down.
+function Build.torii(t: Tool, width: number, height: number, color: Color3?, broken: number?)
 	local red = color or Build.Red
 	local thick = math.clamp(height * 0.115, 0.9, 2.4)
 	local beam = thick * 0.72
-	for _, side in { -1, 1 } do
-		local foot = C(side * (width / 2 + height * 0.035), 0, 0)
-		local pillar = foot * A(0, 0, side * 0.035)
-		t.Round(V(thick * 1.7, thick * 0.5, thick * 1.7), foot * C(0, thick * 0.25, 0), Build.Stone, "Solid", M.Slate)
-		t.Round(V(thick, height, thick), pillar * C(0, height / 2, 0), vary(t, red), "Solid", M.Wood)
-		t.Round(V(thick * 1.1, height * 0.13, thick * 1.1), pillar * C(0, height * 0.065 + thick * 0.4, 0), RGB(52, 46, 46), nil, M.Wood)
-		t.Round(V(thick * 1.03, height * 0.07, thick * 1.03), pillar * C(0, height * 0.2, 0), Build.Wood, "Flat", M.Wood) -- bare wood
-		t.Round(V(thick * 1.25, thick * 0.3, thick * 1.25), pillar * C(0, height * 0.97, 0), Build.DarkRed, nil, M.Wood)
+	local function beams(side: number)
 		-- The ends of the top beam curve up.
 		for step = 0, 2 do
 			local x = width / 2 + step * width * 0.075
@@ -214,12 +210,43 @@ function Build.torii(t: Tool, width: number, height: number, color: Color3?)
 			t.Put(V(width * 0.085 + 0.2, beam * 0.5, beam * 1.75), at * C(0, beam * 0.72, 0), Build.DarkRed, nil, M.Wood)
 		end
 	end
-	t.Put(V(width + 0.4, beam, beam * 1.25), V(0, height + thick * 0.35, 0), vary(t, red), nil, M.Wood)
-	t.Put(V(width + 0.4, beam * 0.5, beam * 1.75), V(0, height + thick * 0.35 + beam * 0.72, 0), Build.DarkRed, nil, M.Wood)
-	bar(t, V(-width * 0.6, height * 0.78, 0), V(width * 0.6, height * 0.78, 0), beam * 0.9, vary(t, red), nil, M.Wood)
-	t.Put(V(thick * 1.3, height * 0.17, 0.4), V(0, height * 0.885, 0), Build.DarkWood, nil, M.Wood)
-	t.Put(V(thick * 0.95, height * 0.13, 0.5), V(0, height * 0.885, 0), Build.Brass, nil, M.Metal)
-	Brush.moss(t, C(width * 0.22, height + thick * 0.35 + beam, -beam * 0.5), width * 0.2)
+	for _, side in { -1, 1 } do
+		local isBroken = side == broken
+		local tall = if isBroken then height * 0.44 else height
+		local foot = C(side * (width / 2 + height * 0.035), 0, 0)
+		local pillar = foot * A(0, 0, side * 0.035)
+		t.Round(V(thick * 1.7, thick * 0.5, thick * 1.7), foot * C(0, thick * 0.25, 0), Build.Stone, "Solid", M.Slate)
+		t.Round(V(thick, tall, thick), pillar * C(0, tall / 2, 0), vary(t, red), "Solid", M.Wood)
+		t.Round(V(thick * 1.1, height * 0.13, thick * 1.1), pillar * C(0, height * 0.065 + thick * 0.4, 0), RGB(52, 46, 46), nil, M.Wood)
+		t.Round(V(thick * 1.03, height * 0.07, thick * 1.03), pillar * C(0, height * 0.2, 0), Build.Wood, "Flat", M.Wood) -- bare wood
+		if isBroken then
+			for splinter = 1, 6 do -- a splintered top
+				local tip = t.Random:NextNumber(0.5, 1.5) * thick
+				t.Round(V(thick * 0.26, tip, thick * 0.2), pillar * C(0, tall, 0) * A(0, splinter * 1.05, 0) * C(0, tip * 0.35, thick * 0.3) * A(t.Random:NextNumber(-0.12, 0.12), 0, 0), RGB(178, 138, 98), nil, M.Wood)
+			end
+		else
+			t.Round(V(thick * 1.25, thick * 0.3, thick * 1.25), pillar * C(0, height * 0.97, 0), Build.DarkRed, nil, M.Wood)
+			beams(side)
+		end
+	end
+	if broken then
+		-- What still hangs on the good pillar, and the rest leaning on the broken one.
+		local reach = width * 0.64
+		local middle = -broken * (width / 2 - reach / 2)
+		t.Put(V(reach, beam, beam * 1.25), V(middle, height + thick * 0.35, 0), vary(t, red), nil, M.Wood)
+		t.Put(V(reach - thick, beam * 0.5, beam * 1.75), V(middle - broken * thick * 0.5, height + thick * 0.35 + beam * 0.72, 0), Build.DarkRed, nil, M.Wood)
+		bar(t, V(-broken * width * 0.6, height * 0.78, 0), V(broken * width * 0.02, height * 0.78, 0), beam * 0.9, vary(t, red), nil, M.Wood)
+		bar(t, V(broken * width * 0.52, height * 0.42, -thick), V(broken * width * 0.12, 0, -thick * 2.6), beam, Build.DarkRed, nil, M.Wood)
+		Brush.moss(t, C(-broken * width * 0.25, height + thick * 0.35 + beam, -beam * 0.5), width * 0.3)
+		Brush.ivy(t, C(-broken * (width / 2 + thick * 0.3), height * 0.7, -thick * 0.52), thick, height * 0.55)
+	else
+		t.Put(V(width + 0.4, beam, beam * 1.25), V(0, height + thick * 0.35, 0), vary(t, red), nil, M.Wood)
+		t.Put(V(width + 0.4, beam * 0.5, beam * 1.75), V(0, height + thick * 0.35 + beam * 0.72, 0), Build.DarkRed, nil, M.Wood)
+		bar(t, V(-width * 0.6, height * 0.78, 0), V(width * 0.6, height * 0.78, 0), beam * 0.9, vary(t, red), nil, M.Wood)
+		t.Put(V(thick * 1.3, height * 0.17, 0.4), V(0, height * 0.885, 0), Build.DarkWood, nil, M.Wood)
+		t.Put(V(thick * 0.95, height * 0.13, 0.5), V(0, height * 0.885, 0), Build.Brass, nil, M.Metal)
+		Brush.moss(t, C(width * 0.22, height + thick * 0.35 + beam, -beam * 0.5), width * 0.2)
+	end
 	for _, side in { -1, 1 } do
 		local around = t.Random:NextNumber(0, 3)
 		for index = 1, 3 do
@@ -263,6 +290,59 @@ function Build.bridge(t: Tool, length: number, width: number, rise: number)
 	end
 	for _, side in { -1, 1 } do
 		Brush.moss(t, C(side * width / 2, 0.1, -length * 0.42) * A(0, side * -PI / 2, 0), 2.6)
+	end
+end
+
+-- Cloth, rope and water -----------------------------------------------------------------
+
+-- A row of points along a curve that hangs between two places.
+function Build.hang(from: Vector3, to: Vector3, sag: number, count: number): { Vector3 }
+	local points = {}
+	for index = 0, count do
+		local share = index / count
+		points[index + 1] = from:Lerp(to, share) - V(0, 4 * sag * share * (1 - share), 0)
+	end
+	return points
+end
+
+-- A cloth roof that hangs down a little in the middle of every strip, with a scalloped edge.
+function Build.awning(t: Tool, y: number, wide: number, deep: number, color: Color3, front: number)
+	local strips = math.round(wide / 1.7)
+	for strip = 1, strips do
+		local shade = vary(t, if strip % 2 == 0 then color else Build.Plaster)
+		local x = (strip - 0.5) / strips * wide - wide / 2
+		local last: Vector3? = nil
+		for step = 0, 4 do
+			local share = step / 4
+			local point = V(x, y + 1.5 * (1 - share) - math.sin(share * PI) * 0.45, front + deep * (1 - share))
+			if last then
+				t.Put(V(wide / strips + 0.02, 0.14, (point - last).Magnitude + 0.12), CFrame.lookAt((last + point) / 2, point), shade, nil, M.Fabric)
+			end
+			last = point
+		end
+		t.Round(V(wide / strips, 0.12, wide / strips * 1.1), C(x, y - 0.35, front - 0.05) * A(PI / 2, 0, 0), shade, "Flat", M.Fabric)
+	end
+end
+
+-- Falling water that follows a line of points, from the top down. The sheets overlap, so it
+-- doesn't look like a flat board. fade is how much thinner it gets on the way down.
+function Build.cascade(t: Tool, points: { Vector3 }, wide: number, fade: number?)
+	for index = 1, #points - 1 do
+		local from, to = points[index], points[index + 1]
+		local place = CFrame.lookAt((from + to) / 2, to, if math.abs((to - from).Unit.Y) > 0.98 then Vector3.zAxis else Vector3.yAxis) * A(PI / 2, 0, 0)
+		local long = (to - from).Magnitude
+		for strand = -2, 2 do
+			local wave = math.sin(strand * 2.1 + index * 1.7) * 0.3
+			local sheet = t.Round(V(wide * 0.46, long * 1.04, 1.1), place * C(strand * wide * 0.14, 0, wave), Build.Water:Lerp(Build.Foam, 0.55 + wave), "Flat", M.SmoothPlastic)
+			sheet.Transparency = 0.5 + (fade or 0) * index / #points
+		end
+		-- Lines of foam that run down it.
+		for line = 1, math.round(wide * 0.7) do
+			local x = (line / (wide * 0.7) - 0.55) * wide * 0.86
+			local share = t.Random:NextNumber(0.35, 0.95)
+			local foam = t.Oval(V(t.Random:NextNumber(0.25, 0.7), long * share, 0.5), place * C(x, (t.Random:NextNumber(-0.5, 0.5)) * (1 - share) * long, -0.55), WHITE, "Flat", M.SmoothPlastic)
+			foam.Transparency = 0.35 + (fade or 0) * 1.3 * index / #points
+		end
 	end
 end
 

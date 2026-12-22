@@ -1,85 +1,113 @@
 --!strict
--- The mountains that close the town in: foothills, a near ring, and higher peaks behind it.
--- They rise out of the mist, and have snow on top. Clouds hang between the two rings.
+-- The mountains that close the town in. The near ring is real land, with firs at its foot and
+-- snow on top, and Ground writes it together with the town's island. Paler peaks stand behind
+-- it. Mist lies on the water, and clouds hang between the two.
 --
 -- Places are given as an angle and how far, from the middle of the plaza. 0 degrees is straight
 -- ahead for someone who has just arrived, and 90 is to the right.
 
-local Props = require(script.Parent.Parent.Decorations.Props)
+local Brush = require(script.Parent.Parent.Decorations.Brush)
+local Decorations = require(script.Parent.Parent.Decorations)
+local Land = require(script.Parent.Parent.Land)
 local WorldVfx = require(script.Parent.Parent.WorldVfx)
-local Facets = require(script.Parent.Facets)
 
 local V, C, A, RGB = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local PI = math.pi
+local M = Enum.Material
 
 local SEA = -60 -- height of the sea
 
-type Peak = { Angle: number, Far: number, Tall: number, Wide: number }
-type Look = { Rock: Color3, Snow: Color3, Peak: Color3 }
-
--- Further away is paler, like in a painting.
-local FOOT = RGB(52, 108, 118)
-local NEAR: Look = { Rock = RGB(92, 98, 156), Snow = RGB(182, 194, 234), Peak = RGB(202, 208, 236) }
-local DISTANT: Look = { Rock = RGB(144, 150, 212), Snow = RGB(192, 198, 236), Peak = RGB(208, 208, 234) }
+type Peak = { Angle: number, Far: number, Tall: number, Wide: number } -- Tall is from the sea up
 
 local PEAKS: { Peak } = {
-	{ Angle = 22, Far = 470, Tall = 172, Wide = 165 },
-	{ Angle = 50, Far = 455, Tall = 222, Wide = 180 },
-	{ Angle = 82, Far = 480, Tall = 168, Wide = 165 },
-	{ Angle = 111, Far = 450, Tall = 208, Wide = 175 },
-	{ Angle = 141, Far = 475, Tall = 236, Wide = 185 },
-	{ Angle = 168, Far = 500, Tall = 158, Wide = 160 },
-	{ Angle = 197, Far = 480, Tall = 190, Wide = 170 },
-	{ Angle = 226, Far = 455, Tall = 232, Wide = 182 },
-	{ Angle = 255, Far = 480, Tall = 170, Wide = 165 },
-	{ Angle = 283, Far = 450, Tall = 216, Wide = 178 },
-	{ Angle = 312, Far = 470, Tall = 186, Wide = 168 },
-	{ Angle = 339, Far = 485, Tall = 166, Wide = 162 },
+	{ Angle = 22, Far = 480, Tall = 214, Wide = 172 },
+	{ Angle = 50, Far = 462, Tall = 268, Wide = 188 },
+	{ Angle = 82, Far = 490, Tall = 204, Wide = 170 },
+	{ Angle = 111, Far = 456, Tall = 252, Wide = 180 },
+	{ Angle = 141, Far = 482, Tall = 282, Wide = 192 },
+	{ Angle = 168, Far = 510, Tall = 196, Wide = 164 },
+	{ Angle = 197, Far = 490, Tall = 230, Wide = 176 },
+	{ Angle = 226, Far = 462, Tall = 278, Wide = 190 },
+	{ Angle = 255, Far = 488, Tall = 208, Wide = 170 },
+	{ Angle = 283, Far = 456, Tall = 262, Wide = 186 },
+	{ Angle = 312, Far = 478, Tall = 226, Wide = 174 },
+	{ Angle = 339, Far = 494, Tall = 206, Wide = 168 },
 }
 local FAR_PEAKS: { Peak } = {
-	{ Angle = 2, Far = 720, Tall = 440, Wide = 330 }, -- the great peak, behind the shrine
-	{ Angle = 38, Far = 730, Tall = 300, Wide = 230 },
-	{ Angle = 67, Far = 720, Tall = 352, Wide = 245 },
-	{ Angle = 97, Far = 730, Tall = 292, Wide = 225 },
-	{ Angle = 127, Far = 720, Tall = 330, Wide = 235 },
-	{ Angle = 156, Far = 740, Tall = 372, Wide = 250 },
-	{ Angle = 184, Far = 730, Tall = 300, Wide = 230 },
-	{ Angle = 212, Far = 720, Tall = 356, Wide = 245 },
-	{ Angle = 241, Far = 735, Tall = 296, Wide = 225 },
-	{ Angle = 269, Far = 720, Tall = 360, Wide = 245 },
-	{ Angle = 298, Far = 730, Tall = 306, Wide = 230 },
-	{ Angle = 329, Far = 735, Tall = 330, Wide = 235 },
+	{ Angle = 2, Far = 740, Tall = 470, Wide = 330 }, -- the great peak, behind the shrine
+	{ Angle = 38, Far = 740, Tall = 330, Wide = 250 },
+	{ Angle = 67, Far = 730, Tall = 380, Wide = 262 },
+	{ Angle = 97, Far = 740, Tall = 320, Wide = 245 },
+	{ Angle = 127, Far = 730, Tall = 360, Wide = 255 },
+	{ Angle = 156, Far = 750, Tall = 400, Wide = 270 },
+	{ Angle = 184, Far = 740, Tall = 330, Wide = 250 },
+	{ Angle = 212, Far = 730, Tall = 384, Wide = 262 },
+	{ Angle = 241, Far = 745, Tall = 324, Wide = 245 },
+	{ Angle = 269, Far = 730, Tall = 388, Wide = 262 },
+	{ Angle = 298, Far = 740, Tall = 334, Wide = 250 },
+	{ Angle = 329, Far = 745, Tall = 358, Wide = 255 },
 }
+local NEAREST, FARTHEST = 296, 690 -- the ring of land is between these
 
 -- Rings of mist, from the sea up. Fade is pairs of how far up, and how see-through it is there.
 type Mist = { Far: number, High: number, Color: Color3, Fade: { { number } } }
 local MIST: { Mist } = {
-	{ Far = 338, High = 66, Color = RGB(232, 243, 255), Fade = { { 0, 1 }, { 0.1, 0.5 }, { 0.4, 0.68 }, { 1, 1 } } },
-	{ Far = 585, High = 250, Color = RGB(255, 228, 238), Fade = { { 0, 0.15 }, { 0.3, 0.3 }, { 0.6, 0.68 }, { 1, 1 } } },
+	{ Far = 318, High = 58, Color = RGB(228, 238, 250), Fade = { { 0, 1 }, { 0.08, 0.66 }, { 0.4, 0.8 }, { 1, 1 } } },
+	{ Far = 600, High = 250, Color = RGB(236, 232, 246), Fade = { { 0, 0.3 }, { 0.3, 0.45 }, { 0.6, 0.76 }, { 1, 1 } } },
 }
 local MIST_SIDES = 24
 
 local Mountains = {}
 
--- A heap of round puffs, flat below, like the summer clouds in anime.
-local function cloud(t: Props.Tool, wide: number, tall: number)
-	local function puff(x: number, y: number, size: number)
-		local color = RGB(208, 218, 250):Lerp(RGB(255, 255, 255), math.clamp(y / tall * 1.4 + 0.35, 0, 1))
-		local part = t.Put(V(size, size, size), V(x, y, t.Random:NextNumber(-0.2, 0.2) * tall), color, "Ball")
-		part.Material = Enum.Material.SmoothPlastic -- studs look like dimples on something this big
-		part.CastShadow = false
+local spots: { { X: number, Forward: number, Tall: number, Wide: number } } = {}
+for _, peak in PEAKS do
+	local angle = math.rad(peak.Angle)
+	table.insert(spots, { X = math.sin(angle) * peak.Far, Forward = math.cos(angle) * peak.Far, Tall = peak.Tall, Wide = peak.Wide })
+end
+
+-- How high the land is, from the town's grass. nil means that there is only sea.
+function Mountains.getHeight(x: number, forward: number): number?
+	local far = math.sqrt(x * x + forward * forward)
+	if far < NEAREST or far > FARTHEST then
+		return nil
 	end
-	local count = math.clamp(math.round(wide / tall * 2.4), 5, 9)
-	for index = 1, count do -- the long, flat bottom
-		local share = (index - 0.5) / count * 2 - 1
-		local size = tall * (0.78 - math.abs(share) * 0.36) * t.Random:NextNumber(0.85, 1.1)
-		puff(share * wide * 0.44, size * 0.4, size)
+	-- Bent a little, so that nothing is a plain cone.
+	local bentX = x + math.noise(x * 0.011, forward * 0.011, 3) * 44
+	local bentForward = forward + math.noise(x * 0.011, forward * 0.011, 9) * 44
+	-- Low hills all the way round, and the peaks on them.
+	local height = 34 + math.noise(x * 0.016, forward * 0.016, 21) * 34
+	local near = 0
+	for _, peak in spots do
+		local share = 1 - math.sqrt((bentX - peak.X) ^ 2 + (bentForward - peak.Forward) ^ 2) / peak.Wide
+		if share > 0 then
+			height = math.max(height, peak.Tall * share ^ 1.12)
+			near = math.max(near, share)
+		end
 	end
-	for index = 1, count - 3 do -- the heap on it, off to one side
-		local share = (index - 0.5) / (count - 3) * 2 - 1
-		local size = tall * (0.95 - share * share * 0.4) * t.Random:NextNumber(0.8, 1.1)
-		puff((share * 0.3 + 0.08) * wide, tall * (0.75 - share * share * 0.3), size)
+	-- Sharp ridges with gullies between them, deeper on the slopes than at the foot.
+	local ridge, size, scale = 0, 1, 0.0105
+	for octave = 1, 4 do
+		ridge += size * (1 - math.abs(math.noise(bentX * scale, bentForward * scale, octave * 7.3)) * 2.2)
+		size *= 0.5
+		scale *= 2.1
 	end
+	height += (ridge - 1.05) * (16 + 46 * math.min(near * 1.7, 1))
+	-- Down into the sea on both sides of the ring, with bays along the inside.
+	local shore = math.noise(x * 0.013, forward * 0.013, 5) * 40
+	height *= Land.ease(NEAREST + 6, NEAREST + 92, far + shore) * (1 - Land.ease(FARTHEST - 50, FARTHEST - 4, far))
+	return SEA - 10 + height
+end
+
+function Mountains.getCover(x: number, forward: number, height: number, slope: number): (Enum.Material, Enum.Material)
+	local rough = math.noise(x * 0.028, forward * 0.028, 14) * 34
+	if height < SEA + 5 then
+		return M.Sand, M.Rock
+	elseif height + rough > 46 and slope < 3.2 then
+		return M.Snow, M.Rock
+	elseif slope > 1.25 or height + rough * 0.7 > 30 then
+		return M.Rock, M.Rock
+	end
+	return M.Grass, M.Rock
 end
 
 local function addMist(parent: Instance, center: CFrame)
@@ -110,56 +138,56 @@ local function addMist(parent: Instance, center: CFrame)
 	end
 end
 
--- center faces the way players look when they arrive.
+-- Everything on the ring that isn't terrain. center faces the way players look when they arrive.
 function Mountains.build(parent: Instance, center: CFrame)
 	local random = Random.new(11)
 	local model = Instance.new("Model")
 	model.Name = "Mountains"
-	local draw = Facets.tool(model, center, random, true)
+	local t = Brush.tool(model, center, 1, random, false)
 
 	local function placeAt(angle: number, far: number, height: number): CFrame
-		return center * A(0, math.rad(-angle), 0) * C(0, height, -far)
+		return A(0, math.rad(-angle), 0) * C(0, height, -far)
 	end
 
-	for index, peak in PEAKS do
-		local tall, wide = peak.Tall, peak.Wide
-		draw.Rock(placeAt(peak.Angle, peak.Far, SEA), 10, 0.2, {
-			{ Height = 0, Radius = wide, Color = FOOT },
-			{ Height = tall * 0.28, Radius = wide * 0.68, Jag = tall * 0.05, Color = NEAR.Rock },
-			{ Height = tall * 0.56, Radius = wide * 0.38, Jag = tall * 0.09, Color = NEAR.Snow },
-			{ Height = tall * 0.82, Radius = wide * 0.15, Jag = tall * 0.03, Color = NEAR.Peak },
-			{ Height = tall, Radius = 0, Color = NEAR.Peak },
-		}, V(random:NextNumber(-0.14, 0.14) * wide, 0, 0))
-
-		-- A foothill in the gap before the next one.
-		local next = PEAKS[index % #PEAKS + 1]
-		local angle = (peak.Angle + (next.Angle - peak.Angle) % 360 / 2) % 360
-		local hill = 78 + index % 3 * 16
-		draw.Rock(placeAt(angle, 432 + index % 2 * 22, SEA), 8, 0.16, {
-			{ Height = 0, Radius = 122, Color = FOOT:Lerp(RGB(74, 150, 120), 0.4) },
-			{ Height = hill * 0.52, Radius = 70, Jag = 6, Color = FOOT },
-			{ Height = hill, Radius = 0, Color = FOOT },
-		}, V(random:NextNumber(-22, 22), 0, 0))
-	end
+	-- Paler peaks far behind, like in a painting.
 	for _, peak in FAR_PEAKS do
-		local tall, wide = peak.Tall, peak.Wide
-		draw.Rock(placeAt(peak.Angle, peak.Far, SEA), 10, 0.2, {
-			{ Height = tall * 0.12, Radius = wide * 0.86, Color = DISTANT.Rock }, -- the near ring hides the rest
-			{ Height = tall * 0.54, Radius = wide * 0.38, Jag = tall * 0.08, Color = DISTANT.Snow },
-			{ Height = tall * 0.82, Radius = wide * 0.15, Jag = tall * 0.03, Color = DISTANT.Peak },
-			{ Height = tall, Radius = 0, Color = DISTANT.Peak },
-		}, V(random:NextNumber(-0.1, 0.1) * wide, 0, 0))
+		local color = RGB(118, 138, 188):Lerp(RGB(158, 176, 214), random:NextNumber(0, 0.5) + math.clamp((peak.Tall - 300) / 340, 0, 0.5))
+		local part = t.Model("Peak", V(peak.Wide * 2, peak.Tall * 0.86, peak.Wide * 2), placeAt(peak.Angle, peak.Far, SEA + peak.Tall * 0.43 - 6) * A(0, random:NextNumber(0, 6), 0), color, "Flat", M.SmoothPlastic)
+		part.CastShadow = false
 	end
 
-	-- Big clouds between the rings, and small ones higher up.
-	local function putCloud(angle: number, far: number, height: number, wide: number, tall: number)
-		cloud(Props.tool(model, placeAt(angle, far, height) * A(0, PI, 0), 1, random, false), wide, tall)
+	-- Fir woods on the lower slopes.
+	local planted = 0
+	for _ = 1, 4000 do
+		if planted >= 330 then
+			break
+		end
+		local angle, far = random:NextNumber(0, 2 * PI), random:NextNumber(NEAREST + 16, 470)
+		local x, forward = math.sin(angle) * far, math.cos(angle) * far
+		local height = Mountains.getHeight(x, forward)
+		local ahead = Mountains.getHeight(x + 5, forward)
+		local beside = Mountains.getHeight(x, forward + 5)
+		if not height or not ahead or not beside or height < SEA + 5 or height > 26 or math.noise(x * 0.02, forward * 0.02, 40) < -0.08 then
+			continue
+		end
+		if math.max(math.abs(ahead - height), math.abs(beside - height)) > 6 then
+			continue
+		end
+		local tall = random:NextNumber(17, 30)
+		local green = RGB(46, 82, 52):Lerp(RGB(84, 112, 62), random:NextNumber())
+		local place = C(x, height, -forward) * A(0, random:NextNumber(0, 6), 0)
+		for layer, look in { { 0.26, 0.5 }, { 0.52, 0.38 }, { 0.8, 0.22 } } do
+			local part = t.Leaf(V(tall * look[2], tall * 0.44, tall * look[2]), place * C(0, tall * look[1], 0), green:Lerp(Color3.new(1, 1, 1), layer * 0.04))
+			part.CastShadow = false
+		end
+		planted += 1
 	end
-	for index = 1, 10 do
-		putCloud(index * 36 + random:NextNumber(-9, 9), random:NextNumber(600, 640), random:NextNumber(40, 90), random:NextNumber(120, 190), random:NextNumber(46, 66))
-	end
+
+	-- Clouds between the two rows of peaks.
 	for index = 1, 9 do
-		putCloud(index * 40 + random:NextNumber(-12, 12), random:NextNumber(330, 520), random:NextNumber(150, 215), random:NextNumber(60, 100), random:NextNumber(20, 30))
+		local place = placeAt(index * 40 + random:NextNumber(-10, 10), random:NextNumber(540, 600), random:NextNumber(120, 230))
+		local wide = random:NextNumber(110, 180)
+		Decorations.cloud(Brush.tool(model, center * place, 1, random, false), wide, wide * random:NextNumber(0.26, 0.34))
 	end
 	addMist(model, center)
 	model.Parent = parent
