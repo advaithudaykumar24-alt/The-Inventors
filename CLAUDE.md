@@ -86,6 +86,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them.
+- **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` plays the full-screen show, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
 
 ## How the stack works
 
@@ -122,6 +123,8 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 **Waiting to merge (#28):** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo. The town has studs too, checked by eye in a playtest without its scripts running.
 
 **Waiting to merge, needs #28 first (#29):** pets and upper-body hero pictures, by SenzTenBoi. Tested by Claude in the live place with one player and real Studio saves: matching pets, a delivery with pets, and keeping them after a rejoin. Not tested: seeing another player's pets, and a real phone.
+
+**Waiting to merge, needs #29 first:** the crate opening animation and the boxed cross on worn relics, by SenzTenBoi. Tested by Claude in a separate test place with one player and on a simulated iPhone 13. Not in the live place yet. It has no sounds.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 

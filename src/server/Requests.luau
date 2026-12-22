@@ -44,9 +44,8 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	end,
 	OpenCrate = function(player, crateName)
 		local relicName = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
-		local relic = relicName and Economy.getRelic(relicName)
-		if relic then
-			notify:FireClient(player, "Success", `You got a {relic.Name}! +{math.round(relic.Bonus * 100)}% income`)
+		if relicName then
+			notify:FireClient(player, "Crate", crateName, relicName) -- CrateOpening shows it
 		end
 	end,
 	EquipRelic = function(player, key, relicName)

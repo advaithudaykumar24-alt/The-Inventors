@@ -117,7 +117,9 @@ function Hud.start(notify: RemoteEvent)
 		end)
 	end
 	notify.OnClientEvent:Connect(function(kind: string, text: string)
-		showMessage(text, kind == "Success", 2.5)
+		if kind ~= "Crate" then -- CrateOpening shows those
+			showMessage(text, kind == "Success", 2.5)
+		end
 	end)
 
 	-- Set once, when the save loads, if fighters earned Yen while the player was away.

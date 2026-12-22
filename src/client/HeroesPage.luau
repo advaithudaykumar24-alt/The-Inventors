@@ -43,6 +43,33 @@ local function createSection(list: Instance, name: string, order: number): (Text
 	return heading, grid
 end
 
+-- A small red box with a white cross, on the corner of a slot that a tap will empty.
+local function addCross(slot: GuiObject)
+	local badge = Instance.new("Frame")
+	badge.Name = "TakeOff"
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Size = UDim2.fromOffset(20, 20)
+	badge.Position = UDim2.new(1, -1, 0, 3)
+	badge.ZIndex = 3 -- above the relic
+	UiStyle.box(badge, Colors.Red, 7, 2.5)
+	for _, angle in { 45, -45 } do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar"
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
+		bar.Size = UDim2.fromOffset(12, 3)
+		bar.Rotation = angle
+		bar.BackgroundColor3 = Colors.White
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 4
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = bar
+		bar.Parent = badge
+	end
+	badge.Parent = slot
+end
+
 export type Page = {
 	update: ({ OwnedFighter }, { [string]: number }) -> (),
 	select: (key: string) -> (),
@@ -131,9 +158,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			if relic then
 				slot.Text = ""
 				Widgets.createIcon(slot, relic, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
-				local cross = Widgets.createText(slot, "TakeOff", UDim2.fromOffset(14, 14), UDim2.new(1, -8, 0, -4), 14)
-				cross.Text = "X"
-				cross.TextColor3 = Colors.Red
+				addCross(slot)
 			else
 				slot.Text = "+"
 				local big = slot:FindFirstChildOfClass("UITextSizeConstraint")

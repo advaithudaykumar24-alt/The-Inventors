@@ -106,6 +106,17 @@ function Economy.getRelic(name: string): { [string]: any }?
 	return findNamed(Config.Relics :: any, name)
 end
 
+-- Relics are listed from most to least common, like the rarities, so they match up.
+-- Also returns the relic's place in the list, which is its place in a crate's odds.
+function Economy.getRelicRarity(name: string): ({ [string]: any }?, number)
+	for index, relic in Config.Relics do
+		if relic.Name == name then
+			return Config.Rarities[index] :: any, index
+		end
+	end
+	return nil, 0
+end
+
 function Economy.getCrate(name: string): { [string]: any }?
 	return findNamed(Config.Crates :: any, name)
 end
