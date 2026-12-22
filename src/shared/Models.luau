@@ -37,6 +37,8 @@ Models.List = {
 	Boulder = { Mesh = 5228946347, Texture = 5301258625, Size = V(2.2747, 2.1823, 1.7519), Shade = RGB(88, 88, 100), By = "Shifigacorn", From = 12283225893 },
 	Cliff = { Mesh = 473211502, Texture = 473212369, Size = V(56.6747, 31.8204, 30.0857), Shade = RGB(110, 108, 106), By = "bearduckmonkey", From = 4113251429 },
 	Peak = { Mesh = 13387951820, Size = V(50, 15.2431, 50), By = "MrBridenFool", From = 16767318246 },
+	-- Surfaces.round uses it for oval pillars, because Roblox's own cylinders are always round.
+	Cylinder = { Mesh = 465435723, Size = V(43.3439, 23.4884, 43.3439), By = "Floridoit", From = 1161910278 },
 } :: { [string]: Model }
 
 -- Rocks to choose from at random.

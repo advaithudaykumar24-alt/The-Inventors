@@ -151,8 +151,8 @@ function Mountains.build(parent: Instance, center: CFrame)
 
 	-- Paler peaks far behind, like in a painting.
 	for _, peak in FAR_PEAKS do
-		local color = RGB(118, 138, 188):Lerp(RGB(158, 176, 214), random:NextNumber(0, 0.5) + math.clamp((peak.Tall - 300) / 340, 0, 0.5))
-		local part = t.Model("Peak", V(peak.Wide * 2, peak.Tall * 0.86, peak.Wide * 2), placeAt(peak.Angle, peak.Far, SEA + peak.Tall * 0.43 - 6) * A(0, random:NextNumber(0, 6), 0), color, "Flat", M.SmoothPlastic)
+		local color = RGB(112, 130, 172):Lerp(RGB(146, 164, 202), random:NextNumber(0, 0.5) + math.clamp((peak.Tall - 300) / 340, 0, 0.5))
+		local part = t.Model("Peak", V(peak.Wide * 2, peak.Tall * 0.86, peak.Wide * 2), placeAt(peak.Angle, peak.Far, SEA + peak.Tall * 0.43 - 6) * A(0, random:NextNumber(0, 6), 0), color, "Flat", M.Slate)
 		part.CastShadow = false
 	end
 

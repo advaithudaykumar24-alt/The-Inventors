@@ -202,8 +202,8 @@ local function plaza(t: Brush.Tool)
 	for petal = 1, 5 do
 		local turn = A(0, petal * 2 * PI / 5, 0)
 		t.Round(V(18.4, 0.1, 22), turn * C(0, PLAZA_TOP + 0.13, 17.5), TILE_DARK, "Flat", M.Slate)
-		t.Round(V(16.8, 0.1, 20.4), turn * C(0, PLAZA_TOP + 0.15 + petal * 0.004, 17.5), TILE, "Flat", M.Marble)
-		t.Round(V(9, 0.1, 13), turn * C(0, PLAZA_TOP + 0.19, 15.5), TILE_LIGHT, "Flat", M.Marble)
+		t.Round(V(16.8, 0.1, 20.1), turn * C(0, PLAZA_TOP + 0.15 + petal * 0.004, 17.5), TILE, "Flat", M.Marble)
+		t.Round(V(9, 0.1, 13), turn * C(0, PLAZA_TOP + 0.19, 15.5), TILE:Lerp(TILE_LIGHT, 0.4), "Flat", M.Marble)
 		-- The notch at the tip of the petal.
 		t.Round(V(4.4, 0.1, 5), turn * C(0, PLAZA_TOP + 0.2, 27.6), RGB(188, 178, 166), "Flat", M.Cobblestone)
 	end

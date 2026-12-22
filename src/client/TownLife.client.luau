@@ -109,20 +109,25 @@ local function addBird(folder: Folder, flock: any, index: number)
 		part.Material = Enum.Material.SmoothPlastic
 		part.Color = color
 		part.Size = size * SIZE
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
 		part.Parent = folder
 		table.insert(bird.Parts, part)
 		table.insert(bird.Offsets, offset.Rotation + offset.Position * SIZE)
 		table.insert(bird.Wings, wing)
 	end
-	put(V(0.8, 0.8, 2.8), C(), WHITE, 0)
-	put(V(0.35, 0.35, 2.2), C(0, 0.25, -2.2) * A(0.12, 0, 0), WHITE, 0)
-	put(V(0.5, 0.45, 0.8), C(0, 0.4, -3.4), WHITE, 0)
-	put(V(0.42, 0.2, 0.6), C(0, 0.7, -3.35), RED, 0)
-	put(V(0.2, 0.2, 0.9), C(0, 0.34, -4.1), BLACK, 0)
-	put(V(0.6, 0.3, 1.3), C(0, 0, 1.9), BLACK, 0)
+	put(V(1, 0.9, 3.8), C(), WHITE, 0)
+	put(V(0.4, 0.4, 2.8), C(0, 0.25, -2.2) * A(0.12, 0, 0), WHITE, 0)
+	put(V(0.55, 0.5, 0.95), C(0, 0.42, -3.5), WHITE, 0)
+	put(V(0.42, 0.28, 0.6), C(0, 0.62, -3.45), RED, 0)
+	put(V(0.2, 0.18, 1.3), C(0, 0.36, -4.2), BLACK, 0)
+	put(V(0.7, 0.3, 2), C(0, 0, 2), BLACK, 0)
 	for _, x in { -1, 1 } do
-		put(V(2.8, 0.16, 1.5), C(x * 1.7, 0, 0), WHITE, x)
-		put(V(1.8, 0.16, 1.2), C(x * 3.9, 0, 0.2), BLACK, x)
+		put(V(4, 0.24, 1.9), C(x * 1.9, 0, 0), WHITE, x)
+		for feather = 0, 2 do -- the tips of the wing are spread
+			put(V(2.6, 0.16, 0.6), C(x * (4.2 - feather * 0.25), 0, 0.05 + feather * 0.42) * A(0, x * (0.1 - feather * 0.2), 0), BLACK, x)
+		end
 	end
 	table.insert(birds, bird)
 end

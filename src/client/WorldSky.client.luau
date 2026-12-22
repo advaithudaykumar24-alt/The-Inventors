@@ -96,7 +96,7 @@ for name, item in PARTS do
 end
 
 -- The terrain's sea ends 1,024 studs away. This goes on from there to the horizon.
-local SEA_COLOR = Color3.fromRGB(86, 172, 214)
+local SEA_COLOR = Color3.fromRGB(80, 146, 182)
 local farSea = Instance.new("Part")
 farSea.Name = "FarSea"
 farSea.Anchored = true

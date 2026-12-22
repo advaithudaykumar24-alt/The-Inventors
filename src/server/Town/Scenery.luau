@@ -137,7 +137,7 @@ end
 
 -- A hero carrying a wobbly stack of heroes, in old bronze, over a fountain.
 local function statue(t: Tool, parent: Instance, place: CFrame)
-	local bronze, green = RGB(192, 146, 96), RGB(124, 176, 152)
+	local bronze, green = RGB(190, 138, 84), RGB(114, 170, 144)
 	-- The basin: a round wall of stones with a smooth rim.
 	t.Round(V(23.4, 0.6, 23.4), V(0, 0.3, 0), vary(t, STONE), "Solid", M.Slate)
 	for index = 1, 22 do
@@ -182,7 +182,7 @@ local function statue(t: Tool, parent: Instance, place: CFrame)
 				item.CanCollide = false
 				-- The same shape in bronze, green where rain has run over it.
 				local light = (item.Color.R + item.Color.G + item.Color.B) / 3
-				item.Color = bronze:Lerp(green, t.Random:NextNumber(0.1, 0.85)):Lerp(BLACK, math.clamp(0.24 - light * 0.4, 0, 0.24))
+				item.Color = bronze:Lerp(green, t.Random:NextNumber(0.15, 0.5)):Lerp(BLACK, math.clamp(0.24 - light * 0.4, 0, 0.24))
 				item.Material = M.SmoothPlastic
 				item.Reflectance = 0.06
 			end
@@ -461,11 +461,11 @@ end
 
 -- Rocks that stick out of the waterfall's cliff, and its water.
 local function cliff(t: Tool)
-	for index, spot in { V(-17, 0, 3), V(16, 0, 4), V(-11, 0, -0.5), V(11.5, 0, 0), V(-7.5, 9, 2.5), V(9.5, 8, 2.5), V(-20, 0, 10), V(21, 0, 11), V(-9, 17, 4.5), V(5.5, 18, 4) } do
+	for index, spot in { V(-17, 0, 3), V(16, 0, 4), V(-11, 0, -0.5), V(11.5, 0, 0), V(-7.5, 9, 2.5), V(9.5, 8, 2.5), V(-20, 0, 10), V(21, 0, 11), V(-9, 17, 4.5), V(11, 14.5, 9) } do
 		local size = 11 - spot.Y * 0.28 + index % 3
-		t.Model(if index % 3 == 0 then "Boulder" else `Rock{index % 5 + 1}`, V(size, size * 1.15, size * 0.9), C(spot + V(0, size * 0.36, 0)) * A(0, index * 1.7, 0), vary(t, ROCK), if spot.Y == 0 then "Solid" else nil)
+		t.Model(if index == 5 then "Rock3" else "Boulder", V(size * 1.15, size * 1.1, size), C(spot + V(0, size * 0.34, 0)) * A(0, index * 1.7, 0), vary(t, ROCK), if spot.Y == 0 then "Solid" else nil)
 		if index % 2 == 0 then
-			t.Leaf(V(size * 0.7, 1.1, size * 0.6), C(spot + V(0, size * 0.92, 0)) * spin(t), vary(t, Brush.Moss))
+			t.Leaf(V(size * 0.5, 1.4, size * 0.45), C(spot + V(0, size * 0.8, 0)) * spin(t), vary(t, Brush.Moss))
 		end
 	end
 	-- The stream on top, and three falls down to the pool.

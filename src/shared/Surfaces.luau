@@ -4,6 +4,8 @@
 -- into wood, a grey one into stone and a green one into grass, unless a design asks for something
 -- else. Each part also gets its own slightly faded shade, so nothing looks freshly made.
 
+local Models = require(script.Parent.Models)
+
 local M = Enum.Material
 
 local Surfaces = {}
@@ -100,10 +102,20 @@ function Surfaces.plain(part: BasePart)
 	part.Material = Enum.Material.SmoothPlastic
 end
 
--- Draws a block as a round pillar or plate that stands along its own Y axis. It still counts as
--- a block for anyone who bumps into it, so nothing about walking or jumping changes.
+local OVAL = 1.2 -- how much longer one side must be than the other
+
+-- Draws a block as a round or oval pillar or plate that stands along its own Y axis. It still
+-- counts as a block for anyone who bumps into it, so nothing about walking or jumping changes.
+-- Set its size first. Oval ones show their colour, but not the pattern of their material.
 function Surfaces.round(part: BasePart)
-	if not part:FindFirstChildWhichIsA("DataModelMesh") then
+	if part:FindFirstChildWhichIsA("DataModelMesh") then
+		return
+	end
+	local wide, deep = part.Size.X, part.Size.Z
+	if math.max(wide, deep) > math.min(wide, deep) * OVAL then
+		Models.dress(part, "Cylinder")
+		part.Color = part.Color:Lerp(Color3.new(), 0.2) -- without a pattern, pale colours are too bright
+	else
 		Instance.new("CylinderMesh").Parent = part
 	end
 end

@@ -64,7 +64,7 @@ function WorldVfx.emit(parent: Instance, look: Look): ParticleEmitter
 	if look.Flutter then
 		local folds = {}
 		for index = 0, 10 do
-			table.insert(folds, NumberSequenceKeypoint.new(index / 10, if index % 2 == 0 then 0.35 else 1.5))
+			table.insert(folds, NumberSequenceKeypoint.new(index / 10, if index % 2 == 0 then 0.05 else 0.75))
 		end
 		emitter.Squash = NumberSequence.new(folds)
 	end
