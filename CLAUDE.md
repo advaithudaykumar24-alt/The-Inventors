@@ -233,7 +233,7 @@ What each level adds (all proposed):
 The smallest version of the whole loop: one short parkour level, Rookie Ninja only, five house spots and one upgrade.
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
-2. [ ] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). Written, but not tested in Studio yet: a delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
+2. [ ] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). A delivery pays Yen and adds every carried fighter to the inventory (built; tested with real saves and one player, including a rejoin, a full inventory and a save that is still loading). When time runs out, the fighters are lost and the player goes back to the start.
 3. [ ] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
 4. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
 5. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
