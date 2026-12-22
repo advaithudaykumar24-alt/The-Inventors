@@ -11,10 +11,18 @@ local player = Players.LocalPlayer
 
 Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
 
--- Hide pickup prompts while already carrying. The server checks this too.
+-- Hide pickup prompts once the player can't carry any more. The server checks this too.
+-- Until Config.MaxStack exists, the limit is one fighter.
+local maxStack: number = (Config :: any).MaxStack or 1
+
 local function updatePrompts()
-	ProximityPromptService.Enabled = player:GetAttribute("Carrying") == nil
+	local count = player:GetAttribute("StackCount")
+	if type(count) ~= "number" then
+		count = if player:GetAttribute("Carrying") then 1 else 0
+	end
+	ProximityPromptService.Enabled = count < maxStack
 end
+player:GetAttributeChangedSignal("StackCount"):Connect(updatePrompts)
 player:GetAttributeChangedSignal("Carrying"):Connect(updatePrompts)
 updatePrompts()
 
