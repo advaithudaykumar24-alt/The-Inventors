@@ -81,6 +81,7 @@ Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on 
 Requested by SenzTenBoi after the team test. Tested by Claude in a separate test place with one player, a made-up save and a simulated iPhone 13. In the live place, with one player and real Studio saves: portals, a crate, and a relic. Not tested: two or more players, and a real phone.
 
 - `Town` builds one shared island behind the houses, with an upgrade shop and a relic crate shop. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
+- A portal is a stone ring with an invisible part tagged `Whirlpool`. `Client.Portals` paints the whirlpool on it, on each device, and spins it faster while the prompt is held. It is a `SurfaceGui` with a stack of circles, each with the same striped gradient turned a little further. Change `WATER` for other colours. It hides when the camera is behind the portal. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
@@ -125,6 +126,8 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 **Merged (#29):** pets and upper-body hero pictures, by SenzTenBoi. Tested by Claude in the live place with one player and real Studio saves: matching pets, a delivery with pets, and keeping them after a rejoin. Not tested: seeing another player's pets, and a real phone.
 
 **Merged (#30):** the crate opening animation and the boxed cross on worn relics, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, and on a simulated iPhone 13 in a separate test place. Not tested: two crates bought at once, reduced motion, and a real phone. It has no sounds.
+
+**Waiting to merge:** round whirlpool portals that need a hold, by SenzTenBoi. Tested by Claude in a separate test place with one player and on a simulated iPhone 13. Not in the live place yet.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
