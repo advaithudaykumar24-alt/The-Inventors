@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #34. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #35. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -181,7 +181,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 **Merged (#32):** the Index grid and hero titles, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, together with `anime-heroes`: 11 heroes per level without overlapping, and a new hero appearing in the Index after a delivery. Titles, and the layout on a simulated iPhone 13, were checked in a separate test place with a made-up save. Not tested: two or more players, and a real phone.
 
-**Waiting for review:** a much more cartoony look for every screen and sign, by AsianPo, on the `comic-ui` branch. Only `Shared/UiStyle` changed, and it is in the live place. Checked by Claude in the live place with one player: the goal, Yen counter, buttons, House, Index, Levels, both shops, the stack panel and the world signs. Crates, the House menu and the stack panel were also checked on a simulated iPhone 6 Plus. Not tested: the crate opening animation, a real run with the stack panel, and a real phone.
+**Merged (#35):** a much more cartoony look for every screen and sign, by AsianPo. Only `Shared/UiStyle` changed, and it is in the live place. Checked by Claude in the live place with one player: the goal, Yen counter, buttons, House, Index, Levels, both shops, the stack panel and the world signs. Crates, the House menu and the stack panel were also checked on a simulated iPhone 6 Plus. Not tested: the crate opening animation, a real run with the stack panel, and a real phone.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
