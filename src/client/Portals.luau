@@ -1,5 +1,5 @@
 --!strict
--- Paints the swirling pixels in every portal, and speeds them up while the player holds the
+-- Paints one big swirl of pixels in every portal, and speeds it up while the player holds the
 -- prompt. Each device paints its own, so it costs the server nothing. The server's Town script
 -- builds the portals and does the teleporting, and PortalWorlds picks the colours.
 --
@@ -18,6 +18,7 @@ local FRAME_TIME = 1 / 15 -- seconds. Pixels look best a little choppy.
 local FAR_FRAME_TIME = 1 / 5
 local NEAR = 45 -- studs
 local DRAW_DISTANCE = 130 -- studs. Farther ones stand still.
+local ARMS, TWIST = 2, 13 -- of the swirl. More twist winds it tighter.
 local HOLD_SPEED = 5 -- how much faster it goes while the prompt is held
 local SEE_THROUGH = 0.85 -- for the surface, when it is between the camera and the player
 local EDGE = 2 -- studs around the opening that also count as in the way
@@ -57,16 +58,13 @@ local function paint(surface: Surface)
 		for column = 1, COLUMNS do
 			index += 1
 			local x = (column - 0.5 - COLUMNS / 2) / COLUMNS
-			-- Two slow swirls, one high and one low, that bend everything around them.
-			local high = math.sqrt(x * x + (y + 0.36) ^ 2)
-			local low = math.sqrt(x * x + (y - 0.36) ^ 2)
-			local top = math.atan2(y + 0.36, x) * 2 + high * 11 + now * 1.5
-			local bottom = math.atan2(y - 0.36, x) * -2 + low * 11 + now * 1.5
-			local near = low / (high + low + 0.001) -- 1 next to the high one
-			local swirl = math.sin(top) * near + math.sin(bottom) * (1 - near)
-			local cloud = math.noise(x * 3.1 + swirl * 0.35, y * 3.1 - now * 0.35, now * 0.3)
+			-- One swirl with two arms around the middle. It turns outwards, and its middle glows.
+			local away = math.sqrt(x * x + y * y)
+			local swirl = math.sin(math.atan2(y, x) * ARMS + away * TWIST - now * 2.2)
+			local glow = math.max(0, 1 - away * 5)
+			local cloud = math.noise(x * 3.1, y * 3.1 - now * 0.35, now * 0.3)
 			local spark = math.noise(column * 0.73, row * 0.73 + now * 1.3, now * 0.9)
-			local value = 2.9 + swirl * 1.25 + cloud * 2.6 + boost * 1.1
+			local value = 2.7 + swirl * 1.7 + cloud * 0.9 + glow * 3 + boost * 1.1
 			if spark > 0.42 then
 				value += 2
 			end
