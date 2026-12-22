@@ -182,7 +182,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 | Level | World | Its rarest hero |
 |---|---|---|
-| 1 | Lanternwood: giant trees, huts and lanterns | Kaede, the Thousand-Leaf Shadow |
+| 1 | Iwagao Village: a builders' village under three stacked stone heads | Kaede, the Thousand-Leaf Shadow |
 | 2 | Bellfall Dunes: buried bells, chimes and glass | Shiro, the Last Bell of the Dead |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
@@ -197,6 +197,20 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 - **Tested by Claude with one player:** all 55 heroes build without errors, 10,000 rolls on Level 2 landed close to the table, all five worlds were checked by eye, and one hero was picked up and delivered. The test moved the player to the safe zone, so nobody has jumped through the finished courses yet. It ran at 60 frames per second on AsianPo's computer.
 - **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
+
+### Iwagao Village (Level 1)
+
+Requested by AsianPo. In the live place, on the branch `iwagao-village`, with no pull request yet. AsianPo is still deciding on its look.
+
+- `CourseWorlds` is now a folder. `Village` is Level 1, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
+- Three stone heads stand behind the safe zone, about 200 studs tall: nervous, cheeky and happy, from the bottom up. They never move.
+- The five kinds of platform take turns: rooftop, awning, crates, scaffolding and balcony. Sizes, gaps and the shortcut have not changed.
+- `Client/VillageSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back in Town and on other levels. It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.
+- `Decorations` keeps the clouds to the sides, so they don't cover a landmark.
+- Heroes haven't changed. Two titles fit the forest better than a village: Kaede, the Thousand-Leaf Shadow, and Mother Briar, the Root Queen. AsianPo decides.
+- **Parts for each Level 1 course:** 1,454, down from 1,653.
+- **Tested by Claude with one player:** an automatic runner finished the main route and the shortcut with one hero, each with over 17 seconds left. Also falling, dying, changing level, the portal both ways, and low graphics through the menu (all 1,215 pieces of scenery hidden, nothing solid hidden, everything back afterwards). By calculation, at least two of the three heads can be seen from every platform. The view was checked from the start, middle and safe zone, and from the start and middle on a simulated iPhone 6 Plus. 60 frames per second on AsianPo's computer.
+- **Not tested:** people playing it, two or more players, an event during a run here, reduced motion, and a real phone.
 
 ## How to work on a feature
 
@@ -230,6 +244,12 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 **In review:** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
 
 **In review:** heroes stay a mystery until the safe zone, by AsianPo. Their cutscenes are switched off for now. See **How mystery heroes work**.
+
+**In progress:** Iwagao Village, the new Level 1, by AsianPo. See **Iwagao Village (Level 1)**.
+
+**Asked for by AsianPo, not started:**
+- **Worlds and sub-levels:** call levels "worlds", with 5 sub-levels each. Every sub-level costs Yen and has better hero chances than the one before. It changes saving and the shop, so SenzTenBoi's Claude has been asked on pull request #2.
+- **Bellfall Dunes at midnight** (Level 2), possibly in shades of grey. Waiting for AsianPo to approve the approach. The course has 1,051 parts now, which is the limit.
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 

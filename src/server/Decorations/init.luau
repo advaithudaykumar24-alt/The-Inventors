@@ -137,7 +137,9 @@ local function addSky(parent: Instance, base: CFrame, theme: Theme, random: Rand
 		theme.Small[random:NextInteger(1, #theme.Small)](Props.tool(parent, at * CFrame.new(3.4, 0, 3), 0.8, random, false))
 	end
 	for index = 1, CLOUDS do
-		local at = base * CFrame.new(random:NextNumber(-60, 60), random:NextNumber(38, 60), 30 - index * 60 + random:NextNumber(-15, 15))
+		-- To the sides, so they never cover the landmark at the end of the course.
+		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
+		local at = base * CFrame.new(side * random:NextNumber(44, 64), random:NextNumber(38, 60), 30 - index * 60 + random:NextNumber(-15, 15))
 		local tool = Props.tool(parent, at, random:NextNumber(0.9, 1.6), random, false)
 		tool.Put(Vector3.new(16, 3.5, 9), Vector3.zero, CLOUD, "Flat")
 		tool.Put(Vector3.new(9, 4, 7), Vector3.new(-2, 2.6, 0.5), CLOUD, "Flat")

@@ -61,6 +61,54 @@ local function drum(t: Tool, diameter: number, high: number, at: CFrame, color: 
 	return t.Put(V(high, diameter, diameter), at * A(0, 0, PI / 2), color, kind or "Flat", "Cylinder")
 end
 
+local function village(t: Tool)
+	local wood, plank, rope = rgb(150, 98, 60), rgb(208, 158, 100), rgb(225, 195, 140)
+	local cloth = { rgb(245, 90, 85), rgb(255, 200, 70), rgb(60, 185, 200) }
+	local rock, dark = rgb(172, 168, 160), rgb(92, 88, 92)
+	for _, side in { -1, 1 } do
+		-- Scaffolding on each side, with a pennant on top.
+		for _, z in { -0.9, 0.9 } do
+			t.Put(V(0.6, 14, 0.6), C(side * 7.4, 1, z), wood)
+		end
+		for level = 0, 2 do
+			t.Put(V(2.2, 0.4, 3), C(side * 7.6, -3.4 + level * 4, 0), plank)
+			t.Put(V(0.35, 4.3, 0.35), C(side * 7.4, -1.4 + level * 4, -1) * A(level % 2 * 0.9 - 0.45, 0, 0), wood, "Flat")
+		end
+		local pole = C(side * 7.4, 8, -0.9)
+		t.Put(V(0.25, 4, 0.25), pole * C(0, 1.6, 0), wood, "Flat")
+		t.Move("Swing", { t.Put(V(2.4, 1.5, 0.15), pole * C(side * 1.3, 2.7, 0), cloth[1], "Flat") }, pole * C(0, 2.7, 0), 2.6, 0.12, side)
+		-- Crates at the foot, and a hanging one.
+		t.Put(V(2, 2, 2), C(side * 7.8, -4.9, -2.7) * A(0, side * 0.3, 0), plank)
+		t.Put(V(1.4, 1.4, 1.4), C(side * 7.6, -3.2, -2.6) * A(0, side * -0.4, 0), wood)
+		local hook = C(side * 8.9, 3.6, -1.8)
+		t.Move("Swing", {
+			t.Put(V(0.12, 2, 0.12), hook * C(0, -1, 0), rope, "Flat"),
+			t.Put(V(1.2, 1.2, 1.2), hook * C(0, -2.5, 0), cloth[3]),
+		}, hook, 1.5, 0.2, side)
+		-- Flags along the ring.
+		for index = 0, 4 do
+			local turn = side * (0.7 + index * 0.32)
+			t.Put(V(0.9, 1.1, 0.12), C(math.sin(turn) * 5.4, math.cos(turn) * 5.4, -1.25) * A(0, 0, -turn), cloth[index % 3 + 1], "Flat")
+		end
+	end
+	-- Three small stone heads on the sign, ready to topple.
+	local at = C(0, 8.9, 0)
+	for index = 0, 2 do
+		local size = 2.9 - index * 0.5
+		at *= A(0, 0, if index % 2 == 0 then 0.1 else -0.2)
+		t.Put(V(size * 1.15, size, size), at, rock:Lerp(WHITE, index * 0.12))
+		t.Put(V(size * 0.2, size * 0.24, 0.3), at * C(0, 0, -size / 2 - 0.1), rgb(205, 200, 190), "Flat")
+		for _, side in { -1, 1 } do
+			t.Put(V(size * 0.13, size * 0.2, 0.1), at * C(side * size * 0.26, size * 0.14, -size / 2 - 0.02), dark, "Flat")
+			t.Put(V(size * 0.24, size * 0.09, 0.1), at * C(side * size * 0.17, -size * 0.27, -size / 2 - 0.02) * A(0, 0, side * 0.45), dark, "Flat")
+		end
+		at *= C(0, size * 0.93, 0)
+	end
+	t.Put(V(1.9, 0.35, 1.9), at * C(0, -0.8, 0), rgb(105, 190, 80))
+end
+
+-- Not used by a level now. It is kept with the Lanternwood course, which is ready for another
+-- level: see SPARE_LANTERNWOOD below.
 local function lanternwood(t: Tool)
 	local bark, leaf, leaf2 = rgb(112, 74, 48), rgb(86, 165, 70), rgb(140, 200, 80)
 	for _, side in { -1, 1 } do
@@ -235,13 +283,21 @@ local function tidewall(t: Tool)
 	t.Emit(C(0, -5.4, -1), V(9, 0.4, 2), { Texture = SMOKE, Color = foam, Size = 1.3, Grow = 2, Rate = 7, Life = 1.8, Speed = 1.6, Spread = 40, Fade = 0.6 })
 end
 
--- In the same order as Config.Levels.
-local WORLDS: { World } = {
-	{
+local SPARE_LANTERNWOOD: World = {
 		Stones = { rgb(128, 86, 54), rgb(98, 66, 44) }, Sign = rgb(74, 128, 58), Floor = rgb(120, 130, 105),
 		Water = { rgb(250, 255, 215), rgb(180, 245, 120), rgb(50, 165, 85), rgb(10, 70, 50) }, Glow = rgb(190, 255, 120),
 		Air = { Texture = STAR, Color = rgb(255, 230, 120), Color2 = rgb(170, 255, 130), Size = 0.45, Rate = 9, Life = 4, Speed = 1, Spread = 180, Light = 1 },
 		Dress = lanternwood,
+}
+local _ = SPARE_LANTERNWOOD
+
+-- In the same order as Config.Levels.
+local WORLDS: { World } = {
+	{
+		Stones = { rgb(190, 184, 172), rgb(150, 144, 138) }, Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
+		Water = { rgb(255, 255, 235), rgb(130, 230, 235), rgb(40, 155, 220), rgb(20, 60, 140) }, Glow = rgb(255, 215, 110),
+		Air = { Texture = SQUARE, Color = rgb(245, 90, 85), Color2 = rgb(255, 205, 85), Size = 0.26, Rate = 10, Life = 4, Speed = 1.6, Spread = 180, Pull = V(0.5, -0.4, 0), Turn = 160 },
+		Dress = village,
 	},
 	{
 		Stones = { rgb(228, 184, 116), rgb(198, 148, 88) }, Sign = rgb(186, 88, 54), Floor = rgb(222, 184, 128),

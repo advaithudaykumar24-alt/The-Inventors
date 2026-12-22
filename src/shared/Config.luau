@@ -35,7 +35,7 @@ return {
 	-- Income multiplies what the level's fighters earn and pay on delivery. Odds are the
 	-- percent chance of each rarity, in the same order as Rarities.
 	Levels = {
-		{ World = "Lanternwood", Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
+		{ World = "Iwagao Village", Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
 		{ World = "Bellfall Dunes", Price = 6000, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 } },
 		{ World = "Shardmoon", Price = 50000, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 } },
 		{ World = "Oddwick", Price = 400000, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 } },
