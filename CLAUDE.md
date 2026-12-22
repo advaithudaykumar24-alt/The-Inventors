@@ -14,7 +14,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
 | ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
 
-Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`.
+Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
 
 ## Team rules
 
@@ -47,6 +47,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - Never move the character or set its speed from a LocalScript. The server ignores or undoes it.
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
+- **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for bubbly outlined text, `box` for panels and buttons, `pop` for a bounce, and `Colors`.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
@@ -164,6 +165,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
+   - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
 2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
 3. [ ] Rarity rolls, the Level 2 parkour course and locked level gates. Levels 3 to 5 follow one at a time.
 4. [ ] Luck, modifier rolls and modifier looks.
@@ -178,6 +180,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
 6. [ ] Sabotage cooldowns and messages on screen.
+7. [ ] **Do this next:** give `Hud` and `HousePanel` the cartoon look with `Shared/UiStyle`.
 
 **Where the two halves meet.** Proposed names, to agree before coding:
 

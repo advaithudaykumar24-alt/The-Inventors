@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local FighterModels = require(script.Parent.FighterModels)
 
 -- Spots are in order. A fighter stands on top of each one, facing its front.
@@ -59,7 +60,7 @@ local MapBuilder = {}
 local function addLabel(parent: BasePart, text: string, height: number, color: Color3)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
-	gui.Size = UDim2.fromOffset(200, 50)
+	gui.Size = UDim2.fromOffset(240, 70)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 300
@@ -67,10 +68,9 @@ local function addLabel(parent: BasePart, text: string, height: number, color: C
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 18
+	label.TextSize = 26
+	UiStyle.text(label, 3)
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
 	label.Text = text
 	label.Parent = gui
 
@@ -191,9 +191,8 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		local sign = Instance.new("TextLabel")
 		sign.Size = UDim2.fromScale(1, 1)
 		sign.BackgroundTransparency = 1
-		sign.Font = Enum.Font.GothamBold
-		sign.TextSize = 50
-		sign.TextColor3 = Color3.new(1, 1, 1)
+		sign.TextSize = 60
+		UiStyle.text(sign, 5)
 		sign.Text = "Empty house"
 		sign.Parent = gui
 		gui.Parent = beam

@@ -8,7 +8,11 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
+
+local Colors = UiStyle.Colors
 
 local player = Players.LocalPlayer
 
@@ -22,66 +26,50 @@ gui.ResetOnSpawn = false
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
 panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -16)
-panel.Size = UDim2.fromOffset(260, 70)
-panel.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
-panel.BackgroundTransparency = 0.2
+panel.Position = UDim2.new(0.5, 0, 1, -18)
+panel.Size = UDim2.fromOffset(270, 82)
 panel.Visible = false
+UiStyle.box(panel, Colors.Purple, 20)
 panel.Parent = gui
-
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = panel
 
 local label = Instance.new("TextLabel")
 label.Name = "Stack"
 label.Position = UDim2.fromOffset(8, 6)
-label.Size = UDim2.new(1, -16, 0, 26)
+label.Size = UDim2.new(1, -16, 0, 30)
 label.BackgroundTransparency = 1
-label.Font = Enum.Font.GothamBold
-label.TextColor3 = Color3.new(1, 1, 1)
-label.TextScaled = true
+label.TextSize = 24
+UiStyle.text(label)
 label.Parent = panel
-
-local limit = Instance.new("UITextSizeConstraint")
-limit.MaxTextSize = 18
-limit.Parent = label
 
 -- Drains from full to empty over the run.
 local track = Instance.new("Frame")
 track.Name = "TimeTrack"
-track.Position = UDim2.new(0, 10, 0, 36)
-track.Size = UDim2.new(1, -20, 0, 24)
-track.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+track.Position = UDim2.new(0, 12, 0, 42)
+track.Size = UDim2.new(1, -24, 0, 28)
+UiStyle.box(track, Colors.Dark, 14, 3)
 track.Parent = panel
 
 local fill = Instance.new("Frame")
 fill.Name = "Fill"
 fill.Size = UDim2.fromScale(1, 1)
+fill.BorderSizePixel = 0
 fill.Parent = track
 
-for _, bar in { track, fill } do
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, 8)
-	round.Parent = bar
-end
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(0, 14)
+fillCorner.Parent = fill
 
 local seconds = Instance.new("TextLabel")
 seconds.Name = "Seconds"
 seconds.Size = UDim2.fromScale(1, 1)
 seconds.BackgroundTransparency = 1
-seconds.Font = Enum.Font.GothamBold
-seconds.TextSize = 18
-seconds.TextColor3 = Color3.new(1, 1, 1)
-seconds.TextStrokeTransparency = 0.4
+seconds.TextSize = 24
 seconds.ZIndex = 2
+UiStyle.text(seconds)
 seconds.Parent = track
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local PLENTY = Color3.fromRGB(70, 200, 110)
-local HALF = Color3.fromRGB(240, 180, 50)
-local URGENT = Color3.fromRGB(230, 60, 50)
 local HURRY_SECONDS = 10
 
 RunService.PreRender:Connect(function()
@@ -93,11 +81,15 @@ RunService.PreRender:Connect(function()
 	local share = left / Config.RunTime
 
 	fill.Size = UDim2.fromScale(share, 1)
-	fill.BackgroundColor3 = if share > 0.5 then HALF:Lerp(PLENTY, share * 2 - 1) else URGENT:Lerp(HALF, share * 2)
+	fill.BackgroundColor3 = if share > 0.5
+		then Colors.Yellow:Lerp(Colors.Green, share * 2 - 1)
+		else Colors.Red:Lerp(Colors.Yellow, share * 2)
 	seconds.Text = string.format("%.1fs", left)
-	-- The whole panel flashes gently when time is short.
-	local flash = if left <= HURRY_SECONDS then 0.5 + 0.5 * math.sin(left * math.pi * 2) else 0
-	panel.BackgroundColor3 = Color3.fromRGB(25, 25, 40):Lerp(Color3.fromRGB(150, 30, 30), flash)
+	-- The panel wiggles and flashes gently when time is short.
+	local hurry = left <= HURRY_SECONDS
+	local flash = if hurry then 0.5 + 0.5 * math.sin(left * math.pi * 2) else 0
+	panel.BackgroundColor3 = Colors.Purple:Lerp(Colors.Red, flash)
+	panel.Rotation = if hurry then math.sin(left * math.pi * 4) * 2 else 0
 end)
 
 local function updatePanel()
@@ -134,6 +126,7 @@ local function onCountChanged()
 		ping.PlaybackSpeed = 0.85 + 0.15 * count
 		ping.TimePosition = 0
 		ping:Play()
+		UiStyle.pop(panel)
 	end
 	lastCount = count
 	updatePanel()
