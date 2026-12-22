@@ -173,7 +173,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
 
 1. [x] Test saving in Studio with real saves (#3).
-2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Built and tested alone in a separate test place. Still to test: real deliveries, real house plots, saving fighters in the live place, and two players.
+2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
 3. [ ] Shop for houses, jump, delivery bonus and levels. Then selling fighters, the inventory limit and offline income.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
@@ -236,7 +236,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 2. [x] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). A delivery pays Yen and adds every carried fighter to the inventory (built; tested with real saves and one player, including a rejoin, a full inventory and a save that is still loading). When time runs out, the fighters are lost and the player goes back to the start.
 3. [x] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
 4. [x] **AsianPo**, covering for ninjaeshan: one house plot per player, with five marked spots and a street to walk there from the level (built; tested by Claude with one player). AsianPo wants 6 players per server, so there are 6 houses (`Config.ServerSize`). **The place setting still says 50.** A person has to change it to 6, because Claude has no permission to.
-5. [x] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second (#8). **AsianPo** added a time bar in `StackClient` that drains, turns from green to red, and flashes in the last 10 seconds. Still to do: owner names on the house signs.
+5. [x] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second (#8). **AsianPo** added a time bar in `StackClient` that drains, turns from green to red, and flashes in the last 10 seconds. Owner names on house signs are built, and tested in a separate test place with one player joining and leaving.
 6. [x] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying (built; tested by Claude with one player: 16 to 16.8, also while carrying and after a respawn).
 7. [ ] **Everyone, next:** test the whole loop with 2+ players and on a phone.
 
