@@ -59,7 +59,8 @@ function Hud.start(notify: RemoteEvent)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local function updateYen()
-		yen.Text = `¥{player:GetAttribute("Yen") or 0}`
+		-- Empty until the save has loaded.
+		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
 	end
 	local function updateGoal()
 		if player:GetAttribute("Carrying") then

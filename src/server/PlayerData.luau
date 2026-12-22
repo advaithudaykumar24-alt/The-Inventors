@@ -1,17 +1,42 @@
 --!strict
--- Owns each player's Yen. The server's private table is the truth; the leaderboard
--- and the "Yen" attribute are only copies for display.
--- Not saved yet: Yen resets when a player leaves.
+-- Owns each player's saved progress. The server's private table is the truth; the
+-- leaderboard and the "Yen" attribute are only copies for display.
+--
+-- The "Yen" attribute stays empty until the save has loaded. Yen earned before then
+-- is held in Pending and added once loading finishes.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
-type Data = { Yen: number }
+local SaveStore = require(script.Parent.SaveStore)
+
+type Visit = {
+	Id: string,
+	Player: Player,
+	Data: SaveStore.Data?, -- nil until loaded
+	Pending: number,
+	CanSave: boolean,
+	Closed: boolean, -- the player has left
+}
+
+local AUTOSAVE_TIME = 60
+local LOCKED_RETRY_TIME = 6
+local MAX_LOAD_ERRORS = 5
+local FINAL_SAVE_TRIES = 4
+local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
 
 local PlayerData = {}
 
-local dataByPlayer: { [Player]: Data } = {}
+local visits: { [Player]: Visit } = {}
+local unfinished = 0 -- visits that are still loading or making their final save
 
-local function show(player: Player, data: Data)
+local function show(visit: Visit)
+	local data = visit.Data
+	if not data then
+		return
+	end
+	local player = visit.Player
 	player:SetAttribute("Yen", data.Yen)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
@@ -20,12 +45,107 @@ local function show(player: Player, data: Data)
 	end
 end
 
-local function onPlayerAdded(player: Player)
-	if dataByPlayer[player] then
+-- Fills in anything missing. Fields it doesn't know about are kept, so an older
+-- server can't erase progress added by a newer version of the game.
+local function prepare(data: SaveStore.Data)
+	local yen = data.Yen
+	if type(yen) ~= "number" or yen ~= yen or yen < 0 or yen == math.huge then
+		yen = 0
+	end
+	data.Yen = math.floor(yen)
+end
+
+local function finalSave(visit: Visit)
+	local data = visit.Data
+	if not data or not visit.CanSave then
 		return
 	end
-	local data: Data = { Yen = 0 }
-	dataByPlayer[player] = data
+	for try = 1, FINAL_SAVE_TRIES do
+		-- "lost" also ends this: the save was already released, or another server has it.
+		if SaveStore.save(visit.Player.UserId, visit.Id, data, true) ~= "error" then
+			return
+		end
+		if try < FINAL_SAVE_TRIES then
+			task.wait(2 ^ (try - 1))
+		end
+	end
+	warn(`Final save failed for {visit.Player.UserId}`)
+end
+
+local function loadData(visit: Visit): SaveStore.Data?
+	local errors = 0
+	local deadline = os.clock() + SaveStore.LockExpiry + 30
+
+	while not visit.Closed and os.clock() < deadline do
+		local result, data = SaveStore.load(visit.Player.UserId, visit.Id)
+		if result == "ok" then
+			visit.CanSave = true
+			return data or {}
+		elseif result == "locked" then
+			task.wait(LOCKED_RETRY_TIME)
+		else
+			errors += 1
+			if RunService:IsStudio() then
+				warn("Playing without saving. Publish the game and turn on Studio Access to API Services to test saves.")
+				return {}
+			elseif errors >= MAX_LOAD_ERRORS then
+				break
+			end
+			task.wait(2 ^ (errors - 1))
+		end
+	end
+	return nil
+end
+
+local function open(visit: Visit)
+	local data = loadData(visit)
+	if data then
+		prepare(data)
+		data.Yen += visit.Pending
+		visit.Pending = 0
+		visit.Data = data
+		if visit.Closed then
+			finalSave(visit) -- they left while it was loading
+		else
+			show(visit)
+		end
+	elseif not visit.Closed then
+		-- Never start someone on an empty save, or it could replace their real one.
+		visit.Player:Kick("Your save couldn't be loaded, so nothing was changed. Please rejoin in a few minutes.")
+	end
+end
+
+local function close(player: Player)
+	local visit = visits[player]
+	if not visit then
+		return
+	end
+	visits[player] = nil
+	visit.Closed = true
+
+	-- If it's still loading, open() makes the final save instead.
+	if visit.Data then
+		unfinished += 1
+		task.spawn(function()
+			finalSave(visit)
+			unfinished -= 1
+		end)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	if visits[player] then
+		return
+	end
+	local visit: Visit = {
+		Id = HttpService:GenerateGUID(false),
+		Player = player,
+		Data = nil,
+		Pending = 0,
+		CanSave = false,
+		Closed = false,
+	}
+	visits[player] = visit
 
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
@@ -34,27 +154,66 @@ local function onPlayerAdded(player: Player)
 	yen.Parent = leaderstats
 	leaderstats.Parent = player
 
-	show(player, data)
+	unfinished += 1
+	task.spawn(function()
+		open(visit)
+		unfinished -= 1
+	end)
+end
+
+local function autosave(visit: Visit)
+	local data = visit.Data
+	if not data or not visit.CanSave then
+		return
+	end
+	local result = SaveStore.save(visit.Player.UserId, visit.Id, data, false)
+	if result == "lost" and not visit.Closed then
+		visit.CanSave = false
+		visit.Player:Kick("Your save was opened on another server. Please rejoin.")
+	end
 end
 
 function PlayerData.addYen(player: Player, amount: number): boolean
-	local data = dataByPlayer[player]
-	if not data then
+	local visit = visits[player]
+	if not visit then
 		return false
 	end
-	data.Yen += amount
-	show(player, data)
+	local data = visit.Data
+	if data then
+		data.Yen += amount
+		show(visit)
+	else
+		visit.Pending += amount
+	end
 	return true
 end
 
 function PlayerData.start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
-	Players.PlayerRemoving:Connect(function(player)
-		dataByPlayer[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(close)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_TIME)
+			for _, visit in visits do
+				task.spawn(autosave, visit)
+			end
+		end
+	end)
+
+	-- Keep the server open until everyone's progress is saved.
+	game:BindToClose(function()
+		for _, player in Players:GetPlayers() do
+			close(player)
+		end
+		local deadline = os.clock() + SHUTDOWN_TIME
+		while unfinished > 0 and os.clock() < deadline do
+			task.wait(0.1)
+		end
+	end)
 end
 
 return PlayerData
