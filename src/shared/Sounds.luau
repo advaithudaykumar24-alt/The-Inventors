@@ -33,6 +33,13 @@ Sounds.List = {
 		Volume = 0.18,
 		Creator = "DistroKid",
 	},
+	-- A real anime opening, listed free by DistroKid. AsianPo should agree to it before publishing.
+	Silhouette = {
+		Title = "Silhouette",
+		Asset = "rbxassetid://101378252555105",
+		Volume = 0.14,
+		Creator = "DistroKid",
+	},
 } :: { [string]: Sound }
 
 -- Songs for the home island and Town. Players can choose one in the Music menu.
@@ -41,7 +48,7 @@ Sounds.Lobby = { "RisingHero", "MoonlitSakura", "Bubbles" }
 -- Songs for a run, by level. Crisp1237 picks them. A level without any has quiet runs.
 -- To add one, list it above and put its name under its level.
 Sounds.Run = {
-	[1] = { "MedievalNinjaNocturne" },
+	[1] = { "MedievalNinjaNocturne", "Silhouette" },
 } :: { [number]: { string } }
 
 return Sounds

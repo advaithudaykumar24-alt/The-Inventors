@@ -20,9 +20,9 @@ local output = Instance.new("AudioDeviceOutput")
 output.Name = "MusicOutput"
 output.Parent = SoundService
 
--- A playlist keeps its place while it is paused.
 type Playlist = {
 	Songs: { string },
+	KeepsPlace: boolean, -- carry on after a pause, instead of starting the next song
 	Only: string?, -- repeat this song instead of shuffling
 	Queue: { string },
 	Last: string?,
@@ -32,14 +32,14 @@ type Playlist = {
 	LoadingSince: number,
 }
 
-local function createPlaylist(songs: { string }): Playlist
-	return { Songs = songs, Only = nil, Queue = {}, Last = nil, Current = nil, Next = nil, Active = false, LoadingSince = 0 }
+local function createPlaylist(songs: { string }, keepsPlace: boolean): Playlist
+	return { Songs = songs, KeepsPlace = keepsPlace, Only = nil, Queue = {}, Last = nil, Current = nil, Next = nil, Active = false, LoadingSince = 0 }
 end
 
-local lobby = createPlaylist(Sounds.Lobby)
+local lobby = createPlaylist(Sounds.Lobby, true)
 local runs: { [number]: Playlist } = {}
 for level, songs in Sounds.Run do
-	runs[level] = createPlaylist(songs)
+	runs[level] = createPlaylist(songs, false) -- runs are short, so each one gets the next song
 end
 local random = Random.new()
 local warned: { [string]: boolean } = {}
@@ -127,9 +127,16 @@ local function setActive(list: Playlist, active: boolean)
 			advance(list, RUN_FADE)
 		end
 	elseif current then
-		fade(current, 0, RUN_FADE, function()
-			current:Stop() -- keeps its place
-		end)
+		if list.KeepsPlace then
+			fade(current, 0, RUN_FADE, function()
+				current:Stop()
+			end)
+		else
+			list.Current = nil
+			fade(current, 0, RUN_FADE, function()
+				current:Destroy()
+			end)
+		end
 	end
 end
 
