@@ -92,12 +92,31 @@ Move on when testers retry without being asked.
 
 Move on when progress survives rejoining, and players name the fighter they want next.
 
-### Then: variety and launch
+### Then: heroes, abilities and harder levels
 
-9. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
-10. [ ] **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
-11. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
-12. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
+Start this once saving works and the first level is fun. Heroes are the fighters players carry.
+
+**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
+
+9. [ ] **AsianPo:** a parkour ability for each hero type, active while carrying it. Ideas: ninjas double jump, swordsmen dash, sorcerers glide, robots steady the tower. Higher rarities get stronger or unique versions.
+10. [ ] **ninjaeshan:** a series of parkour levels, each harder than the last. Every level has its own heroes, and later levels have better ones.
+11. [ ] **AsianPo:** the server rolls which heroes appear, using each level's own odds. Later levels give better chances of high rarities. Show the odds to players.
+12. [ ] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
+
+**Decide before building:**
+- With a stack, does only the first hero's ability work, or do all of them? Suggested: only the first, so choosing it matters and the abilities stay balanced.
+- How is the next level unlocked? Suggested: a set number of deliveries on the current level.
+
+**Rules:** each level must be possible without a rare hero, so nobody gets stuck. Abilities are movement, so they follow the Server Authority rules above. If hero rolls or luck are ever sold for Robux, Roblox's paid random item rules apply: show the odds and check `PolicyService`.
+
+Move on when players replay a level to chase a hero, and want to see the next one.
+
+### Finally: variety and launch
+
+13. [ ] **AsianPo:** an event every three minutes (Gravity Surge, Spirit Storm, Slippery Bridge) with clear warnings.
+14. [ ] **SenzTenBoi:** analytics for first delivery, drops, session length and return visits.
+15. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
+16. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
 
 ### Every feature
 
