@@ -8,7 +8,9 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Studs = require(ReplicatedStorage.Shared.Studs)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
+local Decorations = require(script.Parent.Decorations)
 local FighterModels = require(script.Parent.FighterModels)
 
 export type Plot = {
@@ -167,8 +169,7 @@ local COURSES: { Course } = {
 }
 
 local STONE = Color3.fromRGB(110, 115, 135)
-local ROCK = Color3.fromRGB(130, 105, 95)
-local GRASS = Color3.fromRGB(110, 200, 95)
+local SEA = Color3.fromRGB(70, 160, 230)
 local WOOD = Color3.fromRGB(190, 130, 80)
 local GREEN = Color3.fromRGB(80, 230, 130)
 
@@ -182,9 +183,7 @@ local function setup(part: BasePart, parent: Instance, name: string, size: Vecto
 	part.Size = size
 	part.Position = position
 	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
+	Studs.apply(part)
 	part.Parent = parent
 end
 
@@ -297,6 +296,7 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 	end
 	local beamSize = Vector3.new(look.Width + 1, 2.5, 1.5)
 	local beam = add("GateBeam", beamSize, Vector3.new(x, GROUND + 13, HOUSE_FRONT + 0.5), look.Gate)
+	Studs.apply(beam, Enum.NormalId.Front) -- flat behind the owner's name
 	if size >= 3 then -- a second beam for the grander houses
 		add("TopBeam", Vector3.new(look.Width + 5, 1, 2), Vector3.new(x, GROUND + 15.5, HOUSE_FRONT + 0.5), look.Gate)
 	end
@@ -386,6 +386,7 @@ end
 local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local board = Instance.new("Part")
 	setup(board, parent, "OddsBoard", Vector3.new(11, 9, 0.6), Vector3.new(x + 15, GROUND + 6, -14), UiStyle.Colors.Purple)
+	Studs.apply(board, Enum.NormalId.Back) -- flat behind the writing
 	for _, side in { -4, 4 } do
 		setup(Instance.new("Part"), parent, "OddsPost", Vector3.new(0.8, 2, 0.6), Vector3.new(x + 15 + side, GROUND + 1, -14), WOOD)
 	end
@@ -417,14 +418,22 @@ local function showOdds(label: TextLabel, level: number)
 	label.Text = table.concat(lines, "\n")
 end
 
-local function buildIsland(parent: Instance, index: number, x: number, fighter: Fighters.Fighter): Plot
+local function buildIsland(
+	parent: Instance,
+	index: number,
+	x: number,
+	fighter: Fighters.Fighter,
+	theme: Decorations.Theme,
+	random: Random
+): Plot
 	local folder = Instance.new("Folder")
 	folder.Name = `Island{index}`
 
-	-- Grass on top, with rock tapering away underneath.
-	setup(Instance.new("Part"), folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), GRASS)
-	setup(Instance.new("Part"), folder, "Rock", Vector3.new(50, 6, 56), Vector3.new(x, GROUND - 7, 8), ROCK)
-	setup(Instance.new("Part"), folder, "Rock", Vector3.new(32, 6, 36), Vector3.new(x, GROUND - 13, 8), ROCK)
+	-- The ground on top, with rock tapering away underneath.
+	setup(Instance.new("Part"), folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), theme.Ground)
+	setup(Instance.new("Part"), folder, "Rock", Vector3.new(50, 6, 56), Vector3.new(x, GROUND - 7, 8), theme.Rock)
+	setup(Instance.new("Part"), folder, "Rock", Vector3.new(32, 6, 36), Vector3.new(x, GROUND - 13, 8), theme.Rock)
+	Decorations.build(folder, Vector3.new(x, GROUND, 0), theme, random)
 
 	local spawnPad = Instance.new("SpawnLocation")
 	setup(
@@ -521,13 +530,24 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		end
 	end
 
+	-- The template's floor becomes the sea far below.
+	local floor = Workspace:FindFirstChild("Baseplate")
+	if floor and floor:IsA("BasePart") then
+		floor:ClearAllChildren()
+		floor.Color = SEA
+		floor.Transparency = 0
+		Studs.apply(floor)
+	end
+
+	local random = Random.new()
+	local themes = Decorations.pickThemes(Config.ServerSize, random)
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 
 	local plots: { Plot } = {}
 	for index = 1, Config.ServerSize do
 		local x = (index - (Config.ServerSize + 1) / 2) * ISLAND_SPACING
-		table.insert(plots, buildIsland(map, index, x, fighter))
+		table.insert(plots, buildIsland(map, index, x, fighter, themes[index], random))
 	end
 
 	map.Parent = Workspace

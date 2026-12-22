@@ -41,8 +41,8 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place matches `main` at #25** (relic crates). The Anime Index (`anime-index`) is not in it yet. It is not published.
-- **Don't publish** until income uses rarity, level and modifier. Every fighter still earns 1 Yen per second.
+- **The live place matches `main` at #25** (relic crates), plus studs, decorations and R6 characters. The Anime Index (#26) is not in it yet: SenzTenBoi's Claude still has to install it. This version is not published.
+- Income now uses rarity, level and modifier (#24), which was the reason not to publish. Ask the team before publishing.
 
 ## Technical rules
 
@@ -51,6 +51,8 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
 - **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for bubbly outlined text, `box` for panels and buttons, `pop` for a bounce, and `Colors`.
+- **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
+- **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
 
@@ -63,6 +65,16 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Buying a level changes only that player's course. It never changes in the middle of a run.
 - `MapBuilder` builds the islands and holds one course per level. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
+
+## How decorations work
+
+Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on a real phone or with two or more players.
+
+- `Decorations` gives each island on a server a different theme, in a new random order every time a server starts, and places everything at random.
+- The eight themes are in `Decorations/Props`: Blossom Garden, Bamboo Grove, Autumn Woods, Frozen Peak, Sunny Beach, Mystic Hollow, Green Forest and Lost Desert. Each has its own tree, colours and two landmarks.
+- The path, the fighter stand and the odds board are always kept clear. Floating islets are walk-through, so nobody can use them to skip the parkour.
+- To add a theme, add an entry to `Props.Themes`. Keep at least six, one for each island.
+- The map has about 3,500 parts and ran at 60 frames per second on AsianPo's computer.
 
 ## How the stack works
 
@@ -95,6 +107,8 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 **Goal:** a game strangers want to replay. 1 million players at once is the long-term dream, not a launch target.
 
 **Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
+
+**Waiting to merge:** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
@@ -263,6 +277,8 @@ What each level adds (all proposed):
 | 5 (built) | Everything combined, on small platforms |
 
 An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. The Level 4 runner carried a robot, which is slowed less. Not tested by people, on a phone, with lag, or with a full stack.
+
+Checked again with R6 characters: Levels 1 to 3 finished 3 of 3 tries each, and Level 5 both tries. Level 4 finished 5 of 9: all four falls were at the second spinning bar, and the two that were traced came from landing on top of the bar and being carried off. R6 and R15 jump equally high, so this looks like timing, but R15 finished 6 of 6. Watch that bar when people play.
 
 **Done when:** a new player finishes Level 1 with one fighter within a few tries, on a computer and a phone, and each later level takes testers more tries than the one before.
 

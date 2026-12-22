@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 
+local Characters = require(script.Parent.Characters)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -86,6 +87,7 @@ function IslandService.start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
+	Characters.start()
 end
 
 return IslandService
