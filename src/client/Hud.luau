@@ -92,10 +92,9 @@ function Hud.start(notify: RemoteEvent)
 	updateGoal()
 
 	local latest = 0
-	notify.OnClientEvent:Connect(function(kind: string, text: string)
+	local function showMessage(text: string, success: boolean, duration: number)
 		latest += 1
 		local mine = latest
-		local success = kind == "Success"
 
 		message.Text = text
 		message.BackgroundColor3 = if success then Colors.Green else Colors.Red
@@ -105,12 +104,25 @@ function Hud.start(notify: RemoteEvent)
 			UiStyle.pop(yen)
 		end
 
-		task.delay(2.5, function()
+		task.delay(duration, function()
 			if latest == mine then
 				message.Visible = false
 			end
 		end)
+	end
+	notify.OnClientEvent:Connect(function(kind: string, text: string)
+		showMessage(text, kind == "Success", 2.5)
 	end)
+
+	-- Set once, when the save loads, if fighters earned Yen while the player was away.
+	local function showOffline()
+		local earned = player:GetAttribute("OfflineYen")
+		if type(earned) == "number" then
+			showMessage(`Welcome back! Your fighters earned ¥{earned} while you were away.`, true, 6)
+		end
+	end
+	player:GetAttributeChangedSignal("OfflineYen"):Connect(showOffline)
+	showOffline()
 end
 
 return Hud

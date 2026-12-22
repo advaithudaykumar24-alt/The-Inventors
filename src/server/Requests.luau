@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -23,19 +24,37 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 		end
 	end,
 	Remove = function(player, key)
-		if type(key) == "string" then
+		if type(key) ~= "string" then
+			return
+		end
+		-- Leaves room for the fighters being carried, so a delivery always fits.
+		local carrying = player:GetAttribute("StackCount")
+		if PlayerData.canHold(player, (if type(carrying) == "number" then carrying else 0) + 1) then
 			PlayerData.removeFighter(player, key)
+		else
+			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
 		end
 	end,
-	BuySpeed = function(player)
-		if PlayerData.buySpeed(player) then
-			notify:FireClient(player, "Success", "Speed boost bought!")
+	Sell = function(player, key)
+		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
+		if price then
+			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
 		end
 	end,
-	BuyDeliveryBonus = function(player)
-		if PlayerData.buyDeliveryBonus(player) then
-			notify:FireClient(player, "Success", "Delivery bonus bought!")
+	Buy = function(player, itemId)
+		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil
+		if not item or not PlayerData.buy(player, item.Id) then
+			return
 		end
+		local text = `{item.Name} bought!`
+		if item.Id == "Level" then
+			text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+			-- The course never changes in the middle of a run.
+			if player:GetAttribute("Carrying") then
+				text ..= " It starts after this run."
+			end
+		end
+		notify:FireClient(player, "Success", text)
 	end,
 }
 
