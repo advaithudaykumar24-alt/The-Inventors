@@ -1,7 +1,7 @@
 --!strict
--- Glowing mist and sparks that fly out of the ring in every portal, more of them while the player
--- holds the prompt. Portals paints the ring itself. For show only, on this device. Low graphics
--- turns particles off by itself.
+-- Glowing mist and sparks that fly out of the ring in every portal. While the player holds the
+-- prompt there are more of them, and they are sucked in instead. Portals paints the ring itself.
+-- For show only, on this device. Low graphics turns particles off by itself.
 
 local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -12,9 +12,12 @@ local TEXTURES = "rbxasset://textures/particles/"
 local HOLD_RATE = 3 -- how many times more particles while the prompt is held
 local POINTS = 10 -- around the ring
 local RING = 0.6 -- how far out they are, as a share of the opening
+local WIDE_RING, IN_FRONT = 1.3, 6 -- where they start while being sucked in. The second is in studs.
+local HIDE_BLOCKS = true -- the blocks that PortalWorlds pushes in and out of the swirl
 local PINK, PURPLE, BLUE = Color3.fromRGB(255, 190, 255), Color3.fromRGB(150, 50, 250), Color3.fromRGB(60, 40, 230)
 
-type Effect = { Points: { Attachment }, Emitters: { [ParticleEmitter]: number } } -- with the normal rate
+type Point = { Out: CFrame, In: CFrame } -- which way its particles fly
+type Effect = { Points: { [Attachment]: Point }, Emitters: { [ParticleEmitter]: number } } -- with the normal rate
 local effects: { [BasePart]: Effect } = {}
 
 local function createEmitter(point: Attachment, texture: string, rate: number, size: NumberSequence, speed: NumberRange, life: NumberRange, colors: { Color3 }, clear: number): ParticleEmitter
@@ -61,9 +64,10 @@ local function add(marker: Instance)
 			point.Name = "PortalParticles"
 			-- Faces outwards from the ring, and a little towards the player.
 			local at = away * RING - Vector3.zAxis * 0.8
-			point.CFrame = CFrame.Angles(0, turn, 0) * CFrame.lookAt(at, at + away.Unit - Vector3.zAxis * 0.7)
+			local out = CFrame.Angles(0, turn, 0) * CFrame.lookAt(at, at + away.Unit - Vector3.zAxis * 0.7)
+			point.CFrame = out
 			point.Parent = marker
-			table.insert(effect.Points, point)
+			effect.Points[point] = { Out = out, In = CFrame.Angles(0, turn, 0) * CFrame.lookAt(away * WIDE_RING - Vector3.zAxis * IN_FRONT, Vector3.zero) }
 			local share = 1 / #sides
 			local mist = createEmitter(point, "smoke_main.dds", 6 * share, NumberSequence.new(1.6, 4.2), NumberRange.new(3, 6), NumberRange.new(0.9, 1.5), { PINK, PURPLE, BLUE }, 0.25)
 			local sparks = createEmitter(point, "sparkles_main.dds", 4 * share, NumberSequence.new(0.9, 0.2), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
@@ -77,7 +81,7 @@ end
 local function remove(marker: Instance)
 	local effect = effects[marker :: BasePart]
 	if effect then
-		for _, point in effect.Points do
+		for point in effect.Points do
 			point:Destroy()
 		end
 		effects[marker :: BasePart] = nil
@@ -90,6 +94,9 @@ local function setHeld(prompt: ProximityPrompt, held: boolean)
 	if effect then
 		for emitter, rate in effect.Emitters do
 			emitter.Rate = if held then rate * HOLD_RATE else rate
+		end
+		for point, places in effect.Points do
+			point.CFrame = if held then places.In else places.Out
 		end
 	end
 end
@@ -106,3 +113,18 @@ end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt)
 	setHeld(prompt, false)
 end)
+
+if HIDE_BLOCKS then
+	local looks = Workspace:WaitForChild("PortalLooks")
+	local function hide(item: Instance)
+		if item:IsA("BasePart") and item.Name == "Pixel" then
+			item.Transparency = 1
+		end
+	end
+	looks.DescendantAdded:Connect(function(item)
+		task.defer(hide, item) -- it gets its name just after it is added
+	end)
+	for _, item in looks:GetDescendants() do
+		hide(item)
+	end
+end
