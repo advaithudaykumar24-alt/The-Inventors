@@ -1,6 +1,6 @@
 --!strict
 -- Starts the music, and the Music button with its menu: the volume, on and off buttons for lobby
--- and run music, and choosing a lobby song. Nothing here is saved yet, so it starts fresh after a rejoin.
+-- and run music, and choosing a lobby song. MusicSave remembers them all.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
