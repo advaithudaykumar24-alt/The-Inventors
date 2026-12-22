@@ -120,6 +120,12 @@ local function onPlayerRemoving(player: Player)
 	end
 end
 
+-- The player's own island. Nil until they get one, or if the server is over full.
+function HouseService.getPlot(player: Player): MapBuilder.Plot?
+	local house = houses[player]
+	return house and house.Plot
+end
+
 function HouseService.start(housePlots: { MapBuilder.Plot })
 	plots = housePlots
 
