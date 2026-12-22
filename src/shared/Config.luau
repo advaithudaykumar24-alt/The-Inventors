@@ -21,9 +21,11 @@ return {
 	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
 	ExtraSlowShare = 0.4, -- fighters after the first slow the carrier by this share of their Slow
 
-	-- Most fighters one player can own. Drops to 50 unplaced fighters once selling exists,
-	-- because until then a full inventory couldn't be emptied.
-	InventoryLimit = 500,
+	InventoryLimit = 50, -- fighters waiting in the inventory. Ones placed in the house don't count.
+	SellSeconds = 60, -- a sold fighter pays this many seconds of its income
+
+	OfflineShare = 0.25, -- share of normal income earned while away
+	OfflineHours = 8, -- the most time away that pays
 
 	-- Islands on the map, one per player. Must match the server size in the place's settings.
 	ServerSize = 6,
