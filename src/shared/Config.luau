@@ -21,9 +21,11 @@ return {
 	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
 	ExtraSlowShare = 0.4, -- fighters after the first slow the carrier by this share of their Slow
 
-	-- Most fighters one player can own. Drops to 50 unplaced fighters once selling exists,
-	-- because until then a full inventory couldn't be emptied.
-	InventoryLimit = 500,
+	InventoryLimit = 50, -- fighters waiting in the inventory. Ones placed in the house don't count.
+	SellSeconds = 60, -- a sold fighter pays this many seconds of its income
+
+	OfflineShare = 0.25, -- share of normal income earned while away
+	OfflineHours = 8, -- the most time away that pays
 
 	-- Islands on the map, one per player. Must match the server size in the place's settings.
 	ServerSize = 6,
@@ -77,8 +79,6 @@ return {
 		{ Name = "Cosmic", Weight = 3, Income = 6 },
 	},
 
-	HouseSpots = 5, -- fighters that can earn at once in the first house
-
 	-- Each house replaces the one before. Spots is how many fighters can earn at once.
 	Houses = {
 		{ Spots = 5, Price = 0 },
@@ -91,6 +91,10 @@ return {
 	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.
 	SpeedBoosts = {
 		{ Bonus = 0.05, Price = 500 },
+		{ Bonus = 0.1, Price = 3000 },
+		{ Bonus = 0.15, Price = 20000 },
+		{ Bonus = 0.2, Price = 150000 },
+		{ Bonus = 0.25, Price = 1000000 },
 	},
 
 	-- Permanent, and sold separately from speed. Bonus is the total at that level.

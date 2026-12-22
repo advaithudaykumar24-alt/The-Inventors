@@ -197,7 +197,10 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] Test saving in Studio with real saves (#3).
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
-3. [ ] Shop for levels **first**, then houses and jump. Levels need `PlayerData.buyLevel(player)`, using the prices in `Config.Levels`. It raises `HighestLevel` and calls `announceChange`, and the course then changes by itself. Then selling fighters, the inventory limit and offline income.
+3. [x] Shop, selling, inventory limit and offline income. Still to test: the live place with real saves, two or more players, and a real phone.
+   - [x] Selling (60 seconds of income), a limit of 50 unplaced fighters, and offline income (25% for up to 8 hours). Placed fighters don't count towards the limit. Tested by Claude in a separate test place with one player and a made-up save.
+   - [x] Shop tab in the house panel for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
+   - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.

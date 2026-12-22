@@ -41,11 +41,11 @@ local function updateLevel(player: Player)
 	end
 end
 
--- Matches the island to the player's save. PlayerData will add House once houses are sold.
+-- Matches the island to the player's save. HouseService also does this before placing fighters.
 local function update(player: Player)
 	local plot = HouseService.getPlot(player)
 	if plot then
-		MapBuilder.setHouse(plot, (PlayerData.getUpgrades(player) :: any).House or 1)
+		MapBuilder.setHouse(plot, PlayerData.getUpgrades(player).House)
 	end
 	updateLevel(player)
 end

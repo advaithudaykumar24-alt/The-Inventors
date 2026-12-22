@@ -1,5 +1,6 @@
 --!strict
--- The House button and panel: placed fighters, the inventory, and the upgrades for sale.
+-- The House button and panel. The House tab has placed fighters and the inventory, and the
+-- Shop tab sells everything in Economy.Shop.
 -- It only sends requests. The server decides, then sends back the new inventory.
 
 local Players = game:GetService("Players")
@@ -16,6 +17,8 @@ type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number? 
 local player = Players.LocalPlayer
 
 local Colors = UiStyle.Colors
+
+local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
 
 local HousePanel = {}
 
@@ -72,6 +75,46 @@ local function describe(fighter: OwnedFighter): string
 	return if fighter.Modifier then `[{fighter.Modifier}] {name}` else name
 end
 
+-- A list that scrolls one way, with room for the thick borders it would otherwise cut off.
+local function createList(parent: Instance, name: string, size: UDim2, position: UDim2, sideways: boolean): ScrollingFrame
+	local list = Instance.new("ScrollingFrame")
+	list.Name = name
+	list.Size = size
+	list.Position = position
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = if sideways then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
+	list.ScrollingDirection = if sideways then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 4)
+	padding.PaddingRight = UDim.new(0, 4)
+	padding.PaddingTop = UDim.new(0, 4)
+	padding.PaddingBottom = UDim.new(0, 4)
+	padding.Parent = list
+
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = if sideways then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	list.Parent = parent
+	return list
+end
+
+local function createRow(parent: Instance, name: string, order: number): Frame
+	local row = Instance.new("Frame")
+	row.Name = name
+	row.Size = UDim2.new(1, -8, 0, 50)
+	row.LayoutOrder = order
+	UiStyle.box(row, Colors.Dark, 14, 3)
+	row.Parent = parent
+	return row
+end
+
 function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HouseGui"
@@ -94,103 +137,96 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	limit.Parent = panel
 	panel.Parent = gui
 
-	local title = createLabel(panel, "Title", UDim2.new(1, -72, 0, 44), UDim2.fromOffset(8, 6))
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	local close = createButton(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -50, 0, 6), Colors.Red)
+	local houseTab = createButton(panel, "HouseTab", UDim2.fromOffset(96, 44), UDim2.fromOffset(10, 8), Colors.Blue)
+	houseTab.Text = "House"
+	local shopTab = createButton(panel, "ShopTab", UDim2.fromOffset(96, 44), UDim2.fromOffset(116, 8), Colors.Dark)
+	shopTab.Text = "Shop"
+	local title = createLabel(panel, "Title", UDim2.new(1, -278, 0, 44), UDim2.fromOffset(220, 8))
+	local close = createButton(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -54, 0, 8), Colors.Red)
 	close.Text = "X"
 
-	local spots = Instance.new("Frame")
-	spots.Name = "Spots"
-	spots.Size = UDim2.new(1, -16, 0, 60)
-	spots.Position = UDim2.fromOffset(8, 60)
-	spots.BackgroundTransparency = 1
-	spots.Parent = panel
+	local function createPage(name: string): Frame
+		local page = Instance.new("Frame")
+		page.Name = name
+		page.Size = UDim2.new(1, -12, 1, -66)
+		page.Position = UDim2.fromOffset(6, 60)
+		page.BackgroundTransparency = 1
+		page.Parent = panel
+		return page
+	end
+	local housePage = createPage("House")
+	local shopPage = createPage("Shop")
 
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "Inventory"
-	list.Size = UDim2.new(1, -16, 1, -198)
-	list.Position = UDim2.fromOffset(8, 128)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
-	-- Room for the thick borders, which the list would otherwise cut off.
-	local listPadding = Instance.new("UIPadding")
-	listPadding.PaddingLeft = UDim.new(0, 4)
-	listPadding.PaddingTop = UDim.new(0, 4)
-	listPadding.PaddingBottom = UDim.new(0, 4)
-	listPadding.Parent = list
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	local empty = createLabel(panel, "Empty", UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 134))
+	-- Scrolls sideways once there are more than five spots.
+	local spots = createList(housePage, "Spots", UDim2.new(1, 0, 0, 76), UDim2.new(), true)
+	local list = createList(housePage, "Inventory", UDim2.new(1, 0, 1, -80), UDim2.fromOffset(0, 80), false)
+	local empty = createLabel(housePage, "Empty", UDim2.new(1, -32, 0, 40), UDim2.fromOffset(16, 90))
 	empty.Text = "Deliver fighters to add them here!"
 
-	local speed = createButton(panel, "Speed", UDim2.new(0.5, -15, 0, 52), UDim2.new(0, 10, 1, -62), Colors.Grey)
-	local bonus = createButton(panel, "DeliveryBonus", UDim2.new(0.5, -15, 0, 52), UDim2.new(0.5, 5, 1, -62), Colors.Grey)
+	local shop = createList(shopPage, "Items", UDim2.fromScale(1, 1), UDim2.new(), false)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local function showPage(page: Frame)
+		housePage.Visible = page == housePage
+		shopPage.Visible = page == shopPage
+		houseTab.BackgroundColor3 = if page == housePage then Colors.Blue else Colors.Dark
+		shopTab.BackgroundColor3 = if page == shopPage then Colors.Blue else Colors.Dark
+	end
+	showPage(housePage)
 
 	-- Built once and reused, so a tap is never lost while the panel updates.
 	local shownInSpot: { [number]: OwnedFighter } = {}
 	local spotButtons: { TextButton } = {}
-	for spot = 1, Config.HouseSpots do
-		local share = 1 / Config.HouseSpots
-		local button = createButton(
-			spots,
-			`Spot{spot}`,
-			UDim2.new(share, -10, 1, 0),
-			UDim2.new(share * (spot - 1), 5, 0, 0),
-			Colors.Dark
-		)
-		button.Activated:Connect(function()
-			local fighter = shownInSpot[spot]
-			if fighter then
-				request:FireServer("Remove", fighter.Key)
-			end
-		end)
-		table.insert(spotButtons, button)
-	end
-
-	-- Green when it can be bought, grey when it can't.
-	local function showUpgrade(button: TextButton, name: string, level: unknown, offer: string?, price: number?)
-		local yen = player:GetAttribute("Yen")
-		if type(level) ~= "number" or type(yen) ~= "number" then
-			button.Text = "Loading..."
-			button.BackgroundColor3 = Colors.Grey
-		elseif offer and price then
-			button.Text = `{name} {offer}\n¥{shortNumber(price)}`
-			button.BackgroundColor3 = if yen >= price then Colors.Green else Colors.Grey
-		else
-			button.Text = `{name} MAX`
-			button.BackgroundColor3 = Colors.Grey
+	local function getSpotButton(spot: number): TextButton
+		local button = spotButtons[spot]
+		if not button then
+			button = createButton(spots, `Spot{spot}`, UDim2.fromOffset(78, 58), UDim2.new(), Colors.Dark)
+			button.LayoutOrder = spot
+			button.Activated:Connect(function()
+				local fighter = shownInSpot[spot]
+				if fighter then
+					request:FireServer("Remove", fighter.Key)
+				end
+			end)
+			spotButtons[spot] = button
 		end
+		return button
 	end
 
-	local function updateUpgrades()
-		local speedLevel = player:GetAttribute("SpeedLevel")
-		local boost = if type(speedLevel) == "number" then Config.SpeedBoosts[speedLevel + 1] else nil
-		showUpgrade(
-			speed,
-			"Speed",
-			speedLevel,
-			if boost then `+{math.round(boost.Bonus * 100)}%` else nil,
-			if boost then boost.Price else nil
-		)
+	-- One row for each thing in the shop. Green when it can be bought, grey when it can't.
+	for order, item in Economy.Shop do
+		local row = createRow(shop, item.Id, order)
+		local label = createLabel(row, "Info", UDim2.new(1, -122, 1, 0), UDim2.fromOffset(4, 0))
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		local buy = createButton(row, "Buy", UDim2.fromOffset(108, 40), UDim2.new(1, -114, 0, 5), Colors.Grey)
+		buy.Activated:Connect(function()
+			request:FireServer("Buy", item.Id)
+		end)
 
-		local bonusLevel = player:GetAttribute("DeliveryLevel")
-		local nextBonus = if type(bonusLevel) == "number" then Config.DeliveryBonuses[bonusLevel + 1] else nil
-		showUpgrade(
-			bonus,
-			"Delivery pay",
-			bonusLevel,
-			if nextBonus then `x{nextBonus.Multiplier}` else nil,
-			if nextBonus then nextBonus.Price else nil
-		)
+		local function update()
+			local owned = player:GetAttribute(item.Attribute)
+			local yen = player:GetAttribute("Yen")
+			if type(owned) ~= "number" or type(yen) ~= "number" then
+				label.Text = item.Name
+				buy.Text = "Loading..."
+				buy.BackgroundColor3 = Colors.Grey
+				return
+			end
+			local nextLevel = item.Levels[owned + 1]
+			if nextLevel then
+				label.Text = `{item.Name}\n{item.Describe(nextLevel, owned + 1)}`
+				buy.Text = `¥{shortNumber(nextLevel.Price)}`
+				buy.BackgroundColor3 = if yen >= nextLevel.Price then Colors.Green else Colors.Grey
+			else
+				label.Text = item.Name
+				buy.Text = "MAX"
+				buy.BackgroundColor3 = Colors.Grey
+			end
+		end
+		player:GetAttributeChangedSignal(item.Attribute):Connect(update)
+		player:GetAttributeChangedSignal("Yen"):Connect(update)
+		update()
 	end
 
 	local function updateIncome()
@@ -201,17 +237,27 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		open.BackgroundColor3 = if player:GetAttribute("CanPlace") then Colors.Green else Colors.Blue
 	end
 
-	local function showInventory(owned: { OwnedFighter })
+	-- Selling can't be undone, so the first tap only asks. After that, each tap sells one
+	-- more of the same fighter until the player stops for a few seconds.
+	local sellKind, sellUntil = "", 0
+
+	local latest: { OwnedFighter } = {}
+	local showInventory: () -> ()
+	function showInventory()
+		local houseSize = player:GetAttribute("HouseSize")
+		local spotCount = Economy.getHouseSpots(if type(houseSize) == "number" then houseSize else 1)
+
 		table.clear(shownInSpot)
 		-- Matching fighters share one row, so a big inventory stays short.
 		local groups: { [string]: { First: OwnedFighter, Count: number } } = {}
-		local placedCount, income = 0, 0
-		for _, fighter in owned do
+		local placedCount, waitingCount, income = 0, 0, 0
+		for _, fighter in latest do
 			if fighter.Spot then
 				shownInSpot[fighter.Spot] = fighter
 				placedCount += 1
 				income += Economy.getIncome(fighter.Id)
 			else
+				waitingCount += 1
 				local kind = `{fighter.Id}/{fighter.Modifier or ""}`
 				local group = groups[kind]
 				if group then
@@ -222,8 +268,9 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			end
 		end
 
-		title.Text = `House {placedCount}/{Config.HouseSpots}   +¥{income}/s`
-		for spot, button in spotButtons do
+		title.Text = `Placed {placedCount}/{spotCount}  +¥{income}/s\nInventory {waitingCount}/{Config.InventoryLimit}`
+		for spot = 1, spotCount do
+			local button = getSpotButton(spot)
 			local fighter = shownInSpot[spot]
 			button.Text = if fighter then `{describe(fighter)}\nTake out` else "Empty"
 			button.BackgroundColor3 = if fighter then Colors.Blue else Colors.Dark
@@ -234,27 +281,44 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 				child:Destroy()
 			end
 		end
-		local full = placedCount >= Config.HouseSpots
-		for _, group in groups do
+		local full = placedCount >= spotCount
+		for kind, group in groups do
 			local earns = Economy.getIncome(group.First.Id)
-			local row = Instance.new("Frame")
-			row.Name = "Row"
-			row.Size = UDim2.new(1, -14, 0, 50)
-			row.LayoutOrder = -math.round(earns * 100) -- best earners first
-			UiStyle.box(row, Colors.Dark, 14, 3)
+			local row = createRow(list, "Row", -math.round(earns * 100)) -- best earners first
 
-			local label = createLabel(row, "Fighter", UDim2.new(1, -110, 1, 0), UDim2.fromOffset(4, 0))
+			local label = createLabel(row, "Fighter", UDim2.new(1, -206, 1, 0), UDim2.fromOffset(4, 0))
 			label.TextXAlignment = Enum.TextXAlignment.Left
-			label.Text = `{describe(group.First)} x{group.Count}   +¥{earns}/s`
+			label.Text = `{describe(group.First)} x{group.Count}\n+¥{earns}/s`
 
-			local place = createButton(row, "Place", UDim2.fromOffset(96, 40), UDim2.new(1, -102, 0, 5), if full then Colors.Grey else Colors.Green)
+			local color = if full then Colors.Grey else Colors.Green
+			local place = createButton(row, "Place", UDim2.fromOffset(92, 40), UDim2.new(1, -200, 0, 5), color)
 			place.Text = if full then "House full" else "Place"
 			place.Activated:Connect(function()
 				if not full then
 					request:FireServer("Place", group.First.Key)
 				end
 			end)
-			row.Parent = list
+
+			local sell = createButton(row, "Sell", UDim2.fromOffset(92, 40), UDim2.new(1, -98, 0, 5), Colors.Orange)
+			local function showSell()
+				local sure = sellKind == kind and os.clock() < sellUntil
+				sell.Text = if sure then "Sell? Tap!" else `Sell ¥{shortNumber(Economy.getSellPrice(group.First.Id))}`
+				sell.BackgroundColor3 = if sure then Colors.Red else Colors.Orange
+			end
+			showSell()
+			sell.Activated:Connect(function()
+				if sellKind == kind and os.clock() < sellUntil then
+					request:FireServer("Sell", group.First.Key)
+				end
+				sellKind = kind
+				sellUntil = os.clock() + SELL_CONFIRM_TIME
+				showSell()
+				task.delay(SELL_CONFIRM_TIME + 0.1, function()
+					if os.clock() >= sellUntil then
+						showInventory()
+					end
+				end)
+			end)
 		end
 		empty.Visible = next(groups) == nil
 	end
@@ -268,23 +332,23 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	close.Activated:Connect(function()
 		panel.Visible = false
 	end)
-	speed.Activated:Connect(function()
-		request:FireServer("BuySpeed")
+	houseTab.Activated:Connect(function()
+		showPage(housePage)
 	end)
-	bonus.Activated:Connect(function()
-		request:FireServer("BuyDeliveryBonus")
+	shopTab.Activated:Connect(function()
+		showPage(shopPage)
 	end)
 
-	player:GetAttributeChangedSignal("Yen"):Connect(updateUpgrades)
-	player:GetAttributeChangedSignal("SpeedLevel"):Connect(updateUpgrades)
-	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(updateUpgrades)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateCanPlace)
-	updateUpgrades()
+	player:GetAttributeChangedSignal("HouseSize"):Connect(showInventory)
 	updateIncome()
 	updateCanPlace()
-	showInventory({})
-	inventoryEvent.OnClientEvent:Connect(showInventory)
+	showInventory()
+	inventoryEvent.OnClientEvent:Connect(function(owned: { OwnedFighter })
+		latest = owned
+		showInventory()
+	end)
 end
 
 return HousePanel

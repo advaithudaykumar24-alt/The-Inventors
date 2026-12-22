@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
@@ -51,6 +50,12 @@ local function refresh(player: Player)
 		return
 	end
 
+	-- The house grows first, so there is a spot for every placed fighter.
+	local houseSize = PlayerData.getUpgrades(player).House
+	if house.Plot then
+		MapBuilder.setHouse(house.Plot, houseSize)
+	end
+
 	local owned = PlayerData.getFighters(player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
@@ -88,7 +93,7 @@ local function refresh(player: Player)
 
 	-- Copies for display only.
 	player:SetAttribute("Income", income)
-	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Config.HouseSpots)
+	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))
 	inventoryEvent:FireClient(player, owned)
 end
 
