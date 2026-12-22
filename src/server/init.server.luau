@@ -13,8 +13,7 @@ local fighter = Fighters.RookieNinja
 local map = MapBuilder.build(fighter)
 PlayerData.start()
 CarryService.start(map, fighter)
--- Until MapBuilder returns Plots, fighters still earn but aren't shown in a house.
-HouseService.start((map :: any).Plots or {})
+HouseService.start(map.Plots)
 Requests.start()
 
 print(`[{Config.GameName}] Server started`)

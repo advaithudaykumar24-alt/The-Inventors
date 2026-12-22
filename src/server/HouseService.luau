@@ -8,28 +8,27 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
+local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
 
 local inventoryEvent = ReplicatedStorage.Shared:WaitForChild("Inventory") :: RemoteEvent
 
--- Spots are in order. A fighter stands on top of each one, facing its front.
-export type Plot = { Spots: { BasePart } }
-
 type House = {
-	Plot: Plot?,
+	Plot: MapBuilder.Plot?,
 	Models: { [number]: { Key: string, Model: Model } },
 	Income: number,
 	Unpaid: number, -- the part of a Yen left over from the last payment
 }
 
+local EMPTY_SIGN = "Empty house"
 local FEET_TO_BODY = 3 -- from the ground to the middle of a fighter's body
 
 local HouseService = {}
 
-local plots: { Plot } = {}
+local plots: { MapBuilder.Plot } = {}
 local houses: { [Player]: House } = {}
 
-local function findFreePlot(): Plot?
+local function findFreePlot(): MapBuilder.Plot?
 	for _, plot in plots do
 		local taken = false
 		for _, house in houses do
@@ -97,7 +96,13 @@ local function onPlayerAdded(player: Player)
 	if houses[player] then
 		return
 	end
-	houses[player] = { Plot = findFreePlot(), Models = {}, Income = 0, Unpaid = 0 }
+	local plot = findFreePlot()
+	if plot then
+		plot.Sign.Text = player.DisplayName
+	else
+		warn("No free house. The server size is bigger than Config.ServerSize.")
+	end
+	houses[player] = { Plot = plot, Models = {}, Income = 0, Unpaid = 0 }
 	refresh(player)
 end
 
@@ -107,12 +112,15 @@ local function onPlayerRemoving(player: Player)
 		return
 	end
 	houses[player] = nil
+	if house.Plot then
+		house.Plot.Sign.Text = EMPTY_SIGN
+	end
 	for _, shown in house.Models do
 		shown.Model:Destroy()
 	end
 end
 
-function HouseService.start(housePlots: { Plot })
+function HouseService.start(housePlots: { MapBuilder.Plot })
 	plots = housePlots
 
 	PlayerData.onChanged(refresh)
