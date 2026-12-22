@@ -38,7 +38,8 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[M.Cobblestone] = RGB(154, 146, 140),
 	[M.Pavement] = RGB(166, 158, 150),
 	[M.Limestone] = RGB(196, 190, 178),
-	[M.Basalt] = RGB(74, 68, 88),
+	[M.Basalt] = RGB(98, 84, 134), -- the moon
+	[M.Salt] = RGB(112, 60, 100), -- the midnight dunes
 }
 
 -- Colours for the whole game. Call this once, before anything is built.
@@ -59,6 +60,7 @@ function Land.sea(middle: Vector3, reach: number, top: number)
 	terrain:FillBlock(CFrame.new(middle.X, top - CELL, middle.Z), Vector3.new(reach * 2, CELL * 2, reach * 2), M.Water)
 end
 
+-- The nearest place where a box may begin or end.
 local function snap(at: number): number
 	return math.round(at / CELL) * CELL
 end
@@ -103,6 +105,62 @@ function Land.write(low: Vector3, high: Vector3, sample: Sample)
 	end
 end
 
+-- Land made of heights, with the sea around it. column says how high the ground is somewhere, and
+-- cover what lies on top of it there. slope is how far it drops over one stud. Everything that was
+-- in the box before is replaced. Corners have to be at multiples of 4.
+export type Column = (x: number, z: number) -> number
+export type Cover = (x: number, z: number, height: number, slope: number) -> (Enum.Material, Enum.Material)
+
+function Land.heights(low: Vector3, high: Vector3, water: number, column: Column, cover: Cover)
+	local sizeX, sizeY, sizeZ = math.round((high.X - low.X) / CELL), math.round((high.Y - low.Y) / CELL), math.round((high.Z - low.Z) / CELL)
+	-- One more on every side, to work out the slopes.
+	local tops: { { number } } = {}
+	for x = 0, sizeX + 1 do
+		local row = table.create(sizeZ + 2, 0)
+		for z = 0, sizeZ + 1 do
+			row[z + 1] = column(low.X + (x - 0.5) * CELL, low.Z + (z - 0.5) * CELL)
+		end
+		tops[x + 1] = row
+	end
+	local materials: { { { Enum.Material } } }, solid: { { { number } } }, liquid: { { { number } } } = {}, {}, {}
+	for x = 1, sizeX do
+		local kinds, fulls, wets = {}, {}, {}
+		for y = 1, sizeY do
+			kinds[y] = table.create(sizeZ, M.Air)
+			fulls[y] = table.create(sizeZ, 0)
+			local wet = math.clamp((water - (low.Y + (y - 1) * CELL)) / CELL, 0, 1)
+			wets[y] = table.create(sizeZ, wet)
+		end
+		for z = 1, sizeZ do
+			local top = tops[x + 1][z + 1]
+			local across = tops[x + 2][z + 1] - tops[x][z + 1]
+			local along = tops[x + 1][z + 2] - tops[x + 1][z]
+			local slope = math.sqrt(across * across + along * along) / (CELL * 2)
+			local surface, below = cover(low.X + (x - 0.5) * CELL, low.Z + (z - 0.5) * CELL, top, slope)
+			for y = 1, sizeY do
+				local middle = low.Y + (y - 0.5) * CELL
+				local full = math.clamp((top - middle) / CELL, 0, 1)
+				if full <= 0 then
+					break
+				end
+				kinds[y][z] = if top - middle < 7 then surface else below
+				fulls[y][z] = full
+				if full >= 1 then
+					wets[y][z] = 0
+				end
+			end
+		end
+		materials[x], solid[x], liquid[x] = kinds, fulls, wets
+	end
+	terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterial = materials, SolidOccupancy = solid, LiquidOccupancy = liquid })
+end
+
+-- From 0 to 1, slowly at both ends, while value goes from low to high.
+function Land.ease(low: number, high: number, value: number): number
+	local share = math.clamp((value - low) / (high - low), 0, 1)
+	return share * share * (3 - 2 * share)
+end
+
 -- How full a cell has to be, for the ground to end this far past its middle. Measured: the
 -- surface then comes out within 0.2 studs of where it should be, also on slopes.
 function Land.full(past: number): number
@@ -133,5 +191,7 @@ function Land.island(middle: Vector3, half: Vector2, back: number, material: Enu
 		return if down > (if behind then -7 else -5) then top elseif down > -11 then M.Ground else M.Rock, full, 0
 	end)
 end
+
+Land.snap = snap
 
 return Land

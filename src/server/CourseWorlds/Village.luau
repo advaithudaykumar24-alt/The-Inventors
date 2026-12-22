@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Brush = require(script.Parent.Parent.Decorations.Brush)
 local Build = require(script.Parent.Parent.Decorations.Build)
 local Kit = require(script.Parent.Kit)
+local Land = require(script.Parent.Parent.Land)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local Trees = require(script.Parent.Parent.Decorations.Trees)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
@@ -374,8 +375,19 @@ end
 -- A carved head that looks along +Z, worn round by the weather. Places and sizes are shares of
 -- its own size. Pieces of the face sit on the curve of the head, so they never float.
 local function head(t: Tool, at: CFrame, size: Vector3, mood: string)
+	-- How far the face reaches out here: the skull, the brow or the chin, whichever is in front.
 	local function onFace(x: number, y: number): number
-		return 0.5 * math.sqrt(math.max(0.04, 1 - (x / 0.52) ^ 2 - (y / 0.56) ^ 2))
+		local function reach(high: number, out: number, half: Vector3): number
+			return out + half.Z * math.sqrt(math.max(0, 1 - (x / half.X) ^ 2 - ((y - high) / half.Y) ^ 2))
+		end
+		local out = math.max(reach(0, 0, V(0.52, 0.56, 0.5)), 0.1)
+		if math.abs(y + 0.24) < 0.3 then
+			out = math.max(out, reach(-0.24, 0.02, V(0.47, 0.31, 0.45)))
+		end
+		if math.abs(y - 0.24) < 0.12 then
+			out = math.max(out, reach(0.24, 0.24, V(0.43, 0.13, 0.25)))
+		end
+		return out
 	end
 	-- out is how far it sticks out of the face.
 	local function put(x: number, y: number, out: number, wide: number, tall: number, deep: number, color: Color3, turn: CFrame?, material: Enum.Material?): Part
@@ -478,7 +490,6 @@ local function stoneHeads(ground: Tool)
 	local t = Brush.inside(ground, C(0, LIFT, 0), 1)
 	-- The rock that they stand on.
 	t.Model("Cliff", V(150, 74, 96), C(0, -58, -82) * A(0, 0.1, 0), CLIFF:Lerp(BLACK, 0.1))
-	t.Oval(V(118, 30, 84), V(0, -34, -80), GRASS, nil, M.Grass)
 	-- Each one tilts another way. They never move.
 	local low = C(0, 12, -78) * A(0, 0.06, 0.07)
 	local mid = C(6, 82, -78) * A(0.03, -0.2, -0.13)
@@ -546,9 +557,9 @@ local function stoneHeads(ground: Tool)
 
 	-- A waterfall off the top head, onto the middle one, and down into the sea.
 	local function fall(x: number, from: number, to: number, z: number, wide: number)
-		for strand = -1, 1 do
-			local sheet = t.Round(V(wide * 0.5, from - to, 2.4), C(x + strand * wide * 0.28, (from + to) / 2, z + strand % 2), rgb(150, 198, 218):Lerp(FOAM, if strand == 0 then 0.6 else 0.25), "Flat", M.Glass)
-			sheet.Transparency = 0.25 + math.abs(strand) * 0.1
+		for strand = -1, 1 do -- three sheets that overlap
+			local sheet = t.Round(V(wide * 0.62, from - to, 1.4), C(x + strand * wide * 0.2, (from + to) / 2, z + strand % 2 * 0.6), rgb(176, 212, 228):Lerp(FOAM, if strand == 0 then 0.8 else 0.35), "Flat", M.SmoothPlastic)
+			sheet.Transparency = 0.35 + math.abs(strand) * 0.12
 		end
 		local lip = t.Oval(V(wide + 3, 3, 10), V(x, from, z - 3), FOAM, "Flat", M.SmoothPlastic)
 		lip.Transparency = 0.2
@@ -575,19 +586,41 @@ local function kite(t: Tool, at: CFrame, index: number)
 	WorldVfx.float(parts, 2, index * 1.7)
 end
 
+-- A river that winds between green hills.
+local function ground(x: number, along: number, past: number): number
+	local river = math.abs(x - math.sin(along * 0.045) * 7)
+	local side = Land.ease(33, 50, math.abs(x))
+	local height = -68 + Land.ease(7, 28, river) * 33 + side * (20 + math.noise(x * 0.045, along * 0.03, 2) * 30)
+	-- The hill that the stone heads stand on.
+	local hill = Land.ease(8, 40, past) * (1 - Land.ease(100, 145, past)) * (1 - Land.ease(40, 66, math.abs(x)))
+	return height + (-17 - height) * hill + math.noise(x * 0.12, along * 0.12, 7) * 1.6
+end
+
+-- Trees, bushes and rocks on the slopes.
+local function plants(t: Tool, heightAt: (x: number, along: number) -> number, length: number)
+	local designs = { Trees.leafy(Trees.Green), Trees.leafy(Trees.Green), Trees.leafy(Trees.Pink) }
+	for index = 1, 12 do
+		local side = if index % 2 == 0 then 1 else -1
+		local x, along = side * t.Random:NextNumber(42, 55), 34 + index / 12 * (length + 10)
+		designs[index % 3 + 1](Brush.inside(t, C(x, heightAt(x, along) - 0.6, -along) * Brush.spin(t), t.Random:NextNumber(1.1, 1.7)))
+	end
+	for index = 1, 30 do
+		local side = if index % 2 == 0 then 1 else -1
+		local x, along = side * t.Random:NextNumber(13, 55), t.Random:NextNumber(34, length + 30)
+		local size = t.Random:NextNumber(3, 6)
+		local at = C(x, heightAt(x, along), -along)
+		if index % 3 == 0 then
+			Brush.rock(t, at, V(size * 1.5, size * 1.1, size * 1.3), CLIFF)
+		else
+			t.Leaf(V(size * 1.3, size, size * 1.2), at * C(0, size * 0.2, 0) * Brush.spin(t), vary(t, LEAF))
+		end
+	end
+end
+
 -- Its front looks along +Z, at the players. The safe zone's platform ends at 9.
 local function valley(t: Tool)
 	local random = t.Random
 	for side = -1, 1, 2 do
-		-- Green hills that rise out of the water.
-		for hill = 0, 3 do
-			local tall = 50 + (hill * 5 + side) % 4 * 12
-			local at = C(side * (58 + hill % 2 * 5), -68, -18 + hill * 50) * A(0, random:NextNumber(-0.3, 0.3), 0)
-			t.Oval(V(46, tall * 1.7, 66), at, vary(t, GRASS:Lerp(LEAF, hill % 2 * 0.6)), nil, M.Grass)
-			for rock = -1, 1 do
-				t.Model("Rock4", V(16, 13, 15), at * C(side * -17, 2, rock * 19) * Brush.spin(t), vary(t, CLIFF))
-			end
-		end
 		-- Simple houses in the distance, on stone feet.
 		for index = 0, 7 do
 			local tall = random:NextNumber(15, 25)
@@ -602,10 +635,6 @@ local function valley(t: Tool)
 				t.Put(V(wide * 0.55, 2.6, 10.3), at * C(0, tall * (0.27 + row * 0.47), 0), PANE, "Flat", M.SmoothPlastic)
 			end
 			Build.hipRoof(Brush.inside(t, at, 1), tall, wide + 4, 14, 4.4, ROOFS[index % 3 + 1])
-		end
-		for index = 0, 2 do
-			local design = if index == 1 then Trees.leafy(Trees.Pink) else Trees.leafy(Trees.Green)
-			design(Brush.inside(t, C(side * (43 + index * 7), -27, 2 + index * 52), 1.35))
 		end
 	end
 	for index = 0, 4 do
@@ -632,6 +661,14 @@ local world: Kit.World = {
 	Arch = ropeBridge,
 	Side = house,
 	Finale = valley,
+	Ground = ground,
+	Cover = function(_, _, height, slope)
+		if height < -57 then
+			return M.Ground, M.Rock -- the muddy bank
+		end
+		return if slope > 1.35 then M.Rock else M.Grass, M.Rock
+	end,
+	Plants = plants,
 	OwnOnly = true,
 	Glow = GOLD,
 	Air = {
