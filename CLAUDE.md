@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #47. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #47, and two things that are not merged yet: the view around the town, and Crisp1237's portal effects (#48). On 2026-12-22 every other script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -280,12 +280,14 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
-**Built, not merged yet:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
+**In the live place, not merged yet:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
 - 60 frames per second in town, with about 11,400 parts there instead of 4,700. Short stutters of about 0.1 to 0.2 seconds came in some joins, mostly in the first 10 seconds. The old town has them too, up to 0.6 seconds (measured on two joins).
 - 18 portal trips in a row all worked. A full Level 1 run, the next parkour and the way back to town also worked, without a loading pause. No town parts stay loaded at home.
 - An automatic player walked and jumped around every new ruin, the chain post and the giant links, and never got stuck.
 - Chains move with their islands, and the ends that are tied to something stay where they are. In low graphics, through the menu, everything rests, and nothing solid is hidden. That menu was also checked on a simulated iPhone 13, before the chains were added.
 - The sky is right in town, at home, and on Levels 2 and 3.
+- Together with Crisp1237's portal effects (#48), in a test place: home, a delivery and back to town, without a loading pause and at 60 frames per second.
+- In the live place, once, with one player: joining, home and back to town without a loading pause. 45 frames per second in the first seconds after joining, with one stutter of 0.35 seconds, then 60.
 - Not tested: two or more players, slow internet, reduced motion, and a real phone.
 
 **Merged (#40), and in the live place:** deep block portals instead of the round whirlpools, and a big four-sided one in town, by SenzTenBoi. Tested by Claude in a separate test place with one player and a made-up save: all five looks by eye, travelling both ways and from three sides of the town portal without a loading pause, walking up its steps, the back of an island portal, low graphics on and off, and 60 frames per second on the computer and on a simulated iPhone 13. With an earlier, flatter version: a short press does nothing, it is refused while carrying, and both spare looks. In the live place, with one player and a real Studio save: to town and home from all four sides, no loading pauses, and 60 frames per second. Not tested: two or more players, and a real phone.
