@@ -198,7 +198,7 @@ update()
 
 RunService.RenderStepped:Connect(function()
 	local camera = Workspace.CurrentCamera
-	if camera then
+	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then -- not into a cutscene
 		-- Ahead of the camera, where most of it can be seen.
 		local ahead = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 		local middle = camera.CFrame.Position + ahead * 25

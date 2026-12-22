@@ -9,6 +9,7 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Designs = require(script.Designs)
 local Effects = require(script.Effects)
 local Kit = require(script.Kit)
+local buildMystery = require(script.Mystery)
 local WorldHeroes1 = require(script.WorldHeroes1)
 local WorldHeroes2 = require(script.WorldHeroes2)
 
@@ -74,6 +75,31 @@ local function addLook(model: Model, body: BasePart, look: Look)
 	end
 end
 
+local function weldTogether(model: Model, body: BasePart)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part ~= body then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = body
+			weld.Part1 = part
+			weld.Parent = part
+		end
+	end
+end
+
+-- The same hooded figure for every hero, for the stand and for carrying. Nothing about it
+-- says who is inside, because players can read everything the server sends them.
+function FighterModels.createMystery(anchored: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "MysteryHero"
+	buildMystery(Kit.new(model, anchored), function()
+		return model.PrimaryPart :: BasePart
+	end)
+	if not anchored then
+		weldTogether(model, model.PrimaryPart :: BasePart)
+	end
+	return model
+end
+
 -- anchored = true for a stand or a house, false for one being carried.
 function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modifier: string?): Model
 	local model = Instance.new("Model")
@@ -93,13 +119,8 @@ function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modi
 		addLook(model, body, look)
 	end
 
-	for _, part in model:GetChildren() do
-		if not anchored and part:IsA("BasePart") and part ~= body then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = body
-			weld.Part1 = part
-			weld.Parent = part
-		end
+	if not anchored then
+		weldTogether(model, body)
 	end
 
 	return model
