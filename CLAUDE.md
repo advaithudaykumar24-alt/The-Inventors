@@ -13,7 +13,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Fighter stack and run timer |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
 | ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
-| Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
+| Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/MusicMenu`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
 
@@ -102,8 +102,10 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don't exist yet.
 
 - **For show only.** Sounds and effects run on each player's device. They never move the character, change the game or block the way.
-- **Put each new effect in its own LocalScript**, such as `src/client/Music.client.luau`. It starts by itself, so nobody has to edit `Client`.
-- `Shared/Sounds` (to build) lists every sound once: a name, its asset ID, its volume, and who made it. Other scripts use the name, never the ID.
+- **Put each new effect in its own LocalScript**, such as `src/client/MusicMenu.client.luau`. It starts by itself, so nobody has to edit `Client`.
+- `Shared/Sounds` lists every sound once: a name, its title, asset ID, volume, and who made it. Other scripts use the name, never the ID.
+- **Music:** `Client/Music` shuffles the songs in `Sounds.Lobby` at home and in Town, and fades to `Sounds.Run` while `Carrying` is set. The lobby song carries on from the same place after a run. `Sounds.Run` is empty until Crisp1237 picks run songs, so runs are quiet for now. To add a song, list it in `Sounds.List` and put its name in `Lobby` or `Run`.
+- **Music button:** `Client/MusicMenu` lets each player choose Shuffle, one lobby song to repeat, or Off, on their device only. The choice isn't saved yet.
 - **Listen to signals the game already sends**, instead of editing other people's scripts:
 
 | Moment | Signal |
@@ -310,6 +312,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **Crisp1237's Claude** (`Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals`, and new effect scripts). Do these in order, one branch and pull request each. See **How sound and effects work** first.
 
 1. [ ] **Lobby music:** `Shared/Sounds` and `Client/Music`. A calm track that loops on the home island and in Town, and fades to a faster one during a run. **Done when:** it loops without a gap, never plays twice at once, and is quieter than the sound effects.
+   - [x] Three lobby songs that rotate, and a Music button for choosing one (Crisp1237's request). Tested by Claude in the live place with one player and a real Studio save: delivering, falling, resetting, running out of time, going to Town, the change from one song to the next, repeating a chosen song, and Off. Only one song plays at a time, apart from the 3 second fade between two songs. The layout was checked on a simulated iPhone 7. Crisp1237 listened and approved it. Not tested: two or more players, and a real phone.
+   - [ ] Songs for a run. Crisp1237 will choose them.
 2. [ ] **Portal effects:** glow, mist or sparks around the whirlpool, a hum that grows while the prompt is held, and a whoosh and quick flash on arrival. `Client/Portals` paints the whirlpool and is now his. `Town` still decides who can travel and how long the hold is, and stays with SenzTenBoi. **Done when:** it works both ways, and nothing plays when a player lets go early.
 3. [ ] **Main sound effects:** delivering, losing a stack, the last 10 seconds, buying, selling, refused actions and button taps. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [ ] **Crate opening sounds:** shaking, bursting open, and a reveal that is grander for rarer relics. `CrateOpening` belongs to SenzTenBoi, whose Claude will add a signal for each moment when asked.
@@ -319,7 +323,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 **To confirm:**
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
-- **SenzTenBoi:** a button to turn music and sounds off, once the music is in.
+- **SenzTenBoi:** the Music menu can turn music off. Could `PlayerData` save each player's music choice as one short text value, such as `Shuffle`? Turning sounds off can wait until there are more of them.
 
 **Where the two halves meet.** Proposed names, to agree before coding:
 
