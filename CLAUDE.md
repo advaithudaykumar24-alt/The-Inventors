@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #34. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #35. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -49,7 +49,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Never move the character or set its speed from a LocalScript. The server ignores or undoes it.
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
-- **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for bubbly outlined text, `box` for panels and buttons, `pop` for a bounce, and `Colors`.
+- **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for comic outlined text, `box` for glossy panels and buttons, `pop` for a bounce, and `Colors`. The font has no small letters, so keep text short. Boxes with a radius of 20 or more get candy stripes, and every button made with `box` squashes when pressed, so don't give it another `UIScale`.
 - **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
@@ -180,6 +180,8 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 **Merged (#31):** round whirlpool portals that need a hold, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save: a short press does nothing, a hold works both ways, and it is refused while carrying. The layout was checked on a simulated iPhone 13 in a separate test place. Not tested: two or more players, and a real phone.
 
 **Merged (#32):** the Index grid and hero titles, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, together with `anime-heroes`: 11 heroes per level without overlapping, and a new hero appearing in the Index after a delivery. Titles, and the layout on a simulated iPhone 13, were checked in a separate test place with a made-up save. Not tested: two or more players, and a real phone.
+
+**Merged (#35):** a much more cartoony look for every screen and sign, by AsianPo. Only `Shared/UiStyle` changed, and it is in the live place. Checked by Claude in the live place with one player: the goal, Yen counter, buttons, House, Index, Levels, both shops, the stack panel and the world signs. Crates, the House menu and the stack panel were also checked on a simulated iPhone 6 Plus. Not tested: the crate opening animation, a real run with the stack panel, and a real phone.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 
