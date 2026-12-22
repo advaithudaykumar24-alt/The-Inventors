@@ -173,7 +173,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
 
 1. [x] Test saving in Studio with real saves (#3).
-2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost.
+2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Built and tested alone in a separate test place. Still to test: real deliveries, real house plots, saving fighters in the live place, and two players.
 3. [ ] Shop for houses, jump, delivery bonus and levels. Then selling fighters, the inventory limit and offline income.
 4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.

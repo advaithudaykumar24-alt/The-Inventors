@@ -30,4 +30,11 @@ return {
 	-- Most fighters one player can own. Drops to 50 unplaced fighters once selling exists,
 	-- because until then a full inventory couldn't be emptied.
 	InventoryLimit = 500,
+
+	HouseSpots = 5, -- fighters that can earn at once
+
+	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.
+	SpeedBoosts = {
+		{ Bonus = 0.05, Price = 500 },
+	},
 }

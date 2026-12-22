@@ -5,11 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local HousePanel = require(script:WaitForChild("HousePanel"))
 local Hud = require(script:WaitForChild("Hud"))
 
 local player = Players.LocalPlayer
 
 Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
+HousePanel.start(Shared:WaitForChild("Request") :: RemoteEvent, Shared:WaitForChild("Inventory") :: RemoteEvent)
 
 -- Hide pickup prompts once the player can't carry any more. The server checks this too.
 -- Until Config.MaxStack exists, the limit is one fighter.
