@@ -20,7 +20,8 @@ local EQUIP_COOLDOWN = 1.5 -- seconds. It can rebuild every hero in the house.
 local BUY_COOLDOWN = 0.5
 -- From the island's spawn, in the space Decorations keeps clear around the odds board.
 local PLACE = Vector3.new(18, 0, -16)
-local STONE = Color3.fromRGB(110, 115, 135)
+local STONE, WOOD = Color3.fromRGB(150, 146, 148), Color3.fromRGB(106, 76, 54)
+local BRASS = Color3.fromRGB(190, 150, 84)
 
 type Stand = { Model: Model, Cap: BasePart, Label: TextLabel, Prompt: ProximityPrompt }
 
@@ -30,14 +31,17 @@ local stands: { [MapBuilder.Plot]: Stand } = {}
 local lastEquip: { [Player]: number } = {}
 local lastBuy: { [Player]: number } = {}
 
-local function addPart(parent: Instance, name: string, size: Vector3, place: CFrame, color: Color3): Part
+local function addPart(parent: Instance, name: string, size: Vector3, place: CFrame, color: Color3, material: Enum.Material, isRound: boolean?): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
 	part.Size = size
 	part.CFrame = place
 	part.Color = color
-	Surfaces.apply(part)
+	if isRound then
+		Surfaces.round(part)
+	end
+	Surfaces.apply(part, material)
 	part.Parent = parent
 	return part
 end
@@ -47,14 +51,20 @@ local function buildStand(plot: MapBuilder.Plot): Stand
 	local place = CFrame.new(ground + PLACE)
 	local model = Instance.new("Model")
 	model.Name = "LevelButton"
-	addPart(model, "Base", Vector3.new(5, 1.4, 5), place * CFrame.new(0, 0.7, 0), STONE)
-	addPart(model, "Rim", Vector3.new(4, 0.5, 4), place * CFrame.new(0, 1.6, 0), UiStyle.Colors.Yellow)
-	local cap = addPart(model, "Cap", Vector3.new(1, 3.2, 3.2), place * CFrame.new(0, 2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), UiStyle.Colors.Grey)
+	-- A round button on a stone foot, and a board on two old posts behind it.
+	local M = Enum.Material
+	addPart(model, "Base", Vector3.new(5.6, 0.7, 5.6), place * CFrame.new(0, 0.35, 0), STONE, M.Slate, true)
+	addPart(model, "Base", Vector3.new(4.8, 0.7, 4.8), place * CFrame.new(0, 1.05, 0), STONE, M.Limestone, true)
+	addPart(model, "Rim", Vector3.new(4, 0.5, 4), place * CFrame.new(0, 1.6, 0), BRASS, M.Metal, true)
+	local cap = addPart(model, "Cap", Vector3.new(1, 3.2, 3.2), place * CFrame.new(0, 2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), UiStyle.Colors.Grey, M.SmoothPlastic)
 	cap.Shape = Enum.PartType.Cylinder
-	for _, side in { -3.4, 3.4 } do
-		addPart(model, "Post", Vector3.new(0.7, 8, 0.7), place * CFrame.new(side, 4, -3.7), STONE)
+	for _, side in { -4.2, 4.2 } do
+		addPart(model, "Post", Vector3.new(0.7, 9.2, 0.7), place * CFrame.new(side, 4.6, -3.2), WOOD, M.Wood, true)
+		addPart(model, "Foot", Vector3.new(1.3, 0.6, 1.3), place * CFrame.new(side, 0.3, -3.2), STONE, M.Slate, true)
+		addPart(model, "Ring", Vector3.new(0.9, 0.3, 0.9), place * CFrame.new(side, 8.3, -3.2), BRASS, M.Metal, true)
 	end
-	local board = addPart(model, "Board", Vector3.new(8, 4.4, 0.6), place * CFrame.new(0, 6.6, -3), UiStyle.Colors.Purple)
+	addPart(model, "Frame", Vector3.new(8.6, 4.9, 0.4), place * CFrame.new(0, 6.6, -3.15), WOOD, M.WoodPlanks)
+	local board = addPart(model, "Board", Vector3.new(8, 4.4, 0.6), place * CFrame.new(0, 6.6, -3), UiStyle.Colors.Purple, M.SmoothPlastic)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"

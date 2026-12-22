@@ -13,7 +13,6 @@ local HOLD_RATE = 3 -- how many times more particles while the prompt is held
 local POINTS = 10 -- around the ring
 local RING = 0.6 -- how far out they are, as a share of the opening
 local WIDE_RING, IN_FRONT = 1.3, 6 -- where they start while being sucked in. The second is in studs.
-local HIDE_BLOCKS = true -- the blocks that PortalWorlds pushes in and out of the swirl
 local PINK, PURPLE, BLUE = Color3.fromRGB(255, 190, 255), Color3.fromRGB(150, 50, 250), Color3.fromRGB(60, 40, 230)
 
 type Point = { Out: CFrame, In: CFrame } -- which way its particles fly
@@ -70,7 +69,7 @@ local function add(marker: Instance)
 			effect.Points[point] = { Out = out, In = CFrame.Angles(0, turn, 0) * CFrame.lookAt(away * WIDE_RING - Vector3.zAxis * IN_FRONT, Vector3.zero) }
 			local share = 1 / #sides
 			local mist = createEmitter(point, "smoke_main.dds", 6 * share, NumberSequence.new(1.6, 4.2), NumberRange.new(3, 6), NumberRange.new(0.9, 1.5), { PINK, PURPLE, BLUE }, 0.25)
-			local sparks = createEmitter(point, "SquareParticle.png", 4 * share, NumberSequence.new(0.5, 0.15), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
+			local sparks = createEmitter(point, "sparkles_main.dds", 4 * share, NumberSequence.new(0.9, 0.2), NumberRange.new(7, 14), NumberRange.new(0.8, 1.8), { PINK, PURPLE, BLUE }, 0)
 			effect.Emitters[mist] = mist.Rate
 			effect.Emitters[sparks] = sparks.Rate
 		end
@@ -113,18 +112,3 @@ end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt)
 	setHeld(prompt, false)
 end)
-
-if HIDE_BLOCKS then
-	local looks = Workspace:WaitForChild("PortalLooks")
-	local function hide(item: Instance)
-		if item:IsA("BasePart") and item.Name == "Pixel" then
-			item.Transparency = 1
-		end
-	end
-	looks.DescendantAdded:Connect(function(item)
-		task.defer(hide, item) -- it gets its name just after it is added
-	end)
-	for _, item in looks:GetDescendants() do
-		hide(item)
-	end
-end

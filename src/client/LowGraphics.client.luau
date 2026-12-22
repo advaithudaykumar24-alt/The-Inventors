@@ -102,6 +102,11 @@ local function turnOn()
 			item.Parent = nil
 		end
 	end
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds and clouds.Enabled then
+		clouds.Enabled = false
+		lighting[clouds] = true
+	end
 	added = Workspace.DescendantAdded:Connect(function(item)
 		-- Later in the frame, once the rest of a new model is there too.
 		task.defer(function()

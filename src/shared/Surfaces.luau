@@ -87,7 +87,9 @@ end
 function Surfaces.glow(part: BasePart)
 	local hue, strength, light = part.Color:ToHSV()
 	part.Material = M.Neon
-	part.Color = Color3.fromHSV(hue, math.min(1, strength * 1.3 + 0.05), light * 0.88)
+	-- Yellow and orange look the brightest, so lamps and windows are toned down more.
+	local dim = if hue > 0.03 and hue < 0.18 then 0.76 else 0.88
+	part.Color = Color3.fromHSV(hue, math.min(1, strength * 1.3 + 0.05), light * dim)
 end
 
 -- For heroes, relics and signs: smooth and clean, in exactly the colour that was asked for.

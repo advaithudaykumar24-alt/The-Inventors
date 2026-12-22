@@ -339,7 +339,7 @@ local world: Kit.World = {
 	Plants = plants,
 	Glow = PINK,
 	Air = {
-		{ Texture = WorldVfx.Square, Flutter = true, Color = rgb(250, 240, 220), Size = 0.8, Rate = 3, Life = 9, Speed = 2, Spread = 70, Pull = V(0.4, 0.1, 0), Turn = 90 },
+		{ Texture = WorldVfx.Square, Flutter = true, Color = rgb(250, 240, 220), Size = 0.45, Rate = 3, Life = 9, Speed = 2, Spread = 70, Pull = V(0.4, 0.1, 0), Turn = 90 },
 		{ Texture = WorldVfx.Star, Color = WINDOW, Color2 = rgb(255, 120, 190), Size = 0.8, Rate = 5, Life = 5, Speed = 1.5, Spread = 180, Light = 1 },
 	},
 }

@@ -7,6 +7,7 @@
 -- not by a script: Terrain.Decoration (blades of grass, with a GrassLength of 0.1) and
 -- Lighting.LightingStyle (Realistic).
 
+local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 
 local terrain = Workspace.Terrain
@@ -40,7 +41,8 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[M.Limestone] = RGB(196, 190, 178),
 }
 
--- Colours for the whole game. Call this once, before anything is built.
+-- Colours, soft shadows and clouds for the whole game. Call this once, before anything is built.
+-- Client/WorldSky changes the light and the clouds for each world.
 function Land.setup()
 	terrain:Clear()
 	for material, color in COLORS do
@@ -51,6 +53,19 @@ function Land.setup()
 	terrain.WaterReflectance = 0.55
 	terrain.WaterWaveSize = 0.13
 	terrain.WaterWaveSpeed = 9
+
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.15
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.Brightness = 3
+	Lighting.Ambient = RGB(70, 70, 82)
+	Lighting.OutdoorAmbient = RGB(110, 114, 130)
+	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Name = "Clouds"
+	clouds.Cover, clouds.Density = 0.56, 0.32
+	clouds.Color = RGB(255, 252, 248)
+	clouds.Parent = terrain
 end
 
 -- A square of sea around a point. Its surface is at top.

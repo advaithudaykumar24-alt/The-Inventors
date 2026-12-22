@@ -1,7 +1,8 @@
 --!strict
--- The sky of each world: a deep blue day over Iwagao Village, midnight with an aurora over
--- Bellfall Dunes, and a warm afternoon in Town. Players only get the sky of the level on their
--- own island, and the normal one comes back on levels without a look. It also hides the
+-- The sky and light of each world: a clear day over Iwagao Village, midnight with an aurora over
+-- Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a golden, stormy
+-- evening over Tidewall, and a warm afternoon in Town. Players only get the one of the level on
+-- their own island, and the normal one comes back on levels without a look. It also hides the
 -- landmarks of other players' courses, because the islands are close together and the landmarks
 -- are as big as mountains.
 -- All of it only changes what this device draws.
@@ -30,35 +31,60 @@ grade.Parent = Lighting
 -- LowGraphics takes the atmosphere away while it is on, so remember the thing itself.
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 local sky = Lighting:FindFirstChildOfClass("Sky")
+local clouds = Workspace.Terrain:WaitForChild("Clouds") -- made by the server, in Land
 
 type Goals = { [string]: any }
-type Look = { Lighting: Goals, Atmosphere: Goals, Grade: Goals, Sky: Goals?, HasAurora: boolean? }
+type Look = { Lighting: Goals, Atmosphere: Goals, Grade: Goals, Sky: Goals?, Clouds: Goals?, Sea: Color3?, HasAurora: boolean? }
 
 -- By level, in the same order as Config.Levels, and Town. A level without one has the normal sky.
 local LOOKS: { [number | string]: Look } = {
-	-- The sun is to the side, so the mountains look good both ways. Town/Facets on the server
-	-- paints them for a sun in this place.
+	-- The sun is to the side, so the mountains look good both ways.
 	Town = {
-		Lighting = { ClockTime = 15.6, GeographicLatitude = 23.5, Brightness = 3.3, ColorShift_Top = Color3.fromRGB(64, 40, 16), OutdoorAmbient = Color3.fromRGB(116, 114, 146) },
-		Atmosphere = { Color = Color3.fromRGB(168, 196, 255), Decay = Color3.fromRGB(120, 140, 210), Density = 0.26 },
-		Grade = { Saturation = 0.12, Contrast = 0.05, TintColor = Color3.fromRGB(255, 250, 243) },
+		Lighting = { ClockTime = 15.6, GeographicLatitude = 23.5, Brightness = 3, ColorShift_Top = Color3.fromRGB(44, 28, 8), OutdoorAmbient = Color3.fromRGB(110, 112, 132) },
+		Atmosphere = { Color = Color3.fromRGB(160, 194, 240), Decay = Color3.fromRGB(110, 138, 204), Density = 0.25, Haze = 0.6 },
+		Grade = { Saturation = 0.05, Contrast = 0.05, TintColor = Color3.fromRGB(255, 251, 245) },
 	},
 	[1] = {
-		Lighting = { ClockTime = 15.2, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(70, 44, 12), OutdoorAmbient = Color3.fromRGB(98, 96, 112) },
-		Atmosphere = { Color = Color3.fromRGB(120, 180, 255), Decay = Color3.fromRGB(90, 130, 220), Density = 0.24 },
-		Grade = { Saturation = 0.14, Contrast = 0.05, TintColor = Color3.fromRGB(255, 249, 238) },
+		Lighting = { ClockTime = 15.2, Brightness = 3, ColorShift_Top = Color3.fromRGB(46, 30, 8), OutdoorAmbient = Color3.fromRGB(106, 108, 124) },
+		Atmosphere = { Color = Color3.fromRGB(150, 194, 244), Decay = Color3.fromRGB(104, 138, 210), Density = 0.24, Haze = 0.6 },
+		Grade = { Saturation = 0.05, Contrast = 0.05, TintColor = Color3.fromRGB(255, 250, 241) },
 	},
 	[2] = {
+		Sea = Color3.fromRGB(30, 118, 134),
 		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(138, 104, 142), Ambient = Color3.fromRGB(96, 72, 104) },
 		Atmosphere = { Color = Color3.fromRGB(112, 74, 176), Decay = Color3.fromRGB(70, 46, 140), Density = 0.22, Offset = 0.05, Haze = 1.3 },
 		Grade = { Saturation = 0.1, Contrast = 0.06, TintColor = Color3.fromRGB(238, 234, 255) },
 		-- No moon, because Shardmoon has one.
 		Sky = { MoonAngularSize = 0, StarCount = 5000 },
+		Clouds = { Cover = 0.42, Density = 0.12, Color = Color3.fromRGB(150, 130, 190) },
 		HasAurora = true,
+	},
+	[3] = {
+		Sea = Color3.fromRGB(40, 112, 138),
+		Lighting = { ClockTime = 0.6, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(40, 24, 70), OutdoorAmbient = Color3.fromRGB(134, 118, 168), Ambient = Color3.fromRGB(92, 80, 116) },
+		Atmosphere = { Color = Color3.fromRGB(168, 122, 214), Decay = Color3.fromRGB(96, 66, 176), Density = 0.26, Offset = 0.05, Haze = 1.6 },
+		Grade = { Saturation = 0.08, Contrast = 0.06, TintColor = Color3.fromRGB(246, 238, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 5000 },
+		Clouds = { Cover = 0.38, Density = 0.1, Color = Color3.fromRGB(190, 150, 220) },
+	},
+	[4] = {
+		Sea = Color3.fromRGB(34, 96, 116),
+		Lighting = { ClockTime = 23.2, Brightness = 2.1, ColorShift_Top = Color3.fromRGB(34, 34, 60), OutdoorAmbient = Color3.fromRGB(110, 104, 142), Ambient = Color3.fromRGB(80, 72, 98) },
+		Atmosphere = { Color = Color3.fromRGB(92, 88, 140), Decay = Color3.fromRGB(60, 48, 100), Density = 0.32, Offset = 0.05, Haze = 2 },
+		Grade = { Saturation = 0.06, Contrast = 0.06, TintColor = Color3.fromRGB(244, 240, 255) },
+		Sky = { StarCount = 3000 },
+		Clouds = { Cover = 0.6, Density = 0.25, Color = Color3.fromRGB(120, 112, 160) },
+	},
+	[5] = {
+		Sea = Color3.fromRGB(92, 178, 214),
+		Lighting = { ClockTime = 16.9, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(70, 40, 10), OutdoorAmbient = Color3.fromRGB(118, 112, 130) },
+		Atmosphere = { Color = Color3.fromRGB(214, 190, 176), Decay = Color3.fromRGB(150, 118, 120), Density = 0.27, Haze = 1.2 },
+		Grade = { Saturation = 0.05, Contrast = 0.06, TintColor = Color3.fromRGB(255, 246, 234) },
+		Clouds = { Cover = 0.68, Density = 0.5, Color = Color3.fromRGB(236, 214, 204) },
 	},
 }
 
-local PARTS: { [string]: Instance? } = { Lighting = Lighting, Atmosphere = atmosphere, Grade = grade, Sky = sky }
+local PARTS: { [string]: Instance? } = { Lighting = Lighting, Atmosphere = atmosphere, Grade = grade, Sky = sky, Clouds = clouds }
 local normal: { [string]: Goals } = {}
 for name, item in PARTS do
 	normal[name] = {}
@@ -69,7 +95,24 @@ for name, item in PARTS do
 	end
 end
 
+-- The terrain's sea ends 1,024 studs away. This goes on from there to the horizon.
+local SEA_COLOR = Color3.fromRGB(86, 172, 214)
+local farSea = Instance.new("Part")
+farSea.Name = "FarSea"
+farSea.Anchored = true
+farSea.CanCollide, farSea.CanTouch, farSea.CanQuery = false, false, false
+farSea.CastShadow = false
+farSea.Material = Enum.Material.SmoothPlastic
+farSea.Size = Vector3.new(2048, 1, 2048)
+farSea.Color = SEA_COLOR
+local plate = Instance.new("SpecialMesh")
+plate.MeshType = Enum.MeshType.Brick
+plate.Scale = Vector3.new(12, 1, 12)
+plate.Parent = farSea
+farSea.Parent = Workspace
+
 local function setSky(look: Look?)
+	TweenService:Create(farSea, TweenInfo.new(1), { Color = look and look.Sea or SEA_COLOR }):Play()
 	for name, item in PARTS do
 		local goals: Goals = {}
 		for property, value in normal[name] do
@@ -199,6 +242,7 @@ local function updateSky()
 		return
 	end
 	current = wanted
+	farSea.Position = Vector3.new(0, -7, if wanted == "Town" then 6000 else 0)
 	local look = if wanted then LOOKS[wanted] else nil
 	setSky(look)
 	setAurora(look ~= nil and look.HasAurora == true)
