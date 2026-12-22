@@ -94,7 +94,7 @@ local function refresh(player: Player)
 	-- Copies for display only.
 	player:SetAttribute("Income", income)
 	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))
-	inventoryEvent:FireClient(player, owned, PlayerData.getRelics(player))
+	inventoryEvent:FireClient(player, owned, PlayerData.getRelics(player), PlayerData.getIndex(player))
 end
 
 local function onPlayerAdded(player: Player)
