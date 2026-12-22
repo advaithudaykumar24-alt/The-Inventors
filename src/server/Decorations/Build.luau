@@ -29,7 +29,7 @@ Build.Paper = RGB(255, 190, 110)
 -- Roofs ---------------------------------------------------------------------------------
 
 -- One storey of a roof that slopes to all four sides, from its lower edge to a smaller top.
-local function slopes(t: Tool, y: number, wide: number, deep: number, topWide: number, topDeep: number, rise: number, color: Color3)
+local function slopes(t: Tool, y: number, wide: number, deep: number, topWide: number, topDeep: number, rise: number, color: Color3, isOpen: boolean?)
 	local x, z = (wide - topWide) / 2, (deep - topDeep) / 2
 	for _, side in { -1, 1 } do
 		local turn = if side < 0 then C() else A(0, PI, 0)
@@ -38,7 +38,47 @@ local function slopes(t: Tool, y: number, wide: number, deep: number, topWide: n
 		t.Corner(V(x, rise, z), turn * C(-topWide / 2 - x / 2, y + rise / 2, -topDeep / 2 - z / 2), color, nil, M.ClayRoofTiles)
 		t.Corner(V(z, rise, x), turn * A(0, -PI / 2, 0) * C(-topDeep / 2 - z / 2, y + rise / 2, -topWide / 2 - x / 2), color, nil, M.ClayRoofTiles)
 	end
-	t.Put(V(topWide, rise, topDeep), V(0, y + rise / 2, 0), color, nil, M.ClayRoofTiles)
+	if not isOpen then
+		t.Put(V(topWide, rise, topDeep), V(0, y + rise / 2, 0), color, nil, M.ClayRoofTiles)
+	end
+end
+
+-- A strip of roof round a wall, between two floors of a house. wide and deep are its outside.
+function Build.skirt(t: Tool, y: number, wide: number, deep: number, reach: number, rise: number, color: Color3?)
+	slopes(t, y, wide, deep, wide - reach * 2, deep - reach * 2, rise, color or Build.Tile, true)
+end
+
+-- A plain roof that slopes to all four sides. Much lighter than a temple's, for villages.
+function Build.hipRoof(t: Tool, y: number, wide: number, deep: number, rise: number, color: Color3?): number
+	local tile = color or Build.Tile
+	local ridge = math.max(wide - deep * 0.8, 0.8)
+	t.Put(V(wide, 0.5, deep), V(0, y, 0), tile:Lerp(BLACK, 0.3), nil, M.WoodPlanks)
+	slopes(t, y + 0.2, wide, deep, ridge, 0.6, rise, tile)
+	bar(t, V(-ridge / 2 - 0.5, y + rise + 0.3, 0), V(ridge / 2 + 0.5, y + rise + 0.3, 0), 0.9, tile:Lerp(BLACK, 0.25), nil, M.Slate)
+	return y + rise + 0.6
+end
+
+-- Walls -----------------------------------------------------------------------------------
+
+-- One floor of a timber house, from the middle of its foot. The beams show on the outside.
+function Build.storey(t: Tool, at: CFrame, wide: number, high: number, deep: number, wall: Color3, wood: Color3?)
+	local timber = wood or Build.DarkWood
+	t.Put(V(wide, high, deep), at * C(0, high / 2, 0), wall, nil, M.Plaster)
+	t.Put(V(wide + 0.7, 0.7, deep + 0.7), at * C(0, 0.35, 0), vary(t, timber), nil, M.Wood)
+	t.Put(V(wide + 0.5, 0.6, deep + 0.5), at * C(0, high - 0.3, 0), vary(t, timber), nil, M.Wood)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			t.Round(V(1, high, 1), at * C(x * wide / 2, high / 2, z * deep / 2), vary(t, timber), nil, M.Wood)
+		end
+	end
+end
+
+-- A paper window with a wooden grid. at is on the wall, facing out along -Z.
+function Build.window(t: Tool, at: CFrame, wide: number, high: number, light: Color3, isLit: boolean?)
+	t.Put(V(wide + 0.7, high + 0.7, 0.3), at, Build.DarkWood, "Flat", M.Wood)
+	t.Put(V(wide, high, 0.4), at, light, if isLit then "Glow" else "Flat", M.SmoothPlastic)
+	t.Put(V(0.2, high, 0.55), at, Build.DarkWood, "Flat", M.Wood)
+	t.Put(V(wide, 0.2, 0.55), at * C(0, high * 0.12, 0), Build.DarkWood, "Flat", M.Wood)
 end
 
 -- A temple roof: shallow at the edge and steep at the top, with corners that turn up. y is the

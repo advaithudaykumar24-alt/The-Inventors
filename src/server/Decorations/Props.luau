@@ -23,7 +23,7 @@ local SNOW = RGB(242, 246, 252)
 local GOLD = RGB(214, 168, 76)
 local RED = RGB(182, 60, 48)
 local DARK = RGB(58, 52, 60)
-local WARM = RGB(255, 184, 96)
+local WARM = RGB(236, 142, 66)
 
 local vary, around, spin, bar, addLight = Brush.vary, Brush.around, Brush.spin, Brush.bar, Brush.light
 
@@ -88,7 +88,7 @@ local function pagoda(t: Tool)
 			end
 			-- Plaster that has come off, and a crack beside it.
 			if (side + tier) % 3 == 0 then
-				t.Oval(V(1.1, 0.8, 0.1), wall * C(width * 0.3, -0.9, 0), RGB(168, 146, 118), "Flat", M.Brick)
+				Brush.bricks(t, wall * C(width * 0.33, -1, 0), 1)
 				Brush.crack(t, wall * C(-width * 0.32, 0.4, -0.02), 1.6)
 			end
 		end

@@ -110,14 +110,14 @@ local function addPath(parent: Instance, base: CFrame, theme: Theme, random: Ran
 		for _, side in { -1.7, 1.7 } do
 			local size = Vector3.new(random:NextNumber(2.5, 3.5), 0.26, random:NextNumber(2.1, 2.9))
 			local at = CFrame.new(side + random:NextNumber(-0.35, 0.35), 0.05, z + random:NextNumber(-0.3, 0.3)) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
-			tool.Round(size, at, theme.Path:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.15)), "Flat", M.Slate)
+			tool.Model(if random:NextInteger(0, 1) == 0 then "Rock4" else "Rock5", size, at, Brush.vary(tool, theme.Path), "Flat")
 		end
 	end
 	for _ = 1, 9 do -- small ones beside it, and tufts between them
 		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
 		local at = CFrame.new(side * random:NextNumber(3.6, 5), 0.02, random:NextNumber(-22, 5))
 		local size = random:NextNumber(0.7, 1.3)
-		tool.Round(Vector3.new(size, 0.2, size * 0.8), at, theme.Path, "Flat", M.Slate)
+		tool.Model("Rock4", Vector3.new(size, 0.2, size * 0.8), at * Brush.spin(tool), Brush.vary(tool, theme.Path), "Flat")
 	end
 end
 
@@ -125,12 +125,17 @@ end
 local function addEdges(parent: Instance, base: CFrame, theme: Theme, random: Random)
 	local tool = Props.tool(parent, base, 1, random, false, theme.Moss)
 	local function rock(at: CFrame)
-		local size = random:NextNumber(3.5, 6.5)
+		if random:NextNumber() < 0.4 then -- a tuft that hangs over the edge
+			local wide = random:NextNumber(2, 3.4)
+			tool.Leaf(Vector3.new(wide, wide * 0.7, wide * 1.3), at * CFrame.new(0, -0.7, 0) * Brush.spin(tool), Brush.vary(tool, theme.Moss or Brush.Moss))
+			return
+		end
+		local size = random:NextNumber(2.4, 6)
 		local name = Models.Rocks[random:NextInteger(1, #Models.Rocks)]
 		tool.Model(name, Vector3.new(size, size * random:NextNumber(0.9, 1.5), size), at * CFrame.new(0, -size * 0.55 - 0.8, 0) * Brush.spin(tool), Brush.vary(tool, theme.Rock))
 	end
 	for _, side in { -1, 1 } do
-		for z = -22, 22, 6.5 do
+		for z = -22, 24, 5.5 do
 			rock(CFrame.new(side * random:NextNumber(30.6, 32), 0, z + random:NextNumber(-1.5, 1.5)))
 		end
 		for x = 6, 27, 7 do

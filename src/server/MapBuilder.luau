@@ -71,11 +71,11 @@ type HouseLook = {
 
 -- One look per entry in Config.Houses. Keep every width under ISLAND_WIDTH.
 local HOUSES: { HouseLook } = {
-	{ Width = 24, Depth = 20, Rows = 1, Walls = Color3.fromRGB(236, 226, 204), Gate = Color3.fromRGB(178, 58, 44) },
-	{ Width = 37, Depth = 20, Rows = 1, Walls = Color3.fromRGB(222, 226, 204), Gate = Color3.fromRGB(74, 118, 84) },
-	{ Width = 38, Depth = 27, Rows = 2, Walls = Color3.fromRGB(220, 226, 232), Gate = Color3.fromRGB(62, 94, 144) },
-	{ Width = 42, Depth = 28, Rows = 2, Walls = Color3.fromRGB(230, 220, 234), Gate = Color3.fromRGB(108, 72, 142) },
-	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(242, 232, 206), Gate = Color3.fromRGB(196, 148, 60) },
+	{ Width = 24, Depth = 20, Rows = 1, Walls = Color3.fromRGB(208, 194, 168), Gate = Color3.fromRGB(178, 58, 44) },
+	{ Width = 37, Depth = 20, Rows = 1, Walls = Color3.fromRGB(192, 196, 170), Gate = Color3.fromRGB(74, 118, 84) },
+	{ Width = 38, Depth = 27, Rows = 2, Walls = Color3.fromRGB(188, 196, 204), Gate = Color3.fromRGB(62, 94, 144) },
+	{ Width = 42, Depth = 28, Rows = 2, Walls = Color3.fromRGB(200, 188, 206), Gate = Color3.fromRGB(108, 72, 142) },
+	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(214, 200, 166), Gate = Color3.fromRGB(196, 148, 60) },
 }
 
 local STONE = Color3.fromRGB(136, 134, 142)
@@ -196,7 +196,11 @@ end
 local function dressEnd(folder: Folder, at: CFrame)
 	local t = Brush.tool(folder, at, 1, Random.new(3), false)
 	local rock = Color3.fromRGB(122, 116, 120)
-	t.Model("Peak", Vector3.new(52, 26, 48), CFrame.new(0, -15, -20) * CFrame.Angles(math.pi, 0.6, 0), rock, nil, Enum.Material.Rock)
+	for index = 0, 8 do -- rocks that hold it up
+		local spot = CFrame.new((index % 3 - 1) * 14, -8, -7 - math.floor(index / 3) * 13)
+		local tall = if index == 4 then 34 else t.Random:NextNumber(14, 22)
+		t.Model(if index % 2 == 0 then "Rock2" else "Rock1", Vector3.new(17, tall, 17), spot * CFrame.new(0, 5 - tall / 2, 0) * CFrame.Angles(math.pi, index * 1.3, 0), rock)
+	end
 	for index = 0, 8 do -- a border of kerb stones round the zone, not all of them straight
 		local along = -5.4 - index * 2.9
 		for _, side in { -1, 1 } do
@@ -282,7 +286,6 @@ local function dressHouse(folder: Folder, x: number, look: HouseLook, height: nu
 
 	-- The stones and rock below the floor.
 	t.Put(V(wide - 0.4, 2.4, deep - 0.4), V(0, -3.1, deep / 2), STONE, nil, M.Cobblestone)
-	t.Model("Peak", V(wide + 8, 20, deep + 8), C(0, -13, deep / 2) * A(math.pi, 0.4, 0), Color3.fromRGB(122, 114, 112), nil, M.Rock)
 	for index = 1, 5 do -- boards that were replaced or have worn pale
 		local board = V(t.Random:NextNumber(-0.42, 0.42) * wide, 0.02, t.Random:NextNumber(0.15, 0.85) * deep)
 		t.Put(V(t.Random:NextNumber(3, 6), 0.05, 0.95), board, Brush.vary(t, if index % 2 == 0 then DARK_WOOD:Lerp(WOOD, 0.5) else WOOD:Lerp(Color3.new(1, 1, 1), 0.18)), "Flat", M.Wood)
@@ -306,8 +309,8 @@ local function dressHouse(folder: Folder, x: number, look: HouseLook, height: nu
 		-- Plaster that came off, with the bricks behind it, and cracks.
 		for index = 1, math.max(1, math.round(length / 11)) do
 			local spot = at * C(t.Random:NextNumber(-0.4, 0.4) * length, t.Random:NextNumber(1.6, height * 0.5), -0.51)
-			t.Oval(V(t.Random:NextNumber(1.4, 2.4), t.Random:NextNumber(0.9, 1.5), 0.12), spot, Color3.fromRGB(158, 118, 96), "Flat", M.Brick)
-			Brush.crack(t, spot * C(1.6, 1, -0.02), t.Random:NextNumber(1.4, 2.4))
+			Brush.bricks(t, spot, t.Random:NextNumber(1.5, 2.6))
+			Brush.crack(t, spot * C(1.4, 1.3, -0.02), t.Random:NextNumber(1.4, 2.4))
 		end
 	end
 	wall(C(0, 0, deep - 0.5), wide)
@@ -500,7 +503,7 @@ end
 
 -- Where players walk most: the path, and round the stand and the odds board.
 local function isWorn(x: number, z: number): boolean
-	return math.abs(x) < 3 or Vector2.new(x, z + 6).Magnitude < 5.5 or (math.abs(x - 15) < 5 and math.abs(z + 11.5) < 3)
+	return math.abs(x) < 5 or Vector2.new(x, z + 6).Magnitude < 5.5 or (math.abs(x - 15) < 5 and math.abs(z + 11.5) < 3)
 end
 
 local function buildIsland(
@@ -525,10 +528,10 @@ local function buildIsland(
 	local hasGrass = theme.Land == Enum.Material.Grass
 	Land.island(Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land, index, if hasGrass then isWorn else nil)
 	local below = Brush.tool(folder, CFrame.new(x, GROUND, 4), 1, random, false, theme.Moss)
-	below.Model("Peak", Vector3.new(58, 40, 62), CFrame.new(0, -30, 4) * CFrame.Angles(math.pi, random:NextNumber(0, 6), 0), theme.Rock, nil, Enum.Material.Rock)
-	for side = 0, 5 do
-		local turn = CFrame.Angles(0, side * math.pi / 3 + random:NextNumber(-0.3, 0.3), 0)
-		below.Model(if side % 2 == 0 then "Rock2" else "Rock1", Vector3.new(random:NextNumber(11, 17), random:NextNumber(17, 27), random:NextNumber(11, 17)), turn * CFrame.new(0, -16, 19) * CFrame.Angles(math.pi, side, 0), theme.Rock)
+	for side = 0, 6 do
+		local turn = CFrame.Angles(0, side * math.pi / 3.5 + random:NextNumber(-0.3, 0.3), 0)
+		local wide = random:NextNumber(8, 14)
+		below.Model(if side % 2 == 0 then "Rock2" else "Rock1", Vector3.new(wide, random:NextNumber(15, 24), wide), turn * CFrame.new(0, -18, random:NextNumber(14, 21)) * CFrame.Angles(math.pi + random:NextNumber(-0.12, 0.12), side, 0), theme.Rock)
 	end
 	Decorations.build(folder, Vector3.new(x, GROUND, 0), theme, random)
 

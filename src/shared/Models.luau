@@ -37,7 +37,7 @@ Models.List = {
 	Rock3 = { Mesh = 13433891562, Texture = 13433910018, Size = V(6.9078, 7.8125, 6.6824), Shade = RGB(205, 208, 216), By = "robtheidiot", From = 13433995306 },
 	Rock4 = { Mesh = 13433891088, Texture = 13433903853, Size = V(5.5337, 5.9633, 5.6027), Shade = RGB(205, 208, 216), By = "robtheidiot", From = 13433995306 },
 	Rock5 = { Mesh = 13433891825, Texture = 13433913417, Size = V(5.253, 3.7854, 5.253), Shade = RGB(205, 208, 216), By = "robtheidiot", From = 13433995306 },
-	Boulder = { Mesh = 5228946347, Texture = 5301258625, Size = V(2.2747, 2.1823, 1.7519), Shade = RGB(150, 150, 165), By = "Shifigacorn", From = 12283225893 },
+	Boulder = { Mesh = 5228946347, Texture = 5301258625, Size = V(2.2747, 2.1823, 1.7519), Shade = RGB(88, 88, 100), By = "Shifigacorn", From = 12283225893 },
 	SnowyCliff = { Mesh = 2059651279, Texture = 2059652618, Size = V(60.943, 50, 51.3138), Shade = RGB(190, 195, 205), By = "980246", From = 2547372206 },
 	Cliff = { Mesh = 473211502, Texture = 473212369, Size = V(56.6747, 31.8204, 30.0857), Shade = RGB(110, 108, 106), By = "bearduckmonkey", From = 4113251429 },
 	Peak = { Mesh = 13387951820, Size = V(50, 15.2431, 50), By = "MrBridenFool", From = 16767318246 },

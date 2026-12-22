@@ -232,6 +232,15 @@ function Brush.weeds(t: Tool, radius: number, count: number, stone: Color3?)
 	end)
 end
 
+-- Bricks that show where plaster has come off. at is on the wall, facing out along -Z.
+function Brush.bricks(t: Tool, at: CFrame, size: number)
+	for _ = 1, 4 do
+		local wide = size * t.Random:NextNumber(0.45, 0.8)
+		local spot = at * C(t.Random:NextNumber(-0.4, 0.4) * size, t.Random:NextNumber(-0.25, 0.25) * size, t.Random:NextNumber(0, 0.03))
+		t.Oval(V(wide, wide * t.Random:NextNumber(0.55, 0.85), 0.12), spot * A(0, 0, t.Random:NextNumber(-0.5, 0.5)), RGB(150, 104, 82), "Flat", M.Brick)
+	end
+end
+
 -- A crack on a flat side. at is its middle, facing out along -Z.
 function Brush.crack(t: Tool, at: CFrame, length: number, color: Color3?)
 	local x, y = 0, length / 2

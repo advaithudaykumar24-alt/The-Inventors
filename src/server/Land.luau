@@ -14,6 +14,7 @@ local terrain = Workspace.Terrain
 local CELL = 4
 local CHUNK = 64 -- cells written at once
 local SKIN = 0.08 -- how far the terrain stays below the block that players stand on
+local DEPTH = 48 -- how far the rock under an island reaches
 local HOUSE_DROP = -3 -- the ground behind an island is this much lower, below the house's floor
 
 -- What the land is like at one spot. Both numbers are from 0 (empty) to 1 (full).
@@ -114,19 +115,20 @@ end
 -- Where isBare says so, there is worn earth instead, because blades of grass would hide paths.
 function Land.island(middle: Vector3, half: Vector2, back: number, material: Enum.Material, seed: number, isBare: ((x: number, z: number) -> boolean)?)
 	local reach = 12
-	local low = Vector3.new(snap(middle.X - half.X - reach), middle.Y - 24, snap(middle.Z - half.Y - reach))
+	local low = Vector3.new(snap(middle.X - half.X - reach), middle.Y - DEPTH, snap(middle.Z - half.Y - reach))
 	local high = Vector3.new(snap(middle.X + half.X + reach), middle.Y, snap(middle.Z + half.Y + back + reach))
 	Land.write(low, high, function(x, y, z)
 		local across, along = math.abs(x - middle.X) - half.X, z - middle.Z
 		local behind = along > half.Y - 1
 		local past = math.max(across, if behind then along - half.Y - back else -along - half.Y)
-		local noise = math.noise(x * 0.09, z * 0.09, seed) * 3
 		local down = y - middle.Y
-		-- The lower it is, the narrower: gentle at first, then quickly.
-		local inset = if down > -5 then (-down - 2) * -0.5 else 1.5 + (-down - 5) * 0.75
+		-- The lower it is, the narrower: gentle at first, then quickly, in a few hanging points.
+		local inset = if down > -5 then (-down - 2) * -0.5 else 1.5 + (-down - 5) * 0.62
+		local noise = math.noise(x * 0.09, z * 0.09, seed) * 3
+		local points = math.noise(x * 0.055, z * 0.055, seed + 9) * math.clamp((-down - 10) * 0.7, 0, 22)
 		local height = if behind then HOUSE_DROP else -SKIN
-		local inside = Land.full(-past - inset + noise * (if down > -3 then 0.15 else 1))
-		local full = math.min(inside, Land.full(height - down), Land.full(down + 24))
+		local inside = Land.full(-past - inset + points + noise * (if down > -3 then 0.15 else 1))
+		local full = math.min(inside, Land.full(height - down), Land.full(down + DEPTH))
 		local top = if isBare and isBare(x - middle.X, z - middle.Z) then M.Ground else material
 		return if down > (if behind then -7 else -5) then top elseif down > -11 then M.Ground else M.Rock, full, 0
 	end)
