@@ -7,9 +7,24 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local SaveStore = require(script.Parent.SaveStore)
+
+export type NewFighter = {
+	Id: string, -- a key in Shared/Fighters
+	Modifier: string?,
+}
+
+export type Upgrades = {
+	Speed: number,
+	Jump: number,
+	DeliveryBonus: number,
+	HighestLevel: number,
+}
 
 type Visit = {
 	Id: string,
@@ -45,14 +60,31 @@ local function show(visit: Visit)
 	end
 end
 
+local function wholeNumber(value: any, minimum: number): number
+	if type(value) ~= "number" or value ~= value or value == math.huge then
+		return minimum
+	end
+	return math.max(math.floor(value), minimum)
+end
+
 -- Fills in anything missing. Fields it doesn't know about are kept, so an older
 -- server can't erase progress added by a newer version of the game.
 local function prepare(data: SaveStore.Data)
-	local yen = data.Yen
-	if type(yen) ~= "number" or yen ~= yen or yen < 0 or yen == math.huge then
-		yen = 0
+	data.Yen = wholeNumber(data.Yen, 0)
+
+	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja" } }
+	data.Fighters = if type(data.Fighters) == "table" then data.Fighters else {}
+	data.NextFighter = wholeNumber(data.NextFighter, 1)
+	for key in data.Fighters do
+		data.NextFighter = math.max(data.NextFighter, (tonumber(key) or 0) + 1)
 	end
-	data.Yen = math.floor(yen)
+
+	local upgrades: { [string]: any } = if type(data.Upgrades) == "table" then data.Upgrades :: any else {}
+	upgrades.Speed = wholeNumber(upgrades.Speed, 0)
+	upgrades.Jump = wholeNumber(upgrades.Jump, 0)
+	upgrades.DeliveryBonus = wholeNumber(upgrades.DeliveryBonus, 0)
+	data.Upgrades = upgrades
+	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 end
 
 local function finalSave(visit: Visit)
@@ -186,6 +218,64 @@ function PlayerData.addYen(player: Player, amount: number): boolean
 		visit.Pending += amount
 	end
 	return true
+end
+
+local function getData(player: Player): SaveStore.Data?
+	local visit = visits[player]
+	return visit and visit.Data
+end
+
+-- True once the save is ready. Block pickups and purchases until then.
+function PlayerData.isLoaded(player: Player): boolean
+	return getData(player) ~= nil
+end
+
+-- Whether the inventory has room for this many more fighters.
+function PlayerData.canHold(player: Player, count: number): boolean
+	local data = getData(player)
+	if not data then
+		return false
+	end
+	local owned = 0
+	for _ in data.Fighters do
+		owned += 1
+	end
+	return owned + count <= Config.InventoryLimit
+end
+
+-- Adds a whole delivery, or nothing if any part of it is wrong or won't fit.
+-- Never waits, so calling it straight after addYen saves both together.
+function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boolean
+	local data = getData(player)
+	if not data or #fighters == 0 or not PlayerData.canHold(player, #fighters) then
+		return false
+	end
+	for _, fighter in fighters do
+		if not Fighters[fighter.Id] or (fighter.Modifier ~= nil and type(fighter.Modifier) ~= "string") then
+			warn(`Rejected a delivery with an unknown fighter: {fighter.Id}`)
+			return false
+		end
+	end
+
+	for _, fighter in fighters do
+		data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
+		data.NextFighter += 1
+	end
+	return true
+end
+
+-- A copy, so changing it can't change the save. Starting values until the save loads.
+function PlayerData.getUpgrades(player: Player): Upgrades
+	local data = getData(player)
+	if not data then
+		return { Speed = 0, Jump = 0, DeliveryBonus = 0, HighestLevel = 1 }
+	end
+	return {
+		Speed = data.Upgrades.Speed,
+		Jump = data.Upgrades.Jump,
+		DeliveryBonus = data.Upgrades.DeliveryBonus,
+		HighestLevel = data.HighestLevel,
+	}
 end
 
 function PlayerData.start()
