@@ -84,7 +84,8 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
-- `HeroCards` draws the moving pictures. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
+- `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
+- **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them.
 
 ## How the stack works
 
@@ -119,6 +120,8 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 **Done:** Feature 1 (pickup, delivery, Yen, HUD), Server Authority, shared repo, fighter stack, run timer, Level 1 parkour course (#9), player islands (#17), bigger houses and jump boosts (#18), the shop (#19 and #20), selling and offline income (#21).
 
 **Waiting to merge (#28):** studs on the whole 3D world, random island decorations and R6 characters, by AsianPo. The town has studs too, checked by eye in a playtest without its scripts running.
+
+**Waiting to merge, needs #28 first:** pets and upper-body hero pictures, by SenzTenBoi. Tested by Claude in a separate test place with one player. Not in the live place yet.
 
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
 

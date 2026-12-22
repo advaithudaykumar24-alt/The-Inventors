@@ -12,7 +12,7 @@ local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }? }
+export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean? }
 
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
@@ -91,6 +91,9 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 	slotRow.Parent = info
 	local move = Widgets.createButton(info, "Move", UDim2.new(0.5, -10, 0, 44), UDim2.new(0, 7, 1, -51), Colors.Green)
 	local sell = Widgets.createButton(info, "Sell", UDim2.new(0.5, -10, 0, 44), UDim2.new(0.5, 3, 1, -51), Colors.Orange)
+
+	local follow = Widgets.createButton(info, "Follow", UDim2.fromOffset(62, 32), UDim2.new(1, -65, 0, 4), Colors.Green)
+	follow.ZIndex = 3 -- above the picture
 
 	local empty = Widgets.createLabel(details, "Empty", UDim2.new(1, -16, 0, 80), UDim2.new(0, 8, 0.5, -40))
 
@@ -219,6 +222,8 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		name.TextColor3 = Widgets.getColor(fighter)
 		stats.Text = `{if rarity then rarity.Name else ""}  +¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
 		showSlots(fighter)
+		follow.Text = if fighter.Pet then "Stop" else "Follow"
+		follow.BackgroundColor3 = if fighter.Pet then Colors.Orange else Colors.Green
 
 		local full = countPlaced() >= getSpotCount()
 		move.Size = if fighter.Spot then UDim2.new(1, -14, 0, 44) else UDim2.new(0.5, -10, 0, 44)
@@ -307,13 +312,23 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		emptyLabel.Text = if spots - placed == 1 then "1 empty spot" else `{spots - placed} empty spots`
 
 		houseHeading.Text = `House {placed}/{spots}   +¥{Widgets.shortNumber(income)}/s`
-		waitingHeading.Text = `Inventory {waiting}/{Config.InventoryLimit}`
+		local pets = 0
+		for _, fighter in fighters do
+			pets += if fighter.Pet then 1 else 0
+		end
+		waitingHeading.Text = `Inventory {waiting}/{Config.InventoryLimit}   Pets {pets}/{Config.MaxPets}`
 		showDetails()
 	end
 
 	back.Activated:Connect(function()
 		choosing = false
 		show()
+	end)
+	follow.Activated:Connect(function()
+		local fighter = getSelected()
+		if fighter then
+			request:FireServer("Follow", fighter.Key, not fighter.Pet)
+		end
 	end)
 	move.Activated:Connect(function()
 		local fighter = getSelected()

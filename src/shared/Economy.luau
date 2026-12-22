@@ -15,7 +15,7 @@ export type ShopItem = {
 }
 
 -- A fighter someone owns. Relics is a list of names from Config.Relics.
-export type Owned = { Id: string, Modifier: string?, Relics: { string }? }
+export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean? }
 
 local Economy = {}
 

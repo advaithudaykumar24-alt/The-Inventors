@@ -26,6 +26,7 @@ export type OwnedFighter = {
 	Modifier: string?,
 	Spot: number?, -- its place in the house, or nil if it's in the inventory
 	Relics: { string }?, -- names from Config.Relics
+	Pet: boolean?, -- a small copy follows the player
 }
 
 export type Upgrades = {
@@ -105,7 +106,13 @@ local function prepare(data: SaveStore.Data)
 	-- Every fighter they have ever owned: { RookieNinja = true }. Selling one keeps it here.
 	data.Index = if type(data.Index) == "table" then data.Index else {}
 	local usedSpots: { [number]: boolean } = {}
+	local pets = 0
 	for key, fighter in data.Fighters do
+		if fighter.Pet == true and pets < Config.MaxPets then
+			pets += 1
+		else
+			fighter.Pet = nil
+		end
 		if Fighters[fighter.Id] then
 			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
 		end
@@ -345,7 +352,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil })
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet })
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -385,6 +392,28 @@ function PlayerData.removeFighter(player: Player, key: string): boolean
 		return false
 	end
 	chosen.Spot = nil
+	announceChange(player)
+	return true
+end
+
+-- Makes a fighter follow the player, or stops it. Works for placed fighters too. Each one
+-- counts separately, so matching fighters can follow together.
+function PlayerData.setPet(player: Player, key: string, follow: boolean): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or (chosen.Pet == true) == follow then
+		return false
+	end
+	if follow then
+		local pets = 0
+		for _, fighter in data.Fighters do
+			pets += if fighter.Pet then 1 else 0
+		end
+		if pets >= Config.MaxPets then
+			return false
+		end
+	end
+	chosen.Pet = if follow then true else nil
 	announceChange(player)
 	return true
 end
