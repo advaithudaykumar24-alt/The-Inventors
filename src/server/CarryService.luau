@@ -1,8 +1,10 @@
 --!strict
--- Picking up, carrying, delivering and dropping fighters. All decided by the server.
+-- Picking up, stacking, balancing, delivering and dropping fighters. All decided by the server.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
@@ -13,13 +15,20 @@ local PlayerData = require(script.Parent.PlayerData)
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
 
 type Delivery = {
-	Fighter: Fighters.Fighter,
-	Model: Model,
+	Stack: { Fighters.Fighter },
+	Models: { Model },
 	Character: Model,
 	EarliestFinish: number,
+	Wobble: number,
+	LastDirection: Vector3?,
 }
 
 local CHECK_INTERVAL = 0.1
+local LOOSE_SECONDS = 3 -- how long toppled fighters stay on the ground
+
+-- Fighters lie sideways overhead, so "up" is each body's own X axis.
+local FIRST_OFFSET = CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, math.rad(90))
+local NEXT_OFFSET = CFrame.new(2.05, 0, 0)
 
 local CarryService = {}
 
@@ -55,14 +64,74 @@ local function distanceTo(zone: BasePart, position: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
-local function stopCarrying(player: Player): Delivery?
+local function getReward(delivery: Delivery): number
+	local total = 0
+	for _, fighter in delivery.Stack do
+		total += fighter.Reward
+	end
+	return math.floor(total * Config.StackMultipliers[#delivery.Stack])
+end
+
+local function getCarrySpeed(delivery: Delivery): number
+	local slow = 0
+	for index, fighter in delivery.Stack do
+		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
+	end
+	return math.max(Config.BaseWalkSpeed * (1 - slow), Config.MinCarrySpeed)
+end
+
+-- Attributes are display copies for the client. The delivery table is the truth.
+local function showStack(player: Player, delivery: Delivery?)
+	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
+	player:SetAttribute("StackReward", if delivery then getReward(delivery) else 0)
+	player:SetAttribute("Wobble", if delivery then math.round(delivery.Wobble * 100) / 100 else 0)
+	player:SetAttribute("Carrying", if delivery then delivery.Stack[1].Id else nil)
+end
+
+-- Lets the tower tumble apart ahead of the player, where they can see it, then cleans it up.
+local function scatter(models: { Model }, character: Model)
+	local facing = character:GetPivot().Rotation
+	for _, model in models do
+		local body = model.PrimaryPart
+		if not body then
+			model:Destroy()
+			continue
+		end
+		local joint = body:FindFirstChild("StackJoint")
+		if joint then
+			joint:Destroy()
+		end
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Massless = false
+			end
+		end
+		body.CanCollide = true
+		model.Name = "LooseFighter"
+		model.Parent = Workspace
+
+		local spread = CFrame.Angles(0, math.rad(math.random(-50, 50)), 0)
+		body.AssemblyLinearVelocity = (facing * spread):VectorToWorldSpace(Vector3.new(0, 12, -18))
+		body.AssemblyAngularVelocity = Vector3.new(math.random(-6, 6), math.random(-6, 6), math.random(-6, 6))
+		Debris:AddItem(model, LOOSE_SECONDS)
+	end
+end
+
+local function stopCarrying(player: Player, topple: boolean?): Delivery?
 	local delivery = deliveries[player]
 	if not delivery then
 		return nil
 	end
 	deliveries[player] = nil
-	delivery.Model:Destroy()
-	player:SetAttribute("Carrying", nil)
+
+	if topple then
+		scatter(delivery.Models, delivery.Character)
+	else
+		for _, model in delivery.Models do
+			model:Destroy()
+		end
+	end
+	showStack(player, nil)
 
 	local humanoid = delivery.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -71,10 +140,17 @@ local function stopCarrying(player: Player): Delivery?
 	return delivery
 end
 
-local function fail(player: Player)
-	local delivery = stopCarrying(player)
-	if delivery then
-		notify:FireClient(player, "Fail", `You dropped {delivery.Fighter.Name}! Try again.`)
+local function fail(player: Player, topple: boolean?)
+	local delivery = stopCarrying(player, topple)
+	if not delivery then
+		return
+	end
+	local count = #delivery.Stack
+	local what = if count == 1 then delivery.Stack[1].Name else `{count} fighters`
+	if topple then
+		notify:FireClient(player, "Fail", `Your tower of {count} fell! Stop to steady it.`)
+	else
+		notify:FireClient(player, "Fail", `You dropped {what}! Try again.`)
 	end
 end
 
@@ -86,48 +162,110 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	lastPickup[player] = now
 
 	local character, humanoid, root = getLivingCharacter(player)
-	if deliveries[player] or not character or not humanoid or not root then
+	if not character or not humanoid or not root then
 		return
 	end
+
+	local delivery = deliveries[player]
+	if delivery and (delivery.Character ~= character or #delivery.Stack >= Config.MaxStack) then
+		return
+	end
+
 	-- A few extra studs allow for network delay.
 	local stand = map.Prompt:FindFirstAncestorWhichIsA("BasePart")
 	if not stand or (root.Position - stand.Position).Magnitude > Config.PickupDistance + 6 then
 		return
 	end
 
-	local model = FighterModels.create(fighter, false)
-	model.Name = "CarriedFighter"
-	local body = model.PrimaryPart :: BasePart
-	local overhead = CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, math.rad(90))
-	model:PivotTo(root.CFrame * overhead)
+	local current: Delivery = delivery
+		or {
+			Stack = {},
+			Models = {},
+			Character = character,
+			EarliestFinish = 0,
+			Wobble = 0,
+			LastDirection = nil,
+		}
 
-	local weld = Instance.new("Weld")
-	weld.Name = "CarryWeld"
-	weld.Part0 = root
-	weld.Part1 = body
-	weld.C0 = overhead
-	weld.Parent = body
+	local below = current.Models[#current.Models]
+	local support = if below then below.PrimaryPart :: BasePart else root
+	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
+
+	local model = FighterModels.create(fighter, false)
+	model.Name = `CarriedFighter{#current.Stack + 1}`
+	local body = model.PrimaryPart :: BasePart
+	model:PivotTo(support.CFrame * offset)
+
+	-- StackClient sways the tower by moving each joint's C0 on the player's own screen.
+	-- The server's copy stays straight.
+	local joint = Instance.new("Weld")
+	joint.Name = "StackJoint"
+	joint.Part0 = support
+	joint.Part1 = body
+	joint.C0 = offset
+	joint.Parent = body
 	model.Parent = character
 
-	local speed = math.max(Config.BaseWalkSpeed * (1 - fighter.Slow), Config.MinCarrySpeed)
-	humanoid.WalkSpeed = speed
+	table.insert(current.Stack, fighter)
+	table.insert(current.Models, model)
+	deliveries[player] = current
 
-	deliveries[player] = {
-		Fighter = fighter,
-		Model = model,
-		Character = character,
-		-- Teleporting or speed-hacking to the zone earns nothing until an honest
-		-- run could have got there. The 1.3 leaves room for lag.
-		EarliestFinish = now + distanceTo(map.SafeZone, root.Position) / (speed * 1.3),
-	}
-	player:SetAttribute("Carrying", fighter.Id)
+	local speed = getCarrySpeed(current)
+	humanoid.WalkSpeed = speed
+	-- Reaching the zone faster than an honest run from here earns nothing until enough
+	-- time has passed. The 1.3 leaves room for lag.
+	current.EarliestFinish = now + distanceTo(map.SafeZone, root.Position) / (speed * 1.3)
+	showStack(player, current)
 end
 
-local function checkPlayer(player: Player, map: MapBuilder.Map)
-	local character, _, root = getLivingCharacter(player)
+-- Returns true when the tower falls.
+local function updateWobble(
+	player: Player,
+	delivery: Delivery,
+	humanoid: Humanoid,
+	root: BasePart,
+	deltaTime: number
+): boolean
+	local count = #delivery.Stack
+	if count < 2 then
+		return false
+	end
+
+	local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	local effort = math.clamp(velocity.Magnitude / humanoid.WalkSpeed, 0, 1)
+	local airborne = humanoid.FloorMaterial == Enum.Material.Air
+	local wobble = delivery.Wobble
+
+	if airborne then
+		wobble += Config.AirWobble * (count - 1) * deltaTime
+	end
+
+	if effort > 0.2 then
+		-- Squared, so walking gently on a thumbstick is much safer than running.
+		wobble += Config.WalkWobble[count] * effort * effort * deltaTime
+
+		local direction = velocity.Unit
+		if delivery.LastDirection then
+			wobble += delivery.LastDirection:Angle(direction) * Config.TurnWobble * (count - 1)
+		end
+		delivery.LastDirection = direction
+	else
+		delivery.LastDirection = nil
+		if not airborne then
+			wobble -= Config.SteadyRate * deltaTime
+		end
+	end
+
+	delivery.Wobble = math.clamp(wobble, 0, 1)
+	player:SetAttribute("Wobble", math.round(delivery.Wobble * 100) / 100)
+	return delivery.Wobble >= 1
+end
+
+local function checkPlayer(player: Player, map: MapBuilder.Map, deltaTime: number)
+	local character, humanoid, root = getLivingCharacter(player)
 	local delivery = deliveries[player]
 
-	if not character or not root or (delivery and delivery.Character ~= character) then
+	if not character or not humanoid or not root or (delivery and delivery.Character ~= character) then
 		fail(player) -- died, reset or respawned
 		return
 	end
@@ -139,11 +277,25 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 		return
 	end
 
-	if delivery and os.clock() >= delivery.EarliestFinish and isInside(map.SafeZone, root.Position) then
+	if not delivery then
+		return
+	end
+
+	if os.clock() >= delivery.EarliestFinish and isInside(map.SafeZone, root.Position) then
+		local count = #delivery.Stack
+		local reward = getReward(delivery)
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
-		if PlayerData.addYen(player, delivery.Fighter.Reward) then
-			notify:FireClient(player, "Success", `{delivery.Fighter.Name} delivered! +¥{delivery.Fighter.Reward}`)
+		if PlayerData.addYen(player, reward) then
+			local text = if count == 1
+				then `{delivery.Stack[1].Name} delivered! +¥{reward}`
+				else `{count} fighters delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
+			notify:FireClient(player, "Success", text)
 		end
+		return
+	end
+
+	if updateWobble(player, delivery, humanoid, root, deltaTime) then
+		fail(player, true)
 	end
 end
 
@@ -158,11 +310,12 @@ function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
 	end)
 
 	task.spawn(function()
+		local deltaTime = CHECK_INTERVAL
 		while true do
 			for _, player in Players:GetPlayers() do
-				checkPlayer(player, map)
+				checkPlayer(player, map, deltaTime)
 			end
-			task.wait(CHECK_INTERVAL)
+			deltaTime = task.wait(CHECK_INTERVAL)
 		end
 	end)
 end
