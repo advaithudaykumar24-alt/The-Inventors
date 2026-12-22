@@ -24,6 +24,9 @@ return {
 	-- because until then a full inventory couldn't be emptied.
 	InventoryLimit = 500,
 
+	-- Houses on the map, one per player. Must match the server size in the place's settings.
+	ServerSize = 6,
+
 	HouseSpots = 5, -- fighters that can earn at once
 
 	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.

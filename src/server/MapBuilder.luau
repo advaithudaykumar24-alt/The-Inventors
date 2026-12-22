@@ -1,7 +1,6 @@
 --!strict
 -- Builds the placeholder map when the server starts.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -211,8 +210,8 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		return { Spots = spots, Sign = sign }
 	end
 
-	-- One house for every player the server can hold, nearest first.
-	local streetLength = math.ceil(Players.MaxPlayers / 2) * HOUSE_SPACING
+	-- One house for every player, nearest first.
+	local streetLength = math.ceil(Config.ServerSize / 2) * HOUSE_SPACING
 	setup(
 		Instance.new("Part"),
 		"HouseStreet",
@@ -221,7 +220,7 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		stone
 	)
 	local plots: { Plot } = {}
-	for index = 1, Players.MaxPlayers do
+	for index = 1, Config.ServerSize do
 		local row = math.ceil(index / 2)
 		local side = if index % 2 == 1 then -1 else 1
 		table.insert(plots, buildHouse(index, side, STREET_START + (row - 0.5) * HOUSE_SPACING))

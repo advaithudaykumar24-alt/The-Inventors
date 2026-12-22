@@ -69,12 +69,18 @@ local function getReward(delivery: Delivery): number
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack])
 end
 
-local function getCarrySpeed(delivery: Delivery): number
+-- Walking speed with the player's speed boost, before any slowdown from carrying.
+local function getWalkSpeed(player: Player): number
+	local boost = Config.SpeedBoosts[PlayerData.getUpgrades(player).Speed]
+	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0))
+end
+
+local function getCarrySpeed(player: Player, delivery: Delivery): number
 	local slow = 0
 	for index, fighter in delivery.Stack do
 		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
 	end
-	return math.max(Config.BaseWalkSpeed * (1 - slow), Config.MinCarrySpeed)
+	return math.max(getWalkSpeed(player) * (1 - slow), Config.MinCarrySpeed)
 end
 
 -- Attributes are display copies for the client. The delivery table is the truth.
@@ -99,7 +105,7 @@ local function stopCarrying(player: Player): Delivery?
 
 	local humanoid = delivery.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.WalkSpeed = Config.BaseWalkSpeed
+		humanoid.WalkSpeed = getWalkSpeed(player)
 	end
 	return delivery
 end
@@ -184,7 +190,7 @@ local function pickUp(player: Player, fighter: Fighters.Fighter, map: MapBuilder
 	table.insert(current.Models, model)
 	deliveries[player] = current
 
-	local speed = getCarrySpeed(current)
+	local speed = getCarrySpeed(player, current)
 	humanoid.WalkSpeed = speed
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
 	-- time has passed. The 1.3 leaves room for lag.
@@ -241,10 +247,39 @@ local function checkPlayer(player: Player, map: MapBuilder.Map)
 	end
 end
 
+local function updateSpeed(player: Player)
+	local _, humanoid = getLivingCharacter(player)
+	if humanoid then
+		local delivery = deliveries[player]
+		humanoid.WalkSpeed = if delivery then getCarrySpeed(player, delivery) else getWalkSpeed(player)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	local function onCharacterAdded(character: Model)
+		character:WaitForChild("Humanoid", 10)
+		character:WaitForChild("HumanoidRootPart", 10)
+		updateSpeed(player)
+	end
+	player.CharacterAdded:Connect(onCharacterAdded)
+	-- Changes when the save loads and when a boost is bought.
+	player:GetAttributeChangedSignal("SpeedLevel"):Connect(function()
+		updateSpeed(player)
+	end)
+	if player.Character then
+		task.spawn(onCharacterAdded, player.Character)
+	end
+end
+
 function CarryService.start(map: MapBuilder.Map, fighter: Fighters.Fighter)
 	map.Prompt.Triggered:Connect(function(player)
 		pickUp(player, fighter, map)
 	end)
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		stopCarrying(player)
