@@ -50,10 +50,16 @@ function Hud.start(notify: RemoteEvent)
 
 	local top = Vector2.new(0.5, 0)
 	local goal = createLabel(gui, "Goal", UDim2.new(0.45, 0, 0, 40), UDim2.new(0.5, 0, 0, 8), top, Colors.Purple)
-	local message = createLabel(gui, "Message", UDim2.new(0.6, 0, 0, 44), UDim2.new(0.5, 0, 0, 60), top, Colors.Green)
+	-- Messages go above the house panel, or it would hide what was bought or won.
+	local messageGui = Instance.new("ScreenGui")
+	messageGui.Name = "HudMessages"
+	messageGui.ResetOnSpawn = false
+	messageGui.DisplayOrder = 10
+	local message = createLabel(messageGui, "Message", UDim2.new(0.6, 0, 0, 44), UDim2.new(0.5, 0, 0, 60), top, Colors.Green)
 	message.Visible = false
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	messageGui.Parent = gui.Parent
 
 	local function updateYen()
 		-- Empty until the save has loaded.

@@ -114,4 +114,24 @@ return {
 		{ Multiplier = 2.5, Price = 200000 },
 		{ Multiplier = 3, Price = 1200000 },
 	},
+
+	-- Bonuses are added together, so two of 0.1 make a fighter earn 20% more.
+	-- Names are saved with players' relics, so never change or remove one.
+	RelicsPerFighter = 2,
+	Relics = {
+		{ Name = "Cracked Charm", Bonus = 0.1 },
+		{ Name = "Jade Fan", Bonus = 0.2 },
+		{ Name = "Dragon Bell", Bonus = 0.35 },
+		{ Name = "Moon Mirror", Bonus = 0.5 },
+		{ Name = "Phoenix Crown", Bonus = 1 },
+	},
+
+	-- Bought with earned Yen only. Odds are the percent chance of each relic, in the same
+	-- order as Relics, and the screen shows them. Selling these for Robux would bring in
+	-- Roblox's paid random item rules.
+	Crates = {
+		{ Name = "Wooden Crate", Price = 250, Odds = { 70, 25, 5, 0, 0 } },
+		{ Name = "Silver Crate", Price = 5000, Odds = { 35, 40, 19, 5, 1 } },
+		{ Name = "Golden Crate", Price = 100000, Odds = { 5, 30, 40, 18, 7 } },
+	},
 }
