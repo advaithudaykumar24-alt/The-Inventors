@@ -9,6 +9,8 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Designs = require(script.Designs)
 local Effects = require(script.Effects)
 local Kit = require(script.Kit)
+local WorldHeroes1 = require(script.WorldHeroes1)
+local WorldHeroes2 = require(script.WorldHeroes2)
 
 type Look = {
 	Material: Enum.Material,
@@ -77,7 +79,7 @@ function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modi
 	local model = Instance.new("Model")
 	model.Name = fighter.Id
 
-	local design = Designs[fighter.Id]
+	local design = Designs[fighter.Id] or WorldHeroes1[fighter.Id] or WorldHeroes2[fighter.Id]
 	if not design then
 		warn(`{fighter.Id} has no design yet`)
 		design = Designs.RookieNinja

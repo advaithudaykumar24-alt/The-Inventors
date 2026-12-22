@@ -105,6 +105,26 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` builds every fighter, including its modifier look.
 
+## How the worlds work
+
+Requested by AsianPo. **In progress on the `anime-heroes` branch, not merged.** All worlds, names and heroes are our own originals.
+
+| Level | World | Its rarest hero |
+|---|---|---|
+| 1 | Lanternwood: giant trees, huts and lanterns | Kaede, the Thousand-Leaf Shadow |
+| 2 | Bellfall Dunes: buried bells, chimes and glass | Shiro, the Last Bell of the Dead |
+| 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
+| 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
+| 5 | Tidewall: a sea fort of coral and frozen waves | Captain Marrow, the Storm Tyrant |
+
+- `CourseWorlds` builds the scenery beside each course and a landmark behind the safe zone. All of it is walk-through, so nobody can use it to skip the parkour. The jumps themselves have not changed.
+- Each world has six heroes: two Rare and one of every other rarity. They have a `Title`, and `World = true`. The 25 older heroes stay in the game, because their ids are saved.
+- `HeroRolls` picks the rarity first, with the same odds as before. Then `Config.WorldHeroShare` (75%) decides whether it is a hero of that world.
+- To add a hero, add it to `Shared/Fighters` and give it a design with the same id in `FighterModels/Designs`, `WorldHeroes1` or `WorldHeroes2`. `Kit` makes the blocks and `Pieces` has shared faces, hair and clothes. `Effects` adds the effects for its rarity, and `Client/HeroEffects` moves them on each device.
+- **Tested by Claude with one player:** all 55 heroes build and were seen in a playtest without errors, and 10,000 rolls on Level 2 landed close to the table.
+- **Not tested yet:** how the worlds look, four hero fixes made after that playtest, carrying and delivering the new heroes, frame rate, two or more players, and a real phone.
+- **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
+
 ## How to work on a feature
 
 1. Explain the approach briefly.

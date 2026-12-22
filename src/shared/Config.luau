@@ -42,6 +42,9 @@ return {
 		{ Price = 3000000, Income = 81, Odds = { 40, 32, 18, 8, 2 } },
 	},
 
+	-- Chance that a hero on the stand is one made for its level's world, once its rarity is picked.
+	WorldHeroShare = 0.75,
+
 	-- Lowest to highest. Income multiplies what a placed fighter earns.
 	Rarities = {
 		{ Name = "Rare", Income = 1, Color = Color3.fromRGB(90, 180, 255) },

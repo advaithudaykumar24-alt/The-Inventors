@@ -1,10 +1,13 @@
 --!strict
 -- Every fighter in the game. Add new ones here. All designs are original.
--- Each level needs one fighter of each rarity.
+-- Each level needs at least one fighter of each rarity. World heroes belong to their level's
+-- world and appear most often.
 
 export type Fighter = {
 	Id: string,
 	Name: string,
+	Title: string?, -- such as "the Star Breaker"
+	World: boolean, -- made for its level's world
 	Class: string, -- Ninja, Swordsman, Sorcerer or Robot
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
@@ -17,10 +20,12 @@ export type Fighter = {
 
 local Fighters: { [string]: Fighter } = {}
 
-local function add(level: number, rarity: string, class: string, id: string, name: string, main: Color3, accent: Color3)
+local function add(level: number, rarity: string, class: string, id: string, name: string, main: Color3, accent: Color3, title: string?)
 	Fighters[id] = {
 		Id = id,
 		Name = name,
+		Title = title,
+		World = title ~= nil,
 		Class = class,
 		Rarity = rarity,
 		Level = level,
@@ -64,5 +69,42 @@ add(5, "Epic", "Swordsman", "StarlitFencer", "Starlit Fencer", rgb(60, 70, 130),
 add(5, "Legendary", "Sorcerer", "NebulaSeer", "Nebula Seer", rgb(150, 60, 160), rgb(110, 230, 255))
 add(5, "Ascendant", "Robot", "OrbitSentinel", "Orbit Sentinel", rgb(220, 225, 235), rgb(90, 110, 255))
 add(5, "Arcane", "Ninja", "EclipsePhantom", "Eclipse Phantom", rgb(20, 18, 28), rgb(255, 215, 110))
+
+-- World heroes, with their titles.
+-- Lanternwood
+add(1, "Rare", "Ninja", "MossScout", "Pip", rgb(120, 95, 65), rgb(110, 180, 75), "the Moss Scout")
+add(1, "Rare", "Sorcerer", "PaperFox", "Orika", rgb(245, 240, 228), rgb(225, 85, 65), "the Paper Fox")
+add(1, "Epic", "Swordsman", "BeetleGuard", "Garrun", rgb(40, 95, 85), rgb(150, 255, 150), "the Beetle Guard")
+add(1, "Legendary", "Ninja", "NightOwl", "Yoruna", rgb(95, 80, 125), rgb(255, 190, 80), "the Silent Owl")
+add(1, "Ascendant", "Sorcerer", "RootQueen", "Mother Briar", rgb(110, 75, 55), rgb(255, 130, 190), "the Root Queen")
+add(1, "Arcane", "Ninja", "LeafShadow", "Kaede", rgb(45, 105, 70), rgb(255, 130, 50), "the Thousand-Leaf Shadow")
+-- Bellfall Dunes
+add(2, "Rare", "Ninja", "DuneRunner", "Sefu", rgb(215, 165, 100), rgb(60, 150, 170), "the Dune Runner")
+add(2, "Rare", "Sorcerer", "ChimeMonk", "Old Bao", rgb(200, 110, 60), rgb(250, 225, 170), "the Chime Monk")
+add(2, "Epic", "Swordsman", "GlassLancer", "Isolde", rgb(90, 205, 215), rgb(245, 160, 195), "the Glass Lancer")
+add(2, "Legendary", "Robot", "BuriedEngine", "Khepra-9", rgb(45, 110, 125), rgb(110, 240, 230), "the Buried Engine")
+add(2, "Ascendant", "Sorcerer", "MirageDancer", "Zahira", rgb(170, 50, 110), rgb(255, 140, 200), "the Mirage Dancer")
+add(2, "Arcane", "Swordsman", "LastBell", "Shiro", rgb(225, 225, 240), rgb(120, 245, 215), "the Last Bell of the Dead")
+-- Shardmoon
+add(3, "Rare", "Robot", "SporeCadet", "Button", rgb(210, 80, 120), rgb(255, 235, 150), "the Spore Cadet")
+add(3, "Rare", "Ninja", "CraterBoxer", "Bram", rgb(130, 175, 160), rgb(255, 170, 70), "the Crater Boxer")
+add(3, "Epic", "Sorcerer", "TidePilot", "Luma", rgb(90, 150, 230), rgb(255, 160, 230), "the Drifting Pilot")
+add(3, "Legendary", "Ninja", "PrismHunter", "Ixa", rgb(75, 50, 110), rgb(110, 255, 210), "the Prism Hunter")
+add(3, "Ascendant", "Sorcerer", "GravityDuke", "Lord Umbrel", rgb(60, 35, 100), rgb(200, 110, 255), "the Gravity Duke")
+add(3, "Arcane", "Swordsman", "StarBreaker", "Vorr", rgb(110, 80, 165), rgb(120, 240, 255), "the Star Breaker")
+-- Oddwick
+add(4, "Rare", "Ninja", "NewsRunner", "Extra", rgb(90, 120, 95), rgb(205, 80, 70), "the News Runner")
+add(4, "Rare", "Sorcerer", "LampKeeper", "Wick", rgb(55, 75, 95), rgb(255, 215, 120), "the Lamp Keeper")
+add(4, "Epic", "Swordsman", "TeacupKnight", "Sir Crumb", rgb(245, 245, 250), rgb(65, 110, 215), "the Teacup Knight")
+add(4, "Legendary", "Robot", "SnackTitan", "Mister Clunk", rgb(215, 65, 80), rgb(130, 255, 200), "the Snack Titan")
+add(4, "Ascendant", "Sorcerer", "MirrorTwin", "Vera and Arev", rgb(45, 45, 75), rgb(255, 120, 175), "the Mirror Twin")
+add(4, "Arcane", "Swordsman", "MidnightTailor", "Dante Vex", rgb(50, 35, 75), rgb(255, 80, 150), "the Midnight Tailor")
+-- Tidewall
+add(5, "Rare", "Ninja", "HarborGull", "Skip", rgb(240, 242, 248), rgb(250, 165, 60), "the Harbor Gull")
+add(5, "Rare", "Robot", "BuoyBot", "Bob", rgb(220, 70, 60), rgb(255, 230, 110), "the Brave Buoy")
+add(5, "Epic", "Swordsman", "PearlFencer", "Marisol", rgb(60, 120, 135), rgb(250, 175, 190), "the Pearl Fencer")
+add(5, "Legendary", "Sorcerer", "LighthouseWarden", "Halden", rgb(195, 60, 65), rgb(255, 235, 140), "the Lighthouse Warden")
+add(5, "Ascendant", "Sorcerer", "KrakenAdmiral", "Admiral Inkwell", rgb(85, 50, 130), rgb(110, 255, 215), "the Kraken of Tidewall")
+add(5, "Arcane", "Swordsman", "StormTyrant", "Captain Marrow", rgb(40, 50, 95), rgb(130, 220, 255), "the Storm Tyrant")
 
 return Fighters

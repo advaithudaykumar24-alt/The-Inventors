@@ -11,10 +11,14 @@ local HeroRolls = {}
 
 local random = Random.new()
 
-local byLevel: { { [string]: Fighters.Fighter } } = {}
+-- For each level and rarity: the heroes made for that world, and the others.
+type Group = { World: { Fighters.Fighter }, Other: { Fighters.Fighter } }
+local byLevel: { { [string]: Group } } = {}
 for _, fighter in Fighters do
 	local group = byLevel[fighter.Level] or {}
-	group[fighter.Rarity] = fighter
+	local heroes = group[fighter.Rarity] or { World = {}, Other = {} }
+	table.insert(if fighter.World then heroes.World else heroes.Other, fighter)
+	group[fighter.Rarity] = heroes
 	byLevel[fighter.Level] = group
 end
 
@@ -41,7 +45,10 @@ end
 
 function HeroRolls.fighter(level: number): Fighters.Fighter
 	local rarity = Config.Rarities[pick(Config.Levels[level].Odds)]
-	return byLevel[level][rarity.Name]
+	local heroes = byLevel[level][rarity.Name]
+	local isWorld = #heroes.Other == 0 or random:NextNumber() < Config.WorldHeroShare
+	local list = if isWorld and #heroes.World > 0 then heroes.World else heroes.Other
+	return list[random:NextInteger(1, #list)]
 end
 
 -- The chance of a modifier for finishing with this much of the time limit used, from 0 to 1.
