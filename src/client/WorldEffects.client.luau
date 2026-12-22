@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Settings = require(script.Parent:WaitForChild("Settings"))
+
 local TAG = "WorldMotion"
 local RANGE = 170 -- studs from the camera
 local TEXTURES = "rbxasset://textures/particles/"
@@ -102,6 +104,9 @@ local function checkLanding()
 end
 
 RunService.RenderStepped:Connect(function()
+	if Settings.get("LowGraphics") then
+		return
+	end
 	checkLanding()
 	local camera = Workspace.CurrentCamera
 	if not camera then

@@ -118,6 +118,7 @@ local function onPlayerAdded(player: Player)
 		return -- they left
 	end
 	player.RespawnLocation = plot.Spawn
+	player:SetAttribute("Island", plot.Folder.Name) -- Client/LowGraphics keeps its decorations
 	IslandService.nextFighter(plot)
 	update(player) -- also clears the last owner's house and level
 	if player.Character then
