@@ -213,7 +213,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
   - `isLoaded(player)`: true once the save is ready.
   - `canHold(player, count)`: whether the inventory has room.
   - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
-  - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and (still to add) `House`, the house size from 1 to 5. After a house or level is bought, call `announceChange`. After a jump boost is bought, change the `JumpLevel` attribute.
+  - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and `House`, the house size from 1 to 5. Purchases go through `PlayerData.buy`, which updates all of these.
 - `MapBuilder` returns a list of plots, one island each, with its house spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
 - `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
 - Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.
