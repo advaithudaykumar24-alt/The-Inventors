@@ -120,7 +120,7 @@ Move on when players replay a level to chase a hero, and want to see the next on
 
 ### Fighter economy (not scheduled yet)
 
-Inventory, house, income, shop, relics, luck and modifiers are planned in **Fighter economy plan** at the end of this file. Settle its conflicts before building any of it. Steps 1 to 16 stay as they are until then.
+Inventory, house, income, shop, relics, luck and modifiers are planned in **Fighter economy plan** at the end of this file. AsianPo has made most of the decisions. Settle C2 to C5 before building it. Steps 1 to 16 stay as they are until then.
 
 ### Every feature
 
@@ -131,21 +131,21 @@ Inventory, house, income, shop, relics, luck and modifiers are planned in **Figh
 
 Requested by AsianPo. Nothing here is built. Every number marked "proposed" is a starting guess to tune in playtests.
 
-**Core loop:** enter a level > grab a fighter > reach the safe zone before time runs out > it joins your inventory > place it in your house > it earns Yen every second > buy upgrades and levels > repeat with better fighters.
+**Core loop:** enter a level > grab a fighter > reach the safe zone before time runs out > you get a Yen bonus and it joins your inventory > place it in your house > it earns Yen every second > buy upgrades, relic crates and levels > repeat with better fighters.
 
-### Conflicts to settle first
+### Conflicts with the older plan
 
-The older text above has not been changed. AsianPo decides, with the owners affected.
+The older text above has not been changed. C1 is decided by AsianPo. C2 to C5 still need an answer.
 
-- **C1. Delivery pay.** Now: delivering pays 25 to 375 Yen at once. New loop: delivering gives you the fighters, and they earn Yen. *Recommend:* stop the instant payout. A bigger stack then means more fighters per trip, and `StackMultipliers` is no longer used. The tables below assume this.
+- **C1. Delivery pay (decided).** Deliveries keep paying the agreed 25 to 375 Yen as a bonus, and also add the fighters to the inventory. Yen buys upgrades to this bonus.
 - **C2. Unlocking levels.** Now: a set number of deliveries is suggested. New: Yen. *Recommend:* Yen only.
 - **C3. House or dojo.** Step 8 has a personal dojo that earns Yen. *Recommend:* they are the same thing, so build one. This plan calls it the house.
-- **C4. Upgrades.** Now: strength and speed. New: speed and jump. *Recommend:* build speed and jump, and keep strength (a steadier tower) as a later idea.
+- **C4. Upgrades.** Now: strength and speed. New: speed, jump and delivery bonus. *Recommend:* build the new three, and keep strength (a steadier tower) as a later idea.
 - **C5. Order.** Now: the bridge, eight fighters and the Index come before the dojo. New: the loop needs an inventory and house first. *Recommend:* finish step 3, then build the first playable version, then return to steps 4, 6 and 7.
 
 ### Server rules
 
-The game is multiplayer, so the server alone decides Yen, income, run times, luck, modifier rolls, inventory, placement and purchases.
+The game is multiplayer, so the server alone decides Yen, income, run times, luck, modifier and crate rolls, inventory, placement and purchases.
 
 - Clients send only a request, such as "place fighter X" or "buy the next house". They never send prices, times, luck or results.
 - The server checks ownership, price, limits and request rate every time.
@@ -153,51 +153,95 @@ The game is multiplayer, so the server alone decides Yen, income, run times, luc
 - Block pickups and purchases until the player's save has loaded.
 - Clients only display values the server sends.
 
+### Work split: two Claudes
+
+AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
+
+**The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen.
+
+**AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
+
+1. [ ] First playable: 60 second run timer, giving delivered fighters, five-spot house plots, and applying the speed boost.
+2. [ ] Bigger house models, jump boosts, and the delivery bonus in the payout.
+3. [ ] Rarity rolls, Level 2 and locked level gates.
+4. [ ] Luck, modifier rolls and modifier looks.
+5. [ ] Relic and crate models.
+6. [ ] Dropped fighters, hero abilities, then sabotage.
+
+**SenzTenBoi's Claude** (`PlayerData`, `SaveStore`, `Client`, `Hud`, and new inventory, income and shop scripts)
+
+1. [ ] Test saving in Studio with real saves (#3).
+2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost.
+3. [ ] Shop for houses, jump, delivery bonus and levels. Then selling fighters, the inventory limit and offline income.
+4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
+5. [ ] Relic crates, equipping two relics per fighter, and their income.
+6. [ ] Sabotage cooldowns and messages on screen.
+
+**Where the two halves meet.** Proposed names, to agree before coding:
+
+- `PlayerData` offers these server functions, built by SenzTenBoi's Claude:
+  - `isLoaded(player)`: true once the save is ready.
+  - `canHold(player, count)`: whether the inventory has room.
+  - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
+  - `getUpgrades(player)`: speed, jump and delivery bonus levels, and the highest unlocked level.
+- `MapBuilder` returns a list of house plots, each with its spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
+- `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
+- Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.
+
+**Order:** agree the names, then SenzTenBoi's Claude merges `PlayerData` functions first so the other half can use them. Both finish the first playable version before anyone starts the next number.
+
 ### Income formula
 
-`Yen per second = BaseIncome x Rarity x Level x Modifier x (1 + total relic bonus)`
+`Yen per second for one fighter = BaseIncome x Rarity x Level x Modifier x (1 + its relic bonuses)`
 
 - Add up all placed fighters once per second on the server. Inventory fighters earn nothing.
-- `BaseIncome` is 1 for every fighter (proposed). No modifier counts as x1. Relic bonuses are added together, then applied once.
+- `BaseIncome` is 1 for every fighter (proposed). No modifier counts as x1.
+- A relic only affects the fighter wearing it. Its two relic bonuses are added together.
 - Keep fractions on the server and round down only for display and saving.
-- Example: a Level 2 Epic [Frozen] fighter with +30% from relics earns 1 x 2.5 x 3 x 1.5 x 1.3 = 14.6 Yen per second.
+- Example: a Level 2 Epic [Frozen] fighter with a +10% and a +20% relic earns 1 x 2.5 x 3 x 1.5 x 1.3 = 14.6 Yen per second.
+- While offline, players earn 25% of this for up to 8 hours.
+
+`Yen for a delivery = Reward of each fighter, added up x StackMultipliers x Level x Delivery bonus`
 
 ### First playable version
 
-The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade. Needs C1, C3 and C5 settled.
+The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade. Needs C3 and C5 settled.
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
-2. [ ] **AsianPo:** a 60 second run timer in `CarryService`. A delivery adds every carried fighter to the inventory. When time runs out, use the answer to Q1.
+2. [ ] **AsianPo:** a 60 second run timer in `CarryService`. A delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
 3. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
 4. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
 5. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
 6. [ ] **Everyone:** test with 2+ players and on a phone.
 
-**Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump boosts, Level 2, offline income, selling and an inventory limit.
+**Left out for now:** rarity rolls, luck, modifiers, relics, bigger houses, jump and delivery bonus upgrades, Level 2, sabotage, offline income, selling and an inventory limit.
 
 **Done when:** a new player delivers a fighter, places it, sees Yen rise every second, buys the speed boost, rejoins, and still has everything.
 
-**Then build:** bigger houses and jump (4) > rarity rolls and Level 2 (1 and 4) > luck and modifiers (6 and 7) > relics (5).
+**Then build:** bigger houses, jump and delivery bonus (4) > selling, the inventory limit and offline income (1 and 2) > rarity rolls and Level 2 (1 and 4) > luck and modifiers (6 and 7) > relics and crates (5) > sabotage (8).
 
 ### System 1: Fighter income
 
 - **Player sees:** each placed fighter shows its Yen per second, and the total shows beside the Yen counter. Rarer fighters and later levels earn more.
-- **Save:** nothing new, because income is calculated from the placed fighters. **Depends on:** systems 2 and 3.
+- **Offline:** on rejoining, a message shows the Yen earned while away.
+- **Save:** the time the player left. Income itself is calculated from the placed fighters. **Depends on:** systems 2 and 3.
 - **Tasks:**
   1. [ ] **ninjaeshan:** add `Rarity`, `Level` and `BaseIncome` to each entry in `Shared/Fighters`.
   2. [ ] **SenzTenBoi:** calculate and pay income on the server, then show it.
-  3. [ ] **AsianPo:** roll which fighter appears, using each level's odds (step 11).
-- **Done when:** the Yen earned in 60 seconds matches the formula for a mixed house.
+  3. [ ] **SenzTenBoi:** offline income, using server time only.
+  4. [ ] **AsianPo:** roll which fighter appears, using each level's odds (step 11).
+- **Done when:** the Yen earned in 60 seconds matches the formula for a mixed house, and 10 hours away pays for only 8.
 
 ### System 2: Safe zone and inventory
 
-- **Player sees:** fighters brought into the safe zone appear in the inventory, where the player chooses which to place.
-- **Save:** for each owned fighter, a unique ID, its `Shared/Fighters` ID and its modifier. **Depends on:** `CarryService` deliveries and `SaveStore`.
+- **Player sees:** fighters brought into the safe zone appear in the inventory, where the player chooses which to place or sell. It holds 50 unplaced fighters.
+- **Save:** for each owned fighter, a unique ID, its `Shared/Fighters` ID, its modifier and its relics. **Depends on:** `CarryService` deliveries and `SaveStore`.
 - **Tasks:**
   1. [ ] **SenzTenBoi:** inventory data and server functions.
   2. [ ] **AsianPo:** give the delivered fighters once per delivery.
   3. [ ] **SenzTenBoi:** a phone-friendly inventory screen, sorted by income.
-- **Done when:** delivering three fighters adds exactly three, and they survive a rejoin.
+  4. [ ] **SenzTenBoi:** selling and the limit. **AsianPo:** block pickups that would not fit.
+- **Done when:** delivering three fighters adds exactly three, and they survive a rejoin. A full inventory blocks pickups, and a sold fighter pays once.
 
 ### System 3: House
 
@@ -210,35 +254,38 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 
 ### System 4: Yen shop and progression
 
-- **Player sees:** a shop for bigger houses, speed and jump, and a Yen price on each locked level.
-- **Save:** house size, speed level, jump level and highest unlocked level. **Depends on:** system 1 for Yen, C2 and C4.
+- **Player sees:** a shop for bigger houses, permanent speed and jump boosts, delivery bonus upgrades and relic crates, and a Yen price on each locked level.
+- **Save:** house size, speed level, jump level, delivery bonus level and highest unlocked level. **Depends on:** `PlayerData`, C2 and C4.
 - **Tasks:**
   1. [ ] **SenzTenBoi:** one server purchase function, then the shop screen.
   2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
-  3. [ ] **ninjaeshan:** level gates, and levels that can be finished without any boosts.
-  4. [ ] **AsianPo:** the server refuses entry and pickups on locked levels.
+  3. [ ] **AsianPo:** use the delivery bonus in the payout and in the `StackReward` shown while carrying.
+  4. [ ] **ninjaeshan:** level gates, and levels that can be finished without any boosts.
+  5. [ ] **AsianPo:** the server refuses entry and pickups on locked levels.
 - **Done when:** each purchase charges the right price once, is refused without enough Yen, and survives a rejoin.
 
-### System 5: Relics
+### System 5: Relics and crates
 
-- **Player sees:** equipped relics raise the income of every placed fighter.
-- **Save:** owned relics, equipped relics, and deliveries per level if Q2 is agreed. **Depends on:** system 1.
+- **Player sees:** crates sold for Yen, each showing its exact chances. A relic goes on one fighter and raises that fighter's income. Each fighter wears up to 2.
+- **Rule:** rarer crates cost more Yen and have better chances of rare relics. The server takes the Yen, rolls the relic and saves it together.
+- **Save:** unused relics, and the relics on each owned fighter. **Depends on:** systems 1, 2 and 4.
+- **Details (proposed):** relics can be moved between fighters for free, and return to the inventory if the fighter is sold.
+- **Robux:** crates are for earned Yen only. If Yen, crates or luck are ever sold for Robux, the paid random item rules above apply first.
 - **Tasks:**
-  1. [ ] **ninjaeshan:** original relic designs.
-  2. [ ] **AsianPo:** report each delivery and its level for relic progress.
-  3. [ ] **SenzTenBoi:** relic data, equipping, the income bonus and the screen.
-- **Done when:** equipping a +10% relic raises total income by exactly 10%, and the equip limit holds.
+  1. [ ] **ninjaeshan:** original relic and crate designs.
+  2. [ ] **SenzTenBoi:** crate purchases and rolls, relic data, equipping, the income bonus and the screens.
+- **Done when:** a +10% relic raises only its own fighter's income by 10%, a third relic is refused, and 10,000 simulated crates land close to the table.
 
 ### System 6: Time limit and luck
 
-- **Player sees:** a countdown during each run, and the current modifier chance falling as time passes.
+- **Player sees:** a countdown that starts at the first pickup, and the current modifier chance falling as time passes.
 - **Rule:** luck is only the chance of getting a modifier. It never changes fighter rarity or which modifier is rolled.
 - **Save:** nothing. **Depends on:** `CarryService`.
 - **Tasks:**
   1. [ ] **AsianPo:** time runs on the server, and turn the return time into a chance.
   2. [ ] **SenzTenBoi:** show the timer and chance, clear of the phone controls.
   3. [ ] **ninjaeshan:** suggest a time limit for each new level.
-- **Done when:** the server's return time picks the right row of the table, and running out of time follows Q1.
+- **Done when:** the server's return time picks the right row of the table, and running out of time loses the fighters and returns the player to the start.
 
 ### System 7: Modifiers
 
@@ -250,6 +297,18 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
   2. [ ] **ninjaeshan:** a visual effect for each modifier that runs well on phones.
   3. [ ] **SenzTenBoi:** save it, include it in income, and show it in the inventory and the reveal.
 - **Done when:** 10,000 simulated rolls land close to the table, and a modified fighter keeps its look and income after rejoining.
+
+### System 8: Dropped fighters and sabotage
+
+- **Player sees:** a toppled or dropped fighter stays on the bridge for a short time, and anyone can pick it up (step 4). Later, some abilities let players sabotage others.
+- **Rule:** fighters lost to the time limit or a fall off the map are gone. Fighters in an inventory or house can never be stolen.
+- **Save:** nothing. **Depends on:** step 4 for dropped fighters, and step 9 for abilities.
+- **Sabotage ideas (proposed):** a ninja's smoke cloud, a sorcerer's gust that adds wobble, a robot's magnet that pulls in dropped fighters.
+- **Tasks:**
+  1. [ ] **AsianPo:** dropped fighters that others can pick up, cleaned up after 20 seconds (proposed).
+  2. [ ] **AsianPo:** one sabotage ability first, decided by the server, then test whether it is fun or annoying.
+  3. [ ] **ninjaeshan:** a clear warning effect. **SenzTenBoi:** cooldown and "who did it" messages.
+- **Done when:** two players grabbing the same dropped fighter gives it to only one of them, and sabotage obeys the limits in Q11.
 
 ### Starter balance (all numbers proposed, except the base capacity of 5)
 
@@ -263,7 +322,7 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 | Ascendant | x15 | 1.4% | 2.6% | 3.8% | 6% | 8% |
 | Arcane | x40 | 0.1% | 0.4% | 0.7% | 1.3% | 2% |
 
-**Levels.** The wait is an estimate for a full house on the previous level, before modifiers, relics and other purchases.
+**Levels.** The wait is an estimate for a full house on the previous level, before delivery pay, modifiers, relics and other purchases. Active players should be faster.
 
 | Level | Income | Unlock cost | Estimated wait |
 |---|---|---|---|
@@ -293,15 +352,26 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 | 4 | +20% | +20% | 150,000 |
 | 5 | +25% | +25% | 1,000,000 |
 
-**Relics.** The source depends on Q2.
+**Delivery bonus.** Rewards also use the level's income multiplier (proposed), so deliveries stay worthwhile later.
 
-| Relic | Income bonus | Earned with |
+| Upgrade | Delivery pay | Price |
 |---|---|---|
-| Cracked Charm | +10% | 25 deliveries on Level 1 |
-| Jade Fan | +20% | 25 deliveries on Level 2 |
-| Dragon Bell | +35% | 25 deliveries on Level 3 |
-| Moon Mirror | +50% | 25 deliveries on Level 4 |
-| Phoenix Crown | +100% | 25 deliveries on Level 5 |
+| None | x1 | Free |
+| 1 | x1.25 | 750 |
+| 2 | x1.5 | 4,000 |
+| 3 | x2 | 30,000 |
+| 4 | x2.5 | 200,000 |
+| 5 | x3 | 1,200,000 |
+
+**Relics and crates:** income bonus for one fighter, and chance from each crate
+
+| Relic | Bonus | Wooden (250 Yen) | Silver (5,000 Yen) | Golden (100,000 Yen) |
+|---|---|---|---|---|
+| Cracked Charm | +10% | 70% | 35% | 5% |
+| Jade Fan | +20% | 25% | 40% | 30% |
+| Dragon Bell | +35% | 5% | 19% | 40% |
+| Moon Mirror | +50% | 0% | 5% | 18% |
+| Phoenix Crown | +100% | 0% | 1% | 7% |
 
 **Return time to modifier chance.** Level 1 has a 60 second limit. Other levels use the same shares of their own limit.
 
@@ -326,16 +396,20 @@ On today's bridge, one fighter takes about 10 seconds and five take at least 21,
 | Storm | 6 | x4 | Charged glow, small lightning arcs |
 | Cosmic | 3 | x6 | Moving starfield, soft halo |
 
-### Open questions
+### Decisions by AsianPo
 
-AsianPo decides. Until then, these are recommendations only.
+- **Q1. Time runs out:** the carried fighters are lost and the player goes back to the start. Saved progress is safe.
+- **Q2. Relics:** up to 2 on each fighter, from crates bought with Yen. Rarer crates cost more.
+- **Q3. Offline income:** 25% of normal income for up to 8 hours. This needs a saved leaving time.
+- **Q4. Inventory:** a limit of 50 unplaced fighters, and fighters can be sold. Proposed: a sale pays 60 seconds of income without relics, and pickups that would not fit are blocked.
+- **Q5. Modifiers:** one at most for each fighter.
+- **Q6. Speed and jump boosts:** permanent.
+- **Q7. Timer:** starts at the first pickup. Proposed: adding more fighters does not reset it.
+- **Q8. Levels:** a fighter must out-earn the level before only at the same rarity.
+- **Q9. Dropped fighters:** anyone can pick them up. The new carrier starts their own timer. This leaves room for sabotage abilities.
 
-- **Q1. What happens when time runs out?** *Recommend:* the carried fighters are lost and the player returns to the level's start. Inventory, Yen and placed fighters are safe. This matches "failing loses only the current delivery".
-- **Q2. How are relics obtained, and how many can be equipped?** *Recommend:* one per level, for 25 deliveries there, with 3 equipped. This avoids another random system.
-- **Q3. Do fighters earn while the player is offline?** *Recommend:* not in the first version. Later, pay 25% of normal income for up to 8 hours, which needs a saved leaving time.
-- **Q4. Is there an inventory limit, and can fighters be sold?** *Recommend:* yes to both, added together. Hold 50 unplaced fighters, and sell one for 60 seconds of its income without relics. Block pickups that would not fit, so nobody loses a fighter at the safe zone.
-- **Q5. Can a fighter have more than one modifier?** *Recommend:* no, one at most, set for good when it is delivered.
-- **Q6. Are speed and jump boosts permanent?** *Recommend:* yes, permanent and saved.
-- **Q7. When does the timer start?** *Recommend:* at the first pickup. Adding more fighters does not reset it.
-- **Q8. Must every fighter out-earn the level before?** With these numbers, a Level 2 fighter earns 3 times a Level 1 fighter of the same rarity, but a Level 1 Legendary (6) beats a Level 2 Rare (3). *Recommend:* compare the same rarity only, so rare finds stay exciting.
-- **Q9. If players can grab dropped fighters (step 4), whose time counts?** *Recommend:* the new carrier starts their own run and timer.
+### Still open
+
+- **C2 to C5** above.
+- **Q10. Can friends drop and re-grab a fighter near the safe zone for easy luck?** With a fresh timer, they could. *Recommend:* a re-grabbed fighter's modifier chance can never be higher than when it was dropped.
+- **Q11. What are the limits on sabotage?** *Recommend:* none in the safe zone, houses or Level 1, a visible warning first, a cooldown, and a few seconds of protection after being hit.
