@@ -248,9 +248,6 @@ local function buildCourse(parent: Instance, x: number, level: number): (Folder,
 			setup(bar, folder, "Spinner", Vector3.new(length, 2.5, 1), part.Position + Vector3.new(0, 2.25, 0), UiStyle.Colors.Red)
 			addMotion(bar, "Spin", step)
 		end
-		if index == 1 then
-			addLabel(part, `LEVEL {level}\n{world.Name}`, 9, UiStyle.Colors.Yellow, 100)
-		end
 		edge -= step.Length
 	end
 	edge -= course.LastGap
@@ -373,8 +370,9 @@ function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
 	plot.Fighter = fighter
 	plot.Stand.Color = fighter.AccentColor
 	plot.Prompt.ObjectText = fighter.Name
-	local title = if fighter.Title then `{fighter.Name}, {fighter.Title}` else fighter.Name
-	plot.StandLabel.Text = `{title}\n{fighter.Rarity}`
+	-- The title is smaller, on its own line below the name.
+	local title = if fighter.Title then `\n<font size="16">{fighter.Title}</font>` else ""
+	plot.StandLabel.Text = `{fighter.Name}{title}\n{fighter.Rarity}`
 	for _, rarity in Config.Rarities do
 		if rarity.Name == fighter.Rarity then
 			plot.StandLabel.TextColor3 = rarity.Color
@@ -451,6 +449,7 @@ local function buildIsland(
 	local stand = Instance.new("Part")
 	setup(stand, folder, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(x, GROUND + 0.5, -6), fighter.AccentColor)
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
+	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
 	showOdds(odds, 1)
 
