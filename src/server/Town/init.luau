@@ -1,9 +1,14 @@
 --!strict
--- The shared island in the middle, with the upgrade shop and the relic crate shop, and the
--- portals that take players there and back. The shops' screens open on the player's device.
+-- The shared festival island, with the upgrade shop and the relic crate shop, and the portals
+-- that take players there and back. The shops' screens open on the player's device.
+--
+-- The town is so far away that devices don't load it until someone travels there, so it can't
+-- be seen from the players' own islands. The other end is loaded while a portal is held.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
@@ -14,20 +19,25 @@ local FighterModels = require(script.Parent.FighterModels)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local Ground = require(script.Ground)
+local Scenery = require(script.Scenery)
+local addSign = require(script.addSign)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
 
-local TOWN_Z = 170 -- behind the houses, clear of every course
+local TOWN_Z = 6000 -- far past Workspace.StreamingTargetRadius from every island
+local TOWN_RADIUS = 1000 -- anyone this close to the middle is in town
+local RESCUE_DEPTH = 9 -- studs below the ground. CarryService sends players home at Config.FallHeight.
+local PRELOAD_COOLDOWN = 1
 local PORTAL_OFFSET = Vector3.new(-23, 0, -4) -- from an island's spawn
 local PORTAL_HOLD = 1.2 -- seconds to hold the prompt
 local RING_RADIUS = 5
 local RING_STONES = 16
+local LAYOUT_SEED = 7 -- change this to move the trees and flowers around
 local TELEPORT_COOLDOWN = 1
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
 local STONE = Color3.fromRGB(190, 185, 210)
-local ROCK = Color3.fromRGB(130, 105, 95)
-local GRASS = Color3.fromRGB(110, 200, 95)
 local WOOD = Color3.fromRGB(150, 95, 60)
 local PORTAL = Color3.fromRGB(110, 235, 255)
 local DEEP = Color3.fromRGB(20, 30, 95)
@@ -35,6 +45,7 @@ local DEEP = Color3.fromRGB(20, 30, 95)
 local Town = {}
 
 local lastTeleport: { [Player]: number } = {}
+local lastPreload: { [Player]: number } = {}
 
 local function addPart(parent: Instance, name: string, size: Vector3, place: CFrame, color: Color3, material: Enum.Material?): Part
 	local part = Instance.new("Part")
@@ -49,24 +60,6 @@ local function addPart(parent: Instance, name: string, size: Vector3, place: CFr
 	end
 	part.Parent = parent
 	return part
-end
-
--- Text on the front (-Z) of a part.
-local function addSign(part: BasePart, text: string)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Sign"
-	Studs.apply(part, Enum.NormalId.Front) -- flat behind the writing
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	UiStyle.text(label, 5)
-	label.Text = text
-	label.Parent = gui
-	gui.Parent = part
 end
 
 local function addPrompt(parent: BasePart, offset: Vector3, action: string, object: string): ProximityPrompt
@@ -203,39 +196,60 @@ local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?)
 	end
 end
 
+-- Loads the other end as soon as a player starts to hold a portal's prompt, so they don't
+-- have to wait when they arrive.
+local function preload(player: Player, position: Vector3)
+	local now = os.clock()
+	if now - (lastPreload[player] or 0) >= PRELOAD_COOLDOWN then
+		lastPreload[player] = now
+		player:RequestStreamAroundAsync(position)
+	end
+end
+
 function Town.start(map: MapBuilder.Map)
 	local ground = map.Plots[1].Spawn.Position.Y - map.Plots[1].Spawn.Size.Y / 2
-	-- Turned around, so the shops are ahead for someone who was facing their course.
+	-- Faces the way players look when they arrive.
 	local center = CFrame.new(0, ground, TOWN_Z) * CFrame.Angles(0, math.pi, 0)
 
 	local town = Instance.new("Model")
 	town.Name = "Town"
-	town.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- there before anyone arrives
+	local random = Random.new(LAYOUT_SEED)
+	Ground.build(town, center, random)
+	Scenery.build(town, center, random)
 
-	addPart(town, "Ground", Vector3.new(100, 4, 74), center * CFrame.new(0, -2, 0), GRASS)
-	addPart(town, "Rock", Vector3.new(84, 6, 60), center * CFrame.new(0, -7, 0), ROCK)
-	addPart(town, "Rock", Vector3.new(54, 6, 38), center * CFrame.new(0, -13, 0), ROCK)
-	addPart(town, "Plaza", Vector3.new(64, 0.3, 30), center * CFrame.new(0, 0.15, -8), STONE)
-
-	-- Both shops face the plaza, turned a little towards the middle.
-	local upgrades = buildUpgradeShop(town, center * CFrame.new(-22, 0, 20) * CFrame.Angles(0, math.rad(-12), 0))
+	-- Both shops face the arrival spot.
+	local floor = center * CFrame.new(0, Ground.getHeight(0, 0), 0)
+	local upgrades = buildUpgradeShop(town, floor * CFrame.new(-26, 0, -5) * CFrame.Angles(0, math.rad(205), 0))
 	upgrades:SetAttribute("Menu", "Upgrades")
-	local relics = buildRelicShop(town, center * CFrame.new(22, 0, 20) * CFrame.Angles(0, math.rad(12), 0))
+	local relics = buildRelicShop(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
 	relics:SetAttribute("Menu", "Crates")
 
-	-- Behind the arrival spot, facing the shops.
-	local home = addPortal(town, center * CFrame.new(0, 0, -30) * CFrame.Angles(0, math.pi, 0), "MY ISLAND", "Go home")
+	-- Behind the arrival spot.
+	local home = addPortal(town, floor * CFrame.new(0, 0, 41), "MY ISLAND", "Go home")
+	home.PromptButtonHoldBegan:Connect(function(player)
+		local plot = HouseService.getPlot(player)
+		if plot then
+			preload(player, plot.Spawn.Position)
+		end
+	end)
 	home.Triggered:Connect(function(player)
 		teleport(player, home, nil)
 	end)
 
 	town.Parent = Workspace
 
+	-- Side by side, so friends arriving together don't land on each other.
+	local arrivals: { [MapBuilder.Plot]: CFrame } = {}
 	for index, plot in map.Plots do
+		local arrival = floor * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, 26)
+		arrivals[plot] = arrival
 		local place = CFrame.new(plot.X, ground, plot.Spawn.Position.Z) * CFrame.new(PORTAL_OFFSET) * CFrame.Angles(0, math.rad(-90), 0)
 		local portal = addPortal(plot.Folder, place, "TOWN", "Go to town")
-		-- Side by side, so friends arriving together don't land on each other.
-		local arrival = center * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, -16) * CFrame.Angles(0, math.pi, 0)
+		portal.PromptButtonHoldBegan:Connect(function(player)
+			if HouseService.getPlot(player) == plot then
+				preload(player, arrival.Position)
+			end
+		end)
 		portal.Triggered:Connect(function(player)
 			if HouseService.getPlot(player) == plot then
 				teleport(player, portal, arrival)
@@ -243,8 +257,25 @@ function Town.start(map: MapBuilder.Map)
 		end)
 	end
 
-	game:GetService("Players").PlayerRemoving:Connect(function(player)
+	-- Falling off the town only takes you back to the plaza.
+	RunService.Heartbeat:Connect(function()
+		for _, player in Players:GetPlayers() do
+			local plot = HouseService.getPlot(player)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not plot or not character or not root or not root:IsA("BasePart") then
+				continue
+			end
+			if root.Position.Y < ground - RESCUE_DEPTH and (root.Position - center.Position).Magnitude < TOWN_RADIUS then
+				character:PivotTo(arrivals[plot])
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
 		lastTeleport[player] = nil
+		lastPreload[player] = nil
 	end)
 end
 
