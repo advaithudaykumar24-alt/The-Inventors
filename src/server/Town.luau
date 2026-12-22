@@ -2,6 +2,7 @@
 -- The shared island in the middle, with the upgrade shop and the relic crate shop, and the
 -- portals that take players there and back. The shops' screens open on the player's device.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -18,6 +19,9 @@ local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
 
 local TOWN_Z = 170 -- behind the houses, clear of every course
 local PORTAL_OFFSET = Vector3.new(-23, 0, -4) -- from an island's spawn
+local PORTAL_HOLD = 1.2 -- seconds to hold the prompt
+local RING_RADIUS = 5
+local RING_STONES = 16
 local TELEPORT_COOLDOWN = 1
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
@@ -26,6 +30,7 @@ local ROCK = Color3.fromRGB(130, 105, 95)
 local GRASS = Color3.fromRGB(110, 200, 95)
 local WOOD = Color3.fromRGB(150, 95, 60)
 local PORTAL = Color3.fromRGB(110, 235, 255)
+local DEEP = Color3.fromRGB(20, 30, 95)
 
 local Town = {}
 
@@ -79,20 +84,39 @@ local function addPrompt(parent: BasePart, offset: Vector3, action: string, obje
 	return prompt
 end
 
--- A glowing arch that faces the front of its place.
+-- A round stone ring that faces the front of its place. Portals on each player's device
+-- draws the whirlpool inside it, wherever it finds the tag.
 local function addPortal(parent: Instance, place: CFrame, text: string, action: string): ProximityPrompt
 	local portal = Instance.new("Model")
 	portal.Name = "Portal"
-	addPart(portal, "Base", Vector3.new(10, 0.6, 5), place * CFrame.new(0, 0.3, 0), STONE)
-	for _, side in { -4, 4 } do
-		addPart(portal, "Pillar", Vector3.new(1.4, 9, 1.4), place * CFrame.new(side, 4.5, 0), UiStyle.Colors.Purple)
+	local middle = place * CFrame.new(0, RING_RADIUS + 0.9, 0)
+	addPart(portal, "Base", Vector3.new(11, 0.6, 6), place * CFrame.new(0, 0.3, 0), STONE)
+	addPart(portal, "Step", Vector3.new(7, 0.5, 4), place * CFrame.new(0, 0.8, 0), STONE)
+	for index = 1, RING_STONES do
+		local turn = CFrame.Angles(0, 0, index / RING_STONES * 2 * math.pi)
+		local shade = if index % 2 == 0 then UiStyle.Colors.Purple else UiStyle.Colors.Dark
+		addPart(portal, "RingStone", Vector3.new(2.1, 1.3, 2), middle * turn * CFrame.new(0, RING_RADIUS, 0), shade)
 	end
-	addSign(addPart(portal, "Top", Vector3.new(10.5, 2.4, 1.8), place * CFrame.new(0, 10, 0), UiStyle.Colors.Purple), text)
-	local glow = addPart(portal, "Glow", Vector3.new(6.6, 8.2, 0.4), place * CFrame.new(0, 4.7, 0), PORTAL, Enum.Material.Neon)
-	glow.Transparency = 0.35
-	glow.CanCollide = false
+	addSign(addPart(portal, "Top", Vector3.new(10.5, 2.4, 1.8), middle * CFrame.new(0, RING_RADIUS + 1.7, 0), UiStyle.Colors.Purple), text)
+
+	-- The dark water at the back. A cylinder's flat sides point along X, so it is turned.
+	local water = addPart(portal, "Water", Vector3.new(0.3, 9.4, 9.4), middle * CFrame.new(0, 0, 0.8) * CFrame.Angles(0, math.pi / 2, 0), DEEP, Enum.Material.SmoothPlastic)
+	water.Shape = Enum.PartType.Cylinder
+	water.CanCollide = false
+
+	local whirlpool = addPart(portal, "Whirlpool", Vector3.new(8, 8, 0.4), middle, PORTAL)
+	whirlpool.Transparency = 1
+	whirlpool.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color = PORTAL
+	light.Range = 14
+	light.Parent = whirlpool
+	CollectionService:AddTag(whirlpool, "Whirlpool")
 	portal.Parent = parent
-	return addPrompt(glow, Vector3.new(0, -1, -1), action, text)
+
+	local prompt = addPrompt(whirlpool, Vector3.new(0, -2, -1.5), action, text)
+	prompt.HoldDuration = PORTAL_HOLD
+	return prompt
 end
 
 -- A stall with a counter, striped roof and shopkeeper. Returns the counter.
