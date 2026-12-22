@@ -37,7 +37,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - The live game is the `Server` / `Shared` / `Client` version. `MapBuilder` builds the map when the game starts, so it is not visible in Edit mode.
 - `CarryServer` is disabled, and its map is stored as `ServerStorage.OldMap_Feature1`. `FighterConfig` and `YenService` belong to that old version.
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
-- Yen is not saved between sessions yet.
+- Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
 ## Technical rules
 
