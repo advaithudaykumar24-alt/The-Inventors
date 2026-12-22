@@ -10,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Kit = require(script.Kit)
 local MidnightDunes = require(script.MidnightDunes)
+local Brush = require(script.Parent.Decorations.Brush)
 local Props = require(script.Parent.Decorations.Props)
 local Village = require(script.Village)
 local WorldVfx = require(script.Parent.WorldVfx)
@@ -216,10 +217,7 @@ local function wrongClock(t: Tool)
 	WorldVfx.light(dial, WINDOW, 40, 0.5)
 	WorldVfx.emit(dial, { Texture = WorldVfx.Star, Color = WINDOW, Color2 = rgb(255, 80, 150), Size = 1.6, Grow = 0, Rate = 7, Life = 3, Speed = 4, Spread = 180, Light = 1 })
 	for _, side in { -1, 1 } do
-		crookedHouse({ Put = function(size, at, color, kind)
-			local place = if typeof(at) == "CFrame" then at else C(at)
-			return t.Put(size * 0.8, C(side * 21, -2, -3) * A(0, PI, 0) * (place.Rotation + place.Position * 0.8), color, kind)
-		end, Random = t.Random }, side + 2)
+		crookedHouse(Brush.inside(t, C(side * 21, -2, -3) * A(0, PI, 0), 0.8), side + 2)
 	end
 end
 

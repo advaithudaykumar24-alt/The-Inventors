@@ -5,8 +5,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Brush = require(script.Parent.Parent.Decorations.Brush)
 local Kit = require(script.Parent.Kit)
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local WorldVfx = require(script.Parent.Parent.WorldVfx)
 
@@ -33,7 +34,7 @@ end
 
 -- Cartoon writing on the front of a part.
 local function write(part: Part, text: string)
-	Studs.apply(part, Enum.NormalId.Front)
+	Surfaces.apply(part)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
 	gui.Face = Enum.NormalId.Front
@@ -405,12 +406,7 @@ local BOTTOM, MIDDLE, TOP = V(92, 78, 70), V(78, 68, 62), V(64, 60, 54)
 local LIFT = 21 -- so that the lowest smile shows above the safe zone
 
 local function stoneHeads(ground: Tool)
-	local t: Tool = {
-		Put = function(size, at, color, kind)
-			return ground.Put(size, C(0, LIFT, 0) * (if typeof(at) == "CFrame" then at else C(at)), color, kind)
-		end,
-		Random = ground.Random,
-	}
+	local t = Brush.inside(ground, C(0, LIFT, 0), 1)
 	-- The rock that they stand on.
 	t.Put(V(84, 34, 62), C(0, -42, -78) * A(0, 0.06, 0), ROCK:Lerp(BLACK, 0.2))
 	t.Put(V(96, 14, 72), C(0, -52, -78) * A(0, -0.08, 0), GRASS:Lerp(LEAF, 0.5))

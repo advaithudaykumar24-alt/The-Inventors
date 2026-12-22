@@ -10,6 +10,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Kit = require(script.Parent.Parent.CourseWorlds.Kit)
+local Brush = require(script.Parent.Parent.Decorations.Brush)
 local Props = require(script.Parent.Parent.Decorations.Props)
 local WorldVfx = require(script.Parent.Parent.WorldVfx)
 local Chains = require(script.Parent.Chains)
@@ -83,13 +84,7 @@ end
 
 -- Draws a design somewhere on another one.
 local function at(t: Tool, place: CFrame, scale: number, draw: (Tool) -> ())
-	draw({
-		Put = function(size: Vector3, offset: Vector3 | CFrame, color: Color3, kind: string?): Part
-			local inner = if typeof(offset) == "CFrame" then offset else CFrame.new(offset)
-			return t.Put(size * scale, place * (inner.Rotation + inner.Position * scale), color, kind)
-		end,
-		Random = t.Random,
-	})
+	draw(Brush.inside(t, place, scale))
 end
 
 -- Plants that hang down from along a line.

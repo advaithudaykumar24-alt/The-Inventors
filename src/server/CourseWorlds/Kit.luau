@@ -1,10 +1,7 @@
 --!strict
 -- What the course worlds share: the shape of a world, and pieces to build it from.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Props = require(script.Parent.Parent.Decorations.Props)
-local Studs = require(ReplicatedStorage.Shared.Studs)
 local WorldVfx = require(script.Parent.Parent.WorldVfx)
 
 export type Tool = Props.Tool
@@ -42,17 +39,8 @@ function Kit.ball(t: Tool, diameter: number, at: CFrame, color: Color3, kind: st
 end
 
 -- A slope that is tall at its +Z end.
-function Kit.wedge(t: Tool, size: Vector3, at: CFrame, color: Color3): BasePart
-	local model = t.Put(size, at, color)
-	local part = Instance.new("WedgePart")
-	part.Name = model.Name
-	part.Anchored = true
-	part.Size, part.CFrame, part.Color = model.Size, model.CFrame, color
-	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-	Studs.apply(part)
-	part.Parent = model.Parent
-	model:Destroy()
-	return part
+function Kit.wedge(t: Tool, size: Vector3, at: CFrame, color: Color3, material: Enum.Material?): BasePart
+	return t.Wedge(size, at, color, nil, material)
 end
 
 -- See-through on the outside, with a glowing middle and a pointed top. It grows along +Y.

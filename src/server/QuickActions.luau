@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local HouseService = require(script.Parent.HouseService)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -37,7 +37,7 @@ local function addPart(parent: Instance, name: string, size: Vector3, place: CFr
 	part.Size = size
 	part.CFrame = place
 	part.Color = color
-	Studs.apply(part)
+	Surfaces.apply(part)
 	part.Parent = parent
 	return part
 end
@@ -55,7 +55,6 @@ local function buildStand(plot: MapBuilder.Plot): Stand
 		addPart(model, "Post", Vector3.new(0.7, 8, 0.7), place * CFrame.new(side, 4, -3.7), STONE)
 	end
 	local board = addPart(model, "Board", Vector3.new(8, 4.4, 0.6), place * CFrame.new(0, 6.6, -3), UiStyle.Colors.Purple)
-	Studs.apply(board, Enum.NormalId.Back) -- flat behind the writing
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"

@@ -5,7 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 
 -- One ring of corners. The last row of a rock is its point.
 export type Row = {
@@ -58,7 +58,7 @@ function Facets.tool(parent: Instance, center: CFrame, random: Random, isFar: bo
 		if isFar then
 			part.Material = Enum.Material.SmoothPlastic
 		else
-			Studs.apply(part)
+			Surfaces.apply(part, Enum.Material.Rock)
 		end
 		part.Parent = parent
 	end

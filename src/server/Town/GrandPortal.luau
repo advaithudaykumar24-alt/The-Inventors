@@ -7,7 +7,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local addSign = require(script.Parent.addSign)
 
 local V, C, A, RGB = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -38,10 +38,7 @@ function GrandPortal.build(parent: Instance, place: CFrame, text: string): { Bas
 		part.Size = size
 		part.CFrame = place * at
 		part.Color = color
-		Studs.apply(part)
-		if material then
-			part.Material = material
-		end
+		Surfaces.apply(part, material)
 		part.Parent = portal
 		return part
 	end

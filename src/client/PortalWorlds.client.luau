@@ -12,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Studs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Studs"))
+local Surfaces = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Surfaces"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -750,7 +750,7 @@ local function dress(portal: Portal, level: number)
 			part.CFrame = base * at
 			part.Color = color
 			if kind == nil then
-				Studs.apply(part)
+				Surfaces.apply(part)
 			else
 				part.Material = if kind == "Neon" then Enum.Material.Neon elseif kind == "Metal" then Enum.Material.Metal else Enum.Material.Plastic
 				part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth

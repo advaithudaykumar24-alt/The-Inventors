@@ -7,7 +7,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Studs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Studs"))
+local Surfaces = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Surfaces"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local ORIGIN = CFrame.new(0, 3000, 0)
@@ -75,7 +75,8 @@ end
 
 export type Stage = typeof(RevealStage.new("", nil, Color3.new(), Color3.new()))
 
--- Styles: Neon glows in one flat colour, Flat and Metal are smooth, and Studs is plastic.
+-- Styles: Neon glows in one flat colour, Flat and Metal are smooth, and Studs, named after
+-- the old building style, is a real material.
 function RevealStage.part(self: any, size: Vector3, at: CFrame, color: Color3, style: string?, shape: Enum.PartType?): BasePart
 	local part = Instance.new("Part")
 	part.Shape = shape or Enum.PartType.Block
@@ -85,7 +86,7 @@ function RevealStage.part(self: any, size: Vector3, at: CFrame, color: Color3, s
 	part.CastShadow = false
 	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	if style == "Studs" then
-		Studs.apply(part)
+		Surfaces.apply(part)
 	else
 		part.Material = if style == "Flat" then Enum.Material.Plastic elseif style == "Metal" then Enum.Material.Metal else Enum.Material.Neon
 	end

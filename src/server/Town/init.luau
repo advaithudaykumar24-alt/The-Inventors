@@ -13,7 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local RelicModels = require(ReplicatedStorage.Shared.RelicModels)
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseService = require(script.Parent.HouseService)
@@ -62,10 +62,7 @@ local function addPart(parent: Instance, name: string, size: Vector3, place: CFr
 	part.Size = size
 	part.CFrame = place
 	part.Color = color
-	Studs.apply(part)
-	if material then
-		part.Material = material
-	end
+	Surfaces.apply(part, material)
 	part.Parent = parent
 	return part
 end
