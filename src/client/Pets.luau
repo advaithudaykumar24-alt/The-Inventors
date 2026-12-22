@@ -82,6 +82,8 @@ local function rebuild(player: Player)
 				part.CanTouch = false
 				part.CanQuery = false
 				part.CastShadow = false
+			elseif part:IsA("Light") then
+				part:Destroy() -- five lights this close together turn the ground white
 			end
 		end
 		model:ScaleTo(SCALE)

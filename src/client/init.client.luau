@@ -9,6 +9,7 @@ local CrateOpening = require(script:WaitForChild("CrateOpening"))
 local HousePanel = require(script:WaitForChild("HousePanel"))
 local Hud = require(script:WaitForChild("Hud"))
 local Pets = require(script:WaitForChild("Pets"))
+local Portals = require(script:WaitForChild("Portals"))
 local ShopMenus = require(script:WaitForChild("ShopMenus"))
 
 local player = Players.LocalPlayer
@@ -16,6 +17,7 @@ local player = Players.LocalPlayer
 Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
 CrateOpening.start(Shared:WaitForChild("Notify") :: RemoteEvent)
 Pets.start()
+Portals.start()
 ShopMenus.start(Shared:WaitForChild("Request") :: RemoteEvent)
 HousePanel.start(Shared:WaitForChild("Request") :: RemoteEvent, Shared:WaitForChild("Inventory") :: RemoteEvent)
 

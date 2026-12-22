@@ -1,6 +1,6 @@
 # Don't Drop the Anime
 
-A Roblox game in Luau, built by three people who each use their own Claude. Claude sessions cannot see each other's chats, so this file is the shared plan. Read it before changing anything.
+A Roblox game in Luau, built by four people who each use their own Claude. Claude sessions cannot see each other's chats, so this file is the shared plan. Read it before changing anything.
 
 **Pitch:** Stack anime fighters as high as you dare. Don't drop them.
 
@@ -13,6 +13,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Fighter stack and run timer |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
 | ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
+| Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
 
@@ -29,10 +30,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 
 ## Rojo
 
-SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, edits made directly in Studio to synced scripts can be overwritten.
-
-- Before someone edits a synced script in Studio, SenzTenBoi disconnects Rojo.
-- Reconnect Rojo only after the changes are merged and pulled from `main`.
+**Rojo sync stays off for everyone.** Several people edit the live place at once, and a sync would overwrite their work. Claude changes scripts in Studio through the Roblox Studio MCP server, and keeps the same code in this repo. Rojo is only used on the command line, to build separate test places (`rojo build`) and for type checking (`rojo sourcemap`).
 
 ## Current state
 
@@ -41,7 +39,7 @@ SenzTenBoi syncs project files into Studio with Rojo. While Rojo is connected, e
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #30: the Anime Index (#26), the town and menus (#27), studs, decorations and R6 (#28), pets (#29) and the crate opening (#30). Its scripts matched `main` on 2026-12-22, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #32, plus the `anime-heroes` branch, which is not in `main` yet. On 2026-12-22 every script matched one of the two, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 
 ## Technical rules
@@ -82,12 +80,37 @@ Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on 
 Requested by SenzTenBoi after the team test. Tested by Claude in a separate test place with one player, a made-up save and a simulated iPhone 13. In the live place, with one player and real Studio saves: portals, a crate, and a relic. Not tested: two or more players, and a real phone.
 
 - `Town` builds one shared island behind the houses, with an upgrade shop and a relic crate shop. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
+- A portal is a stone ring with an invisible part tagged `Whirlpool`. `Client.Portals` paints the whirlpool on it, on each device, and spins it faster while the prompt is held. It is a `SurfaceGui` with a stack of circles, each with the same striped gradient turned a little further. Change `WATER` for other colours. It hides when the camera is behind the portal. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
+- **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
+- **Hero pictures:** `HeroCards` puts a model in a picture the first time it is on screen, so a long list doesn't copy every hero at once.
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
-- **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them.
+- **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
+
+## How sound and effects work
+
+Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don't exist yet.
+
+- **For show only.** Sounds and effects run on each player's device. They never move the character, change the game or block the way.
+- **Put each new effect in its own LocalScript**, such as `src/client/Music.client.luau`. It starts by itself, so nobody has to edit `Client`.
+- `Shared/Sounds` (to build) lists every sound once: a name, its asset ID, its volume, and who made it. Other scripts use the name, never the ID.
+- **Listen to signals the game already sends**, instead of editing other people's scripts:
+
+| Moment | Signal |
+|---|---|
+| Good or bad news, a crate | `Shared.Notify`, with the kind `Success`, `Fail` or `Crate` |
+| Pickup, delivery, carrying | Player attributes `StackCount` and `Carrying` |
+| Time running out | Player attribute `RunEndsAt`, in server time |
+| Hero abilities | `Ability` on the character (the hero's class), and `AbilityUsed` (double jump, dash) and `AbilityHeld` (glide) on its `HumanoidRootPart` |
+| Portals | Parts tagged `Whirlpool`, and the hold events of `ProximityPromptService` |
+
+- If a moment has no signal, ask the owner of that script to add one.
+- **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
+- **Keep it light for phones:** few particles, no fast flashing, and check `GuiService.ReducedMotionEnabled` before big movements.
+- **Claude can't hear.** A person has to listen to every sound before it is marked as done.
 
 ## How the stack works
 
@@ -149,7 +172,13 @@ Requested by AsianPo. **In progress on the `anime-heroes` branch, not merged.** 
 
 **Merged (#30):** the crate opening animation and the boxed cross on worn relics, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, and on a simulated iPhone 13 in a separate test place. Not tested: two crates bought at once, reduced motion, and a real phone. It has no sounds.
 
+**Merged (#31):** round whirlpool portals that need a hold, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save: a short press does nothing, a hold works both ways, and it is refused while carrying. The layout was checked on a simulated iPhone 13 in a separate test place. Not tested: two or more players, and a real phone.
+
+**Merged (#32):** the Index grid and hero titles, by SenzTenBoi. Tested by Claude in the live place with one player and a real Studio save, together with `anime-heroes`: 11 heroes per level without overlapping, and a new hero appearing in the Index after a delivery. Titles, and the layout on a simulated iPhone 13, were checked in a separate test place with a made-up save. Not tested: two or more players, and a real phone.
+
 **Merged:** heroes, abilities, luck, modifiers and Levels 3 to 5 (#22), relic and crate models (#23), and income from rarity, level and modifier (#24). SenzTenBoi's Claude tested them together with #18 to #21 in the live place, with one player and real Studio saves: deliveries, buying a house and a jump boost, selling, and keeping fighters and modifiers after a restart.
+
+**New teammate:** Crisp1237 is in charge of sound and effects. His jobs are in **Work split** below, and he can add more.
 
 **Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
@@ -206,7 +235,7 @@ Inventory, house, income, shop, relics, luck and modifiers are planned in **Figh
 ### Every feature
 
 - Update from `main`, make a branch, build one feature, playtest it, then open a pull request.
-- Tell the team when Studio edits start and finish.
+- Tell the team when Studio edits start and finish, with a comment on pull request #2. Say which scripts you are editing.
 
 ## Fighter economy plan
 
@@ -234,11 +263,11 @@ The game is multiplayer, so the server alone decides Yen, income, run times, luc
 - Block pickups and purchases until the player's save has loaded.
 - Clients only display values the server sends.
 
-### Work split: two Claudes
+### Work split: three Claudes
 
-AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
+AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. SenzTenBoi added Crisp1237's Claude for sound and effects. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
 
-**The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen.
+**The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen. Crisp1237's Claude builds what players hear, and effects that are only for show.
 
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
@@ -261,11 +290,25 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Upgrade shop in Town for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [x] The Anime Index, opened by its own Index button. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. In the live place it showed the heroes from an older save. Not tested: a new hero's card unlocking after a delivery.
+4. [x] The Anime Index, opened by its own Index button. `PlayerData` saves every fighter a player has owned in `Index`, and selling one keeps it there. `FighterPictures` puts one model of each fighter in ReplicatedStorage for the pictures. A new fighter in `Shared/Fighters` appears by itself. Tested by Claude in a separate test place with one player and a made-up save. In the live place it showed the heroes from an older save. A new hero's card also unlocked there after a delivery.
    - [x] Rarity, level and modifier count towards income, selling and offline income. `HousePanel` shows rarity by colour, and placed fighters keep their modifier look. Tested by Claude in a separate test place with one player and a made-up save.
 5. [x] Relic crates, sold in Town, and equipping three relics per fighter with the + slots in the House menu. `Config.Crates` and `Config.Relics` hold the numbers. The first version (two relics, in a tab) was tested by Claude in the live place with one player and real Studio saves.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
+
+**Crisp1237's Claude** (`Shared/Sounds`, `Client/Music`, `Client/SoundEffects`, `Client/Portals`, and new effect scripts). Do these in order, one branch and pull request each. See **How sound and effects work** first.
+
+1. [ ] **Lobby music:** `Shared/Sounds` and `Client/Music`. A calm track that loops on the home island and in Town, and fades to a faster one during a run. **Done when:** it loops without a gap, never plays twice at once, and is quieter than the sound effects.
+2. [ ] **Portal effects:** glow, mist or sparks around the whirlpool, a hum that grows while the prompt is held, and a whoosh and quick flash on arrival. `Client/Portals` paints the whirlpool and is now his. `Town` still decides who can travel and how long the hold is, and stays with SenzTenBoi. **Done when:** it works both ways, and nothing plays when a player lets go early.
+3. [ ] **Main sound effects:** delivering, losing a stack, the last 10 seconds, buying, selling, refused actions and button taps. The pickup ping is already in `StackClient`, which is AsianPo's.
+4. [ ] **Crate opening sounds:** shaking, bursting open, and a reveal that is grander for rarer relics. `CrateOpening` belongs to SenzTenBoi, whose Claude will add a signal for each moment when asked.
+5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
+6. [ ] **Ability effects and sounds:** double jump, dash and glide.
+7. [ ] **More jobs:** Crisp1237 can add his own here.
+
+**To confirm:**
+- **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
+- **SenzTenBoi:** a button to turn music and sounds off, once the music is in.
 
 **Where the two halves meet.** Proposed names, to agree before coding:
 

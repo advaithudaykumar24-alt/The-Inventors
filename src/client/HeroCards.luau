@@ -20,6 +20,7 @@ type Picture = {
 	Camera: Camera,
 	Offset: number, -- so they don't all move together
 	Parents: { GuiBase2d },
+	Load: (() -> ())?, -- puts the model in, the first time the picture is seen
 }
 
 local pictures: { [ViewportFrame]: Picture } = {}
@@ -64,6 +65,11 @@ RunService.RenderStepped:Connect(function()
 	lastFrame = now
 	for frame, picture in pictures do
 		if isShown(frame, picture) then
+			local load = picture.Load
+			if load then
+				picture.Load = nil
+				task.spawn(load)
+			end
 			aim(picture, now)
 		end
 	end
@@ -90,20 +96,20 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 		above = above.Parent
 	end
 	local picture: Picture = { Camera = camera, Offset = math.random() * 10, Parents = parents }
-	aim(picture, os.clock())
-	pictures[frame] = picture
-	frame.Destroying:Connect(function()
-		pictures[frame] = nil
-	end)
-
-	-- The server makes the models, and they can arrive a little later.
-	task.spawn(function()
+	-- Models have many parts, so a long list only copies the ones on screen.
+	-- The server makes them, and they can arrive a little later.
+	picture.Load = function()
 		local folder = ReplicatedStorage:WaitForChild("FighterPictures")
 		local name = if modifier then `{id}/{modifier}` else id
 		local model = folder:WaitForChild(name, 10) or folder:FindFirstChild(id)
 		if model and pictures[frame] then
 			model:Clone().Parent = frame
 		end
+	end
+	aim(picture, os.clock())
+	pictures[frame] = picture
+	frame.Destroying:Connect(function()
+		pictures[frame] = nil
 	end)
 	return frame
 end
