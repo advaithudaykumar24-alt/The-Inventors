@@ -1,9 +1,10 @@
 --!strict
 -- Yen counter, current goal and pop-up messages. Display only.
--- Everything sits at the top, clear of the mobile thumbstick and jump button.
+-- Everything stays clear of the chat, mobile thumbstick and jump button.
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 
@@ -45,7 +46,9 @@ function Hud.start(notify: RemoteEvent)
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
 
-	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.fromOffset(12, 8), Vector2.zero)
+	-- On the right, because Roblox's chat covers the top left. This is below the
+	-- leaderboard and above the phone jump button.
+	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -4), Vector2.new(1, 1))
 	yen.TextColor3 = Color3.fromRGB(255, 220, 90)
 
 	local top = Vector2.new(0.5, 0)
@@ -64,13 +67,33 @@ function Hud.start(notify: RemoteEvent)
 	end
 	local function updateGoal()
 		if player:GetAttribute("Carrying") then
+			local endsAt = player:GetAttribute("RunEndsAt")
+			if type(endsAt) == "number" then
+				local left = math.max(math.ceil(endsAt - Workspace:GetServerTimeNow()), 0)
+				goal.Text = `Get to the SAFE ZONE!  {left}s`
+				goal.TextColor3 = if left <= 10 then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
+				return
+			end
 			goal.Text = "Carry it to the green SAFE ZONE!"
+		elseif player:GetAttribute("CanPlace") then
+			goal.Text = "Open your House to place a fighter!"
 		else
 			goal.Text = "Pick up the fighter"
 		end
+		goal.TextColor3 = Color3.new(1, 1, 1)
 	end
 	player:GetAttributeChangedSignal("Yen"):Connect(updateYen)
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("RunEndsAt"):Connect(updateGoal)
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if player:GetAttribute("RunEndsAt") then
+				updateGoal()
+			end
+		end
+	end)
 	updateYen()
 	updateGoal()
 

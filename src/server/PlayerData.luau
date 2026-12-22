@@ -19,6 +19,13 @@ export type NewFighter = {
 	Modifier: string?,
 }
 
+export type OwnedFighter = {
+	Key: string, -- which one it is in this player's save
+	Id: string,
+	Modifier: string?,
+	Spot: number?, -- its place in the house, or nil if it's in the inventory
+}
+
 export type Upgrades = {
 	Speed: number,
 	Jump: number,
@@ -44,6 +51,7 @@ local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
 local PlayerData = {}
 
 local visits: { [Player]: Visit } = {}
+local listeners: { (Player) -> () } = {}
 local unfinished = 0 -- visits that are still loading or making their final save
 
 local function show(visit: Visit)
@@ -53,10 +61,17 @@ local function show(visit: Visit)
 	end
 	local player = visit.Player
 	player:SetAttribute("Yen", data.Yen)
+	player:SetAttribute("SpeedLevel", data.Upgrades.Speed)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
 	if yen and yen:IsA("IntValue") then
 		yen.Value = data.Yen
+	end
+end
+
+local function announceChange(player: Player)
+	for _, listener in listeners do
+		task.spawn(listener, player)
 	end
 end
 
@@ -72,11 +87,19 @@ end
 local function prepare(data: SaveStore.Data)
 	data.Yen = wholeNumber(data.Yen, 0)
 
-	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja" } }
+	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja", Spot = 2 } }
 	data.Fighters = if type(data.Fighters) == "table" then data.Fighters else {}
 	data.NextFighter = wholeNumber(data.NextFighter, 1)
-	for key in data.Fighters do
+	local usedSpots: { [number]: boolean } = {}
+	for key, fighter in data.Fighters do
 		data.NextFighter = math.max(data.NextFighter, (tonumber(key) or 0) + 1)
+		if fighter.Spot then
+			if usedSpots[fighter.Spot] then
+				fighter.Spot = nil -- two fighters can't share a spot
+			else
+				usedSpots[fighter.Spot] = true
+			end
+		end
 	end
 
 	local upgrades: { [string]: any } = if type(data.Upgrades) == "table" then data.Upgrades :: any else {}
@@ -140,6 +163,7 @@ local function open(visit: Visit)
 			finalSave(visit) -- they left while it was loading
 		else
 			show(visit)
+			announceChange(visit.Player)
 		end
 	elseif not visit.Closed then
 		-- Never start someone on an empty save, or it could replace their real one.
@@ -261,7 +285,81 @@ function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boole
 		data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
 		data.NextFighter += 1
 	end
+	announceChange(player)
 	return true
+end
+
+-- Everything the player owns, oldest first. These are copies.
+function PlayerData.getFighters(player: Player): { OwnedFighter }
+	local data = getData(player)
+	local owned: { OwnedFighter } = {}
+	if data then
+		for key, fighter in data.Fighters do
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot })
+		end
+		table.sort(owned, function(a, b)
+			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
+		end)
+	end
+	return owned
+end
+
+-- Moves a fighter from the inventory to the first free spot in the house.
+function PlayerData.placeFighter(player: Player, key: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or chosen.Spot then
+		return false
+	end
+	local usedSpots: { [number]: boolean } = {}
+	for _, fighter in data.Fighters do
+		if fighter.Spot then
+			usedSpots[fighter.Spot] = true
+		end
+	end
+	for spot = 1, Config.HouseSpots do
+		if not usedSpots[spot] then
+			chosen.Spot = spot
+			announceChange(player)
+			return true
+		end
+	end
+	return false
+end
+
+-- Moves a fighter from the house back to the inventory.
+function PlayerData.removeFighter(player: Player, key: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not chosen or not chosen.Spot then
+		return false
+	end
+	chosen.Spot = nil
+	announceChange(player)
+	return true
+end
+
+-- Buys the next speed boost. The price is taken and the level given together.
+-- The "SpeedLevel" attribute changes when this works.
+function PlayerData.buySpeed(player: Player): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data then
+		return false
+	end
+	local boost = Config.SpeedBoosts[data.Upgrades.Speed + 1]
+	if not boost or data.Yen < boost.Price then
+		return false
+	end
+	data.Yen -= boost.Price
+	data.Upgrades.Speed += 1
+	show(visit)
+	return true
+end
+
+-- Runs when a save loads, or when a player's fighters change.
+function PlayerData.onChanged(listener: (Player) -> ())
+	table.insert(listeners, listener)
 end
 
 -- A copy, so changing it can't change the save. Starting values until the save loads.

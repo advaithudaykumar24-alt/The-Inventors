@@ -1,0 +1,56 @@
+--!strict
+-- The only way a player's screen can ask the server to change something. Players send
+-- what they want, never prices or results, and PlayerData decides if it's allowed.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PlayerData = require(script.Parent.PlayerData)
+
+local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
+local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
+
+local COOLDOWN = 0.1 -- seconds between requests from one player
+
+local Requests = {}
+
+local lastRequest: { [Player]: number } = {}
+
+local handlers: { [string]: (Player, unknown) -> () } = {
+	Place = function(player, key)
+		if type(key) == "string" then
+			PlayerData.placeFighter(player, key)
+		end
+	end,
+	Remove = function(player, key)
+		if type(key) == "string" then
+			PlayerData.removeFighter(player, key)
+		end
+	end,
+	BuySpeed = function(player)
+		if PlayerData.buySpeed(player) then
+			notify:FireClient(player, "Success", "Speed boost bought!")
+		end
+	end,
+}
+
+function Requests.start()
+	requestEvent.OnServerEvent:Connect(function(player: Player, action: unknown, key: unknown)
+		local now = os.clock()
+		if now - (lastRequest[player] or 0) < COOLDOWN then
+			return
+		end
+		lastRequest[player] = now
+
+		local handler = if type(action) == "string" then handlers[action] else nil
+		if handler then
+			handler(player, key)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastRequest[player] = nil
+	end)
+end
+
+return Requests
