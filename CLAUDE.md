@@ -235,7 +235,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
 2. [ ] **AsianPo:** a run timer in `CarryService` (built, now 30 seconds). A delivery pays Yen and adds every carried fighter to the inventory (built; tested with real saves and one player, including a rejoin, a full inventory and a save that is still loading). When time runs out, the fighters are lost and the player goes back to the start.
 3. [ ] **AsianPo**, covering for ninjaeshan: a short Level 1 parkour course (merged in #9; tested by Claude with one player, still to test with 2+ players and on a phone).
-4. [ ] **ninjaeshan:** one house plot per player, with five marked spots and a way to walk or teleport to and from the level.
+4. [ ] **AsianPo**, covering for ninjaeshan: one house plot per player, with five marked spots and a street to walk there from the level (built; tested by Claude with one player). Servers hold 60 players, so there are 60 houses on a street 780 studs long. *Recommend:* lower the server size to about 12.
 5. [ ] **SenzTenBoi:** timer display, inventory screen, placing and removing fighters, and income every second.
 6. [ ] **SenzTenBoi**, then **AsianPo:** sell the first speed boost, then apply it to walking and carrying.
 7. [ ] **Everyone:** test with 2+ players and on a phone.
