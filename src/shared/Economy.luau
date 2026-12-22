@@ -78,18 +78,38 @@ function Economy.getHouseSpots(houseSize: number): number
 	return Config.Houses[math.clamp(houseSize, 1, #Config.Houses)].Spots
 end
 
--- Yen per second while placed in a house. Rarity, level, modifiers and relics join in later.
-function Economy.getIncome(fighterId: string): number
+-- Finds the entry with this name in Config.Rarities or Config.Modifiers.
+local function findNamed(list: { { [string]: any } }, name: string?): { [string]: any }?
+	for _, entry in list do
+		if entry.Name == name then
+			return entry
+		end
+	end
+	return nil
+end
+
+function Economy.getRarity(fighterId: string): { [string]: any }?
 	local fighter = Fighters[fighterId]
+	return if fighter then findNamed(Config.Rarities :: any, fighter.Rarity) else nil
+end
+
+-- Yen per second while placed in a house: base x rarity x level x modifier. Relics join in later.
+function Economy.getIncome(owned: { Id: string, Modifier: string? }): number
+	local fighter = Fighters[owned.Id]
 	if not fighter then
 		return 0
 	end
-	return (fighter :: any).BaseIncome or 1
+	local rarity = Economy.getRarity(owned.Id)
+	local modifier = findNamed(Config.Modifiers :: any, owned.Modifier)
+	return fighter.BaseIncome
+		* (if rarity then rarity.Income else 1)
+		* Config.Levels[fighter.Level].Income
+		* (if modifier then modifier.Income else 1)
 end
 
 -- Yen for selling a fighter.
-function Economy.getSellPrice(fighterId: string): number
-	return math.floor(Economy.getIncome(fighterId) * Config.SellSeconds)
+function Economy.getSellPrice(owned: { Id: string, Modifier: string? }): number
+	return math.floor(Economy.getIncome(owned) * Config.SellSeconds)
 end
 
 return Economy

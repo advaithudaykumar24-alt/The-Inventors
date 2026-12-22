@@ -131,7 +131,7 @@ local function payOffline(data: SaveStore.Data): (number, number)
 	local income = 0
 	for _, fighter in data.Fighters do
 		if fighter.Spot then
-			income += Economy.getIncome(fighter.Id)
+			income += Economy.getIncome(fighter)
 		end
 	end
 	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
@@ -386,7 +386,7 @@ function PlayerData.sellFighter(player: Player, key: string): number?
 	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
 		return nil
 	end
-	local price = Economy.getSellPrice(chosen.Id)
+	local price = Economy.getSellPrice(chosen)
 	data.Fighters[key] = nil
 	data.Yen += price
 	show(visit)

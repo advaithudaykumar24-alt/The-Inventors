@@ -63,7 +63,7 @@ local function refresh(player: Player)
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1
-			income += Economy.getIncome(fighter.Id)
+			income += Economy.getIncome(fighter)
 		else
 			waitingCount += 1
 		end
@@ -83,7 +83,7 @@ local function refresh(player: Player)
 			local part = plot.Spots[spot]
 			local design = Fighters[fighter.Id]
 			if part and design and not house.Models[spot] then
-				local model = FighterModels.create(design, true)
+				local model = FighterModels.create(design, true, fighter.Modifier)
 				model:PivotTo(part.CFrame * CFrame.new(0, part.Size.Y / 2 + FEET_TO_BODY, 0))
 				model.Parent = part
 				house.Models[spot] = { Key = fighter.Key, Model = model }
