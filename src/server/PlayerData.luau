@@ -48,6 +48,7 @@ local AUTOSAVE_TIME = 60
 local LOCKED_RETRY_TIME = 6
 local MAX_LOAD_ERRORS = 5
 local FINAL_SAVE_TRIES = 4
+local MIN_AWAY_MESSAGE = 60 -- a quick rejoin is paid, but not announced
 local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
 
 local PlayerData = {}
@@ -119,11 +120,32 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 end
 
+-- Pays for the time since the last save, and returns the Yen and the seconds away.
+-- Only the server's clock is used, so changing a phone's clock does nothing.
+local function payOffline(data: SaveStore.Data): (number, number)
+	local lastSeen = data.LastSeen
+	if type(lastSeen) ~= "number" then
+		return 0, 0 -- a new player, or a save from before this existed
+	end
+
+	local income = 0
+	for _, fighter in data.Fighters do
+		if fighter.Spot then
+			income += Economy.getIncome(fighter.Id)
+		end
+	end
+	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
+	local earned = math.floor(income * away * Config.OfflineShare)
+	data.Yen += earned
+	return earned, away
+end
+
 local function finalSave(visit: Visit)
 	local data = visit.Data
 	if not data or not visit.CanSave then
 		return
 	end
+	data.LastSeen = os.time()
 	for try = 1, FINAL_SAVE_TRIES do
 		-- "lost" also ends this: the save was already released, or another server has it.
 		if SaveStore.save(visit.Player.UserId, visit.Id, data, true) ~= "error" then
@@ -165,6 +187,7 @@ local function open(visit: Visit)
 	local data = loadData(visit)
 	if data then
 		prepare(data)
+		local earned, away = payOffline(data)
 		data.Yen += visit.Pending
 		visit.Pending = 0
 		visit.Data = data
@@ -173,6 +196,9 @@ local function open(visit: Visit)
 		else
 			show(visit)
 			announceChange(visit.Player)
+			if earned > 0 and away >= MIN_AWAY_MESSAGE then
+				visit.Player:SetAttribute("OfflineYen", earned) -- the screen shows a message
+			end
 		end
 	elseif not visit.Closed then
 		-- Never start someone on an empty save, or it could replace their real one.
@@ -231,6 +257,7 @@ local function autosave(visit: Visit)
 	if not data or not visit.CanSave then
 		return
 	end
+	data.LastSeen = os.time()
 	local result = SaveStore.save(visit.Player.UserId, visit.Id, data, false)
 	if result == "lost" and not visit.Closed then
 		visit.CanSave = false
@@ -263,17 +290,19 @@ function PlayerData.isLoaded(player: Player): boolean
 	return getData(player) ~= nil
 end
 
--- Whether the inventory has room for this many more fighters.
+-- Whether the inventory has room for this many more fighters. Placed ones don't count.
 function PlayerData.canHold(player: Player, count: number): boolean
 	local data = getData(player)
 	if not data then
 		return false
 	end
-	local owned = 0
-	for _ in data.Fighters do
-		owned += 1
+	local waiting = 0
+	for _, fighter in data.Fighters do
+		if not fighter.Spot then
+			waiting += 1
+		end
 	end
-	return owned + count <= Config.InventoryLimit
+	return waiting + count <= Config.InventoryLimit
 end
 
 -- Adds a whole delivery, or nothing if any part of it is wrong or won't fit.
@@ -346,6 +375,23 @@ function PlayerData.removeFighter(player: Player, key: string): boolean
 	chosen.Spot = nil
 	announceChange(player)
 	return true
+end
+
+-- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
+-- Placed fighters must be taken out first, so nobody sells one by accident.
+function PlayerData.sellFighter(player: Player, key: string): number?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local chosen = data and data.Fighters[key]
+	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
+		return nil
+	end
+	local price = Economy.getSellPrice(chosen.Id)
+	data.Fighters[key] = nil
+	data.Yen += price
+	show(visit)
+	announceChange(player)
+	return price
 end
 
 -- Buys the next level of something in Economy.Shop. The price is taken and the level given

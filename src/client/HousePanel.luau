@@ -18,6 +18,8 @@ local player = Players.LocalPlayer
 
 local Colors = UiStyle.Colors
 
+local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
+
 local HousePanel = {}
 
 local function styleText(item: TextLabel | TextButton, maxSize: number)
@@ -235,21 +237,27 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		open.BackgroundColor3 = if player:GetAttribute("CanPlace") then Colors.Green else Colors.Blue
 	end
 
+	-- Selling can't be undone, so the first tap only asks. After that, each tap sells one
+	-- more of the same fighter until the player stops for a few seconds.
+	local sellKind, sellUntil = "", 0
+
 	local latest: { OwnedFighter } = {}
-	local function showInventory()
+	local showInventory: () -> ()
+	function showInventory()
 		local houseSize = player:GetAttribute("HouseSize")
 		local spotCount = Economy.getHouseSpots(if type(houseSize) == "number" then houseSize else 1)
 
 		table.clear(shownInSpot)
 		-- Matching fighters share one row, so a big inventory stays short.
 		local groups: { [string]: { First: OwnedFighter, Count: number } } = {}
-		local placedCount, income = 0, 0
+		local placedCount, waitingCount, income = 0, 0, 0
 		for _, fighter in latest do
 			if fighter.Spot then
 				shownInSpot[fighter.Spot] = fighter
 				placedCount += 1
 				income += Economy.getIncome(fighter.Id)
 			else
+				waitingCount += 1
 				local kind = `{fighter.Id}/{fighter.Modifier or ""}`
 				local group = groups[kind]
 				if group then
@@ -260,7 +268,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			end
 		end
 
-		title.Text = `{placedCount}/{spotCount}   +¥{income}/s`
+		title.Text = `Placed {placedCount}/{spotCount}  +¥{income}/s\nInventory {waitingCount}/{Config.InventoryLimit}`
 		for spot = 1, spotCount do
 			local button = getSpotButton(spot)
 			local fighter = shownInSpot[spot]
@@ -274,21 +282,42 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			end
 		end
 		local full = placedCount >= spotCount
-		for _, group in groups do
+		for kind, group in groups do
 			local earns = Economy.getIncome(group.First.Id)
 			local row = createRow(list, "Row", -math.round(earns * 100)) -- best earners first
 
-			local label = createLabel(row, "Fighter", UDim2.new(1, -110, 1, 0), UDim2.fromOffset(4, 0))
+			local label = createLabel(row, "Fighter", UDim2.new(1, -206, 1, 0), UDim2.fromOffset(4, 0))
 			label.TextXAlignment = Enum.TextXAlignment.Left
-			label.Text = `{describe(group.First)} x{group.Count}   +¥{earns}/s`
+			label.Text = `{describe(group.First)} x{group.Count}\n+¥{earns}/s`
 
 			local color = if full then Colors.Grey else Colors.Green
-			local place = createButton(row, "Place", UDim2.fromOffset(96, 40), UDim2.new(1, -102, 0, 5), color)
+			local place = createButton(row, "Place", UDim2.fromOffset(92, 40), UDim2.new(1, -200, 0, 5), color)
 			place.Text = if full then "House full" else "Place"
 			place.Activated:Connect(function()
 				if not full then
 					request:FireServer("Place", group.First.Key)
 				end
+			end)
+
+			local sell = createButton(row, "Sell", UDim2.fromOffset(92, 40), UDim2.new(1, -98, 0, 5), Colors.Orange)
+			local function showSell()
+				local sure = sellKind == kind and os.clock() < sellUntil
+				sell.Text = if sure then "Sell? Tap!" else `Sell ¥{shortNumber(Economy.getSellPrice(group.First.Id))}`
+				sell.BackgroundColor3 = if sure then Colors.Red else Colors.Orange
+			end
+			showSell()
+			sell.Activated:Connect(function()
+				if sellKind == kind and os.clock() < sellUntil then
+					request:FireServer("Sell", group.First.Key)
+				end
+				sellKind = kind
+				sellUntil = os.clock() + SELL_CONFIRM_TIME
+				showSell()
+				task.delay(SELL_CONFIRM_TIME + 0.1, function()
+					if os.clock() >= sellUntil then
+						showInventory()
+					end
+				end)
 			end)
 		end
 		empty.Visible = next(groups) == nil

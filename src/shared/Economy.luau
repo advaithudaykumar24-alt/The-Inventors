@@ -87,4 +87,9 @@ function Economy.getIncome(fighterId: string): number
 	return (fighter :: any).BaseIncome or 1
 end
 
+-- Yen for selling a fighter.
+function Economy.getSellPrice(fighterId: string): number
+	return math.floor(Economy.getIncome(fighterId) * Config.SellSeconds)
+end
+
 return Economy

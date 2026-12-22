@@ -24,8 +24,21 @@ local handlers: { [string]: (Player, unknown) -> () } = {
 		end
 	end,
 	Remove = function(player, key)
-		if type(key) == "string" then
+		if type(key) ~= "string" then
+			return
+		end
+		-- Leaves room for the fighters being carried, so a delivery always fits.
+		local carrying = player:GetAttribute("StackCount")
+		if PlayerData.canHold(player, (if type(carrying) == "number" then carrying else 0) + 1) then
 			PlayerData.removeFighter(player, key)
+		else
+			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
+		end
+	end,
+	Sell = function(player, key)
+		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
+		if price then
+			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
 		end
 	end,
 	Buy = function(player, itemId)
