@@ -11,9 +11,10 @@ local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local FRAME_TIME = 1 / 30 -- pictures move 30 times a second, to be kind to phones
-local DISTANCE = 10.5 -- from the camera to the fighter
+local DISTANCE = 5.4 -- from the camera to the fighter, close enough to show only the upper body
+local HEIGHT = 1.25 -- what the camera looks at, between the chest and the hat
 local SWAY = 0.5 -- how far they turn to each side
-local BOUNCE = 0.4 -- studs
+local BOUNCE = 0.2 -- studs
 
 type Picture = {
 	Camera: Camera,
@@ -28,7 +29,7 @@ local HeroCards = {}
 local function aim(picture: Picture, now: number)
 	local time = now + picture.Offset
 	local turn = math.sin(time * 1.8) * SWAY
-	local target = Vector3.new(0, 0.2 - math.abs(math.sin(time * 3.2)) * BOUNCE, 0)
+	local target = Vector3.new(0, HEIGHT - math.abs(math.sin(time * 3.2)) * BOUNCE, 0)
 	local from = target + Vector3.new(math.sin(turn), 0.15, -math.cos(turn)) * DISTANCE
 	picture.Camera.CFrame = CFrame.lookAt(from, target)
 end
@@ -130,6 +131,12 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 	local badge = Widgets.createText(button, "Count", UDim2.fromOffset(34, 16), UDim2.new(1, -30, 0, -2), 15)
 	badge.TextXAlignment = Enum.TextXAlignment.Right
 	badge.Visible = false
+	if fighter.Pet then
+		local pet = Widgets.createText(button, "Pet", UDim2.fromOffset(30, 14), UDim2.new(0, -4, 0, -2), 13)
+		pet.TextXAlignment = Enum.TextXAlignment.Left
+		pet.TextColor3 = UiStyle.Colors.Yellow
+		pet.Text = "PET"
+	end
 	local border = button:FindFirstChild("Border") :: UIStroke
 
 	return {

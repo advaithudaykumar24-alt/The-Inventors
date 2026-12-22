@@ -128,11 +128,11 @@ function Widgets.createRow(parent: Instance, name: string, order: number): Frame
 	return row
 end
 
--- The same for fighters that look and earn the same, so they can share a row.
+-- The same for fighters that look and earn the same, and both follow or both don't, so they can share a row.
 function Widgets.getKind(fighter: Economy.Owned): string
 	local relics = table.clone(fighter.Relics or {})
 	table.sort(relics)
-	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}`
+	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}`
 end
 
 -- A small picture of a relic or crate.

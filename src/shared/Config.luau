@@ -21,6 +21,7 @@ return {
 	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
 	ExtraSlowShare = 0.4, -- fighters after the first slow the carrier by this share of their Slow
 
+	MaxPets = 5, -- small copies of owned fighters that follow the player
 	InventoryLimit = 50, -- fighters waiting in the inventory. Ones placed in the house don't count.
 	SellSeconds = 60, -- a sold fighter pays this many seconds of its income
 

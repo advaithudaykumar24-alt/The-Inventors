@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
@@ -60,8 +61,12 @@ local function refresh(player: Player)
 	local owned = PlayerData.getFighters(player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
+	local pets: { string } = {}
 	for _, fighter in owned do
 		FighterPictures.add(fighter.Id, fighter.Modifier)
+		if fighter.Pet then
+			table.insert(pets, FighterPictures.getName(fighter.Id, fighter.Modifier))
+		end
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1
@@ -95,6 +100,11 @@ local function refresh(player: Player)
 
 	-- Copies for display only.
 	player:SetAttribute("Income", income)
+	-- Every player's device draws these. One attribute each, because Roblox allows only 50
+	-- characters in an attribute while Server Authority is on.
+	for index = 1, Config.MaxPets do
+		player:SetAttribute(`Pet{index}`, pets[index])
+	end
 	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))
 	inventoryEvent:FireClient(player, owned, PlayerData.getRelics(player), PlayerData.getIndex(player))
 end

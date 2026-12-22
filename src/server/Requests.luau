@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -56,6 +57,11 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	RemoveRelic = function(player, key, relicName)
 		if type(key) == "string" and type(relicName) == "string" then
 			PlayerData.removeRelic(player, key, relicName)
+		end
+	end,
+	Follow = function(player, key, follow)
+		if type(key) == "string" and type(follow) == "boolean" and not PlayerData.setPet(player, key, follow) and follow then
+			notify:FireClient(player, "Fail", `Only {Config.MaxPets} heroes can follow you at once.`)
 		end
 	end,
 	Buy = function(player, itemId)

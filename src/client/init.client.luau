@@ -7,11 +7,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local HousePanel = require(script:WaitForChild("HousePanel"))
 local Hud = require(script:WaitForChild("Hud"))
+local Pets = require(script:WaitForChild("Pets"))
 local ShopMenus = require(script:WaitForChild("ShopMenus"))
 
 local player = Players.LocalPlayer
 
 Hud.start(Shared:WaitForChild("Notify") :: RemoteEvent)
+Pets.start()
 ShopMenus.start(Shared:WaitForChild("Request") :: RemoteEvent)
 HousePanel.start(Shared:WaitForChild("Request") :: RemoteEvent, Shared:WaitForChild("Inventory") :: RemoteEvent)
 
