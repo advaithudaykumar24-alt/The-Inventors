@@ -185,7 +185,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 1. [x] First playable: 30 second run timer, time bar, a short Level 1 parkour course, giving delivered fighters, six five-spot houses, and applying the speed boost. Tested by Claude with one player.
    - [x] Cartoon look (`Shared/UiStyle`) on the stack panel, time bar and all map signs. Tested by Claude with one player, not on a phone.
-2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They can't be bought until SenzTenBoi's Claude sells them.
+2. [x] Bigger house models and jump boosts. Tested by Claude with one player and simulated purchases: 5, 8, 12, 16 and 20 spots, placed fighters and the name sign carry over, and jump level 5 raises jumps from 7.2 to 9 studs. They are sold in the Shop tab (#20), which is not in the live place yet.
    - [x] Delivery bonus in the payout and in `StackReward`. Tested by Claude with one player and a temporary x1.5 bonus: two fighters paid 90 instead of 60. It is sold in the house panel, and a bought bonus is saved.
 3. [x] Rarity rolls, 25 fighters (one per rarity on each level), and Levels 3 to 5. Tested by Claude with one player.
    - [x] Player islands, each with its own course, and the Level 2 course (see **How the islands work**). They replace the street of houses and the locked level gates. An automatic runner finished Level 2 in 14 seconds with one fighter and no boost.
@@ -202,7 +202,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [x] Shop tab in the house panel for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
-4. [ ] Saving and showing rarity, modifiers and unlocked levels, then the Anime Index.
+4. [ ] Next: use rarity, level and modifier in `Economy.getIncome`, `getSellPrice` and offline income (every fighter earns the same until then), pass the modifier to `FighterModels.create` in `HouseService`, and show rarity in `HousePanel`. Then the Anime Index. Modifiers and unlocked levels are saved already.
 5. [ ] Relic crates, equipping two relics per fighter, and their income.
 6. [ ] Sabotage cooldowns and messages on screen.
 7. [x] Cartoon look (`Shared/UiStyle`) on `Hud` and `HousePanel`. Tested by Claude in the live place with one player, and on a simulated iPhone 13.
