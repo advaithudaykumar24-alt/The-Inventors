@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -61,6 +62,15 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	Follow = function(player, key, follow)
 		if type(key) == "string" and type(follow) == "boolean" and not PlayerData.setPet(player, key, follow) and follow then
 			notify:FireClient(player, "Fail", `Only {Config.MaxPets} heroes can follow you at once.`)
+		end
+	end,
+	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
+	Music = function(player, settings)
+		if type(settings) == "table" then
+			local choice = (settings :: any).Choice
+			if choice == "Shuffle" or table.find(Sounds.Lobby, choice) then
+				PlayerData.setMusic(player, settings)
+			end
 		end
 	end,
 	Buy = function(player, itemId)
