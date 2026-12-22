@@ -85,10 +85,10 @@ Move on when testers retry without being asked.
 
 ### Next: a reason to come back
 
-5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; no Studio test is recorded yet, so test it with real saves), then strength and speed upgrades.
+5. [ ] **SenzTenBoi:** save Yen and progress (merged in #3; no Studio test is recorded yet, so test it with real saves), then speed, jump and delivery bonus upgrades. Strength waits until later.
 6. [ ] **ninjaeshan:** better bridge, risky shortcut, eight original fighters.
 7. [ ] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
-8. [ ] **ninjaeshan** builds the personal dojo, and **SenzTenBoi** adds its Yen earnings.
+8. [ ] **ninjaeshan** builds the personal house (the dojo), and **SenzTenBoi** adds its Yen earnings. It starts with the first playable version, before steps 4, 6 and 7.
 
 Move on when progress survives rejoining, and players name the fighter they want next.
 
@@ -105,7 +105,8 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 
 **Decide before building:**
 - With a stack, does only the first hero's ability work, or do all of them? Suggested: only the first, so choosing it matters and the abilities stay balanced.
-- How is the next level unlocked? Suggested: a set number of deliveries on the current level.
+
+**Decided:** levels unlock with Yen.
 
 **Rules:** each level must be possible without a rare hero, so nobody gets stuck. Abilities are movement, so they follow the Server Authority rules above. If hero rolls or luck are ever sold for Robux, Roblox's paid random item rules apply: show the odds and check `PolicyService`.
 
@@ -118,9 +119,9 @@ Move on when players replay a level to chase a hero, and want to see the next on
 15. [ ] **Everyone:** small public test, fix where players quit, then test icons and thumbnails.
 16. [ ] **Everyone:** weekly fighters and events, friend bonuses, fair monetization. No ads until players keep returning.
 
-### Fighter economy (not scheduled yet)
+### Fighter economy (starts after step 3)
 
-Inventory, house, income, shop, relics, luck and modifiers are planned in **Fighter economy plan** at the end of this file. AsianPo has made most of the decisions. Settle C2 to C5 before building it. Steps 1 to 16 stay as they are until then.
+Inventory, house, income, shop, relics, luck and modifiers are planned in **Fighter economy plan** at the end of this file. Build its first playable version straight after step 3, before steps 4, 6 and 7.
 
 ### Every feature
 
@@ -133,15 +134,15 @@ Requested by AsianPo. Nothing here is built. Every number marked "proposed" is a
 
 **Core loop:** enter a level > grab a fighter > reach the safe zone before time runs out > you get a Yen bonus and it joins your inventory > place it in your house > it earns Yen every second > buy upgrades, relic crates and levels > repeat with better fighters.
 
-### Conflicts with the older plan
+### Settled conflicts with the older plan
 
-The older text above has not been changed. C1 is decided by AsianPo. C2 to C5 still need an answer.
+All decided by AsianPo. The older steps above now match.
 
-- **C1. Delivery pay (decided).** Deliveries keep paying the agreed 25 to 375 Yen as a bonus, and also add the fighters to the inventory. Yen buys upgrades to this bonus.
-- **C2. Unlocking levels.** Now: a set number of deliveries is suggested. New: Yen. *Recommend:* Yen only.
-- **C3. House or dojo.** Step 8 has a personal dojo that earns Yen. *Recommend:* they are the same thing, so build one. This plan calls it the house.
-- **C4. Upgrades.** Now: strength and speed. New: speed, jump and delivery bonus. *Recommend:* build the new three, and keep strength (a steadier tower) as a later idea.
-- **C5. Order.** Now: the bridge, eight fighters and the Index come before the dojo. New: the loop needs an inventory and house first. *Recommend:* finish step 3, then build the first playable version, then return to steps 4, 6 and 7.
+- **C1. Delivery pay:** deliveries keep paying the agreed 25 to 375 Yen as a bonus, and also add the fighters to the inventory. Yen buys upgrades to this bonus.
+- **C2. Levels** unlock with Yen, not a number of deliveries.
+- **C3. The house and the dojo** are the same thing. This plan calls it the house.
+- **C4. Upgrades:** speed, jump and delivery bonus. Strength (a steadier tower) waits until later.
+- **C5. Order:** finish step 3, build the first playable version, then return to steps 4, 6 and 7.
 
 ### Server rules
 
@@ -205,7 +206,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 
 ### First playable version
 
-The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade. Needs C3 and C5 settled.
+The smallest version of the whole loop: one level, Rookie Ninja only, five house spots and one upgrade.
 
 1. [ ] **SenzTenBoi:** save the inventory and placed fighters in `PlayerData`, with server functions to add, place, remove and spend.
 2. [ ] **AsianPo:** a 60 second run timer in `CarryService`. A delivery pays Yen as it does now and adds every carried fighter to the inventory. When time runs out, the fighters are lost and the player goes back to the start.
@@ -255,7 +256,7 @@ The smallest version of the whole loop: one level, Rookie Ninja only, five house
 ### System 4: Yen shop and progression
 
 - **Player sees:** a shop for bigger houses, permanent speed and jump boosts, delivery bonus upgrades and relic crates, and a Yen price on each locked level.
-- **Save:** house size, speed level, jump level, delivery bonus level and highest unlocked level. **Depends on:** `PlayerData`, C2 and C4.
+- **Save:** house size, speed level, jump level, delivery bonus level and highest unlocked level. **Depends on:** `PlayerData`.
 - **Tasks:**
   1. [ ] **SenzTenBoi:** one server purchase function, then the shop screen.
   2. [ ] **AsianPo:** apply the boosts. `CarryService` resets speed to `BaseWalkSpeed` and uses it to work out `EarliestFinish`, so both must include the boost. Check whether jump should use Roblox's recommended Character Controller Library before building.
@@ -410,6 +411,5 @@ On today's bridge, one fighter takes about 10 seconds and five take at least 21,
 
 ### Still open
 
-- **C2 to C5** above.
 - **Q10. Can friends drop and re-grab a fighter near the safe zone for easy luck?** With a fresh timer, they could. *Recommend:* a re-grabbed fighter's modifier chance can never be higher than when it was dropped.
 - **Q11. What are the limits on sabotage?** *Recommend:* none in the safe zone, houses or Level 1, a visible warning first, a cooldown, and a few seconds of protection after being hit.
