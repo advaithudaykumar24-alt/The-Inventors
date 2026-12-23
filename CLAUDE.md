@@ -388,6 +388,20 @@ SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not publish
 - The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
 - The designs stay our own originals. Don't make them look like characters from a real anime.
 
+### The rooftop village of World 1
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). AsianPo agreed to the changes in the map scripts. **Not in the live place yet.**
+
+- **World 1 is a run over the roofs of a ninja village.** Three routes (left, middle, right) meet on a big market roof halfway, and players can change routes there or over four water towers. Every stage has the same roofs in its own places: the average gap grows from about 4 studs in Stage 1 to about 6.3 in Stage 10, and the roofs get smaller.
+- `Server/VillageCourse` builds the roofs, the simple invisible shapes that players stand on, and invisible walls 48 studs to each side and behind the finish. `MapBuilder.buildCourse` uses it for World 1 when `isReady()`. The old parkour in `CourseLayouts` and its look in `CourseWorlds/Iwagao` are still there, but only used without the models.
+- `Client/NinjaVillage` draws the streets, houses, trees and the cliff with five faces, only on the device of a player who plays World 1. It is put away in town and in other worlds. Low graphics shows fewer houses and trees.
+- `Shared/VillageData` says where everything stands. It is written by a script from Crisp1237's Blender file: don't edit it by hand.
+- **The 135 models and their picture were made in Blender** and uploaded with Crisp1237's account. They are in `ReplicatedStorage.NinjaVillageModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, World 1 goes back to the old parkour by itself. Roblox turned them half around when they were uploaded, so both scripts turn them back.
+- The faces are our own designs, not copies of characters from an anime.
+- **Tested by Claude in a separate copy of the game with one player:** all three routes on all ten stages with robots (23 to 26 seconds, the time limit is 50), three deliveries on Stage 10, falling, the walls, changing stage and world, town and back, low graphics, and about 60 frames per second.
+- **Good to know:** a jump is about 7 studs with one hero and about 4 with five, so big stacks can't make the later jumps. Stage 10 has bigger gaps than the first stages of Bellfall Dunes.
+- **Not tested:** two or more players, a real phone, and the published game.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.
