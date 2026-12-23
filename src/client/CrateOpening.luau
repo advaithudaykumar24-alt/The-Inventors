@@ -335,6 +335,7 @@ end
 
 function CrateOpening.start(notify: RemoteEvent)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	task.spawn(Widgets.keepRelics)
 
 	-- One at a time, in case two were bought quickly.
 	local waiting: { { Crate: string, Relic: string } } = {}
