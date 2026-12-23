@@ -529,9 +529,7 @@ end
 local function showOdds(label: TextLabel, level: number)
 	local lines = { `LEVEL {level} HEROES` }
 	for index, rarity in Config.Rarities do
-		-- The rarest stays a secret until someone finds one.
-		local name = if index == #Config.Rarities then "???" else rarity.Name
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end

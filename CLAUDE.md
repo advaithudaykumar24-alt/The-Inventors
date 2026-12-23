@@ -354,7 +354,7 @@ Move on when progress survives rejoining, and players name the fighter they want
 
 Start this once saving works and the first level is fun. Heroes are the fighters players carry.
 
-**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
+**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one. The odds board on each island shows the name Arcane instead of ??? (the team's decision, 2026-12-23).
 
 9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
 10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
