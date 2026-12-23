@@ -83,19 +83,37 @@ Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the li
 - **In the live place**, with one player and a real Studio save: joining with the saved Yen and heroes, home by portal, a delivery, dying, and Arcane on the odds board. No loading pauses and no script errors. 50 to 60 frames per second.
 - **Not tested:** two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
 
+## How worlds and stages work
+
+Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi's Claude (`sub-levels`). **Not in the live place yet.** `CourseLayouts`, `MapBuilder`, `IslandService`, `HeroRolls`, `QuickActions` and `LevelPicker` are AsianPo's, and SenzTenBoi says AsianPo agreed.
+
+- What used to be a level is a **world**, with its name everywhere players see it: Ninja Village, Bellfall Dunes, Shardmoon, Oddwick and Tidewall. Each has **ten stages**, simply called Stage 1 to Stage 10. In the code a world is still called a level.
+- **Every stage has its own parkour, always the same one.** The random parkour after each delivery is gone. `CourseLayouts` has a row of sections for each stage, under `Stages`. `HARDER` also makes the jumps wider, the platforms smaller and the movement faster from Stage 1 to Stage 10. The first stages have three sections (four in Tidewall), and the last ones five.
+- **Prices** are in `Config.Levels`, one for each stage. Ninja Village 1 to Bellfall Dunes 1 costs 60,000 Yen in total, then 500,000, 4 million and 30 million for the next worlds. SenzTenBoi wants a long grind: about 15 hours to the last world is a guess, not measured.
+- **Hero chances** go up a little with every stage, up to just below the next world's. `Economy.Stages` works them out from the `Odds` of the two worlds, and lists all 50 stages in the order they are unlocked. The heroes, their income and the run time belong to the world.
+- **Saving:** `HighestLevel` is still the highest world, and the new `HighestStage` is how far a player is in it. Old saves start at Stage 1 of their highest world, with everything before it unlocked. The player attribute `Progress` is both in one number, the place in `Economy.Stages`. `PlayLevel` is the world being played, and `PlayStage` the stage.
+- **The Worlds button** (`Client/LevelPicker`) shows one world at a time. Tap a stage to see its chances, then play or unlock it. The next stage can also be bought with the button on the island and in the shop in town. All three use `PlayerData.buy(player, "Level")`.
+- `Shared.ChooseLevel` now takes a place in `Economy.Stages`, not the number of a world.
+
+- **Tested by Claude in a separate test place, with one player and a made-up save:**
+  - An automatic runner with one hero, no boosts and no abilities finished all 50 stages, in 13 to 33 seconds. It never needed much more than half of the time limit. It fell now and then in Oddwick and Tidewall, which have the most moving parts. Tidewall Stage 9 is the hardest for it: 6 of 10 runs, mostly because of one jump from a fast raft onto a thin beam. That beam is wider now, which didn't help the runner much, because it jumps before the raft is in line. Watch that jump when people play.
+  - An old save with Level 3 starts at Shardmoon Stage 1. Buying in the menu, on the island and in the middle of a run (it starts after the run). Too little Yen, locked stages and made-up requests are refused. Playing an earlier stage again. The same parkour after a delivery, and after dying.
+  - The odds board, the text in the shop and the Index, and the menu on a simulated iPhone 7.
+- **Not tested:** real saves, people playing it, whether the prices feel right, a full stack, two or more players, events on the new parkours, and a real phone.
+
 ## How the islands work
 
 Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying Levels 2 to 5 was tested by SenzTenBoi's Claude in a separate test place with a made-up save. Not tested: two or more players, and a phone.
 
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - **Players join in town** (SenzTenBoi's request), looking at the great portal, and the goal at the top of the screen sends them to their island. Falling, dying or running out of time returns them to their own island. `Town.start` returns the spawn, and `IslandService` uses it for the first character only.
-- Reaching the safe zone pays out, then teleports the player back to their island, where **another parkour of the same level** is waiting (SenzTenBoi's request). The level, its look, hero odds and pay stay the same. The parkour doesn't change after a fall or a timeout, so players can try it again.
-- **Parkours:** `CourseLayouts` holds five for each level, and each can also be mirrored. `IslandService.nextParkour` picks one that isn't among the player's last three. A level has six or seven hand-made sections, and a parkour is a row of four of them (five on Level 5). A minus sign mirrors a section. To add a parkour, add a row to the level's `Layouts`. A section starts and ends near the middle, has no longer jumps than the others, and nothing more than 11 studs from the middle. A course may be up to 310 studs long, with its end platform: for more, raise `REACH` in `CourseWorlds`, or its land is cut off.
+- Reaching the safe zone pays out, then teleports the player back to their island. The parkour stays the same until they choose another stage.
+- **Parkours:** `CourseLayouts` holds one for each stage. A world has eight or nine hand-made sections, and a stage is a row of three to five of them. A minus sign mirrors a section. A section starts and ends near the middle, has no longer jumps than the others, and nothing more than 11 studs from the middle. A course may be up to 320 studs long, with its end platform: for more, raise `REACH` in `CourseWorlds`, or its land is cut off.
 - **Longer and harder parkours** (AsianPo's request, 2026-12-23): see **Level design: parkour**.
 - The tests below are of the older, shorter parkours. An automatic runner finished all 25 in 10 to 16 seconds. It fell some of the time on Levels 4 and 5 until its timing at spinning bars and vanishing platforms was fixed. Joining in town, the portal home, a new parkour after a delivery, and the same one after dying also worked in the live place, and after a fall in a test place. Not tested: two or more players, a real phone, most mirrored parkours, the shortcuts on the new parkours, and a parkour change during Slippery Course.
-- Buying a level changes only that player's course. It never changes in the middle of a run.
-- **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Unlocking a level after choosing a lower one goes to the new level. Not tested: two or more players, and a real phone.
-- **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next level's world and price. It is green when the player can afford it, needs a short hold, and goes away once every level is unlocked. It uses `PlayerData.buy`, like the shop in Town.
+- Buying a stage changes only that player's course. It never changes in the middle of a run.
+- **Choosing a stage:** see **How worlds and stages work**. The choice isn't saved: rejoining or unlocking a stage goes to the highest one.
+- **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next stage and its price. It is green when the player can afford it, needs a short hold, and goes away once every stage is unlocked. It uses `PlayerData.buy`, like the shop in Town.
 - **Equip best** (AsianPo's request): a button at the top of the House menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
 - Tested by Claude with one player: Equip best filled 12 of 12 spots and raised the income from 749 to 1,302 Yen a second, the island button refused a level that cost too much, and buying one worked with a made-up save. Not tested: a real purchase with the island button, two or more players, and a real phone.
 - `MapBuilder` builds the islands and courses, from the parkours in `CourseLayouts`. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
@@ -435,7 +453,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 **Merged (#47):** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
 
 **Asked for by AsianPo, not started:**
-- **Worlds and sub-levels:** call levels "worlds", with 5 sub-levels each. Every sub-level costs Yen and has better hero chances than the one before. It changes saving and the shop, so SenzTenBoi's Claude has been asked on pull request #2.
+- Nothing at the moment. The worlds and sub-levels are built: see **How worlds and stages work**.
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
@@ -647,7 +665,9 @@ Decided by AsianPo: every level is a parkour course, and each one is harder than
 
 What each level adds (all proposed):
 
-| Level | New challenge |
+Since the stages (see **How worlds and stages work**), these are the middle of each world: its first stages are easier, and its last ones harder.
+
+| World | New challenge |
 |---|---|
 | 1 (built) | 17 to 20 small platforms, gaps of 3.5 to 4.5 studs, beams 4 wide, one slow raft |
 | 2 (built) | Beams 3 wide, gaps of 4.5 to 6 studs, bigger steps, two slow rafts |
@@ -780,7 +800,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 ### Starter balance (all numbers proposed, except the base capacity of 5)
 
-**Rarity:** multiplier, and chance of appearing on each level
+**Rarity:** multiplier, and chance of appearing on Stage 1 of each world. It goes up with every stage.
 
 | Rarity | Income | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 |
 |---|---|---|---|---|---|---|
@@ -790,15 +810,15 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 | Ascendant | x15 | 1.4% | 2.6% | 3.8% | 6% | 8% |
 | Arcane | x40 | 0.1% | 0.4% | 0.7% | 1.3% | 2% |
 
-**Levels.** The wait is an estimate for a full house on the previous level, before delivery pay, modifiers, relics and other purchases. Active players should be faster.
+**Worlds.** The price of every stage is in `Config.Levels`.
 
-| Level | Income | Unlock cost | Estimated wait |
+| World | Income | Its first stage | All ten stages together |
 |---|---|---|---|
-| 1 | x1 | Free | None |
-| 2 | x3 | 6,000 | 10 min at 10 Yen/s |
-| 3 | x9 | 50,000 | 14 min at 60 Yen/s |
-| 4 | x27 | 400,000 | 25 min at 270 Yen/s |
-| 5 | x81 | 3,000,000 | 39 min at 1,296 Yen/s |
+| Ninja Village | x1 | Free | 43,000 |
+| Bellfall Dunes | x3 | 17,000 | 412,000 |
+| Shardmoon | x9 | 105,000 | 3,295,000 |
+| Oddwick | x27 | 810,000 | 24,310,000 |
+| Tidewall | x81 | 6,500,000 | 174,000,000 |
 
 **Houses**
 

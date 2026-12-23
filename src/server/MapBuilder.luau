@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
@@ -36,10 +37,9 @@ export type Plot = {
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
 
-	-- Replaced whenever the level changes, so always read them from the plot.
-	Level: number,
-	Layout: number, -- which of the level's parkours
-	Mirrored: boolean,
+	-- Replaced whenever the stage changes, so always read them from the plot.
+	Level: number, -- the number of the world
+	Stage: number,
 	Course: Folder,
 	SafeZone: BasePart,
 
@@ -86,7 +86,7 @@ local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-MapBuilder.LevelCount = CourseLayouts.LevelCount
+MapBuilder.LevelCount = CourseLayouts.WorldCount
 
 local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?)
 	part.Name = name
@@ -192,8 +192,8 @@ local function dressBar(folder: Folder, bar: BasePart)
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
-local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
-	local course = CourseLayouts.get(level, layout, mirrored)
+local function buildCourse(parent: Instance, x: number, level: number, stage: number): (Folder, BasePart)
+	local course = CourseLayouts.get(level, stage)
 	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
@@ -393,7 +393,7 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextSize = 46
+	label.TextSize = 44
 	label.RichText = true
 	UiStyle.text(label, 4)
 	label.Parent = gui
@@ -401,10 +401,11 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	return label
 end
 
-local function showOdds(label: TextLabel, level: number)
-	local lines = { `LEVEL {level} HEROES` }
+local function showOdds(label: TextLabel, level: number, stage: number)
+	local info = Economy.getStage(level, stage)
+	local lines = { info.World, `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>` }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {info.Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end
@@ -474,7 +475,7 @@ local function buildIsland(
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
 	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
-	showOdds(odds, 1)
+	showOdds(odds, 1, 1)
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -496,7 +497,7 @@ local function buildIsland(
 	local sign = addSign(beam)
 	local spots: { BasePart } = {}
 	placeSpots(folder, spots, places)
-	local course, safeZone = buildCourse(folder, x, 1, 1, false)
+	local course, safeZone = buildCourse(folder, x, 1, 1)
 	folder.Parent = parent
 
 	local plot: Plot = {
@@ -512,8 +513,7 @@ local function buildIsland(
 		HouseSize = 1,
 		House = house,
 		Level = 1,
-		Layout = 1,
-		Mirrored = false,
+		Stage = 1,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
@@ -538,19 +538,18 @@ function MapBuilder.setHouse(plot: Plot, size: number)
 	plot.HouseSize = size
 end
 
--- Swaps one island's course for another level's, or for another parkour of the same level.
--- Every other island stays as it is.
-function MapBuilder.setCourse(plot: Plot, level: number, layout: number, mirrored: boolean)
+-- Swaps one island's course for another stage's. Every other island stays as it is.
+function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	level = math.clamp(level, 1, MapBuilder.LevelCount)
-	layout = math.clamp(layout, 1, CourseLayouts.getCount(level))
-	if plot.Level == level and plot.Layout == layout and plot.Mirrored == mirrored then
+	stage = math.clamp(stage, 1, Economy.StagesPerWorld)
+	if plot.Level == level and plot.Stage == stage then
 		return
 	end
 	plot.Course:Destroy()
-	plot.Level, plot.Layout, plot.Mirrored = level, layout, mirrored
+	plot.Level, plot.Stage = level, stage
 	plot.Folder:SetAttribute("Level", level)
-	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, layout, mirrored)
-	showOdds(plot.Odds, level)
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, stage)
+	showOdds(plot.Odds, level, stage)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map

@@ -86,7 +86,7 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 		local text = `{item.Name} bought!`
 		if item.Id == "Level" then
-			text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+			text = `{item.Describe(item.Levels[PlayerData.getUpgrades(player).Progress], 0)} unlocked!`
 			-- The course never changes in the middle of a run.
 			if player:GetAttribute("Carrying") then
 				text ..= " It starts after this run."

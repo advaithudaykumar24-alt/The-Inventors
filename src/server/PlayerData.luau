@@ -42,7 +42,9 @@ export type Upgrades = {
 	Jump: number,
 	DeliveryBonus: number,
 	House: number, -- 1 is the first house
-	HighestLevel: number,
+	HighestLevel: number, -- the number of the highest world
+	HighestStage: number, -- and how far they are in it
+	Progress: number, -- both in one number: the place in Economy.Stages
 }
 
 type Visit = {
@@ -74,7 +76,7 @@ local listeners: { (Player) -> () } = {}
 local unfinished = 0 -- visits that are still loading or making their final save
 
 local function getOwnedLevel(data: SaveStore.Data, itemId: string): number
-	return if itemId == "Level" then data.HighestLevel else data.Upgrades[itemId]
+	return if itemId == "Level" then Economy.getProgress(data.HighestLevel, data.HighestStage) else data.Upgrades[itemId]
 end
 
 -- Checked music settings, or nil if there are none or something is wrong with them.
@@ -183,6 +185,8 @@ local function prepare(data: SaveStore.Data)
 	upgrades.House = wholeNumber(upgrades.House, 1)
 	data.Upgrades = upgrades
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
+	-- Saves from before there were stages start at the first one of their highest world.
+	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
 end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
@@ -599,7 +603,7 @@ function PlayerData.buy(player: Player, itemId: string): boolean
 
 	data.Yen -= nextLevel.Price
 	if itemId == "Level" then
-		data.HighestLevel = owned + 1
+		data.HighestLevel, data.HighestStage = nextLevel.Level, nextLevel.Stage
 	else
 		data.Upgrades[itemId] = owned + 1
 	end
@@ -630,7 +634,7 @@ end
 function PlayerData.getUpgrades(player: Player): Upgrades
 	local data = getData(player)
 	if not data then
-		return { Speed = 0, Jump = 0, DeliveryBonus = 0, House = 1, HighestLevel = 1 }
+		return { Speed = 0, Jump = 0, DeliveryBonus = 0, House = 1, HighestLevel = 1, HighestStage = 1, Progress = 1 }
 	end
 	return {
 		Speed = data.Upgrades.Speed,
@@ -638,6 +642,8 @@ function PlayerData.getUpgrades(player: Player): Upgrades
 		DeliveryBonus = data.Upgrades.DeliveryBonus,
 		House = data.Upgrades.House,
 		HighestLevel = data.HighestLevel,
+		HighestStage = data.HighestStage,
+		Progress = getOwnedLevel(data, "Level"),
 	}
 end
 

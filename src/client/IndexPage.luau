@@ -59,8 +59,8 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 				info.TextColor3 = rarity.Color
 			else
 				info.Text = if rarity.Name == SECRET
-					then `A secret hero is hiding on Level {fighter.Level}...`
-					else `??? {rarity.Name} {fighter.Class}\nDeliver one from Level {fighter.Level} to find it!`
+					then `A secret hero is hiding in {Config.Levels[fighter.Level].World}...`
+					else `??? {rarity.Name} {fighter.Class}\nDeliver one from {Config.Levels[fighter.Level].World} to find it!`
 				info.TextColor3 = Colors.White
 			end
 		end)
@@ -106,7 +106,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 			for _, fighter in heroes do
 				count += if found[fighter.Id] then 1 else 0
 			end
-			heading.Text = `Level {level}   {count}/{#heroes}`
+			heading.Text = `{Config.Levels[level].World}   {count}/{#heroes}`
 			heading.TextColor3 = if count == #heroes then Colors.Yellow else Colors.White
 		end)
 	end

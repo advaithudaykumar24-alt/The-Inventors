@@ -62,11 +62,11 @@ function TravelScreen.isUp(): boolean
 	return isUp
 end
 
--- The world of the level that waits at home.
+-- The world and stage that wait at home.
 local function getHomeWorld(): string
 	local level = player:GetAttribute("PlayLevel")
 	local entry = if type(level) == "number" then Config.Levels[level] else nil
-	return if entry then entry.World else ""
+	return if entry then `{entry.World}, Stage {player:GetAttribute("PlayStage") or 1}` else ""
 end
 
 -- The players' own controls, so nobody walks off an edge that they can't see.
