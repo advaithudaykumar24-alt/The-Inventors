@@ -25,7 +25,7 @@ export type OwnedFighter = {
 	Id: string,
 	Modifier: string?,
 	Spot: number?, -- its place in the house, or nil if it's in the inventory
-	Relics: { string }?, -- names from Config.Relics
+	Relics: { string }?, -- ids from Economy.Relics
 	Pet: boolean?, -- a small copy follows the player
 	Ability: number?, -- the hotbar slot its ability is in, or nil
 }
@@ -70,6 +70,8 @@ for slot = 1, Config.AbilitySlots do
 end
 
 local PlayerData = {}
+
+local random = Random.new() -- for the chests
 
 local visits: { [Player]: Visit } = {}
 local listeners: { (Player) -> () } = {}
@@ -140,8 +142,14 @@ local function prepare(data: SaveStore.Data)
 	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja", Spot = 2 } }
 	data.Fighters = if type(data.Fighters) == "table" then data.Fighters else {}
 	data.NextFighter = wholeNumber(data.NextFighter, 1)
-	-- Relics nobody is wearing, by name: { ["Jade Fan"] = 2 }
+	-- Relics nobody is wearing, by id: { ["Stray Scroll|2"] = 3 }. The ones from before the ninja
+	-- relics are gone.
 	data.Relics = if type(data.Relics) == "table" then data.Relics else {}
+	for id in data.Relics do
+		if not Economy.getRelic(id) then
+			data.Relics[id] = nil
+		end
+	end
 	-- Every fighter they have ever owned: { RookieNinja = true }. Selling one keeps it here.
 	data.Index = if type(data.Index) == "table" then data.Index else {}
 	local usedSpots: { [number]: boolean } = {}
@@ -165,9 +173,13 @@ local function prepare(data: SaveStore.Data)
 		if Fighters[fighter.Id] then
 			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
 		end
-		if type(fighter.Relics) ~= "table" then
-			fighter.Relics = nil
+		local worn: { string } = {}
+		for _, id in if type(fighter.Relics) == "table" then fighter.Relics else {} do
+			if Economy.getRelic(id) and #worn < Config.RelicsPerFighter then
+				table.insert(worn, id)
+			end
 		end
+		fighter.Relics = if #worn > 0 then worn else nil
 		data.NextFighter = math.max(data.NextFighter, (tonumber(key) or 0) + 1)
 		if fighter.Spot then
 			if usedSpots[fighter.Spot] then
@@ -508,13 +520,13 @@ function PlayerData.getIndex(player: Player): { [string]: boolean }
 	return if data then table.clone(data.Index) else {}
 end
 
--- Spare relics by name, with how many. This is a copy.
+-- Spare relics by id, with how many. This is a copy.
 function PlayerData.getRelics(player: Player): { [string]: number }
 	local data = getData(player)
 	return if data then table.clone(data.Relics) else {}
 end
 
--- Buys and opens a crate, and returns the relic's name, or nil if it wasn't bought.
+-- Buys and opens a chest, and returns the relic's id, or nil if it wasn't bought.
 -- The price is taken and the relic given together.
 function PlayerData.openCrate(player: Player, crateName: string): string?
 	local visit = visits[player]
@@ -523,7 +535,7 @@ function PlayerData.openCrate(player: Player, crateName: string): string?
 	if not visit or not data or not crate or data.Yen < crate.Price then
 		return nil
 	end
-	local relic = Economy.pickRelic(crate, math.random())
+	local relic = Economy.pickRelic(crate, random:NextNumber(), random:NextNumber(), random:NextNumber())
 	data.Yen -= crate.Price
 	data.Relics[relic] = (data.Relics[relic] or 0) + 1
 	show(visit)
@@ -532,30 +544,30 @@ function PlayerData.openCrate(player: Player, crateName: string): string?
 end
 
 -- Puts a spare relic on a fighter. Works for placed fighters and ones in the inventory.
-function PlayerData.equipRelic(player: Player, key: string, relicName: string): boolean
+function PlayerData.equipRelic(player: Player, key: string, relicId: string): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
-	if not data or not chosen or not Economy.getRelic(relicName) then
+	if not data or not chosen or not Economy.getRelic(relicId) then
 		return false
 	end
-	local spare = data.Relics[relicName] or 0
+	local spare = data.Relics[relicId] or 0
 	local worn = chosen.Relics or {}
 	if spare < 1 or #worn >= Config.RelicsPerFighter then
 		return false
 	end
-	table.insert(worn, relicName)
+	table.insert(worn, relicId)
 	chosen.Relics = worn
-	data.Relics[relicName] = if spare > 1 then spare - 1 else nil
+	data.Relics[relicId] = if spare > 1 then spare - 1 else nil
 	announceChange(player)
 	return true
 end
 
 -- Takes one relic off a fighter and makes it spare again.
-function PlayerData.removeRelic(player: Player, key: string, relicName: string): boolean
+function PlayerData.removeRelic(player: Player, key: string, relicId: string): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
 	local worn = chosen and chosen.Relics
-	local index = worn and table.find(worn, relicName)
+	local index = worn and table.find(worn, relicId)
 	if not data or not chosen or not worn or not index then
 		return false
 	end
@@ -563,7 +575,7 @@ function PlayerData.removeRelic(player: Player, key: string, relicName: string):
 	if #worn == 0 then
 		chosen.Relics = nil
 	end
-	data.Relics[relicName] = (data.Relics[relicName] or 0) + 1
+	data.Relics[relicId] = (data.Relics[relicId] or 0) + 1
 	announceChange(player)
 	return true
 end
