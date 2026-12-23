@@ -1028,7 +1028,7 @@ local function valley(t: Tool)
 end
 
 local world: Kit.World = {
-	Name = "IWAGAO VILLAGE",
+	Name = "NINJA VILLAGE",
 	Step = rgb(196, 152, 104),
 	Platform = platform,
 	Arch = arch,

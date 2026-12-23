@@ -68,7 +68,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	for level = 1, #Config.Levels do
 		local heroes: { Fighters.Fighter } = {}
 		for _, fighter in Fighters do
-			if fighter.Level == level then
+			if fighter.Level == level and not fighter.Retired then
 				table.insert(heroes, fighter)
 			end
 		end
@@ -115,9 +115,11 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		end
 
 		local count, total = 0, 0
-		for id in Fighters do
-			total += 1
-			count += if found[id] then 1 else 0
+		for id, fighter in Fighters do
+			if not fighter.Retired then
+				total += 1
+				count += if found[id] then 1 else 0
+			end
 		end
 		if count ~= lastCount then
 			lastCount = count

@@ -255,7 +255,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 | Level | World | Its rarest hero |
 |---|---|---|
-| 1 | Iwagao Village: a builders' and potters' village under faces carved in a cliff | Kaede, the Thousand-Leaf Shadow |
+| 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Ancient Ninja |
 | 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
@@ -270,6 +270,23 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 - **Tested by Claude with one player:** all 55 heroes build without errors, 10,000 rolls on Level 2 landed close to the table, all five worlds were checked by eye, and one hero was picked up and delivered. The test moved the player to the safe zone, so nobody has jumped through the finished courses yet. It ran at 60 frames per second on AsianPo's computer.
 - **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
+
+### Names on Level 1
+
+SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not published yet.** Checked there with one player: the Index, the Levels menu, and the placed heroes. Only names changed: the saved ids, looks, classes, abilities and chances are the same, so nobody loses a hero.
+
+| Rarity | New name (id) |
+|---|---|
+| Rare | The Chosen Ninja (`RookieNinja`), Misunderstood Ninja (`MossScout`), Pink Ninja (`PaperFox`) |
+| Epic | Shy Ninja (`BambooBlade`), Depressed Ninja (`BeetleGuard`) |
+| Legendary | Zuna (`InkWitch`), Crow Ninja (`NightOwl`) |
+| Ascendant | Raging Fox Ninja (`GearGuardian`), Wood Ninja (`RootQueen`) |
+| Arcane | Ancient Ninja (`MoonlitMaster`) |
+
+- **Only these ten appear on Level 1** (SenzTenBoi's request). Kaede (`LeafShadow`) is retired: it can't be rolled and isn't in the Index, but players who own one keep it, and it still earns. To retire a hero, add its id to `RETIRED` in `Shared/Fighters`. Never delete one.
+- The renamed world heroes have no title any more. They pass `true` to `add` in `Shared/Fighters` instead, so they stay as common as before.
+- The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
+- The designs stay our own originals. Don't make them look like characters from a real anime.
 
 ### Iwagao Village (Level 1), second design
 
