@@ -12,7 +12,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 |---|---|---|
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Fighter stack and run timer |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
-| ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
+| ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, fighter designs |
 | Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/MusicMenu`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
@@ -49,8 +49,8 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Never move the character or set its speed from a LocalScript. The server ignores or undoes it.
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
-- **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for comic outlined text, `box` for glossy panels and buttons, `pop` for a bounce, and `Colors`. The font has no small letters, so keep text short. Boxes with a radius of 20 or more get candy stripes, and every button made with `box` squashes when pressed, so don't give it another `UIScale`.
-- **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI stays cartoony.
+- **All UI looks like a clean anime game** (AsianPo's request, 2026-12-23, instead of the glossy candy look). Build every screen and sign with `Shared/UiStyle`: `text` for slanted comic letters, `box` for ink panels and flat buttons, `slash` for a slanted bar beside a title, `pop` for a bounce, and `Colors` (`Panel` for menus, `Accent` for what needs attention). The font has no small letters, so keep text short. Boxes with a radius of 20 or more are panels and get a slanted cut. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen.
+- **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI has its own anime look.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
@@ -89,8 +89,9 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
 - **Players join in town** (SenzTenBoi's request), looking at the great portal, and the goal at the top of the screen sends them to their island. Falling, dying or running out of time returns them to their own island. `Town.start` returns the spawn, and `IslandService` uses it for the first character only.
 - Reaching the safe zone pays out, then teleports the player back to their island, where **another parkour of the same level** is waiting (SenzTenBoi's request). The level, its look, hero odds and pay stay the same. The parkour doesn't change after a fall or a timeout, so players can try it again.
-- **Parkours:** `CourseLayouts` holds five for each level, and each can also be mirrored. `IslandService.nextParkour` picks one that isn't among the player's last three. To add one, add an entry to the level's `Layouts`. Keep it about as long as the others, with no longer jumps, and nothing more than 11 studs from the middle. The shortcut and the scenery fit themselves to it.
-- Tested by Claude with one player: an automatic runner finished all 25 parkours in 10 to 16 seconds. It fell some of the time on Levels 4 and 5 until its timing at spinning bars and vanishing platforms was fixed. Joining in town, the portal home, a new parkour after a delivery, and the same one after dying also worked in the live place, and after a fall in a test place. Not tested: two or more players, a real phone, most mirrored parkours, the shortcuts on the new parkours, and a parkour change during Slippery Course.
+- **Parkours:** `CourseLayouts` holds five for each level, and each can also be mirrored. `IslandService.nextParkour` picks one that isn't among the player's last three. A level has six or seven hand-made sections, and a parkour is a row of four of them (five on Level 5). A minus sign mirrors a section. To add a parkour, add a row to the level's `Layouts`. A section starts and ends near the middle, has no longer jumps than the others, and nothing more than 11 studs from the middle. A course may be up to 310 studs long, with its end platform: for more, raise `REACH` in `CourseWorlds`, or its land is cut off.
+- **Longer and harder parkours** (AsianPo's request, 2026-12-23): see **Level design: parkour**.
+- The tests below are of the older, shorter parkours. An automatic runner finished all 25 in 10 to 16 seconds. It fell some of the time on Levels 4 and 5 until its timing at spinning bars and vanishing platforms was fixed. Joining in town, the portal home, a new parkour after a delivery, and the same one after dying also worked in the live place, and after a fall in a test place. Not tested: two or more players, a real phone, most mirrored parkours, the shortcuts on the new parkours, and a parkour change during Slippery Course.
 - Buying a level changes only that player's course. It never changes in the middle of a run.
 - **Choosing a level** (AsianPo's request): the Levels button, in `Client/LevelPicker`, lists every level, and players can switch to any they have unlocked. It fires `Shared.ChooseLevel`, and `IslandService` checks that the level is unlocked and that no run is on. `PlayLevel` is the level being played. The choice isn't saved: rejoining or unlocking a level goes to the highest one. Tested by Claude with one player: switching, locked and made-up levels refused, a change during a run refused, and the layout on a simulated iPhone 7. Unlocking a level after choosing a lower one goes to the new level. Not tested: two or more players, and a real phone.
 - **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next level's world and price. It is green when the player can afford it, needs a short hold, and goes away once every level is unlocked. It uses `PlayerData.buy`, like the shop in Town.
@@ -125,10 +126,10 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - The portal on each island is a deep gateway with round columns (10.8 studs wide, 14.4 high, 5.4 deep), built in `Town/IslandPortal`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
 - Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 32 smooth circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
-- `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
+- `Menus` holds every pop-up menu and keeps only one open. **`Client/Dock` holds the buttons on the right:** Yen, the big Heroes button, and four small tiles (`Dock.addTile`). `HousePanel` makes the Heroes and Index buttons. The Heroes menu is still called `House` in the code.
 - **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
 - **Hero pictures:** `HeroCards` puts a model in a picture the first time it is on screen, so a long list doesn't copy every hero at once.
-- `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. `QuickBar` shows placed fighters along the bottom, and hides during a run because `StackClient` uses that space.
+- `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. The bar with heroes along the bottom is gone (AsianPo's request): `Hotbar` is there now, with the three abilities.
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
@@ -148,24 +149,23 @@ Requested by AsianPo. Merged (#36), and in the live place.
 - **Tested by Claude in the live place with one player:** all five looks by eye, both portals changing with the level, travelling both ways, and low graphics on, during a level change, and off again. It hid about 11,000 of 14,000 parts and all 436 effects, and put everything back. It ran at 60 frames per second either way on AsianPo's computer. The menu was checked on a simulated iPhone 6 Plus.
 - **Not tested:** two or more players, reduced motion, and a real phone, so nobody knows yet how much faster low graphics is on a slow one.
 
-## How events and shortcuts work
+## How events work
 
-By AsianPo's Claude. Merged (#38), and in the live place. All numbers are in `Config.Events` and `Config.Shortcut`.
+By AsianPo's Claude. Merged (#38), and in the live place. All numbers are in `Config.Events`.
 
 - **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. **Spirit Storm** doubles the modifier chance. **Slippery Course** makes platforms icy, but deliveries pay x1.5.
 - `EventService` picks the event and sets these attributes on Workspace: `Event` (from the countdown to the end), `EventStartsAt`, `EventEndsAt` and `ActiveEvent` (only while it is on). `CarryService` uses it for pay and luck, and `Simulation/PlayerMovement` for jumping and sliding. `Client/EventEffects` shows the banner, tint and what drifts through the air.
-- **Shortcut:** a row of small glowing pads left of every course, from the first step to the end platform. Pads make players 1.5 times faster until 0.7 seconds after they leave one. The gaps are longer than on the main route. Each level's shortcut size is in `CourseLayouts`.
+- **The shortcuts on the left of every course are gone** (AsianPo's request, 2026-12-23).
 - **Tested by Claude in the live place with one player:**
-  - An automatic runner without a stack, slowed to carrying speed, finished the shortcut on all five levels. Level 1 took 7.9 seconds instead of 9.2, or 10.9 instead of 14.6 at the speed of a heavy stack. Level 2 took 9.5 instead of 14.2.
-  - Real deliveries over the shortcut on Levels 1 and 4, and over the main route of Level 1 during Slippery Course with the x1.5 bonus.
+  - A real delivery over Level 1 during Slippery Course with the x1.5 bonus.
   - An event started and ended by itself. The banner fits a simulated iPhone 6 Plus, and it ran at 60 frames per second.
-- **Not tested:** people playing the shortcuts, a real stack of five on them, the doubled luck in a delivery, two or more players, lag, and a real phone.
+- **Not tested:** the doubled luck in a delivery, two or more players, lag, and a real phone.
 
 ## How mystery heroes work
 
 Requested by AsianPo. Merged (#39), and in the live place.
 
-- **Nobody knows who they are carrying.** The stand and the stack show the same hooded figure for every hero, from `FighterModels/Mystery`. Names, messages and the `Carrying` attribute (now just `true`) don't say who it is. The only clue is the ability, in the stack panel. Never send a carried hero's id to a device, because players can read it.
+- **Nobody knows who they are carrying.** The stand and the stack show the same hooded figure for every hero, from `FighterModels/Mystery`. Names, messages and the `Carrying` attribute (now just `true`) don't say who it is, and there is no clue. Never send a carried hero's id to a device, because players can read it.
 - **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. Starting a new run puts the cards away.
 - **Cutscenes are built but switched off** (AsianPo's request). To turn them on, set `CUTSCENES` to `true` at the top of `Client/HeroReveal`. Ascendant heroes share a 4 second scene in their own colours, and each of the 10 Arcane heroes has their own of 7 to 8 seconds, in `Client/RevealScenes`. `Client/RevealStage` is the film set, high above the map and only on that device. A tap skips. A new Arcane hero gets the Ascendant scene until someone adds one.
 - **For sounds:** the ScreenGui `HeroReveal` has the attributes `Moment` (`Cards`, `Flip`, `Buildup`, `Reveal` or `End`), `Hero`, and `Moments`, which goes up every time.
@@ -189,7 +189,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Good or bad news, a crate | `Shared.Notify`, with the kind `Success`, `Fail` or `Crate` |
 | Pickup, delivery, carrying | Player attributes `StackCount` and `Carrying` |
 | Time running out | Player attribute `RunEndsAt`, in server time |
-| Hero abilities | `Ability` on the character (the hero's class), and `AbilityUsed` (double jump, dash) and `AbilityHeld` (glide) on its `HumanoidRootPart` |
+| Hero abilities | `NinjaReady`, `SwordsmanReady` and `SorcererReady` on the `HumanoidRootPart` change when a double jump, dash or glide is used. `DashEnds` and `GlideEnds` say when it stops. All are in `time()` |
 | Portals | Parts tagged `PortalSurface`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
 | Finding out who a hero is | `Moments`, `Moment` and `Hero` on the ScreenGui `HeroReveal` |
@@ -201,18 +201,21 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 
 ## How the stack works
 
-- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and time bar, and plays the pickup sound.
+- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the panel with the time bar, at the top where the goal is between runs, and plays the pickup sound.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
-- A run lasts `RunTime` (30 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
+- A run lasts the level's `RunTime` in `Config.Levels` (50, 55, 60, 65 and 75 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
 ## How heroes work
 
 - `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
-- `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player and `Ability` and `AbilityPower` on the character.
-- Abilities use the jump button in the air: ninjas double jump, swordsmen dash and sorcerers glide while it is held. Robots are slowed less instead.
+- `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
+- **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
+  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas double jump and sorcerers glide, in the air only. Swordsmen dash, also on the ground. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
+  - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
 
@@ -274,7 +277,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 - Now midnight in indigo and plum: dark dunes with glowing teal lines, glass whale ribs over the course, leaning bell towers, frozen glass lightning, ghost lights, and a giant cracked bell behind the safe zone. The name, heroes, saves, platform sizes, gaps and shortcut have not changed.
 - `CourseWorlds/MidnightDunes` is the new design. `CourseWorlds/DaytimeDunes` is the old one, kept. To bring it back, use it in `CourseWorlds`, and use `SPARE_DAYTIME_DUNES` in `Client/PortalWorlds` for its portal.
-- Every platform has a bright edge: warm white on the main route, teal on the shortcut.
+- Every platform has a bright edge: warm white.
 - `Client/WorldSky` replaces `VillageSky` and holds the sky of each level in `LOOKS`. Level 2 has stars, a slow green and violet aurora and no moon. The aurora is off in low graphics, and holds still with reduced motion.
 - **Parts for each Level 2 course:** about 670, down from 1,051. It varies a little, because some details are random. Effects: about 22, down from 45.
 - **Tested by Claude with one player:** an automatic runner finished the main route with 15.7 seconds left and the shortcut with 16.7, each with one hero. Also falling, dying, changing level, the portal both ways, and the sky changing back in Town and on Levels 1, 3 and 4. An event's colours and banner work with the night (the event was switched on by hand). Low graphics through the menu hid all 444 pieces of scenery and nothing solid, and put everything back. A copied bell on another island stayed hidden. By calculation, no scenery blocks the view of the next jump on either route. Jumps were easy to see on a simulated iPhone 6 Plus with the picture darkened by 55%. 60 frames per second on AsianPo's computer.
@@ -309,7 +312,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#36):** the Settings button, low graphics mode, portals that match each level, and tidier island text, by AsianPo. See **How settings and portal looks work** for the tests.
 
-**Merged (#38):** events every three minutes and a risky shortcut on every course, by AsianPo. See **How events and shortcuts work**.
+**Merged (#38):** events every three minutes and a risky shortcut on every course, by AsianPo. The shortcuts were removed later. See **How events work**.
 
 **Merged (#39):** heroes stay a mystery until the safe zone, by AsianPo. Their cutscenes are switched off for now. See **How mystery heroes work**.
 
@@ -360,7 +363,7 @@ Move on when testers retry without being asked.
 ### Next: a reason to come back
 
 5. [x] **SenzTenBoi:** save Yen and progress (#3), then speed, jump and delivery bonus upgrades (#20). Tested in Studio with real saves and one player. Moving between live servers is only simulated. Strength waits until later.
-6. [ ] **ninjaeshan:** a fuller Level 1 parkour course. The risky shortcut is built on every level by **AsianPo**, covering for ninjaeshan.
+6. [ ] **ninjaeshan:** a fuller Level 1 parkour course. **AsianPo**, covering for ninjaeshan, made every parkour longer and harder.
    - [x] **AsianPo**, covering for ninjaeshan: 25 original fighters, instead of the planned eight.
 7. [x] **SenzTenBoi:** Anime Index with silhouettes of undiscovered fighters.
 8. [x] **AsianPo**, covering for ninjaeshan, built the personal house (the dojo) in five sizes, and **SenzTenBoi** added its Yen earnings.
@@ -373,13 +376,13 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 
 **Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one. The odds board on each island shows the name Arcane instead of ??? (the team's decision, 2026-12-23).
 
-9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
+9. [x] **AsianPo:** a parkour ability for each hero type, now equipped in the hotbar (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
 10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
 11. [x] **AsianPo:** the server rolls which heroes appear, using each level's own odds, shown on a board on each island. 10,000 test rolls per level landed close to the table.
 12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
-- With a stack, only the first hero's ability works. Heroes are now a mystery, so players can't choose it. Claude built it this way from the plan's suggestion.
+- Abilities have cooldowns of 4 to 6 seconds, and two heroes of the same class can't be equipped together. AsianPo didn't ask for either. Claude added them so that the harder parkours stay hard.
 
 **Decided:** levels unlock with Yen.
 
@@ -521,8 +524,8 @@ Decided by AsianPo: every level is a parkour course, and each one is harder than
 - **Every level has** a start, a fighter stand, a parkour course, a safe zone, its own look and its own fighters.
 - **Own course:** each player has their own copy on their own island, at the highest level they have unlocked, or a lower one they choose.
 - **Falling** loses the carried fighters and returns the player to their island.
-- **Time limit:** 30 seconds on Level 1. Later levels can have their own limit, tested the same way.
-- **Two routes (built):** a safer main route, and a faster, riskier one that helps beat the clock.
+- **Time limit:** 50 seconds on Level 1, then 55, 60, 65 and 75.
+- **One route.** The shortcuts are gone. Abilities are the way to be faster.
 - **Fair for everyone:** each level can be finished with one fighter, no boosts and no rare hero. Big stacks and boosts make it a choice, not a requirement.
 - **Jumps shrink with a stack.** One fighter clears about 7 studs and five clear about 4. In a playtest, five cleared a 4.5 stud gap with a 1.5 stud step up only when jumping right at the edge, so treat that as the limit for a full stack.
 
@@ -530,11 +533,13 @@ What each level adds (all proposed):
 
 | Level | New challenge |
 |---|---|
-| 1 (built) | Nine wide platforms, gaps of 3 to 4.5 studs, three small steps up |
-| 2 (built) | Narrow beams, gaps of 4 to 5.5 studs, steps up and down |
-| 3 (built) | Platforms that slide from side to side |
-| 4 (built) | Spinning bars to jump over, and platforms that flash, then vanish |
-| 5 (built) | Everything combined, on small platforms |
+| 1 (built) | 17 to 20 small platforms, gaps of 3.5 to 4.5 studs, beams 4 wide, one slow raft |
+| 2 (built) | Beams 3 wide, gaps of 4.5 to 6 studs, bigger steps, two slow rafts |
+| 3 (built) | Fast rafts, three in a row or long and thin, and a spinning bar |
+| 4 (built) | Two spinning bars or three vanishing platforms in a row |
+| 5 (built) | 21 steps with everything combined, smaller and faster |
+
+**Made longer and harder on 2026-12-23** (AsianPo's request). A parkour has about twice as many steps as before and is about twice as long. The text below is about the older, shorter ones.
 
 An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. The Level 4 runner carried a robot, which is slowed less. Not tested by people, on a phone, with lag, or with a full stack.
 
@@ -624,7 +629,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Tasks:**
   1. [x] **AsianPo:** time runs on the server, and turn the return time into a chance.
   2. [x] **AsianPo:** show the timer and chance in the stack panel. Not checked on a phone.
-  3. [ ] **Everyone:** decide each level's time limit after people play them. All five use 30 seconds for now.
+  3. [ ] **Everyone:** decide each level's time limit after people play them. They are 50 to 75 seconds now, chosen by Claude.
 - **Done when:** the server's return time picks the right row of the table, and running out of time loses the fighters and returns the player to the start.
 
 ### System 7: Modifiers
@@ -714,17 +719,17 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 | Moon Mirror | +50% | 0% | 5% | 18% |
 | Phoenix Crown | +100% | 0% | 1% | 7% |
 
-**Return time to modifier chance.** Level 1 has a 30 second limit. Other levels use the same shares of their own limit.
+**Return time to modifier chance.** Level 1 has a 50 second limit. Other levels use the same shares of their own limit.
 
 | Share of limit used | Level 1 time | Modifier chance |
 |---|---|---|
-| Up to 40% | 0 to 12 s | 30% |
-| Up to 50% | 12 to 15 s | 20% |
-| Up to 65% | 15 to 19.5 s | 12% |
-| Up to 80% | 19.5 to 24 s | 8% |
-| Up to 100% | 24 to 30 s | 5% |
+| Up to 40% | 0 to 20 s | 30% |
+| Up to 50% | 20 to 25 s | 20% |
+| Up to 65% | 25 to 32.5 s | 12% |
+| Up to 80% | 32.5 to 40 s | 8% |
+| Up to 100% | 40 to 50 s | 5% |
 
-On the Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
+On the older, shorter Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
 
 **Modifiers.** Frozen's look came from AsianPo. The rest are proposed.
 
