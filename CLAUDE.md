@@ -151,7 +151,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 ## How the loading screen works
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **The first version is in the live place since 2026-12-23, not published yet. The start-up screen, the tips, the city lights and the longer wait are not in the live place yet.** Players used to land on see-through ground, because Roblox draws terrain up to about 4 seconds after it has loaded, much later than parts.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place since 2026-12-23, not published yet.** Players used to land on see-through ground, because Roblox draws terrain up to about 4 seconds after it has loaded, much later than parts.
 
 - **`Town` moves the player only once the other side has loaded** (5 seconds at most). It starts to load when they walk up to a portal, once each time, because devices drop it again after about 5 seconds. Meanwhile it sets the player attribute `Travelling`, and it checks everything again before the trip: alive, same character, not carrying.
 - **`ReplicatedFirst/Loading`** is a new folder (`src/first` here), because it has to arrive before the rest of the game. Nothing in it may wait for anything outside it.
@@ -163,7 +163,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **The first version
 - If `TravelScreen` breaks, `BootScreen` opens the screen after 60 seconds.
 - **`Land.backup`** puts blocks that look like the ground just under the terrain, in town and on the islands (`GroundBackup`), because no script can see when terrain has been drawn. They can't be touched or hit. If you change the shape of the land, check that none sticks out. The land below the courses has none.
 - **Tested by Claude in a separate test place, with one player and a made-up save:** joining, and trips both ways, with a picture at the moment the screen opened: all the ground was there on 5 of 5. Letting go early, a trip refused while carrying, dying on the way, low graphics, the offline message, a broken `TravelScreen`, and the look and the longest tip on a simulated iPhone 13. None of about 17,700 spots on the backup blocks sticks out. With the first version, an automatic runner delivered on five parkours.
-- **The first version in the live place**, with one player and a real Studio save: 9 of 9 trips, the logo, a delivery, dying, and no script errors.
+- **In the live place**, with one player and a real Studio save: joining and 4 of 4 trips, with the logo there at once and all the ground there when the screen opened (about 6 to 10 seconds a trip), the offline message, a delivery, dying, and no script errors. The first version did 9 of 9 trips.
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
