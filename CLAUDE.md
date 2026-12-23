@@ -390,7 +390,7 @@ SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not publish
 
 ### The rooftop village of World 1
 
-Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). AsianPo agreed to the changes in the map scripts. **Not in the live place yet.**
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). AsianPo agreed to the changes in the map scripts. **In the live place since 2026-12-23, not published yet.**
 
 - **World 1 is a run over the roofs of a ninja village.** Three routes (left, middle, right) meet on a big market roof halfway, and players can change routes there or over four water towers. Every stage has the same roofs in its own places: the average gap grows from about 4 studs in Stage 1 to about 6.3 in Stage 10, and the roofs get smaller.
 - `Server/VillageCourse` builds the roofs, the simple invisible shapes that players stand on, and invisible walls 48 studs to each side and behind the finish. `MapBuilder.buildCourse` uses it for World 1 when `isReady()`. The old parkour in `CourseLayouts` and its look in `CourseWorlds/Iwagao` are still there, but only used without the models.
@@ -399,6 +399,7 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 - **The 135 models and their picture were made in Blender** and uploaded with Crisp1237's account. They are in `ReplicatedStorage.NinjaVillageModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, World 1 goes back to the old parkour by itself. Roblox turned them half around when they were uploaded, so both scripts turn them back.
 - The faces are our own designs, not copies of characters from an anime.
 - **Tested by Claude in a separate copy of the game with one player:** all three routes on all ten stages with robots (23 to 26 seconds, the time limit is 50), three deliveries on Stage 10, falling, the walls, changing stage and world, town and back, low graphics, and about 60 frames per second.
+- **Tested by Claude in the live place with one player:** robots on all three routes of Stage 1, 5 and 10, falling, the walls, town and back, about 50 frames per second, and no script errors.
 - **Good to know:** a jump is about 7 studs with one hero and about 4 with five, so big stacks can't make the later jumps. Stage 10 has bigger gaps than the first stages of Bellfall Dunes.
 - **Not tested:** two or more players, a real phone, and the published game.
 
