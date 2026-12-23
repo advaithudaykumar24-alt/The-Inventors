@@ -17,7 +17,6 @@ Food.MostHelpings = 2 -- of the same food at once. The second adds its time to t
 Food.List = {
 	{ Id = "Speed", Name = "Spicy noodles", About = "Run 10% faster", Sign = "麺", Color = Color3.fromRGB(255, 96, 70), Bonus = 0.1, Price = 100 },
 	{ Id = "Jump", Name = "Bouncy dumplings", About = "Jump 10% higher", Sign = "餃", Color = Color3.fromRGB(120, 220, 120), Bonus = 0.1, Price = 100 },
-	{ Id = "Luck", Name = "Lucky ramen", About = "50% more modifier luck", Sign = "運", Color = Color3.fromRGB(110, 190, 255), Bonus = 0.5, Price = 200 },
 	{ Id = "Yen", Name = "Golden tea", About = "Deliveries pay 25% more", Sign = "茶", Color = Color3.fromRGB(255, 208, 64), Bonus = 0.25, Price = 150 },
 } :: { Item }
 

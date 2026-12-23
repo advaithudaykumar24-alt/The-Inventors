@@ -98,7 +98,7 @@ end
 -- The chance of a modifier if the run ended now.
 local function getLuck(player: Player, delivery: Delivery): number
 	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
-	return math.min(HeroRolls.modifierChance(1 - left / Config.RunTime) * EventService.getLuck() * (1 + CafeService.getBonus(player, "Luck")), 1)
+	return math.min(HeroRolls.modifierChance(1 - left / Config.RunTime) * EventService.getLuck(), 1)
 end
 
 -- Attributes are display copies for the client. The delivery table is the truth.

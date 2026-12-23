@@ -220,7 +220,7 @@ local function walls(t: Tool): BasePart
 	-- The slanted corner, with the menu under a lamp.
 	local menu = wall(t, Vector2.new(-4, -6), Vector2.new(0, -2))
 	t.Put(V(3.3, 5, 0.2), menu * C(0, 6.6, -0.38), OAK, "Flat", M.Wood)
-	addSign(t.Put(V(2.9, 4.6, 0.2), menu * C(0, 6.6, -0.46), BOARD, "Flat", M.Slate), "MENU\nNOODLES\nDUMPLINGS\nRAMEN\nTEA")
+	addSign(t.Put(V(2.9, 4.6, 0.2), menu * C(0, 6.6, -0.46), BOARD, "Flat", M.Slate), "MENU\nNOODLES\nDUMPLINGS\nTEA")
 	bar(t, (menu * C(0, 10.1, -0.3)).Position, (menu * C(0, 9.9, -1.1)).Position, 0.16, METAL, "Flat", M.Metal)
 	t.Round(V(1.5, 0.35, 1.5), menu * C(0, 9.7, -1.1), METAL, "Flat", M.Metal)
 	t.Oval(V(0.8, 0.5, 0.8), menu * C(0, 9.45, -1.1), WARM, "Glow")
@@ -347,7 +347,7 @@ local function terrace(t: Tool)
 		out.Round(V(1.8, 0.14, 1.8), A(0, index / 20 * 2 * PI, 0) * C(0, 8.55, -5.6) * A(PI / 2, 0, 0), if index % 2 == 0 then PORCELAIN else GREY, "Flat", M.Fabric)
 	end
 
-	standingSign(t, C(2.6, FLOOR, -9.4) * A(0, 0.25, 0), 2.6, 4.3, BOARD, OAK, "TODAY\nLUCKY\nRAMEN")
+	standingSign(t, C(2.6, FLOOR, -9.4) * A(0, 0.25, 0), 2.6, 4.3, BOARD, OAK, "TODAY\nSPICY\nNOODLES")
 	standingSign(t, C(-1.4, FLOOR, -5.6) * A(0, -0.5, 0), 1.3, 2.6, RGB(240, 196, 60), RGB(240, 196, 60), "SPILLS!")
 end
 
