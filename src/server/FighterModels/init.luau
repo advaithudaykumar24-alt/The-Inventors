@@ -109,9 +109,38 @@ local function addLook(model: Model, body: BasePart, look: Look)
 	end
 end
 
+-- The parts that hang on a rig by its own joints. Those can move while it is carried, which
+-- Client/CarriedIdles does.
+local function getJointed(model: Model): { [Instance]: boolean }
+	-- GetJoints finds nothing here, because the model isn't in the Workspace yet.
+	local joints: { [BasePart]: { BasePart } } = {}
+	for _, joint in model:GetDescendants() do
+		if joint:IsA("JointInstance") and joint.Part0 and joint.Part1 then
+			local parts = joints[joint.Part0] or {}
+			table.insert(parts, joint.Part1)
+			joints[joint.Part0] = parts
+		end
+	end
+	local jointed: { [Instance]: boolean } = {}
+	local function follow(part: BasePart)
+		for _, held in joints[part] or {} do
+			if not jointed[held] then
+				jointed[held] = true
+				follow(held)
+			end
+		end
+	end
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		follow(root)
+	end
+	return jointed
+end
+
 local function weldTogether(model: Model, body: BasePart)
+	local jointed = getJointed(model)
 	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") and part ~= body then
+		if part:IsA("BasePart") and part ~= body and not jointed[part] then
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = body
 			weld.Part1 = part
