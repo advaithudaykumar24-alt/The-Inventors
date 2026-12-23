@@ -1,6 +1,7 @@
 --!strict
--- The main sound effects, on this device only: delivering, losing a stack, the last seconds of a run,
--- buying, opening a crate, selling, refused actions and button taps. Shared/Sounds lists them.
+-- The main sound effects, on this device only: delivering, falling off, the last seconds of a run,
+-- running out of time, buying, opening a crate, selling, refused actions and button taps.
+-- Shared/Sounds lists them.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,13 +11,15 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local notify = Shared:WaitForChild("Notify") :: RemoteEvent
 local reveal = Shared:WaitForChild("Reveal") :: RemoteEvent
 
 local HURRY_SECONDS = 10 -- the same as the time bar in StackClient
 local LAST_SECONDS, LAST_SPEED = 3, 1.3 -- the ticks are higher at the very end
-local LOST_TIME = 0.5 -- a refusal this soon after a run means the stack was lost
+local SPLASH_START = 0.13 -- seconds to skip, because the recording starts with silence
+local SPLASH_GAP = 1 -- seconds, so one fall never splashes twice
 local SELL_START = 0.35 -- seconds to skip, because the recording starts quietly
 local SHAKE_TIME = 2.45 -- seconds until a crate opens: ARRIVE_TIME + SHAKE_TIME in CrateOpening
 -- Seconds of the drum roll to use. A loud joke ending starts at 2.95, and slow devices stop a sound a
@@ -51,8 +54,9 @@ local function play(sound: AudioPlayer, from: number?)
 end
 
 local deliver = createSound("Deliver")
-local loseStack = createSound("LoseStack")
+local splash = createSound("Splash")
 local hurryTick = createSound("HurryTick")
+local timeUp = createSound("TimeUp")
 local buy = createSound("Buy")
 local sell = createSound("Sell")
 local refused = createSound("Refused")
@@ -61,13 +65,27 @@ local crateRoll = createSound("CrateRoll")
 crateRoll.PlaybackRegion = NumberRange.new(ROLL_START, ROLL_END)
 local crateCrash = createSound("CrateCrash")
 
-local lastCarried = -math.huge
+local lastHeight = -math.huge
+local lastSplash = -math.huge
 local lastSecond: number? = nil
 
-RunService.Heartbeat:Connect(function()
-	if player:GetAttribute("Carrying") then
-		lastCarried = os.clock()
+-- Every fall off an island makes a splash, with or without fighters.
+local function fall()
+	if os.clock() - lastSplash > SPLASH_GAP then
+		lastSplash = os.clock()
+		play(splash, SPLASH_START)
 	end
+end
+
+RunService.Heartbeat:Connect(function()
+	-- The server sends players home from below FallHeight.
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local height = if root then root.Position.Y else -math.huge
+	if root and height < Config.FallHeight and lastHeight >= Config.FallHeight then
+		fall()
+	end
+	lastHeight = height
 
 	local endsAt = player:GetAttribute("RunEndsAt")
 	local second = if type(endsAt) == "number" then math.ceil(endsAt - Workspace:GetServerTimeNow()) else nil
@@ -88,8 +106,13 @@ notify.OnClientEvent:Connect(function(kind: string, text: string)
 	if kind == "Crate" then
 		return -- it has its own sounds, below
 	elseif kind == "Fail" then
-		local lost = not player:GetAttribute("Carrying") and os.clock() - lastCarried < LOST_TIME
-		play(if lost then loseStack else refused)
+		if string.find(text, "^Time's up") then -- CarryService writes these two messages
+			play(timeUp)
+		elseif string.find(text, "^You dropped") then
+			fall() -- usually heard already, but a slow device can miss the moment
+		else
+			play(refused)
+		end
 	elseif string.find(text, "^Sold for") then -- Requests writes these messages
 		play(sell, SELL_START)
 	elseif string.find(text, "bought!") or string.find(text, "unlocked") then

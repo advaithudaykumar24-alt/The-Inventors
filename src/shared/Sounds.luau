@@ -66,10 +66,10 @@ Sounds.List = {
 		Volume = 0.35,
 		Creator = "APMOfficial",
 	},
-	LoseStack = {
-		Title = "Slide Whistle 4 (SFX)",
-		Asset = "rbxassetid://9119198140",
-		Volume = 3, -- a very quiet recording
+	Splash = {
+		Title = "Water Splash Big Water Splash Dive In 1 (SFX)",
+		Asset = "rbxassetid://9120585252",
+		Volume = 0.9,
 		Creator = "ProSoundEffects",
 	},
 	HurryTick = {
@@ -77,6 +77,12 @@ Sounds.List = {
 		Asset = "rbxassetid://15675059323",
 		Volume = 0.5,
 		Creator = "Roblox",
+	},
+	TimeUp = {
+		Title = "Nasa Transmission Beep 1 (SFX)",
+		Asset = "rbxassetid://9117060347",
+		Volume = 1.8, -- a quiet recording
+		Creator = "ProSoundEffects",
 	},
 	Buy = {
 		Title = "Candy Machine Coin Drops Insert Vending 7 (SFX)",
