@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #47, and two things that are not merged yet: the view around the town, and Crisp1237's portal effects (#48). On 2026-12-22 every other script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #52, the new look (#51), and newer crate sounds from Crisp1237 (`Shared/Sounds` and `Client/SoundEffects`) that are not on `main` yet. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -58,7 +58,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 
 ## How the new look works
 
-Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style`. **In the live place since 2026-12-23, not merged yet (#51), and not published.** Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
+Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the live place since 2026-12-23. Not published yet.** Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
 
 - **`Shared/Surfaces`** gives a part its look. `Surfaces.apply(part, material)` picks a material from the colour if none is given, and makes the colour a little faded and uneven. `glow` is for lit things, `plain` for signs and heroes, and `round` and `oval` draw a block as a pillar or a pebble without changing what players bump into.
 - **`Shared/Models`** lists every free model from the Creator Store once, with its maker and asset id. Only the shape and the picture are used, never scripts. `Models.prepare` turns them into real MeshParts when the server starts, so they show the bumps of their material and have their true solid shape. If that fails, a simple mesh is used instead. Leaves, palms and flowers always use the simple mesh, because only that can colour a picture. Models uploaded since 2025 draw nothing in our game, so check a new one in a test place.
@@ -306,7 +306,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
-**In the live place, not merged yet:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
+**Merged (#51), and in the live place:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
 - 60 frames per second in town, with about 11,400 parts there instead of 4,700. Short stutters of about 0.1 to 0.2 seconds came in some joins, mostly in the first 10 seconds. The old town has them too, up to 0.6 seconds (measured on two joins).
 - 18 portal trips in a row all worked. A full Level 1 run, the next parkour and the way back to town also worked, without a loading pause. No town parts stay loaded at home.
 - An automatic player walked and jumped around every new ruin, the chain post and the giant links, and never got stuck.
