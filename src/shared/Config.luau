@@ -91,7 +91,6 @@ return {
 
 	-- Which modifier it is. A Weight of 40 is twice as likely as 20.
 	Modifiers = {
-		{ Name = "Frozen", Weight = 40, Income = 1.5 },
 		{ Name = "Blazing", Weight = 25, Income = 2 },
 		{ Name = "Shadow", Weight = 16, Income = 2.5 },
 		{ Name = "Golden", Weight = 10, Income = 3 },

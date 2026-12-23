@@ -137,6 +137,12 @@ function Economy.pickRelic(crate: { [string]: any }, roll: number): string
 	return Config.Relics[picked].Name
 end
 
+-- The same name, or nil if the game no longer has that modifier. Saves can still hold old ones,
+-- such as Frozen, and those heroes count as normal.
+function Economy.getModifier(name: string?): string?
+	return if findNamed(Config.Modifiers :: any, name) then name else nil
+end
+
 -- Yen per second while placed in a house:
 -- base x rarity x level x modifier x (1 + its relic bonuses).
 function Economy.getIncome(owned: Owned): number
