@@ -15,6 +15,7 @@ local Decorations = require(script.Parent.Decorations)
 local CourseLayouts = require(script.Parent.CourseLayouts)
 local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
+local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
@@ -306,71 +307,6 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 	return folder, safeZone
 end
 
--- What makes the house look lived in: a timber frame, tiles on the walls, stones it stands on,
--- and cracks and ivy. All of it is for show, so the house is as big as it always was.
-local function dressHouse(folder: Folder, x: number, look: HouseLook, height: number, size: number, moss: Color3)
-	local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
-	local M = Enum.Material
-	local t = Brush.tool(folder, C(x, GROUND, HOUSE_FRONT), 1, Random.new(size * 10 + 1), false, moss)
-	local wide, deep = look.Width, look.Depth
-
-	-- The stones and rock below the floor.
-	t.Put(V(wide - 0.4, 2.4, deep - 0.4), V(0, -3.1, deep / 2), STONE, nil, M.Cobblestone)
-	for index = 1, 5 do -- boards that were replaced or have worn pale
-		local board = V(t.Random:NextNumber(-0.42, 0.42) * wide, 0.02, t.Random:NextNumber(0.15, 0.85) * deep)
-		t.Put(V(t.Random:NextNumber(3, 6), 0.05, 0.95), board, Brush.vary(t, if index % 2 == 0 then DARK_WOOD:Lerp(WOOD, 0.5) else WOOD:Lerp(Color3.new(1, 1, 1), 0.18)), "Flat", M.Wood)
-	end
-
-	-- One wall, seen from inside and outside. at is the middle of its foot, facing inwards.
-	local function wall(at: CFrame, length: number)
-		local posts = math.max(2, math.round(length / 6.5))
-		for index = 0, posts do
-			local place = at * C((index / posts - 0.5) * (length - 0.7), height / 2, 0)
-			t.Put(V(0.62, height, 1.5), place, Brush.vary(t, DARK_WOOD), nil, M.Wood)
-		end
-		for _, y in { 0.35, height * 0.62, height - 0.3 } do
-			t.Put(V(length, 0.5, 1.36), at * C(0, y, 0), Brush.vary(t, DARK_WOOD), nil, M.Wood)
-		end
-		-- A small tiled roof on top.
-		for _, side in { 0, math.pi } do
-			t.Wedge(V(length + 0.8, 1, 1.5), at * C(0, height + 0.5, 0) * A(0, side, 0) * C(0, 0, -0.75), TILE, nil, M.ClayRoofTiles)
-		end
-		t.Round(V(0.6, length + 1, 0.6), at * C(0, height + 1.05, 0) * A(0, 0, math.pi / 2), TILE:Lerp(Color3.new(), 0.25), nil, M.Slate)
-		-- Plaster that came off, with the bricks behind it, and cracks.
-		for index = 1, math.max(1, math.round(length / 11)) do
-			local spot = at * C(t.Random:NextNumber(-0.4, 0.4) * length, t.Random:NextNumber(1.6, height * 0.5), -0.51)
-			Brush.bricks(t, spot, t.Random:NextNumber(1.5, 2.6))
-			Brush.crack(t, spot * C(1.4, 1.3, -0.02), t.Random:NextNumber(1.4, 2.4))
-		end
-	end
-	wall(C(0, 0, deep - 0.5), wide)
-	for _, side in { -1, 1 } do
-		wall(C(side * (wide / 2 - 0.5), 0, deep / 2) * A(0, side * math.pi / 2, 0), deep - 2)
-		-- The gate: stone feet, brass caps and beams whose ends curve up.
-		local post = C(side * (wide / 2 - 0.5), 0, 0.5)
-		t.Round(V(1.9, 0.7, 1.9), post * C(0, 0.35, 0), STONE, nil, M.Slate)
-		t.Round(V(1.12, 1.3, 1.12), post * C(0, 1.3, 0), DARK_WOOD, nil, M.Wood)
-		t.Round(V(1.03, 0.9, 1.03), post * C(0, 2.5, 0), WOOD, "Flat", M.Wood) -- worn to bare wood
-		t.Round(V(1.3, 0.35, 1.3), post * C(0, 11.4, 0), Build.Brass, nil, M.Metal)
-		local top = if size >= 3 then 16 else 14.25
-		local reach = if size >= 3 then wide / 2 + 2.5 else wide / 2 + 0.5
-		for step = 0, 2 do
-			t.Put(V(1.5, 0.5, 2.1), C(side * (reach + step * 1.2), top + 0.2 + step * step * 0.16, 0.5) * A(0, 0, side * (0.1 + step * 0.13)), TILE, nil, M.ClayRoofTiles)
-		end
-		local lamp = Build.paperLantern(t, C(side * (wide / 2 - 2.4), 11.6, 0.1), 0.95, Build.Paper)
-		Brush.light(lamp[2], 13)
-		-- Ivy in the corners at the back, and weeds along the outside.
-		Brush.ivy(t, C(side * (wide / 2 - 2.2), height + 0.4, deep - 1.1), 2.6, height * 0.55)
-		Brush.ivy(t, C(side * (wide / 2 + 0.1), height + 0.6, deep * 0.7) * A(0, side * -math.pi / 2, 0), 4, height * 0.8)
-		Brush.moss(t, C(side * (wide / 2 + 0.1), 0.3, deep * 0.35) * A(0, side * -math.pi / 2, 0), deep * 0.4)
-	end
-	local top = if size >= 3 then 16.2 else 14.45
-	local reach = if size >= 3 then wide + 5 else wide + 1
-	t.Put(V(reach, 0.5, 2.3), C(0, top, 0.5), TILE, nil, M.ClayRoofTiles)
-	t.Round(V(0.55, reach, 0.55), C(0, top + 0.4, 0.5) * A(0, 0, math.pi / 2), TILE:Lerp(Color3.new(), 0.25), nil, M.Slate)
-	Brush.moss(t, C(wide * 0.2, top + 0.2, -0.5), 4)
-end
-
 -- Builds the walls and gate, and returns the gate's beam and where each spot goes.
 -- The house sits at the back of the island, with its gate facing the course.
 local function buildHouse(parent: Instance, x: number, size: number): (Folder, BasePart, { CFrame })
@@ -409,7 +345,6 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 			Brush.gloom(wall :: BasePart)
 		end
 	end
-	dressHouse(folder, x, look, height, size, (parent:GetAttribute("Moss") or Brush.Moss) :: Color3)
 
 	local places: { CFrame } = {}
 	local perRow = Config.Houses[size].Spots / look.Rows
@@ -426,6 +361,9 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 			table.insert(places, CFrame.new(spotX, GROUND + lift + 0.5, z))
 		end
 	end
+
+	local moss = (parent:GetAttribute("Moss") or Brush.Moss) :: Color3
+	HouseLooks.dress(folder, CFrame.new(x, GROUND, HOUSE_FRONT), look.Width, look.Depth, height, size, look.Rows, moss, places)
 
 	folder.Parent = parent
 	return folder, beam, places
