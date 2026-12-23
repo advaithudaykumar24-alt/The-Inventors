@@ -1,18 +1,14 @@
 --!strict
--- The game's building style: classic plastic bricks with studs. Use this on every part of the
--- world, so everything matches. Studs only show on blocks and wedges, not balls or cylinders.
+-- The old building style. The team dropped the studs, so this only passes parts on to Surfaces,
+-- which gives the world its look now. It is kept so that branches made before the change still
+-- work. Use Surfaces in new code.
+
+local Surfaces = require(script.Parent.Surfaces)
 
 local Studs = {}
 
-local FACES = { "Top", "Bottom", "Left", "Right", "Front", "Back" }
-
--- smoothFace is a side to leave flat, such as one with writing on it.
-function Studs.apply(part: BasePart, smoothFace: Enum.NormalId?)
-	part.Material = Enum.Material.Plastic
-	for _, face in FACES do
-		local smooth = smoothFace and smoothFace.Name == face
-		;(part :: any)[face .. "Surface"] = if smooth then Enum.SurfaceType.Smooth else Enum.SurfaceType.Studs
-	end
+function Studs.apply(part: BasePart, _smoothFace: Enum.NormalId?)
+	Surfaces.apply(part)
 end
 
 return Studs

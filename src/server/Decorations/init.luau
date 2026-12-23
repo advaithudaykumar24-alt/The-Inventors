@@ -1,7 +1,11 @@
 --!strict
 -- Decorates the islands. Every island on a server gets a different theme, with its own trees
--- and landmarks, and everything is placed at random. The designs are in Props.
+-- and landmarks, and everything is placed at random. The designs are in Props and Trees.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Models = require(ReplicatedStorage.Shared.Models)
+local Brush = require(script.Brush)
 local Props = require(script.Props)
 
 export type Theme = Props.Theme
@@ -20,7 +24,8 @@ local PORTAL_Z = 10 -- the portal to town, on the left, and the way to it
 local PORTAL_HALF = 10 -- as wide as the pieces that Client/PortalWorlds adds
 
 local HALF_WIDTH, HALF_LENGTH = 29, 24
-local CLOUD = Color3.fromRGB(250, 252, 255)
+local CLOUD = Color3.fromRGB(246, 249, 255)
+local M = Enum.Material
 
 local Decorations = {}
 
@@ -66,16 +71,26 @@ local function findPlace(placed: { Placed }, radius: number, side: number, rando
 	return nil
 end
 
+-- A fence of round posts and rails. Some posts lean, some rails have slipped, and pieces are
+-- missing.
 local function addFence(parent: Instance, base: CFrame, theme: Theme, random: Random)
+	local tool = Props.tool(parent, base, 1, random, true, theme.Moss)
 	local function section(at: CFrame, length: number)
-		if random:NextNumber() < 0.2 then
+		local chance = random:NextNumber()
+		if chance < 0.18 then
+			Brush.weeds(Props.tool(parent, base * at * CFrame.new(0, 0, length / 2), 1, random, false, theme.Moss), 0.5, 3)
 			return -- a few gaps look less stiff
 		end
-		local tool = Props.tool(parent, base * at, 1, random, true)
-		tool.Put(Vector3.new(0.9, 3, 0.9), Vector3.new(0, 1.5, 0), theme.Fence, "Solid")
-		tool.Put(Vector3.new(1.2, 0.4, 1.2), Vector3.new(0, 3.1, 0), theme.Fence:Lerp(Color3.new(1, 1, 1), 0.3), "Flat")
-		for _, height in { 1.1, 2.2 } do
-			tool.Put(Vector3.new(0.4, 0.5, length), Vector3.new(0, height, length / 2), theme.Fence)
+		local lean = CFrame.Angles(random:NextNumber(-0.05, 0.05), 0, random:NextNumber(-0.06, 0.06))
+		tool.Put(Vector3.new(0.72, 3.2, 0.72), at * lean * CFrame.new(0, 1.55, 0), Brush.vary(tool, theme.Fence), "Solid", M.Wood)
+		tool.Oval(Vector3.new(0.9, 0.6, 0.9), at * lean * CFrame.new(0, 3.2, 0), theme.Fence:Lerp(Color3.new(), 0.25), "Flat", M.Wood)
+		for _, height in { 1.1, 2.3 } do
+			local slip = if chance > 0.86 and height > 2 then -1.5 else random:NextNumber(-0.12, 0.12)
+			Brush.bar(tool, (at * CFrame.new(0, height, -0.2)).Position, (at * CFrame.new(0, height + slip, length + 0.2)).Position, 0.36, Brush.vary(tool, theme.Fence), "Solid", M.Wood)
+		end
+		if chance > 0.55 then
+			local size = random:NextNumber(1, 1.7)
+			tool.Leaf(Vector3.new(size, size * 0.8, size), at * CFrame.new(0, size * 0.25, random:NextNumber(0.3, length)), Brush.vary(tool, Brush.Moss))
 		end
 	end
 	for _, side in { -1, 1 } do
@@ -88,36 +103,44 @@ local function addFence(parent: Instance, base: CFrame, theme: Theme, random: Ra
 	end
 end
 
--- Stepping stones from the spawn to the stand and on to the course.
+-- Stepping stones from the spawn to the stand and on to the course, worn and uneven.
 local function addPath(parent: Instance, base: CFrame, theme: Theme, random: Random)
-	local tool = Props.tool(parent, base, 1, random, false)
-	for _, z in { 21.5, 6.5, 3.5, 0.5, -11.5, -14.5, -17.5, -20.5, -23 } do
+	local tool = Props.tool(parent, base, 1, random, true, theme.Moss)
+	for _, z in { 21.5, 6.5, 3.6, 0.4, -11.5, -14.5, -17.5, -20.5, -23 } do
 		for _, side in { -1.7, 1.7 } do
-			local size = Vector3.new(random:NextNumber(2.4, 3.2), 0.2, random:NextNumber(2, 2.8))
-			local at = CFrame.new(side + random:NextNumber(-0.3, 0.3), 0.06, z) * CFrame.Angles(0, random:NextNumber(-0.2, 0.2), 0)
-			tool.Put(size, at, theme.Path:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.2)), "Flat")
+			local size = Vector3.new(random:NextNumber(2.5, 3.5), 0.8, random:NextNumber(2.1, 2.9))
+			local at = CFrame.new(side + random:NextNumber(-0.35, 0.35), 0.05, z + random:NextNumber(-0.3, 0.3)) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
+			tool.Model(if random:NextInteger(0, 1) == 0 then "Rock4" else "Rock5", size, at, Brush.vary(tool, theme.Path), "Solid")
 		end
+	end
+	for _ = 1, 9 do -- small ones beside it, and tufts between them
+		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
+		local at = CFrame.new(side * random:NextNumber(3.6, 5), 0.02, random:NextNumber(-22, 5))
+		local size = random:NextNumber(0.7, 1.3)
+		tool.Model("Rock4", Vector3.new(size, 0.5, size * 0.8), at * Brush.spin(tool), Brush.vary(tool, theme.Path), "Flat")
 	end
 end
 
--- Uneven edges on top and hanging rocks below, so the island isn't a plain box.
+-- Rocks that stick out around the edge, half grown over, so the island isn't a plain shape.
 local function addEdges(parent: Instance, base: CFrame, theme: Theme, random: Random)
-	local tool = Props.tool(parent, base, 1, random, false)
-	local shade = theme.Ground:Lerp(Color3.new(0, 0, 0), 0.08)
-	for _, side in { -1, 1 } do
-		for z = -22, 22, 5.5 do
-			local drop = random:NextNumber(3, 7)
-			tool.Put(Vector3.new(1, drop, random:NextNumber(3, 5)), Vector3.new(side * 30.1, -drop / 2 - 0.1, z), shade, "Flat")
+	local tool = Props.tool(parent, base, 1, random, false, theme.Moss)
+	local function rock(at: CFrame)
+		if random:NextNumber() < 0.4 then -- a tuft that hangs over the edge
+			local wide = random:NextNumber(2, 3.4)
+			tool.Leaf(Vector3.new(wide, wide * 0.7, wide * 1.3), at * CFrame.new(0, -0.7, 0) * Brush.spin(tool), Brush.vary(tool, theme.Moss or Brush.Moss))
+			return
 		end
-		for x = 3, 27, 6 do
-			local drop = random:NextNumber(3, 7)
-			tool.Put(Vector3.new(random:NextNumber(3, 5.5), drop, 1), Vector3.new(side * x, -drop / 2 - 0.1, -25.1), shade, "Flat")
-		end
+		local size = random:NextNumber(2.4, 6)
+		local name = Models.Rocks[random:NextInteger(1, #Models.Rocks)]
+		tool.Model(name, Vector3.new(size, size * random:NextNumber(0.9, 1.5), size), at * CFrame.new(0, -size * 0.55 - 0.8, 0) * Brush.spin(tool), Brush.vary(tool, theme.Rock))
 	end
-	for _ = 1, 12 do
-		local width, drop = random:NextNumber(5, 11), random:NextNumber(5, 14)
-		local at = CFrame.new(random:NextNumber(-20, 20), -9 - drop / 2, random:NextNumber(-14, 28))
-		tool.Put(Vector3.new(width, drop, width), at, theme.Rock:Lerp(Color3.new(0, 0, 0), random:NextNumber(0, 0.2)), "Flat")
+	for _, side in { -1, 1 } do
+		for z = -22, 24, 5.5 do
+			rock(CFrame.new(side * random:NextNumber(30.6, 32), 0, z + random:NextNumber(-1.5, 1.5)))
+		end
+		for x = 6, 27, 7 do
+			rock(CFrame.new(side * x, 0, -26))
+		end
 	end
 end
 
@@ -128,23 +151,50 @@ local function addSky(parent: Instance, base: CFrame, theme: Theme, random: Rand
 		local at = base
 			* CFrame.new(side * random:NextNumber(47, 55), random:NextNumber(-10, 8), 15 - index * 32 + random:NextNumber(-8, 8))
 			* CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
-		local tool = Props.tool(parent, at, random:NextNumber(0.75, 1), random, false)
-		tool.Put(Vector3.new(11, 2, 11), Vector3.new(0, -1, 0), theme.Ground)
-		tool.Put(Vector3.new(8.5, 3, 8.5), CFrame.new(0, -3.4, 0) * CFrame.Angles(0, 0.4, 0), theme.Rock)
-		tool.Put(Vector3.new(5, 3.5, 5), CFrame.new(0.4, -6.4, 0) * CFrame.Angles(0, 0.9, 0), theme.Rock)
-		tool.Put(Vector3.new(2.2, 3, 2.2), Vector3.new(0, -9.2, 0.3), theme.Rock)
+		local tool = Props.tool(parent, at, random:NextNumber(0.85, 1.15), random, false, theme.Moss)
+		-- Rocks hanging upside down, with a cap of ground that spills over the edge.
+		Brush.hanging(tool, CFrame.new(0, -0.6, 0), 6.5, 13, theme.Rock)
+		tool.Oval(Vector3.new(13, 2.2, 13), Vector3.new(0, -0.6, 0), theme.Ground, nil, theme.Land)
+		for step = 1, 7 do
+			local size = random:NextNumber(2.6, 4)
+			local spot = CFrame.Angles(0, step * 0.9, 0) * CFrame.new(0, -0.9, 5.8)
+			if theme.Land == M.Grass or theme.Land == M.LeafyGrass then
+				tool.Leaf(Vector3.new(size, 1.7, size * 0.8), spot, Brush.vary(tool, theme.Ground))
+			else
+				tool.Oval(Vector3.new(size, 1.5, size * 0.8), spot, theme.Ground, nil, theme.Land)
+			end
+		end
 		theme.Tree(tool)
-		theme.Small[random:NextInteger(1, #theme.Small)](Props.tool(parent, at * CFrame.new(3.4, 0, 3), 0.8, random, false))
+		theme.Small[random:NextInteger(1, #theme.Small)](Props.tool(parent, at * CFrame.new(3.6, 0.3, 3), 0.8, random, false, theme.Moss))
 	end
 	for index = 1, CLOUDS do
 		-- To the sides, so they never cover the landmark at the end of the course.
 		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
-		local at = base * CFrame.new(side * random:NextNumber(44, 64), random:NextNumber(38, 60), 30 - index * 60 + random:NextNumber(-15, 15))
-		local tool = Props.tool(parent, at, random:NextNumber(0.9, 1.6), random, false)
-		tool.Put(Vector3.new(16, 3.5, 9), Vector3.zero, CLOUD, "Flat")
-		tool.Put(Vector3.new(9, 4, 7), Vector3.new(-2, 2.6, 0.5), CLOUD, "Flat")
-		tool.Put(Vector3.new(7, 3, 6), Vector3.new(-9, -0.4, 1), CLOUD, "Flat")
-		tool.Put(Vector3.new(8, 3, 6), Vector3.new(8.5, 0.6, -1), CLOUD, "Flat")
+		local at = base * CFrame.new(side * random:NextNumber(62, 78), random:NextNumber(66, 104), -20 - index * 75 + random:NextNumber(-20, 20))
+		Decorations.cloud(Props.tool(parent, at, random:NextNumber(0.9, 1.6), random, false, theme.Moss), 30, 10)
+	end
+end
+
+-- A soft cloud with a flat bottom, wide along X: big puffs in the middle, smaller ones on top
+-- and at the ends.
+function Decorations.cloud(t: Props.Tool, wide: number, tall: number)
+	local function puff(x: number, y: number, z: number, size: number)
+		t.Oval(Vector3.new(size * t.Random:NextNumber(1.15, 1.45), size, size * 1.15), Vector3.new(x, y, z), CLOUD, "Flat", M.SmoothPlastic)
+	end
+	-- What the puffs sit on: flatter ones in the shade.
+	for index = -2, 2 do
+		local size = wide * (0.4 - math.abs(index) * 0.07)
+		t.Oval(Vector3.new(size, tall * (0.44 - math.abs(index) * 0.07), size * 0.62), Vector3.new(index * wide * 0.19, tall * 0.06, t.Random:NextNumber(-0.03, 0.03) * wide), CLOUD:Lerp(Color3.fromRGB(150, 170, 210), 0.22), "Flat", M.SmoothPlastic)
+	end
+	local puffs = 9
+	for index = 1, puffs do
+		local along = (index - 0.5) / puffs * 2 - 1
+		local share = (1 - along * along) ^ 0.7
+		local size = tall * (0.32 + share * t.Random:NextNumber(0.45, 0.75))
+		puff(along * wide * 0.44, size * 0.3, t.Random:NextNumber(-0.1, 0.1) * wide, size)
+		if index % 2 == 0 then
+			puff(along * wide * 0.36 + t.Random:NextNumber(-1, 1), size * 0.85, t.Random:NextNumber(-0.05, 0.05) * wide, size * 0.62)
+		end
 	end
 end
 
@@ -163,21 +213,21 @@ function Decorations.build(parent: Instance, top: Vector3, theme: Theme, random:
 		local place = findPlace(placed, 6, side, random) or findPlace(placed, 6, 0, random)
 		if place then
 			local facing = CFrame.Angles(0, (if place.X < 0 then -1 else 1) * math.pi / 2 + random:NextNumber(-0.25, 0.25), 0)
-			landmark(Props.tool(folder, base * CFrame.new(place) * facing, random:NextNumber(0.9, 1.05), random, true))
+			landmark(Props.tool(folder, base * CFrame.new(place) * facing, random:NextNumber(0.9, 1.05), random, true, theme.Moss))
 		end
 	end
 	for _ = 1, TREES do
 		local place = findPlace(placed, 3.6, 0, random)
 		if place then
 			local at = base * CFrame.new(place) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
-			theme.Tree(Props.tool(folder, at, random:NextNumber(0.8, 1.15), random, true))
+			theme.Tree(Props.tool(folder, at, random:NextNumber(0.8, 1.15), random, true, theme.Moss))
 		end
 	end
 	for index = 1, SMALL_THINGS do
 		local place = findPlace(placed, 1.9, 0, random)
 		if place then
 			local at = base * CFrame.new(place) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
-			theme.Small[(index - 1) % #theme.Small + 1](Props.tool(folder, at, random:NextNumber(0.8, 1.2), random, true))
+			theme.Small[(index - 1) % #theme.Small + 1](Props.tool(folder, at, random:NextNumber(0.8, 1.2), random, true, theme.Moss))
 		end
 	end
 

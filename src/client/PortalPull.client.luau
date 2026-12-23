@@ -116,19 +116,19 @@ type Trip = {
 local player = Players.LocalPlayer
 local current: Trip? = nil
 
--- Squares that fly up where somebody lands.
+-- Dust that puffs up where somebody lands.
 local spot = Instance.new("Attachment")
 spot.Name = "PortalLanding"
 spot.Parent = Workspace.Terrain
 local dust = Instance.new("ParticleEmitter")
-dust.Texture = "rbxasset://textures/particles/SquareParticle.png"
+dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
 dust.Color = ColorSequence.new(Color3.fromRGB(250, 240, 255), Color3.fromRGB(190, 150, 240))
-dust.Size = NumberSequence.new(0.8, 0.15)
-dust.Transparency = NumberSequence.new(0.1, 1)
+dust.Size = NumberSequence.new(0.9, 2.2)
+dust.Transparency = NumberSequence.new(0.4, 1)
 dust.Speed = NumberRange.new(6, 15)
 dust.SpreadAngle = Vector2.new(80, 80)
 dust.Drag = 2
-dust.Acceleration = Vector3.new(0, -22, 0)
+dust.Acceleration = Vector3.new(0, -8, 0)
 dust.Lifetime = NumberRange.new(0.4, 0.9)
 dust.Rotation = NumberRange.new(0, 360)
 dust.RotSpeed = NumberRange.new(-200, 200)

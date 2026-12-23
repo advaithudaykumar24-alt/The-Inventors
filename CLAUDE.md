@@ -39,7 +39,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #47. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #52, the new look (#51), and newer crate sounds from Crisp1237 (`Shared/Sounds` and `Client/SoundEffects`) that are not on `main` yet. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -50,11 +50,37 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
 - **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for comic outlined text, `box` for glossy panels and buttons, `pop` for a bounce, and `Colors`. The font has no small letters, so keep text short. Boxes with a radius of 20 or more get candy stripes, and every button made with `box` squashes when pressed, so don't give it another `UIScale`.
-- **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
+- **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI stays cartoony.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
+
+## How the new look works
+
+Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the live place since 2026-12-23. Not published yet.** Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
+
+- **`Shared/Surfaces`** gives a part its look. `Surfaces.apply(part, material)` picks a material from the colour if none is given, and makes the colour a little faded and uneven. `glow` is for lit things, `plain` for signs and heroes, and `round` and `oval` draw a block as a pillar or a pebble without changing what players bump into.
+- **`Shared/Models`** lists every free model from the Creator Store once, with its maker and asset id. Only the shape and the picture are used, never scripts. `Models.prepare` turns them into real MeshParts when the server starts, so they show the bumps of their material and have their true solid shape. If that fails, a simple mesh is used instead. Leaves, palms and flowers always use the simple mesh, because only that can colour a picture. Models uploaded since 2025 draw nothing in our game, so check a new one in a test place.
+- **`Decorations/Brush`** is what everything is drawn with: `Put`, `Round`, `Oval`, `Leaf` and `Model`, and the wear and tear (`moss`, `ivy`, `weeds`, `crack`, `bricks`). `Brush.hanging` is the rock under a floating island. A tool made with `solidParts` makes everything solid that is big enough to bump into, except leaves and `Flat` and `Glow` pieces. **`Decorations/Build`** has roofs, walls, windows, lanterns, gates, bridges, barrels and waterfalls. **`Decorations/Trees`** has the trees.
+- **`Server/Land`** is the ground and the sea, as real terrain. A material has one colour in the whole game (`COLORS`), so look there before using one. Players walk on invisible blocks just above it on their islands, and on the terrain itself in town.
+- **Course worlds** can have land under them: `Ground` gives its height, `Cover` its material, and `Plants` what grows there. Keep it below -31 within 36 studs of the middle, or a fall stops counting as a fall.
+- **Wear and tear** belongs everywhere except on the edges that players jump from and land on.
+- **Depth without shadows** (SenzTenBoi's request): on low graphics Roblox draws no shadows at all, so the darkest places are painted on. `Brush.gloom` darkens walls under the roof and at the foot, and `Brush.settle` puts soft shade under everything that stands on the ground. `settle` also turns grass into bare earth under low stones, so no blades grow through them. Call it once everything is in place.
+- **Scenery beside a course stays walk-through,** or players could use it to skip the parkour.
+- **Light:** the shade is dark on purpose, so shapes stand out. Raising `OutdoorAmbient` makes everything look flat again. `Land.setup` sets the shadows and clouds, and `Client/WorldSky` has a sky for every level and for the town. It also draws the far sea, because the terrain's sea ends 1,024 studs away.
+- **Three settings can't be changed by a script.** A person has to set them in the live place: `Lighting.LightingStyle` = Realistic, `Terrain.Decoration` = on, and `Terrain.GrassLength` = 0.1. On 2026-12-23 only `Decoration` was right. Without them it still works, with simpler light and no blades of grass.
+- `Shared/Studs` only passes parts on to `Surfaces` now, for older branches.
+
+**Tested by Claude in separate test places, with one player and a made-up save:**
+- Joining, going home, and all five levels, by eye and without errors or loading pauses. Usually 58 to 60 frames per second on SenzTenBoi's Mac, and 50 once on Level 5. Slowest frames were 19 to 48 ms, with one of 112 ms after a level change. There are about 15,700 parts in town and 28,000 to 36,000 at home, counting all six islands.
+- An automatic runner delivered on 23 of 24 runs, on all five levels, in 10 to 18 seconds. The one fall was on Level 4, and that parkour then passed four times in a row.
+- Falling at 7 places on every level leads home within a second. Players could stand on the new land beside a course, so that counts as a fall now too (`MapBuilder.isBesideCourse`, used by `CarryService`).
+- A player dropped on 129 places in town could always walk away. An earlier check in the river and the hot spring passed too.
+- 10 portal trips, both ways. Low graphics through the menu, in town on a simulated iPhone 13 and at home: nothing solid was hidden, and everything came back.
+- **After adding depth and solid scenery** (2026-12-23, with #52 merged in): the automatic runner delivered on 10 of 10 parkours, two for each level. A player dropped on about 129 places in town could always walk away. Beside every course, only the platforms, the shortcut pads and the end platform are solid. Falls lead home. 10 of 10 portal trips worked. Low graphics in town rests everything, hides nothing solid, and brings it all back, at 60 frames per second.
+- **In the live place**, with one player and a real Studio save: joining with the saved Yen and heroes, home by portal, a delivery, dying, and Arcane on the odds board. No loading pauses and no script errors. 50 to 60 frames per second.
+- **Not tested:** two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
 
 ## How the islands work
 
@@ -89,9 +115,15 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 - `Town` builds one shared festival island with an upgrade shop and a relic crate shop. `Town/Ground` is its map (paths, river, hills), and `Town/Scenery` has everything on it. To add a decoration, write a design and place it with `put(x, forward, turn, design)`, where 0, 0 is the middle of the plaza. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
 - **The town can't be seen from home** (SenzTenBoi's request). It is 6,000 studs away, past `StreamingTargetRadius` (1,024), so devices unload it. Keep it that far, and don't make its models `Persistent`. The other end starts loading when a portal is held, with `RequestStreamAroundAsync`. The home islands now unload while a player is in town, so scripts must cope with world parts coming and going: use tags and their added and removed signals.
-- Falling off the town puts players back on the plaza. `Client/ArrivalCamera` turns the camera after a trip, so they arrive facing the shops. On top of that, `Client/PortalPull` moves the camera with the avatar for about 2.7 seconds, while the portal throws it out and it gets up.
-- The portal on each island is a deep gateway of dark blocks (`PORTAL_BLOCK`, 6 wide, 8 high, 3 deep), built in `Town`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
-- Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 24 by 36 coloured squares, to match the blocky world. They draw 32 circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations, the blocks that push out of the swirl, and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
+- **The view around the town** (SenzTenBoi's request) is a ring of snowy mountains, with a ruined world between them and the town. `Town/Mountains` has the mountains, clouds and mist. `Town/Ruins` has the floating islands (broken gates, a pagoda, an altar, an old tree) and what stands in the sea. A few old gates, pillars and giant links are on the town's own island too. Those come from `Ruins.Designs`, and `Scenery` places them.
+  - Everything is placed by its `Angle` (0 is behind the shrine, 90 to the right, 180 behind the portal) and how `Far` it is from the middle of the plaza.
+  - Nobody can reach it, so it has no collisions and no shadows. Keep it within 870 studs, or devices may not load it. Keep the ring closed, because behind it is only empty sea.
+  - The mountains are terrain. `Mountains.getHeight` says how high they are at each place, and `Town/Ground` writes them together with the town's own land. Far behind them stand pale mountain models.
+  - **Giant chains** hold some of the islands (SenzTenBoi's request). `Town/Chains` draws them, and each island's `Chains` in `Ruins` says where they go: to a place (`To`), into the sea, over a post on the town's island (`Post`), or nowhere, because they snapped (`Hang`). The post and the end of its chain are solid. Islands that are chained to each other need the same `Phase`, so they move together.
+  - `Client/TownLife` moves it all on each device: islands tagged `FloatingIsle` rise and sink with their chains, and cranes fly between them. It rests in low graphics, with reduced motion, and away from the town. Solid parts never move, because the server has to agree on where they are.
+- Falling off the town puts players back on the plaza. `Client/ArrivalCamera` turns the camera after a trip, so they arrive facing the shops, and in town also the mountains. Don't move the arrival spots closer to the portal than `ARRIVE_BACK`, because it would block the camera. On top of that, `Client/PortalPull` moves the camera with the avatar for about 2.7 seconds, while the portal throws it out and it gets up.
+- The portal on each island is a deep gateway with round columns (10.8 studs wide, 14.4 high, 5.4 deep), built in `Town/IslandPortal`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
+- Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 32 smooth circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
 - **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
@@ -108,7 +140,7 @@ Requested by AsianPo. Merged (#36), and in the live place.
 - **Settings:** the Settings button opens a menu with one row for each entry in `Client/Settings`. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
 - **Low graphics** (`Client/LowGraphics`) turns off particles, trails, beams, lights, shadows and screen effects. It also hides the scenery beside every course, and walk-through decorations on other players' islands. Solid parts are never hidden, so nobody bumps into something invisible. `WorldEffects`, `HeroEffects` and `PortalWorlds` stop moving things while it is on.
 - **Settings are not saved yet.** They go back to normal after rejoining. SenzTenBoi's Claude has been asked for a way to save them.
-- **Every portal** has cracks that glow, lanterns, block fires, loose blocks that float, and lights running round it, in all levels (`addFrame` for the islands, `addGrand` for the town, `addMagic` for both).
+- **Every portal** has cracks that glow, lanterns, magic fires, loose stones that float, and lights running round it, in all levels (`addFrame` for the islands, `addGrand` for the town, `addMagic` for both).
 - **Portals match the island's level.** `Client/PortalWorlds` colours what `Town` and `Portals` build, and adds pieces and effects for each world: a lantern tree, swinging bells and a sun, crystals and moon rocks, a backwards clock with gears, or frozen waves and coral. The portal in Town only takes the colours of the level the player is on, on its banners, sign, crystals and lights. It follows the `Level` attribute on each island's folder.
 - Portal effects speed up while the prompt is held, and burst when someone goes through. Pieces stay still if the player has reduced motion on. Sounds and the arrival flash are still Crisp1237's.
 - **Island text** (AsianPo's request): `Client/IslandText` hides all writing on other players' islands. The label with the level and world at the start of the course is gone. A hero's title is in smaller letters below its name on the stand.
@@ -213,7 +245,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 - `CourseWorlds` is now a folder. `Village` is Level 1, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
 - Three stone heads stand behind the safe zone, about 200 studs tall: nervous, cheeky and happy, from the bottom up. They never move.
 - The five kinds of platform take turns: rooftop, awning, crates, scaffolding and balcony. Sizes, gaps and the shortcut have not changed.
-- `Client/WorldSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back in Town and on other levels. It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.
+- `Client/WorldSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back on levels without their own. The Town has its own too: a warm afternoon, with the sun to the side (see **The view around the town**). It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.
 - `Decorations` keeps the clouds to the sides, so they don't cover a landmark.
 - Heroes haven't changed. Two titles fit the forest better than a village: Kaede, the Thousand-Leaf Shadow, and Mother Briar, the Root Queen. AsianPo decides.
 - **Parts for each Level 1 course:** 1,454, down from 1,653.
@@ -274,6 +306,16 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
+**Merged (#51), and in the live place:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
+- 60 frames per second in town, with about 11,400 parts there instead of 4,700. Short stutters of about 0.1 to 0.2 seconds came in some joins, mostly in the first 10 seconds. The old town has them too, up to 0.6 seconds (measured on two joins).
+- 18 portal trips in a row all worked. A full Level 1 run, the next parkour and the way back to town also worked, without a loading pause. No town parts stay loaded at home.
+- An automatic player walked and jumped around every new ruin, the chain post and the giant links, and never got stuck.
+- Chains move with their islands, and the ends that are tied to something stay where they are. In low graphics, through the menu, everything rests, and nothing solid is hidden. That menu was also checked on a simulated iPhone 13, before the chains were added.
+- The sky is right in town, at home, and on Levels 2 and 3.
+- Together with Crisp1237's portal effects (#48), in a test place: home, a delivery and back to town, without a loading pause and at 60 frames per second.
+- In the live place, once, with one player: joining, home and back to town without a loading pause. 45 frames per second in the first seconds after joining, with one stutter of 0.35 seconds, then 60.
+- Not tested: two or more players, slow internet, reduced motion, and a real phone.
+
 **Merged (#40), and in the live place:** deep block portals instead of the round whirlpools, and a big four-sided one in town, by SenzTenBoi. Tested by Claude in a separate test place with one player and a made-up save: all five looks by eye, travelling both ways and from three sides of the town portal without a loading pause, walking up its steps, the back of an island portal, low graphics on and off, and 60 frames per second on the computer and on a simulated iPhone 13. With an earlier, flatter version: a short press does nothing, it is refused while carrying, and both spare looks. In the live place, with one player and a real Studio save: to town and home from all four sides, no loading pauses, and 60 frames per second. Not tested: two or more players, and a real phone.
 
 **Merged (#44), and in the live place:** joining in town, and another parkour after every delivery, by SenzTenBoi. See **How the islands work** for the tests.
@@ -313,7 +355,7 @@ Move on when progress survives rejoining, and players name the fighter they want
 
 Start this once saving works and the first level is fun. Heroes are the fighters players carry.
 
-**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
+**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one. The odds board on each island shows the name Arcane instead of ??? (the team's decision, 2026-12-23).
 
 9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
 10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
@@ -425,7 +467,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 7. [ ] **More jobs:** Crisp1237 can add his own here.
 
 **To confirm:**
-- **SenzTenBoi and AsianPo:** Crisp1237 asked for the blocks that push in and out of each portal (`addPixels` in `Client/PortalWorlds`) to go. `Client/PortalEffects` hides them, and `PortalWorlds` is unchanged. Set `HIDE_BLOCKS` to `false` there to bring them back. Is that all right?
+- **Crisp1237:** the blocks that push in and out of each portal are gone for good on `realistic-style`, and so is `HIDE_BLOCKS`. `Client/Portals` uses your own earlier smooth swirl again instead of the pixels, because the world isn't blocky any more. Is that all right?
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
 - **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
 - **SenzTenBoi:** the Music menu can turn music off. All four music settings are saved (see **Saved music settings**). Turning sounds off can wait until there are more of them.

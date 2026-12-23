@@ -3,13 +3,13 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 
 return function(part: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
-	Studs.apply(part, Enum.NormalId.Front) -- flat behind the writing
+	Surfaces.apply(part)
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
