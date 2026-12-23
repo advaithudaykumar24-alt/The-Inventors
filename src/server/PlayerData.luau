@@ -383,7 +383,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet })
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet })
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)

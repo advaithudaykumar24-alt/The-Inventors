@@ -540,7 +540,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 - `BaseIncome` is 1 for every fighter (proposed). No modifier counts as x1.
 - A relic only affects the fighter wearing it. Its two relic bonuses are added together.
 - Keep fractions on the server and round down only for display and saving.
-- Example: a Level 2 Epic [Frozen] fighter with a +10% and a +20% relic earns 1 x 2.5 x 3 x 1.5 x 1.3 = 14.6 Yen per second.
+- Example: a Level 2 Epic [Blazing] fighter with a +10% and a +20% relic earns 1 x 2.5 x 3 x 2 x 1.3 = 19.5 Yen per second.
 - While offline, players earn 25% of this for up to 8 hours.
 
 `Yen for a delivery = Reward of each fighter, added up x StackMultipliers x Level x Delivery bonus`
@@ -660,7 +660,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 ### System 7: Modifiers
 
-- **Player sees:** a reveal in the safe zone, such as "[Frozen] Rookie Ninja!". The fighter looks different and earns more.
+- **Player sees:** a reveal in the safe zone, such as "[Blazing] The Chosen Ninja!". The fighter looks different and earns more.
 - **Roll:** for each delivered fighter, first roll the luck chance. If it passes, roll which modifier using the relative chances.
 - **Save:** the modifier on the owned fighter. **Depends on:** systems 1, 2 and 6.
 - **Tasks:**
@@ -757,11 +757,10 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 On the Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
 
-**Modifiers.** Frozen's look came from AsianPo. The rest are proposed.
+**Modifiers.** All proposed. **Frozen was removed** (SenzTenBoi's request, 2026-12-23): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
 
 | Modifier | Relative chance | Income | Look |
 |---|---|---|---|
-| Frozen | 40 | x1.5 | Icy texture, cold mist |
 | Blazing | 25 | x2 | Glowing cracks, embers |
 | Shadow | 16 | x2.5 | Dark body, drifting smoke |
 | Golden | 10 | x3 | Shiny gold, sparkles |
