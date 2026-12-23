@@ -1,6 +1,6 @@
 # Don't Drop the Anime
 
-A Roblox game in Luau, built by four people who each use their own Claude. Claude sessions cannot see each other's chats, so this file is the shared plan. Read it before changing anything.
+A Roblox game in Luau, built by five people who each use their own Claude. Claude sessions cannot see each other's chats, so this file is the shared plan. Read it before changing anything.
 
 **Pitch:** Stack anime fighters as high as you dare. Don't drop them.
 
@@ -14,6 +14,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
 | ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, risky shortcuts, fighter designs |
 | Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/MusicMenu`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
+| Mokeesan (@Blazaisback on Roblox) | Map-making, lighting, camera and game feel: spawn flow, checkpoints, visual polish, and gamepasses last. No existing scripts yet (see **To confirm** in **Work split**) | Polish the levels |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
 
@@ -288,6 +289,8 @@ The final mix of all these was run once in a separate test place, with one playe
 
 **New teammate:** Crisp1237 is in charge of sound and effects. His jobs are in **Work split** below, and he can add more.
 
+**New teammate:** Mokeesan joined on 2026-12-22 for map-making, lighting, camera and game feel. The jobs are in **Work split** below.
+
 **Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
 
 ### Now: is it fun?
@@ -371,9 +374,9 @@ The game is multiplayer, so the server alone decides Yen, income, run times, luc
 - Block pickups and purchases until the player's save has loaded.
 - Clients only display values the server sends.
 
-### Work split: three Claudes
+### Work split: four Claudes
 
-AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. SenzTenBoi added Crisp1237's Claude for sound and effects. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
+AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. SenzTenBoi added Crisp1237's Claude for sound and effects. Mokeesan's Claude joined on 2026-12-22 for the map, lighting, camera and game feel. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
 
 **The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen. Crisp1237's Claude builds what players hear, and effects that are only for show.
 
@@ -424,7 +427,20 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 6. [ ] **Ability effects and sounds:** double jump, dash and glide.
 7. [ ] **More jobs:** Crisp1237 can add his own here.
 
+**Mokeesan's Claude** (new map, lighting, camera and game feel scripts). Until the owners answer **To confirm** below, it changes nobody else's scripts. In order of priority:
+
+1. [ ] **Map-making and polishing the levels** (first job): check all five levels by eye, then improve what looks dull, unclear or empty. **Done when:** every jump is easy to see on a computer and a phone, and the jumps themselves have not changed by accident.
+2. [ ] **Lighting:** a fitting light and sky for every level and for the town.
+3. [ ] **Camera and game feel:** small touches such as a slight zoom on speed pads and a soft bump on landing. Off with reduced motion, and they never move the character.
+4. [ ] **Spawn flow:** what players see from joining until their first pickup.
+5. [ ] **Checkpoints:** waiting for the team to decide how they work.
+6. [ ] **Gamepasses** (least priority): the team agrees what to sell first. `PlayerData` belongs to SenzTenBoi, so anything saved goes through SenzTenBoi's Claude. Luck or random heroes for Robux must follow the paid random item rules.
+
 **To confirm:**
+- **AsianPo and ninjaeshan:** Mokeesan is joining map-making. Which parts of `MapBuilder`, `CourseLayouts`, `CourseWorlds` and `Decorations` should Mokeesan take, and which stay with you?
+- **AsianPo:** may Mokeesan take over the lighting numbers (`LOOKS`) in `Client/WorldSky`?
+- **SenzTenBoi:** is `realistic-style` (#51) going ahead? Mokeesan would like to polish the levels on top of it, not the old look.
+- **Everyone:** how should checkpoints work? Today a fall loses the whole stack and sends the player home.
 - **SenzTenBoi and AsianPo:** Crisp1237 asked for the blocks that push in and out of each portal (`addPixels` in `Client/PortalWorlds`) to go. `Client/PortalEffects` hides them, and `PortalWorlds` is unchanged. Set `HIDE_BLOCKS` to `false` there to bring them back. Is that all right?
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
 - **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
