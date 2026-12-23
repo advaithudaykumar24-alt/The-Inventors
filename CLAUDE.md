@@ -326,13 +326,13 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## Variations of heroes are gone
 
-SenzTenBoi's request, built by SenzTenBoi's Claude (`no-modifiers`). **Not in the live place yet.** Older parts of this file still talk about modifiers, luck and Spirit Storm.
+SenzTenBoi's request, built by SenzTenBoi's Claude (`no-modifiers`, #74). **In the live place since December 23, not published yet.** Older parts of this file still talk about modifiers, luck and Spirit Storm.
 
 - **Why:** a modifier put a layer over the hero. On the new painted models it hid more than half of the picture, and Blazing used the CrackedLava material twice, so heroes looked dark and cracked.
 - `Config.Modifiers` is empty and nothing rolls them. Saves keep the old names, and `Economy.getModifier` hides them, so nobody loses a hero, but it looks and earns like a normal one.
 - **Gone too, because they only worked with modifiers:** the luck number in the stack panel, `ModifierChance`, `Config.Luck`, a tip, and the event Spirit Storm. A faster delivery has no extra reward any more, only the time limit.
 - The looks are still in `FighterModels`, and the bronze statue needs `addCoat`. To bring modifiers back, see the note in `Config`, and give painted heroes a lighter look first.
-- **Tested by Claude in a separate test place, with one player and a made-up save:** saved heroes with Blazing, Golden, Cosmic and Frozen look and earn like normal ones, also as a pet. Three deliveries of five heroes paid the right Yen and showed 15 normal cards. The banners of the other two events, the stack panel and the Heroes menu on a simulated iPhone 7, and no script errors. **Not tested:** the live place, real saves, two or more players, and a real phone.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** saved heroes with Blazing, Golden, Cosmic and Frozen look and earn like normal ones, also as a pet. Three deliveries of five heroes paid the right Yen and showed 15 normal cards. The banners of the other two events, the stack panel and the Heroes menu on a simulated iPhone 7, and no script errors. In the live place, with one player and the real Studio save: the Heroes menu, a delivery of two heroes, dying while carrying, and no script errors. **Not tested:** two or more players, and a real phone.
 
 ## How to edit hero models
 
