@@ -17,6 +17,7 @@ local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
+local VillageCourse = require(script.Parent.VillageCourse)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
 
@@ -200,7 +201,15 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 
 	local edge = START_EDGE
 	local top = GROUND
-	for index, step in course.Steps do
+	-- World 1 has rooftops with three routes. Client/NinjaVillage draws the village around them.
+	local isVillage = level == VillageCourse.World and VillageCourse.isReady()
+	if isVillage then
+		local along, up = VillageCourse.build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
+		edge -= along
+		top += up
+	end
+	parent:SetAttribute("Village", isVillage)
+	for index, step in if isVillage then {} else course.Steps do
 		edge -= step.Gap
 		top += step.Rise
 		local part = Instance.new("Part")
@@ -227,19 +236,24 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 		end
 		edge -= step.Length
 	end
-	edge -= course.LastGap
+	if not isVillage then
+		edge -= course.LastGap
+	end
 
-	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
+	local endPlatform = Instance.new("Part")
+	setup(endPlatform, folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
+	endPlatform.Transparency = if isVillage then 1 else 0 -- the village has its own court there
 
 	local safeZone = Instance.new("Part")
 	setup(safeZone, folder, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(x, top + 0.1, edge - 17), GREEN)
 	safeZone.Material = Enum.Material.Neon
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
-	dressEnd(folder, CFrame.new(x, top, edge))
 	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
-
-	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+	if not isVillage then
+		dressEnd(folder, CFrame.new(x, top, edge))
+		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+	end
 	folder.Parent = parent
 	return folder, safeZone
 end
@@ -433,6 +447,7 @@ local function buildIsland(
 	local folder = Instance.new("Folder")
 	folder.Name = `Island{index}`
 	folder:SetAttribute("Level", 1) -- Client/PortalWorlds matches the portal to it
+	folder:SetAttribute("Middle", x) -- for Client/NinjaVillage
 
 	-- What players walk on is a plain block that can't be seen, exactly under the terrain's
 	-- surface. The terrain gives it its look, with rock narrowing away underneath.
