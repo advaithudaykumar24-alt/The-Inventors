@@ -167,6 +167,16 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the Yen above heroes works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.** SenzTenBoi: it adds a few lines to `HouseService` and `Pets`, so please check them first.
+
+- `Client/IncomeTags` shows what each hero earns every second in yellow, such as ¥22.5/s: above the heroes in the player's own house, and above everyone's followers. A follower shows what it earns when it is placed in the house.
+- The server works out the numbers with `Economy.getIncome`, so modifiers and relics count. Heroes in a house have the attribute `Income`, and followers use the player's attributes `PetIncome1` to `PetIncome5`. Models with the tag `IncomeTag` get a number.
+- Mystery heroes on the stand and in a stack don't get one, because it would give away who they are.
+- **Tested by Claude with one player,** in a separate test place with made-up saves: house heroes, followers, and a modifier. In a copy of the live place: a relic changing the number, and removing a hero.
+- **Not tested:** other players' followers and houses, the bigger houses, and a phone.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
