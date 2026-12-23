@@ -199,6 +199,20 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - **Keep it light for phones:** few particles, no fast flashing, and check `GuiService.ReducedMotionEnabled` before big movements.
 - **Claude can't hear.** A person has to listen to every sound before it is marked as done.
 
+## How the sky over the town works
+
+Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the live place since 2026-12-23. Not published yet.** For show only, on each player's own device.
+
+- `Client/SkyEffects` gives the town an anime sky: a painted sky with tall clouds that drifts slowly, cartoon clouds that float over the mountains, and a laughing 3D sun with bright sunshine. The real sun and Roblox's `Clouds` are hidden there. The islands and levels keep their own skies.
+- `Client/WorldSky` still decides the light and where the sun is. The laughing sun stands in the same place, so if `WorldSky` moves the sun, both move.
+- **The sunshine** is six bright, see-through layers 1,900 studs away, so the mountains cover it like a real sun. To make it stronger, softer or more golden, change `GLOWS` and `RAYS` at the top of `SkyEffects`. Turning up `BEAMS` bleaches the sun's face.
+- `Client/SkyLife` adds paper lanterns that rise, petals that drift past, and two flocks of swallows.
+- **Low graphics** keeps only the painted sky, with the normal sun. With **reduced motion** the sky and the sun stand still, and the lanterns, petals and swallows are off.
+- **The models and pictures were made in Blender** and uploaded with Crisp1237's account. The models are in `ReplicatedStorage.SkyModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, as in a new test place, both scripts wait and the town keeps its normal sky.
+- **Tested by Claude in a separate test place:** the town, going away and coming back, low graphics on and off, and the highest and lowest graphics level, at 60 frames per second.
+- **Tested by Claude in the live place with one player:** joining in town, moving the camera to the islands and back, the Low graphics button on and off, about 40 frames per second, and no script errors.
+- **Not tested:** two or more players, a real phone, reduced motion, and the published game.
+
 ## How the stack works
 
 - `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and time bar, and plays the pickup sound.
@@ -464,7 +478,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Rare, a shimmer for Epic, a ta-dah for Legendary, an orchestra for Ascendant, and a gong with angels for Arcane (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities, tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
 6. [ ] **Ability effects and sounds:** double jump, dash and glide.
-7. [ ] **More jobs:** Crisp1237 can add his own here.
+7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
+8. [ ] **More jobs:** Crisp1237 can add his own here.
 
 **To confirm:**
 - **Crisp1237:** the blocks that push in and out of each portal are gone for good on `realistic-style`, and so is `HIDE_BLOCKS`. `Client/Portals` uses your own earlier smooth swirl again instead of the pixels, because the world isn't blocky any more. Is that all right?
