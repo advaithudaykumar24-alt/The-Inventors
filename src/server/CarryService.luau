@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local CafeService = require(script.Parent.CafeService)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -72,14 +73,14 @@ local function getReward(player: Player, delivery: Delivery): number
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
-	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
+	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * (1 + CafeService.getBonus(player, "Yen"))
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
 end
 
--- Walking speed with the player's speed boost, before any slowdown from carrying.
+-- Walking speed with the player's speed boost and food, before any slowdown from carrying.
 local function getWalkSpeed(player: Player): number
 	local boost = Config.SpeedBoosts[PlayerData.getUpgrades(player).Speed]
-	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0))
+	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0) + CafeService.getBonus(player, "Speed"))
 end
 
 local function getCarrySpeed(player: Player, delivery: Delivery): number
@@ -95,7 +96,7 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 end
 
 -- The chance of a modifier if the run ended now.
-local function getLuck(delivery: Delivery): number
+local function getLuck(player: Player, delivery: Delivery): number
 	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
 	return math.min(HeroRolls.modifierChance(1 - left / Config.RunTime) * EventService.getLuck(), 1)
 end
@@ -104,7 +105,7 @@ end
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
-	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
+	player:SetAttribute("ModifierChance", if delivery then getLuck(player, delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
 end
@@ -249,7 +250,7 @@ local function checkPlayer(player: Player)
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
-		local luck = getLuck(delivery)
+		local luck = getLuck(player, delivery)
 		local shown: { { Id: string, Modifier: string?, New: boolean } } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
@@ -277,7 +278,7 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	player:SetAttribute("ModifierChance", getLuck(delivery))
+	player:SetAttribute("ModifierChance", getLuck(player, delivery))
 
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
@@ -291,7 +292,7 @@ local function updateMovement(player: Player)
 	local _, humanoid = getLivingCharacter(player)
 	if humanoid then
 		local jump = Config.JumpBoosts[PlayerData.getUpgrades(player).Jump]
-		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0))
+		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0) + CafeService.getBonus(player, "Jump"))
 		local delivery = deliveries[player]
 		humanoid.WalkSpeed = if delivery then getCarrySpeed(player, delivery) else getWalkSpeed(player)
 	end
@@ -330,6 +331,12 @@ function CarryService.start(map: MapBuilder.Map)
 		for player, delivery in deliveries do
 			showStack(player, delivery)
 		end
+	end)
+
+	-- Food from the cafe can change all of these.
+	CafeService.onChanged(function(player)
+		updateMovement(player)
+		showStack(player, deliveries[player])
 	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
