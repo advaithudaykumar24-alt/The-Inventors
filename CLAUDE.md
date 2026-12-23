@@ -222,7 +222,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 | Level | World | Its rarest hero |
 |---|---|---|
-| 1 | Iwagao Village: a builders' village under three stacked stone heads | Kaede, the Thousand-Leaf Shadow |
+| 1 | Iwagao Village: a builders' and potters' village under faces carved in a cliff | Kaede, the Thousand-Leaf Shadow |
 | 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
@@ -238,11 +238,25 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 - **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
 
-### Iwagao Village (Level 1)
+### Iwagao Village (Level 1), second design
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude on the branch `new-level-1`. **Not merged, and not in the live place yet.** `CourseWorlds` belongs to AsianPo, so AsianPo should see it first.
+
+- `CourseWorlds/Iwagao` is the new design. The first one is kept as `CourseWorlds/Village`. To bring it back, use it in `CourseWorlds`, and use `SPARE_VILLAGE` in `Client/PortalWorlds` for its portal.
+- **The look:** the course runs over the rooftops of a sunny village, with a street and a canal far below. Beside it stand round towers with rings of tiled roof, painted townhouses, domes, water tanks and inns. Behind the safe zone is the Great Kiln, and in the cliff above it are carved faces: one nervous, one laughing, one with a waterfall out of its mouth, and one that isn't finished. SenzTenBoi's reference pictures were of a real anime village, so only the mood was used. Don't add real symbols, signs or characters.
+- **Not changed:** the parkours, platform sizes, gaps, shortcut, heroes, prices and saves. The five kinds of platform are now rooftop, terrace on towers, awning, water tank and scaffolding.
+- **New for every world:** `Water` in a course world gives a canal or pond its own height. `Build.cone` and `Build.ringRoof` make round tiled roofs, from two new models in `Shared/Models`.
+- `Client/WorldSky` puts the sun behind the player on Level 1, so the faces are lit.
+- **Fixed in `WorldSky` and `LowGraphics` (AsianPo's scripts):** the painted shade on walls stayed in the air when the wall was hidden, on other players' landmarks and in low graphics. Shop signs did the same in low graphics.
+- **Parts for each Level 1 course:** about 4,300 to 4,500, up from about 3,900 with the first design in the new look.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** an automatic runner delivered on all five parkours, plain and mirrored, in 10 to 12 seconds. It first fell on "Zigzag", because it turned too early in the air. That was a mistake in the runner, and after fixing it, it passed 4 of 4. No scenery blocks the view of the next jump. Only the platforms, the shortcut pads and the end platform are solid. Falls lead home. The portal worked on 10 of 10 trips, after one miss in 4 that looked like the test's own timing. Low graphics hides nothing solid and brings everything back. Levels 1 and 2 have the right sky. 41 to 60 frames per second on SenzTenBoi's Mac, about the same as the first design.
+- **Not tested:** the live place, people playing it, two or more players, a full stack, the shortcut with a runner, an event here, reduced motion, and a real phone.
+
+### Iwagao Village, first design (now a spare on `new-level-1`)
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
-- `CourseWorlds` is now a folder. `Village` is Level 1, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
+- `CourseWorlds` is now a folder. `Village` is this design, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
 - Three stone heads stand behind the safe zone, about 200 studs tall: nervous, cheeky and happy, from the bottom up. They never move.
 - The five kinds of platform take turns: rooftop, awning, crates, scaffolding and balcony. Sizes, gaps and the shortcut have not changed.
 - `Client/WorldSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back on levels without their own. The Town has its own too: a warm afternoon, with the sun to the side (see **The view around the town**). It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.

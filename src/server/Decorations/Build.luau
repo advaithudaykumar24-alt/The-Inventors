@@ -60,6 +60,23 @@ function Build.hipRoof(t: Tool, y: number, wide: number, deep: number, rise: num
 	return y + rise + 0.6
 end
 
+-- A pointed round roof. at is the middle of its lower edge.
+function Build.cone(t: Tool, at: CFrame, wide: number, rise: number, color: Color3?)
+	local tile = color or Build.Tile
+	t.Round(V(wide * 0.985, 0.5, wide * 0.985), at * C(0, -0.1, 0), tile:Lerp(BLACK, 0.35), nil, M.WoodPlanks)
+	t.Model("Cone", V(wide, rise, wide), at * C(0, rise / 2, 0), tile, nil, M.ClayRoofTiles)
+end
+
+-- A round strip of roof between two floors of a round house. inner is how wide the wall is.
+local TAPER = 0.55 -- how wide the top of that model is, as a share of its foot
+function Build.ringRoof(t: Tool, at: CFrame, wide: number, inner: number, rise: number, color: Color3?)
+	local tile = color or Build.Tile
+	-- Tall enough to go on inside the wall, so its flat top is never seen.
+	local tall = rise * (1 - TAPER) / (1 - inner / wide)
+	t.Round(V(wide * 0.985, 0.45, wide * 0.985), at * C(0, -0.1, 0), tile:Lerp(BLACK, 0.35), nil, M.WoodPlanks)
+	t.Model("Taper", V(wide, tall, wide), at * C(0, tall / 2, 0), tile, nil, M.ClayRoofTiles)
+end
+
 -- Walls -----------------------------------------------------------------------------------
 
 -- One floor of a timber house, from the middle of its foot. The beams show on the outside.

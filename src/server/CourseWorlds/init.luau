@@ -1,6 +1,6 @@
 --!strict
 -- The world of each parkour course: Iwagao Village, Bellfall Dunes, Shardmoon, Oddwick and
--- Tidewall. Each has its own script in here. Lanternwood and DaytimeDunes are spare. MapBuilder
+-- Tidewall. Each has its own script in here. Village, Lanternwood and DaytimeDunes are spare. MapBuilder
 -- builds the plain platforms, and this turns them into part of the world, with land below, arches
 -- overhead and scenery on both sides. Every piece is walk-through, so it can't block the course
 -- or be used to skip it. Anything wider than its platform has to stay well below the top, so that
@@ -8,6 +8,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local Iwagao = require(script.Iwagao)
 local Kit = require(script.Kit)
 local MidnightDunes = require(script.MidnightDunes)
 local Land = require(script.Parent.Land)
@@ -15,7 +16,6 @@ local Oddwick = require(script.Oddwick)
 local Props = require(script.Parent.Decorations.Props)
 local Shardmoon = require(script.Shardmoon)
 local Tidewall = require(script.Tidewall)
-local Village = require(script.Village)
 local WorldVfx = require(script.Parent.WorldVfx)
 
 type Tool = Kit.Tool
@@ -29,7 +29,7 @@ local SPACING = 21 -- studs between pieces of scenery on each side
 local NEAREST, FARTHEST = 23, 29 -- from the middle of the course
 
 -- One for each level, in order.
-local WORLDS: { World } = { Village, MidnightDunes, Shardmoon, Oddwick, Tidewall }
+local WORLDS: { World } = { Iwagao, MidnightDunes, Shardmoon, Oddwick, Tidewall }
 
 local CourseWorlds = { List = WORLDS }
 
@@ -72,6 +72,12 @@ local function buildLand(folder: Instance, world: World, middle: Vector3, length
 	end
 	local low = V(Land.snap(middle.X - HALF), middle.Y + LOW, Land.snap(middle.Z - REACH))
 	local high = V(Land.snap(middle.X + HALF), middle.Y + HIGH, Land.snap(middle.Z - BEGIN))
+	local getWater = world.Water
+	local function getPool(x: number, z: number): number?
+		local along = middle.Z - z
+		local level = if getWater then getWater(x - middle.X, along, along - length) else nil
+		return if level then middle.Y + level else nil
+	end
 	Land.heights(low, high, middle.Y - 60, function(x, z)
 		return middle.Y + heightAt(x - middle.X, middle.Z - z)
 	end, function(x, z, height, slope)
@@ -79,7 +85,7 @@ local function buildLand(folder: Instance, world: World, middle: Vector3, length
 			return world.Cover(x - middle.X, middle.Z - z, height - middle.Y, slope)
 		end
 		return Enum.Material.Sand, Enum.Material.Rock
-	end)
+	end, getPool)
 	if world.Plants then
 		world.Plants(Props.tool(folder, C(middle), 1, random, false), heightAt, length)
 	end

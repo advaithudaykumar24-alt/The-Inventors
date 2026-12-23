@@ -44,6 +44,9 @@ Models.List = {
 	Peak = { Mesh = 13387951820, Size = V(50, 15.2431, 50), By = "MrBridenFool", From = 16767318246 },
 	-- For oval pillars and pebbles, because Roblox's own cylinders and balls are always round.
 	Ball = { Mesh = 5610952160, Size = V(2, 2, 2), By = "dragonfromthedead", From = 5610952602 },
+	-- For round roofs. Taper is a cone without its tip.
+	Cone = { Mesh = 7945077373, Size = V(50, 50, 50), By = "PhoenixClusterA", From = 7945097278 },
+	Taper = { Mesh = 12263052518, Size = V(2, 2, 2), By = "Altronbee", From = 12263066077 },
 	Cylinder = { Mesh = 465435723, Size = V(43.3439, 23.4884, 43.3439), By = "Floridoit", From = 1161910278 },
 } :: { [string]: Model }
 

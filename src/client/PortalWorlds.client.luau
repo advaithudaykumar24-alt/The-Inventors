@@ -152,10 +152,10 @@ local function lap(share: number, out: number, scale: number): CFrame
 	return place.Rotation + place.Position * scale
 end
 
-local function village(t: Tool)
+-- Scaffolding, barrels and flags, for both designs of Iwagao Village.
+local function builders(t: Tool)
 	local wood, plank, rope = rgb(124, 86, 58), rgb(178, 136, 92), rgb(196, 168, 122)
 	local cloth = { rgb(206, 84, 72), rgb(226, 178, 84), rgb(66, 150, 160) }
-	local rock, dark = rgb(158, 154, 148), rgb(78, 74, 78)
 	for _, side in { -1, 1 } do
 		-- Scaffolding of round poles on each side, with a pennant on top.
 		for _, z in { -1.1, 1.1 } do
@@ -204,7 +204,36 @@ local function village(t: Tool)
 		end
 		last = point
 	end
-	-- Three small stone heads on the sign, ready to topple.
+end
+
+-- A small copy of the Great Kiln on the sign, with its three stones and a smoking chimney.
+local function iwagao(t: Tool)
+	builders(t)
+	local brick, cream, glaze = rgb(196, 112, 76), rgb(232, 210, 168), rgb(60, 128, 116)
+	local at = C(0, 9.6, 0.2)
+	drum(t, 4.6, 1.5, at * C(0, 0.6, 0), cream, M.Plaster)
+	for window = -1, 1 do
+		t.Put(V(0.5, 0.8, 0.3), at * A(0, window * 0.6, 0) * C(0, 0.7, -2.25), rgb(255, 196, 110), "Neon")
+	end
+	t.Model("Cone", V(6.6, 2, 6.6), at * C(0, 2.3, 0), glaze)
+	drum(t, 6.5, 0.18, at * C(0, 1.3, 0), glaze:Lerp(BLACK, 0.4), M.WoodPlanks)
+	for ring, wide in { 2.6, 2, 1.6, 1.8 } do
+		drum(t, wide, 0.55, at * C(0, 2.1 + ring * 0.5, 0), if ring == 4 then brick:Lerp(WHITE, 0.15) else brick, M.Brick)
+	end
+	disc(t, 2.1, 0.2, at * C(0, 2.7, -1.9), rgb(222, 170, 78), M.Metal)
+	disc(t, 1.8, 0.3, at * C(0, 2.7, -1.9), cream)
+	for stone, wide in { 1.1, 0.8, 0.5 } do
+		t.Put(V(wide, 0.42, 0.2), at * C((stone - 2) * 0.07, 1.95 + stone * 0.38, -2.06), rgb(150, 66, 48), M.Slate, "Oval")
+	end
+	t.Emit(at * C(0, 4.5, 0), V(1, 0.2, 1), { Texture = SMOKE, Color = WHITE, Size = 0.9, Grow = 2.6, Rate = 2, Life = 3.5, Speed = 1.8, Spread = 10, Pull = V(0.3, 0, 0), Fade = 0.5 })
+	t.Model("Leaves", V(1.6, 0.6, 1.2), at * C(1.9, 1.7, -1.8), MOSS)
+end
+
+-- The first design, with three small stone heads on the sign, ready to topple. Not used by a
+-- level now. See SPARE_VILLAGE below.
+local function village(t: Tool)
+	builders(t)
+	local rock, dark = rgb(158, 154, 148), rgb(78, 74, 78)
 	local at = C(0, 11.3, 0.2)
 	for index = 0, 2 do
 		local size = 2.9 - index * 0.5
@@ -465,7 +494,14 @@ local SPARE_DAYTIME_DUNES: World = {
 	Air = { Texture = SQUARE, Color = rgb(255, 220, 150), Size = 0.18, Rate = 22, Life = 2.6, Speed = 4, Spread = 60, Pull = V(3, 0.6, 0), Turn = 200 },
 	Dress = bellfall,
 }
-local _ = SPARE_LANTERNWOOD, SPARE_DAYTIME_DUNES
+-- Iwagao Village with the three stacked heads.
+local SPARE_VILLAGE: World = {
+	Stone = rgb(190, 184, 172), Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
+	Water = { rgb(255, 255, 235), rgb(130, 230, 235), rgb(40, 155, 220), rgb(20, 60, 140) }, Glow = rgb(255, 215, 110),
+	Air = { Texture = SQUARE, Color = rgb(245, 90, 85), Color2 = rgb(255, 205, 85), Size = 0.26, Rate = 10, Life = 4, Speed = 1.6, Spread = 180, Pull = V(0.5, -0.4, 0), Turn = 160 },
+	Dress = village,
+}
+local _ = { SPARE_LANTERNWOOD, SPARE_DAYTIME_DUNES, SPARE_VILLAGE }
 
 -- In the same order as Config.Levels.
 local WORLDS: { World } = {
@@ -473,7 +509,7 @@ local WORLDS: { World } = {
 		Stone = rgb(190, 184, 172), Sign = rgb(225, 95, 70), Floor = rgb(205, 180, 140),
 		Water = { rgb(255, 255, 235), rgb(130, 230, 235), rgb(40, 155, 220), rgb(20, 60, 140) }, Glow = rgb(255, 215, 110),
 		Air = { Texture = SQUARE, Color = rgb(245, 90, 85), Color2 = rgb(255, 205, 85), Size = 0.26, Rate = 10, Life = 4, Speed = 1.6, Spread = 180, Pull = V(0.5, -0.4, 0), Turn = 160 },
-		Dress = village,
+		Dress = iwagao,
 	},
 	{
 		Stone = rgb(120, 82, 74), Sign = rgb(74, 42, 98), Floor = rgb(104, 72, 122),
