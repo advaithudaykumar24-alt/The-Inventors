@@ -61,6 +61,7 @@ gui.Enabled = false
 
 local look = TravelLook.create(gui)
 gui.Parent = player:WaitForChild("PlayerGui")
+TravelLook.keepLogo(gui.Parent :: Instance)
 
 local function fade(goal: number, duration: number): Tween
 	local tween = TweenService:Create(look.Group, TweenInfo.new(duration, Enum.EasingStyle.Linear), { GroupTransparency = goal })
@@ -181,9 +182,7 @@ local function travel(from: Vector3)
 	look.Animate(0)
 	gui.Enabled = true
 	local moving = RunService.RenderStepped:Connect(function()
-		if not isCalm then
-			look.Animate(os.clock() - start)
-		end
+		look.Animate(if isCalm then 0 else os.clock() - start)
 	end)
 	fade(0, FADE_IN)
 

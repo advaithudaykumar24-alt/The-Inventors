@@ -5,9 +5,7 @@
 -- TravelScreen decides when it shows. Sizes and places are shares of the screen's height, so it
 -- fits every screen.
 
-local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextService = game:GetService("TextService")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 
@@ -15,12 +13,9 @@ local RGB = Color3.fromRGB
 local WHITE = Color3.new(1, 1, 1)
 local INK = RGB(8, 8, 22)
 local LINE = RGB(150, 160, 235)
-local LOGO = "rbxassetid://102888773609041" -- SenzTenBoi's logo. Until it has loaded, the name is written in letters instead.
+local LOGO = "rbxassetid://102888773609041" -- SenzTenBoi's logo
 local LOGO_SHAPE = 1024 / 528 -- width by height
 local LOGO_HEIGHT = 0.66
-local FALLING = "DROP" -- in the letters, this word slips down
-local LETTER = 0.25 -- height of the title's letters
-local LETTER_PIXELS = 80 -- they are drawn this big and then scaled, because text stops at 100 pixels
 
 -- Blurred lights: x and y from the middle, width, height, turn, colour, how far the blur reaches,
 -- and how bright it is.
@@ -189,59 +184,6 @@ local function tint(label: Instance, top: Color3, bottom: Color3)
 	gradient.Parent = label
 end
 
--- The game's name. Returns "DON'T" and then every letter of DROP, which are on their own so that
--- they can slip.
-local function addTitle(stage: Frame): (Frame, { TextLabel })
-	local title = place(stage, "Title", 0, -0.045, 0, 0, 0, WHITE)
-	title.BackgroundTransparency = 1
-	local scale = Instance.new("UIScale")
-	scale.Parent = title
-	local function addWord(text: string, y: number, order: number): TextLabel
-		local label = Instance.new("TextLabel")
-		label.Name = "Word"
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromOffset(0, y * LETTER_PIXELS)
-		label.BackgroundTransparency = 1
-		label.Text = text
-		label.TextSize = LETTER_PIXELS
-		label.ZIndex = order
-		UiStyle.text(label, 3.5)
-		label.Parent = title
-		return label
-	end
-	local letters: { TextLabel } = {}
-	for index, text in { "DON'T", table.unpack(FALLING:split("")) } do
-		local label = addWord(text, -0.42, 10 - index)
-		if index > 1 then
-			tint(label, RGB(255, 214, 92), RGB(255, 74, 104))
-		end
-		table.insert(letters, label)
-	end
-	local last = addWord("THE ANIME", 0.52, 10)
-
-	-- Side by side, as wide as the font makes them.
-	local function arrange()
-		scale.Scale = math.max(stage.AbsoluteSize.Y, 1) * LETTER / LETTER_PIXELS
-		local wides, whole = {}, 0
-		for index, label in letters do
-			local wide = TextService:GetTextSize(label.Text, LETTER_PIXELS, UiStyle.Font, Vector2.new(9999, 9999)).X
-			wides[index] = wide + (if index == 1 then 0.26 else 0.04) * LETTER_PIXELS
-			whole += wides[index]
-		end
-		local from = -whole / 2
-		for index, label in letters do
-			label.Size = UDim2.fromOffset(wides[index], LETTER_PIXELS * 1.1)
-			label:SetAttribute("X", from + wides[index] / 2)
-			from += wides[index]
-		end
-		last.Size = UDim2.fromOffset(whole * 1.2, LETTER_PIXELS * 1.1)
-	end
-	stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
-	letters[1]:GetPropertyChangedSignal("TextBounds"):Connect(arrange) -- once the font has loaded
-	arrange()
-	return title, letters
-end
-
 local function addSparkle(stage: Frame, x: number, y: number, size: number): Frame
 	local sparkle = place(stage, "Sparkle", x, y, size, size, 0, WHITE)
 	sparkle.BackgroundTransparency = 1
@@ -252,6 +194,21 @@ local function addSparkle(stage: Frame, x: number, y: number, size: number): Fra
 	local middle = place(sparkle, "Middle", 0, 0, 0.075, 0.075, 45, WHITE)
 	middle.BackgroundTransparency = 0.2
 	return sparkle
+end
+
+-- Roblox only loads a picture fully once it is on the screen, and never one with a transparency of 1.
+-- This keeps a dot of the logo there that nobody can see, so the logo is ready on the first trip.
+function TravelLook.keepLogo(playerGui: Instance)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TravelLogo"
+	gui.ResetOnSpawn = false
+	local dot = Instance.new("ImageLabel")
+	dot.BackgroundTransparency = 1
+	dot.ImageTransparency = 0.99
+	dot.Size = UDim2.fromOffset(2, 2)
+	dot.Image = LOGO
+	dot.Parent = gui
+	gui.Parent = playerGui
 end
 
 function TravelLook.create(parent: Instance): Look
@@ -303,7 +260,6 @@ function TravelLook.create(parent: Instance): Look
 		table.insert(embers, ember)
 	end
 	local sparkles = { addSparkle(front, -0.62, 0.14, 0.3), addSparkle(front, 0.6, -0.2, 0.3), addSparkle(front, 0.47, 0.24, 0.3) }
-	local title, letters = addTitle(front)
 	local logo = Instance.new("ImageLabel")
 	logo.Name = "Logo"
 	logo.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -311,11 +267,6 @@ function TravelLook.create(parent: Instance): Look
 	logo.Image = LOGO
 	logo.ZIndex = 11
 	logo.Parent = front
-	if LOGO ~= "" then
-		task.spawn(function() -- now, so that it is there on the first trip
-			ContentProvider:PreloadAsync({ logo })
-		end)
-	end
 	addText(front, "Teleporting", 0.285, 0.036, 2).Text = "Teleporting to..."
 	local goal = addText(front, "Goal", 0.35, 0.08, 3)
 	tint(goal, RGB(120, 214, 255), RGB(48, 128, 255))
@@ -365,14 +316,6 @@ function TravelLook.create(parent: Instance): Look
 		local logoHeight = LOGO_HEIGHT * (1 + math.sin(time * 1.5) * 0.012)
 		logo.Position = UDim2.fromScale(0.5, 0.41 + math.sin(time * 0.9) * 0.005)
 		logo.Size = UDim2.fromScale(logoHeight * LOGO_SHAPE, logoHeight)
-		title.Visible = not logo.IsLoaded
-		for index, label in letters do
-			-- DROP hangs lower and more crooked with every letter, and sways.
-			local loose = index - 1
-			local sway = math.sin(time * 2.6 - loose * 0.7) * loose
-			label.Position = UDim2.fromOffset(label:GetAttribute("X") :: number, LETTER_PIXELS * (loose * 0.028 + sway * 0.008 - 0.42))
-			label.Rotation = loose * 2.6 + sway * 0.9
-		end
 		for index, sparkle in sparkles do
 			local size = 0.34 - index * 0.06 + math.sin(time * 1.9 + index * 1.6) * 0.045
 			sparkle.Size = UDim2.fromScale(size, size)
