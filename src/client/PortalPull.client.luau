@@ -16,7 +16,6 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Settings = require(script.Parent:WaitForChild("Settings"))
-local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local TAG = "PortalSurface"
 local STEP = "PortalPull"
@@ -528,9 +527,6 @@ local function step(deltaTime: number)
 		end
 	end
 	local gone = (trip.Root.Position - trip.From).Magnitude > GONE
-	if gone and not trip.Exit and TravelScreen.isUp() then
-		return -- everyone stays hidden until the player can see the other side
-	end
 	if gone and not trip.Exit then
 		local marker = findExit(trip.Root)
 		trip.Time += deltaTime
