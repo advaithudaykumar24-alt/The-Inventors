@@ -263,9 +263,9 @@ end
 
 -- The same for a whole island made with Land.island, with the same middle, half and back.
 function Land.backupIsland(parent: Instance, middle: Vector3, half: Vector2, back: number, material: Enum.Material)
-	local under, edge = 1.2, 4 -- studs below the surface, and in from the uneven edge
-	Land.backup(parent, CFrame.new(middle - Vector3.new(0, under, 0)), (half.X - edge) * 2, (half.Y - 1) * 2, material)
-	Land.backup(parent, CFrame.new(middle + Vector3.new(0, HOUSE_DROP - under, half.Y + (back - edge) / 2)), (half.X - edge) * 2, back - edge, material)
+	local under, edge, behind = 1.2, 5, 9 -- studs below the surface, and in from the uneven edge
+	Land.backup(parent, CFrame.new(middle - Vector3.new(0, under, 0)), (half.X - edge) * 2, (half.Y - edge / 2) * 2, material)
+	Land.backup(parent, CFrame.new(middle + Vector3.new(0, HOUSE_DROP - under, half.Y + (back - behind) / 2)), (half.X - behind) * 2, back - behind, material)
 end
 
 Land.snap = snap

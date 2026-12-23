@@ -405,7 +405,7 @@ function Ground.backup(parent: Instance, center: CFrame)
 			if newHeight ~= height or newMaterial ~= material then
 				if height then
 					local wide = x - from
-					Land.backup(folder, center * C(from + (wide - BACKUP) / 2, height - 1, -forward), wide, BACKUP, material)
+					Land.backup(folder, center * C(from + (wide - BACKUP) / 2, height - 1.4, -forward), wide, BACKUP, material)
 				end
 				from, height, material = x, newHeight, newMaterial
 			end

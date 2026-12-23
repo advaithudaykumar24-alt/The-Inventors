@@ -1,9 +1,9 @@
 --!strict
--- The loading screen for portal trips: the portal's purple swirl closes over the whole screen, and
--- opens again once the other side is ready. SenzTenBoi asked for it, because the ground is drawn a
--- moment after everything that stands on it, so players landed on nothing.
+-- The loading screen for portal trips. It covers the whole screen while the other side loads.
+-- SenzTenBoi asked for it, because the ground is drawn a moment after everything that stands on it,
+-- so players landed on nothing. TravelLook has what it looks like.
 --
--- Town moves the player once the screen has closed. The screen waits for the ground and everything
+-- Town moves the player once the screen is covered. The screen waits for the ground and everything
 -- else to load. Roblox can take a few seconds more to draw the ground, and no script can see when
 -- it has, so Land.backup puts a picture of it underneath. PortalPull and PortalSounds wait for
 -- the screen (isUp), so nobody misses the landing. Starts the first time that a script requires it.
@@ -19,25 +19,11 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local TravelLook = require(script.Parent:WaitForChild("TravelLook"))
 
 local TAG = "PortalSurface"
-local TIPS = {
-	"Place heroes in your house to earn Yen every second!",
-	"The faster you deliver, the better your modifier chance!",
-	"A bigger stack pays more, but it slows you down!",
-	`Up to {Config.MaxPets} heroes can follow you around!`,
-	"Relics make a hero earn more Yen!",
-	"Higher levels have better heroes!",
-}
-
--- The swirl: circles inside each other, from the edge to the dark hole in the middle.
-local CIRCLES = 16
-local HOLE = 0.16 -- size of the smallest circle, as a share of the biggest
-local EDGE, BRIGHT, DARK = Color3.fromRGB(58, 22, 122), Color3.fromRGB(158, 74, 246), Color3.fromRGB(15, 6, 34)
-local WOBBLE = 0.035 -- how far the circles are from the middle
-local TURN, TWIST = 1.7, 0.62 -- radians a second, and from one circle to the next
-local CLOSE_TIME, OPEN_TIME = 0.28, 0.4 -- seconds. Town waits a little longer than CLOSE_TIME.
+local FADE_IN, FADE_OUT = 0.25, 0.4 -- seconds. Town waits a little longer than FADE_IN.
+local TOWN, TOWN_PLACE = "Town", "Festival Plaza"
 
 local GONE = 100 -- studs. Only a trip moves the player this far.
 local REFUSED = 1.5 -- seconds without an answer. Then the server refused the trip.
@@ -54,13 +40,12 @@ local SPOKES = 8
 local ABOVE, BELOW = 90, 260 -- studs that the check for ground looks up and down
 
 local player = Players.LocalPlayer
-local random = Random.new()
 local isUp = false
 local trips = 0
 
 local TravelScreen = {}
 
--- True from the start of a trip until the screen starts to open.
+-- True from the start of a trip until the screen starts to fade away.
 function TravelScreen.isUp(): boolean
 	return isUp
 end
@@ -74,84 +59,21 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Enabled = false
 
-local shield = Instance.new("Frame") -- nothing behind the screen can be tapped
-shield.Name = "Shield"
-shield.Size = UDim2.fromScale(1, 1)
-shield.BackgroundTransparency = 1
-shield.Active = true
-shield.Parent = gui
-
-local swirl = Instance.new("Frame")
-swirl.Name = "Swirl"
-swirl.AnchorPoint = Vector2.new(0.5, 0.5)
-swirl.Position = UDim2.fromScale(0.5, 0.5)
-swirl.BackgroundTransparency = 1
-swirl.Parent = gui
-local swirlScale = Instance.new("UIScale")
-swirlScale.Scale = 0
-swirlScale.Parent = swirl
-
-local circles: { Frame } = {}
-for index = 1, CIRCLES do
-	local way = (index - 1) / (CIRCLES - 1)
-	local size = 1 - (1 - HOLE) * way
-	local circle = Instance.new("Frame")
-	circle.Name = "Circle"
-	circle.AnchorPoint = Vector2.new(0.5, 0.5)
-	circle.Position = UDim2.fromScale(0.5, 0.5)
-	circle.Size = UDim2.fromScale(size, size)
-	circle.BorderSizePixel = 0
-	-- Brightest a little way in, and every other circle is deeper, so the turning shows.
-	local color = if way < 0.45 then EDGE:Lerp(BRIGHT, way / 0.45) else BRIGHT:Lerp(DARK, (way - 0.45) / 0.55)
-	circle.BackgroundColor3 = if index % 2 == 0 then color:Lerp(DARK, 0.28) else color
-	circle.ZIndex = index
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = circle
-	circle.Parent = swirl
-	table.insert(circles, circle)
-end
-
-local words = Instance.new("CanvasGroup")
-words.Name = "Words"
-words.Size = UDim2.fromScale(1, 1)
-words.BackgroundTransparency = 1
-words.GroupTransparency = 1
-words.ZIndex = 2 -- in front of the swirl
-words.Parent = gui
-
-local function addText(name: string, middle: number, height: number, thickness: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, middle)
-	label.Size = UDim2.fromScale(0.86, height)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	UiStyle.text(label, thickness)
-	label.Parent = words
-	return label
-end
-local goal = addText("Goal", 0.48, 0.12, 4)
-local tip = addText("Tip", 0.86, 0.05, 2.5)
-
+local look = TravelLook.create(gui)
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local function turnSwirl(time: number)
-	for index, circle in circles do
-		local angle = time * TURN + index * TWIST
-		local reach = WOBBLE * math.min((index - 1) / 4, 1) -- the outside stays where it is
-		circle.Position = UDim2.fromScale(0.5 + math.cos(angle) * reach, 0.5 + math.sin(angle) * reach)
-	end
+local function fade(goal: number, duration: number): Tween
+	local tween = TweenService:Create(look.Group, TweenInfo.new(duration, Enum.EasingStyle.Linear), { GroupTransparency = goal })
+	tween:Play()
+	return tween
 end
 
--- The gui doesn't know its size until the first time it is on, and a phone can be turned.
-local function fitSwirl()
-	local camera = Workspace.CurrentCamera
-	local screen = math.max(gui.AbsoluteSize.Magnitude, if camera then camera.ViewportSize.Magnitude else 0)
-	swirl.Size = UDim2.fromOffset(screen * 1.12, screen * 1.12) -- from corner to corner, and a bit
+-- The world of the level that waits at home.
+local function getHomeWorld(): string
+	local level = player:GetAttribute("PlayLevel")
+	local entry = if type(level) == "number" then Config.Levels[level] else nil
+	return if entry then entry.World else ""
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitSwirl)
 
 -- The players' own controls, so nobody walks off an edge that they can't see.
 local function setControls(isOn: boolean)
@@ -249,20 +171,21 @@ local function travel(from: Vector3)
 	local trip = trips
 	isUp = true
 	setControls(false)
-	goal.Text = if player:GetAttribute("InTown") then "Going to your island..." else "Going to Town..."
-	tip.Text = TIPS[random:NextInteger(1, #TIPS)]
+	if player:GetAttribute("InTown") then
+		look.SetGoal("Your Island", getHomeWorld())
+	else
+		look.SetGoal(TOWN, TOWN_PLACE)
+	end
+	local start = os.clock()
 	local isCalm = GuiService.ReducedMotionEnabled
-	turnSwirl(0)
+	look.Animate(0)
 	gui.Enabled = true
-	fitSwirl()
-	local turning = RunService.RenderStepped:Connect(function()
+	local moving = RunService.RenderStepped:Connect(function()
 		if not isCalm then
-			turnSwirl(os.clock() % 1000)
+			look.Animate(os.clock() - start)
 		end
 	end)
-	swirlScale.Scale = if isCalm then 1 else 0
-	TweenService:Create(swirlScale, TweenInfo.new(CLOSE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 1 }):Play()
-	TweenService:Create(words, TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, CLOSE_TIME * 0.6), { GroupTransparency = 0 }):Play()
+	fade(0, FADE_IN)
 
 	-- Whatever goes wrong, the screen has to open again.
 	local success, problem = pcall(function()
@@ -276,11 +199,8 @@ local function travel(from: Vector3)
 
 	setControls(true)
 	isUp = false
-	TweenService:Create(words, TweenInfo.new(0.12), { GroupTransparency = 1 }):Play()
-	local opening = TweenService:Create(swirlScale, TweenInfo.new(if isCalm then 0.01 else OPEN_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0 })
-	opening:Play()
-	opening.Completed:Wait()
-	turning:Disconnect()
+	fade(1, FADE_OUT).Completed:Wait()
+	moving:Disconnect()
 	if trip == trips then
 		gui.Enabled = false
 	end
