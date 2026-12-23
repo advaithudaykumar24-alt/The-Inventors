@@ -167,6 +167,16 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the cloth roofs work
+
+Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.** SenzTenBoi: it changes the stalls in town, so please check it first.
+
+- Players can stand on the cloth roofs of the shops and market stalls. Before, they fell through, because `Brush` never makes such thin pieces solid.
+- `Build.awning` adds four invisible boards, named `AwningFloor`, just under the cloth. The camera ignores them, so it doesn't jump closer when someone stands at a counter.
+- The roofs are solid from below too, so a high jump under one stops at the cloth.
+- **Tested by Claude with one player,** in a copy of the live place with the same `Build.awning`: standing on all eight cloth roofs there (one belongs to the cafe in #75), walking and jumping on one, and the camera at the upgrade shop.
+- **Not tested:** this branch by itself, climbing up to each roof, two or more players, and a real phone.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
