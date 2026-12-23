@@ -314,7 +314,8 @@ end
 ----------------------------------------------------------------------
 -- Cards
 ----------------------------------------------------------------------
--- They look like the slots of the hotbar: only an outline, with the hero standing out of it.
+-- They look like the slots of the hotbar, but filled with deep purple, with the hero standing out of it.
+local FILL = Color3.fromRGB(62, 22, 118)
 local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 138 -- pixels on the right that the menu buttons need
 
@@ -352,11 +353,10 @@ local function createCard(hero: Delivered, index: number, count: number): Card
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Size = UDim2.fromScale(1, 1)
-	UiStyle.box(box, Colors.White, 14, 3)
-	box.BackgroundTransparency = 1
+	UiStyle.box(box, FILL, 14, 3)
 	local edge = box:FindFirstChild("Edge")
 	if edge then
-		edge:Destroy() -- its shadow would be a dark tint in the box
+		edge:Destroy() -- the cards have no shadow
 	end
 	box.Parent = holder
 	local mark = Widgets.createText(box, "Mark", UDim2.fromScale(1, 0.8), UDim2.fromScale(0, 0.1), 110)
@@ -450,7 +450,7 @@ local function flip(card: Card)
 	turnCard(card, 0.04)
 	card.Mark:Destroy()
 	if not card.Look then
-		card.Box.BackgroundTransparency = 1 -- a cutscene fills it with colour
+		card.Box.BackgroundColor3 = FILL -- a cutscene fills it with light
 		HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 	end
 
@@ -489,8 +489,6 @@ local function shakeCard(card: Card)
 	if dress then
 		card.Look = dress(box)
 		UiStyle.pop(card.Holder)
-	else
-		box.BackgroundColor3 = Colors.White
 	end
 	tell("Shake", card.Hero.Id)
 	local start = os.clock()
@@ -500,7 +498,7 @@ local function shakeCard(card: Card)
 		if card.Look then
 			card.Look.Light(power)
 		else
-			box.BackgroundTransparency = 1 - power
+			box.BackgroundColor3 = FILL:Lerp(Colors.White, power)
 		end
 		if not calm then
 			box.Rotation = math.sin(time * 55) * 9 * power
