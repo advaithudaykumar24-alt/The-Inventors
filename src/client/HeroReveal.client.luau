@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -22,6 +23,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
 local RevealScenes = require(script.Parent:WaitForChild("RevealScenes"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -37,7 +39,7 @@ local WAIT = 0.75 -- before the first card flips
 local BETWEEN = 0.45 -- between cards
 local SHAKE = 1.4 -- how long a card shakes before its cutscene
 local STAY = 2.8 -- how long the flipped cards stay
-local STAY_LONGER = 5 -- the same with a card that has its own frame, because there is more to see
+local CLICK_DELAY = 0.6 -- so the tap that ends a scene doesn't also put its card away
 local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scene
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
@@ -48,6 +50,7 @@ local cardsGui = Instance.new("ScreenGui")
 cardsGui.Name = "HeroReveal"
 cardsGui.ResetOnSpawn = false
 cardsGui.DisplayOrder = 7
+cardsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- Client/FoxCard needs this
 cardsGui.Parent = player:WaitForChild("PlayerGui")
 
 local sceneGui = Instance.new("ScreenGui")
@@ -315,8 +318,17 @@ end
 local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 138 -- pixels on the right that the menu buttons need
 
--- Look is for a card with its own frame, such as the burning one in Client/FoxCard.
-type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook? }
+-- Look is for a card with its own frame, such as the burning one in Client/FoxCard. That kind stays until
+-- the player clicks it.
+type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean? }
+
+local waiting: { { Delivered } } = {} -- deliveries that still have to be shown
+local staying: { Card } = {}
+Menus.onChanged(function(open)
+	for _, card in staying do
+		card.Holder.Visible = open == nil -- they would cover the menu
+	end
+end)
 
 local function createCard(hero: Delivered, index: number, count: number): Card
 	-- One big card, or up to five small ones that still fit a phone, between the goal and the hotbar.
@@ -360,6 +372,77 @@ local function turnCard(card: Card, width: number)
 	tween.Completed:Wait()
 end
 
+-- Hops up, and falls out of the screen.
+local function drop(card: Card)
+	if card.IsDropped then
+		return
+	end
+	card.IsDropped = true
+	local holder = card.Holder
+	local calm = GuiService.ReducedMotionEnabled
+	local place = holder.Position
+	local function move(time: number, direction: Enum.EasingDirection, goal: { [string]: any })
+		local tween = TweenService:Create(holder, TweenInfo.new(time, Enum.EasingStyle.Quad, direction), goal)
+		tween:Play()
+		tween.Completed:Wait()
+	end
+	if not calm then
+		move(0.16, Enum.EasingDirection.Out, { Position = place - UDim2.fromOffset(0, 26), Rotation = -5 })
+	end
+	local below = UDim2.new(place.X.Scale, place.X.Offset, 1, holder.AbsoluteSize.Y * 1.3)
+	move(0.5, Enum.EasingDirection.In, { Position = below, Rotation = if calm then 0 else 24 })
+	holder:Destroy()
+end
+
+-- Clicks, taps and B put the card away.
+local function letStay(card: Card)
+	local look = card.Look
+	if not look then
+		return
+	end
+	table.insert(staying, card)
+	card.Holder.Visible = Menus.getOpen() == nil
+	local shownAt = os.clock()
+	local function putAway()
+		if card.Holder.Visible and os.clock() - shownAt > CLICK_DELAY then
+			drop(card)
+		end
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = "Click"
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Position, button.Size = UDim2.fromScale(0.5, 0.52), UDim2.fromScale(1.2, 1.4)
+	button.BackgroundTransparency = 1
+	button.Text = ""
+	button.Selectable = false
+	button.ZIndex = 20
+	button.Parent = card.Holder
+	button.Activated:Connect(putAway)
+	button.MouseEnter:Connect(function()
+		look.Hover(true)
+	end)
+	button.MouseLeave:Connect(function()
+		look.Hover(false)
+	end)
+
+	local context = Instance.new("InputContext")
+	context.Name = "CardContext"
+	local action = Instance.new("InputAction")
+	action.Name = "PutAwayAction"
+	action.Type = Enum.InputActionType.Bool
+	local binding = Instance.new("InputBinding")
+	binding.KeyCode = Enum.KeyCode.ButtonB
+	binding.Parent = action
+	action.Parent = context
+	context.Parent = card.Holder
+	action.Pressed:Connect(putAway)
+
+	local hint = Widgets.createText(card.Holder, "Hint", UDim2.fromScale(1.2, 0.11), UDim2.fromScale(-0.1, 1.23), 16)
+	local input = UserInputService.PreferredInput
+	hint.Text = if input == Enum.PreferredInput.Gamepad then "B to put away" elseif input == Enum.PreferredInput.Touch then "Tap to put away" else "Click to put away"
+end
+
 local function flip(card: Card)
 	local hero = card.Hero
 	local fighter = Fighters[hero.Id]
@@ -368,8 +451,8 @@ local function flip(card: Card)
 	card.Mark:Destroy()
 	if not card.Look then
 		card.Box.BackgroundTransparency = 1 -- a cutscene fills it with colour
+		HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 	end
-	local picture = HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 
 	local function addLine(name: string, width: number, x: number, y: number, text: string, color: Color3): TextLabel
 		local label = Widgets.createText(card.Box, name, UDim2.fromScale(width, 0.2), UDim2.fromScale(x, y), 30)
@@ -384,11 +467,12 @@ local function flip(card: Card)
 		new.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	if card.Look then
-		card.Look.Show(picture, name, kind, new)
+		card.Look.Show(name, kind, new)
 	end
 	tell("Flip", hero.Id)
 	turnCard(card, 1)
 	UiStyle.pop(card.Holder)
+	letStay(card)
 end
 
 local function hasCutscene(hero: Delivered): boolean
@@ -469,16 +553,32 @@ local function show(delivered: { Delivered })
 		holdStill(false)
 		isSpecial = false
 	end
-	local stay = STAY
+	wait(STAY)
 	for _, card in cards do
-		if card.Look then
-			stay = STAY_LONGER
+		if not card.Look then
+			card.Holder:Destroy()
 		end
 	end
-	wait(stay)
+
+	-- The next delivery needs the place of the cards that are still there.
+	local function isAnyLeft(): boolean
+		for _, card in staying do
+			if card.Holder.Parent then
+				return true
+			end
+		end
+		return false
+	end
+	while isAnyLeft() do
+		if #waiting > 0 then
+			for _, card in staying do
+				task.spawn(drop, card)
+			end
+		end
+		task.wait()
+	end
 end
 
-local waiting: { { Delivered } } = {}
 local playing = false
 local remote = Shared:WaitForChild("Reveal") :: RemoteEvent
 remote.OnClientEvent:Connect(function(delivered: { Delivered })
@@ -490,6 +590,7 @@ remote.OnClientEvent:Connect(function(delivered: { Delivered })
 	while #waiting > 0 do
 		local ok, problem = pcall(show, table.remove(waiting, 1) :: { Delivered })
 		cardsGui:ClearAllChildren()
+		table.clear(staying)
 		if not ok then
 			holdStill(false) -- an error must never leave the player stuck
 			warn(`Could not show the delivered heroes: {problem}`)

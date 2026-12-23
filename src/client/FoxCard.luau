@@ -1,24 +1,32 @@
 --!strict
 -- The frame of the Raging Fox on its card after a delivery. It burns: cartoon flames lick around it,
--- a light runs along its gold edge, rays turn behind the fox, foxfire circles the card, and its name
--- is on a ribbon. FoxScene hands it to HeroReveal.
+-- a light runs along its gold edge, foxfire circles the card, and its name is on a ribbon. Inside is
+-- the eye from FoxEye. It gets impact frames when the pointer goes over the card, and when the player
+-- uses an ability. FoxScene hands it to HeroReveal.
 --
--- Everything is drawn with plain frames, so there are no pictures that have to load. A flame is a
--- circle with a pointed tip, and a gradient cuts that tip out of a square. All flames share their
--- layers (first all the ink, then all the red, and so on), so together they look like one fire with one
--- outline. Places and sizes are shares of the card, from its top left corner.
+-- A flame is a circle with a pointed tip, and a gradient cuts that tip out of a square. All flames
+-- share their layers (first all the ink, then all the red, and so on), so together they look like one
+-- fire with one outline. Places and sizes are shares of the card, from its top left corner.
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
-local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Drawing = require(script.Parent:WaitForChild("Drawing"))
+local FoxEye = require(script.Parent:WaitForChild("FoxEye"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local V2 = Vector2.new
 local rgb = Color3.fromRGB
 local PI = math.pi
 local sin, cos = math.sin, math.cos
+local draw, createHolder, round, outline = Drawing.draw, Drawing.createHolder, Drawing.round, Drawing.outline
+local addGradient, cutTip, CIRCLE = Drawing.addGradient, Drawing.cutTip, Drawing.CIRCLE
 
 local INK, WHITE = UiStyle.Colors.Outline, UiStyle.Colors.White
 local GOLD, CREAM = rgb(255, 208, 64), rgb(255, 246, 206)
@@ -49,72 +57,36 @@ local SPARKS = 6 -- little flames that let go and float up
 local WISPS = 3 -- balls of foxfire that circle the card
 local STARS = { V2(-0.1, 0.42), V2(1.1, 0.08), V2(1.1, 0.6), V2(-0.05, 0.76), V2(0.62, -0.2) } -- where it twinkles
 
-local function draw(parent: Instance, name: string, middle: Vector2, size: Vector2, color: Color3, order: number): Frame
-	local item = Instance.new("Frame")
-	item.Name = name
-	item.AnchorPoint = V2(0.5, 0.5)
-	item.Position = UDim2.fromScale(middle.X, middle.Y)
-	item.Size = UDim2.fromScale(size.X, size.Y)
-	item.BackgroundColor3 = color
-	item.BorderSizePixel = 0
-	item.ZIndex = order
-	item.Parent = parent
-	return item
-end
-
--- An empty square that moves or turns what is inside. It stays square when the card flips over.
-local function createHolder(parent: Instance, name: string, middle: Vector2, size: number): Frame
-	local holder = draw(parent, name, middle, V2(size, size), INK, 1)
-	holder.BackgroundTransparency = 1
-	holder.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	return holder
-end
-
-local function round(item: GuiObject, radius: UDim)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = radius
-	corner.Parent = item
-end
-local CIRCLE = UDim.new(0.5, 0)
-
-local function outline(item: GuiObject, thickness: number, color: Color3): UIStroke
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.LineJoinMode = Enum.LineJoinMode.Round
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Parent = item
-	return stroke
-end
-
-local function addGradient(parent: Instance, kind: Enum.GradientType, colors: { { any } }?, clear: { { number } }?): UIGradient
-	local gradient = Instance.new("UIGradient")
-	gradient.Type = kind
-	if colors then
-		local points = {}
-		for _, point in colors do
-			table.insert(points, ColorSequenceKeypoint.new(point[1], point[2]))
-		end
-		gradient.Color = ColorSequence.new(points)
+-- Counts the abilities this player uses, from the same attributes as AbilityPoses. A Robot has no
+-- button: it helps with every hero that is picked up.
+local function watchAbilities(): () -> boolean
+	local player = Players.LocalPlayer
+	local function getNumber(item: Instance?, name: string): number
+		local value = item and item:GetAttribute(name)
+		return if type(value) == "number" then value else 0
 	end
-	if clear then
-		local points = {}
-		for _, point in clear do
-			table.insert(points, NumberSequenceKeypoint.new(point[1], point[2]))
-		end
-		gradient.Transparency = NumberSequence.new(points)
+	local last: { [string]: number } = {}
+	-- Whether a number went up by more than least since the last time.
+	local function hasGrown(item: Instance?, name: string, least: number): boolean
+		local value = getNumber(item, name)
+		local before = last[name]
+		last[name] = value
+		return before ~= nil and value > before + least
 	end
-	gradient.Parent = parent
-	return gradient
-end
-
--- Cuts a triangle out of a frame. It starts in the middle of the side that faces away from way (in
--- degrees, 90 is down), and half is half of its angle there.
-local function cutTip(item: Frame, way: number, half: number)
-	local cut = addGradient(item, Enum.GradientType.Conical, nil, { { 0, 1 }, { 0.16, 1 }, { 0.17, 0 }, { 0.83, 0 }, { 0.84, 1 }, { 1, 1 } })
-	cut.Scale = half * 2 / 0.66 / 360
-	cut.Rotation = way - 180 * cut.Scale
-	cut.Offset = V2(math.round(-cos(math.rad(way))), math.round(-sin(math.rad(way)))) / 2
+	return function(): boolean
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local isUsed = false
+		for _, class in { "Ninja", "Swordsman", "Sorcerer" } do
+			isUsed = hasGrown(root, `{class}Ready`, 1) or isUsed
+		end
+		if hasGrown(player, "StackCount", 0) then
+			for slot = 1, Config.AbilitySlots do
+				isUsed = isUsed or player:GetAttribute(`Ability{slot}`) == "Robot"
+			end
+		end
+		return isUsed
+	end
 end
 
 -- A drop, with its tip up. A radius of 1 fits the holder. reach is how far away the tip is.
@@ -126,12 +98,22 @@ local function addDrop(holder: Frame, radius: number, reach: number, color: Colo
 	cutTip(tip, 90, math.deg(half))
 end
 
--- The layers of a flame, from the ink to the hot middle.
-local function addFlame(holder: Frame, size: number, reach: number, order: number)
-	addDrop(holder, 1 + OUTLINE / size, reach, INK, order)
-	addDrop(holder, 1, reach, RED, order + 1)
-	addDrop(holder, 0.72, reach, ORANGE, order + 2)
-	addDrop(holder, 0.44, reach, YELLOW, order + 3)
+-- The layers of a flame, from the ink to the hot middle. Each has its own holder, so that it can share
+-- its layer with the other flames.
+local function addFlame(box: Frame, name: string, size: number, reach: number): { Frame }
+	local holders = {}
+	for index, layer in { { Radius = 1 + OUTLINE / size, Color = INK }, { Radius = 1, Color = RED }, { Radius = 0.72, Color = ORANGE }, { Radius = 0.44, Color = YELLOW } } do
+		local holder = createHolder(box, name, V2(0.5, 0.5), size, FIRE + index - 1)
+		addDrop(holder, layer.Radius, reach, layer.Color, 1)
+		holders[index] = holder
+	end
+	return holders
+end
+
+local function setFlame(holders: { Frame }, x: number, y: number, size: number, turn: number)
+	for _, holder in holders do
+		holder.Position, holder.Size, holder.Rotation = UDim2.fromScale(x, y), UDim2.fromScale(size, size), turn
+	end
 end
 
 -- A star with four thin points.
@@ -179,28 +161,24 @@ function FoxCard.dress(box: Frame)
 	glow.Spread = UDim2.fromScale(0.16, 0.16)
 	glow.Parent = ember
 
-	local flames: { { Holder: Frame, Look: Flame, Shift: number } } = {}
+	local flames: { { Holders: { Frame }, Look: Flame, Shift: number } } = {}
 	for _, look in FLAMES do
-		local holder = createHolder(box, "Flame", V2(look.X, look.Y), look.Size)
-		addFlame(holder, look.Size, 2.5, FIRE)
-		table.insert(flames, { Holder = holder, Look = look, Shift = random:NextNumber(0, 2 * PI) })
+		table.insert(flames, { Holders = addFlame(box, "Flame", look.Size, 2.5), Look = look, Shift = random:NextNumber(0, 2 * PI) })
 	end
 
-	local sparks: { { Holder: Frame, X: number, Y: number, Shift: number, Life: number } } = {}
+	local sparks: { { Holders: { Frame }, X: number, Y: number, Shift: number, Life: number } } = {}
 	for index = 1, SPARKS do
-		local holder = createHolder(box, "Spark", V2(0.5, 0.5), 0.05)
-		addFlame(holder, 0.05, 2.2, FIRE)
-		table.insert(sparks, { Holder = holder, X = 0, Y = 0, Shift = index / SPARKS, Life = -1 })
+		table.insert(sparks, { Holders = addFlame(box, "Spark", 0.05, 2.2), X = 0, Y = 0, Shift = index / SPARKS, Life = -1 })
 	end
 
-	local burst = createHolder(box, "Burst", V2(0.5, 0.5), 1)
+	local burst = createHolder(box, "Burst", V2(0.5, 0.5), 1, GLOW)
 	round(burst, CIRCLE)
-	burst.ZIndex = GLOW
 	local ring = outline(burst, 0, GOLD)
 
 	----------------------------------------------------------------------
 	-- The card: a gold edge with a light that runs around it, and turning rays
 	----------------------------------------------------------------------
+	round(draw(box, "Rim", V2(0.5, 0.5), V2(1.036, 1.036), INK, 0), UDim.new(0.08, 0)) -- the border is behind the flames
 	local edge = draw(box, "Edge", V2(0.5, 0.5), V2(0.965, 0.965), WHITE, 1)
 	round(edge, UDim.new(0.07, 0))
 	local running = addGradient(edge, Enum.GradientType.Conical, { { 0, GOLD }, { 0.3, ORANGE }, { 0.46, GOLD }, { 0.5, WHITE }, { 0.54, GOLD }, { 1, GOLD } })
@@ -227,19 +205,19 @@ function FoxCard.dress(box: Frame)
 	----------------------------------------------------------------------
 	-- In front: foxfire that circles the card, and stars. They come when it has flipped over.
 	----------------------------------------------------------------------
-	local wisps: { { Holder: Frame, IsFront: boolean } } = {}
+	local wisps: { { Holder: Frame } } = {}
 	for index = 1, WISPS do
-		local holder = createHolder(box, "Wisp", V2(0.5, 0.5), 0.06)
-		addDrop(holder, 1.4, 3.4, INK, BEHIND)
-		addDrop(holder, 1, 3.4, ORANGE, BEHIND + 1)
-		addDrop(holder, 0.6, 3.4, CREAM, BEHIND + 2)
+		local holder = createHolder(box, "Wisp", V2(0.5, 0.5), 0.06, BEHIND)
+		addDrop(holder, 1.4, 3.4, INK, 1)
+		addDrop(holder, 1, 3.4, ORANGE, 2)
+		addDrop(holder, 0.6, 3.4, CREAM, 3)
 		holder.Visible = false
-		wisps[index] = { Holder = holder, IsFront = false }
+		wisps[index] = { Holder = holder }
 	end
 	local stars: { { Holder: Frame, Shift: number } } = {}
 	for index, place in STARS do
-		local holder = createHolder(box, "Star", place, 0.2)
-		addStar(holder, CREAM, TOP)
+		local holder = createHolder(box, "Star", place, 0.2, TOP)
+		addStar(holder, CREAM, 1)
 		holder.Visible = false
 		stars[index] = { Holder = holder, Shift = index * 0.37 }
 	end
@@ -253,6 +231,17 @@ function FoxCard.dress(box: Frame)
 	local badge: Frame? = nil
 	local kind: TextLabel? = nil
 	local shimmer: UIGradient? = nil
+	local eye: FoxEye.Eye? = nil
+	local isOver = false -- the pointer, over the card
+	local burstAt, joltedAt = 0, -10
+	local hasUsedAbility = watchAbilities()
+
+	local function hit()
+		if eye and eye.hit() then
+			hot = 1.2 -- the flames shoot up
+			burstAt, joltedAt = now, now
+		end
+	end
 
 	local function setSpark(spark: any, time: number)
 		local life = (time * 0.8 + spark.Shift) % 1
@@ -264,9 +253,8 @@ function FoxCard.dress(box: Frame)
 		end
 		spark.Life = life
 		local size = 0.05 * (1 - life) * math.min(life * 8, 1) * (1 + hot)
-		spark.Holder.Size = UDim2.fromScale(size, size)
-		spark.Holder.Position = UDim2.fromScale(spark.X + sin(life * 9 + spark.Shift * 20) * 0.03, spark.Y - 0.12 - life * 0.42)
-		spark.Holder.Rotation = cos(life * 9 + spark.Shift * 20) * 18
+		local swing = life * 9 + spark.Shift * 20
+		setFlame(spark.Holders, spark.X + sin(swing) * 0.03, spark.Y - 0.12 - life * 0.42, size, cos(swing) * 18)
 	end
 
 	local function setWisp(index: number, time: number, size: number)
@@ -276,15 +264,7 @@ function FoxCard.dress(box: Frame)
 		-- A circle around the card, seen from the side.
 		local x, y = cos(turn) * 0.69, sin(turn) * 0.26
 		local wayX, wayY = -sin(turn) * 0.69, cos(turn) * 0.26
-		local isFront = sin(turn) > 0
-		if isFront ~= wisp.IsFront then
-			wisp.IsFront = isFront
-			for _, part in wisp.Holder:GetChildren() do
-				if part:IsA("Frame") then
-					part.ZIndex += if isFront then FRONT - BEHIND else BEHIND - FRONT
-				end
-			end
-		end
+		wisp.Holder.ZIndex = if sin(turn) > 0 then FRONT else BEHIND
 		local near = 0.052 * (1 + 0.28 * sin(turn)) * size
 		wisp.Holder.Size = UDim2.fromScale(near, near)
 		wisp.Holder.Position = UDim2.fromScale(0.5 + x * cos(tilt) - y * sin(tilt), 0.46 + x * sin(tilt) + y * cos(tilt))
@@ -298,10 +278,8 @@ function FoxCard.dress(box: Frame)
 			local look, shift = flame.Look, flame.Shift
 			local lean = math.rad(look.Lean)
 			local out = (sin(time * 7 + shift) * 0.6 + sin(time * 11.3 + shift * 2) * 0.4) * look.Size * 0.34
-			flame.Holder.Position = UDim2.fromScale(look.X + sin(lean) * out, look.Y - cos(lean) * out)
-			flame.Holder.Rotation = look.Lean + sin(time * 4.3 + shift * 1.7) * 7
 			local big = look.Size * size * (1 + sin(time * 9 + shift * 3) * 0.06)
-			flame.Holder.Size = UDim2.fromScale(big, big)
+			setFlame(flame.Holders, look.X + sin(lean) * out, look.Y - cos(lean) * out, big, look.Lean + sin(time * 4.3 + shift * 1.7) * 7)
 		end
 		glow.Transparency = 0.25 + sin(time * 3.4) * 0.08 - hot * 0.2
 		running.Rotation = time * (150 + 200 * heat) % 360
@@ -339,8 +317,9 @@ function FoxCard.dress(box: Frame)
 		end
 		-- The whole card floats a little.
 		local float = math.min(after, 1)
-		box.Position = UDim2.fromScale(0.5, 0.5 + sin(after * 2.2) * 0.014 * float)
-		box.Rotation = sin(after * 1.5) * 1.3 * float
+		local jolt = math.exp((now - joltedAt) * -7)
+		box.Position = UDim2.fromScale(0.5 + sin(now * 67) * 0.05 * jolt, 0.5 + sin(after * 2.2) * 0.014 * float + sin(now * 79) * 0.05 * jolt)
+		box.Rotation = sin(after * 1.5) * 1.3 * float + sin(now * 53) * 5 * jolt
 		for index in wisps do
 			setWisp(index, after, math.clamp(after * 2 - 0.4, 0, 1))
 		end
@@ -350,7 +329,7 @@ function FoxCard.dress(box: Frame)
 			star.Holder.Size = UDim2.fromScale(size, size)
 			star.Holder.Rotation = life * 60
 		end
-		local wave = math.clamp(after / 0.55, 0, 1)
+		local wave = math.clamp((now - burstAt) / 0.55, 0, 1)
 		ring.Thickness = 16 * pixels * (1 - wave)
 		burst.Size = UDim2.fromScale(0.7 + 1.3 * wave, 0.7 + 1.3 * wave)
 	end
@@ -361,7 +340,9 @@ function FoxCard.dress(box: Frame)
 		if isResting ~= wasResting then
 			wasResting = isResting
 			for _, item in sparks do
-				item.Holder.Visible = not isResting
+				for _, holder in item.Holders do
+					holder.Visible = not isResting
+				end
 			end
 			for _, item in if shownAt then wisps else {} do
 				item.Holder.Visible = not isResting
@@ -373,7 +354,17 @@ function FoxCard.dress(box: Frame)
 		now += step
 		hot += (heat - hot) * math.min(step * 14, 1)
 		update(if isResting then 0.4 else now, isResting)
-		if shownAt then
+		local isUsed = hasUsedAbility()
+		if shownAt and eye then
+			if isUsed and not isResting then
+				hit()
+			end
+			if isOver then
+				local pointer = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+				local away = (pointer - box.AbsolutePosition - box.AbsoluteSize / 2) / math.max(box.AbsoluteSize.Y / 2, 1)
+				eye.watch(V2(away.X, -away.Y))
+			end
+			eye.update(step, isResting)
 			updateShown(now - shownAt, isResting)
 		end
 	end)
@@ -414,7 +405,7 @@ function FoxCard.dress(box: Frame)
 	end
 
 	local function addBadge(text: TextLabel): Frame
-		local holder = createHolder(box, "Badge", V2(0.03, 0.02), 0.34)
+		local holder = createHolder(box, "Badge", V2(0.03, 0.02), 0.34, TOP)
 		for _, look in { { Size = 0.82, Color = INK }, { Size = 0.7, Color = GOLD }, { Size = 0.56, Color = rgb(255, 234, 130) } } do
 			for turn = 0, 67.5, 22.5 do
 				draw(holder, "Burst", V2(0.5, 0.5), V2(look.Size, look.Size), look.Color, TOP).Rotation = turn
@@ -441,12 +432,18 @@ function FoxCard.dress(box: Frame)
 			heat = power
 			light.BackgroundTransparency = 1 - power * power
 		end,
-		Show = function(picture: ViewportFrame, name: TextLabel, rarity: TextLabel, new: TextLabel?)
+		Hover = function(isHovering: boolean)
+			isOver = isHovering
+			if isHovering and not wasResting then
+				hit()
+			elseif not isHovering and eye then
+				eye.watch(nil)
+			end
+		end,
+		Show = function(name: TextLabel, rarity: TextLabel, new: TextLabel?)
 			heat, hot = 0, 1.2 -- the flames shoot up once more
 			light.BackgroundTransparency = 1
-			-- Its fur is dark in the light of the other pictures.
-			picture.Ambient, picture.LightColor = rgb(255, 236, 214), rgb(255, 226, 190)
-			picture.Size, picture.Position = UDim2.fromScale(1.3, 1.3), UDim2.fromScale(-0.15, -0.45)
+			eye = FoxEye.create(box, V2(0.5, 0.5), V2(0.88, 0.88), 1)
 			ribbon = addRibbon(name)
 			thicken(name, 1.8)
 			thicken(rarity, 2.6)
@@ -459,7 +456,7 @@ function FoxCard.dress(box: Frame)
 			rarity.ZIndex = RIBBON + 2
 			kind = rarity
 			shimmer = addGradient(rarity, Enum.GradientType.Linear, { { 0, GOLD }, { 0.42, GOLD }, { 0.5, WHITE }, { 0.58, GOLD }, { 1, GOLD } })
-			shownAt = now
+			shownAt, burstAt = now, now
 			wasResting = nil
 		end,
 	}

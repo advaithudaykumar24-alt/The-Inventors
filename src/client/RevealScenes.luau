@@ -10,11 +10,13 @@ local FoxScene = require(script.Parent:WaitForChild("FoxScene"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 
 type Stage = any -- a RevealStage
--- A card with its own frame. Light is for the shaking: how hot the card gets, from 0 to 1. Show gets the
--- picture and the text when the card has flipped over, and puts them in their places.
+-- A card with its own frame, which stays until the player clicks it. Light is for the shaking: how hot the
+-- card gets, from 0 to 1. Show gets the text when the card has flipped over, puts it in its place, and
+-- draws what is on the card. Hover says when the pointer comes and goes.
 export type CardLook = {
 	Light: (power: number) -> (),
-	Show: (picture: ViewportFrame, name: TextLabel, rarity: TextLabel, new: TextLabel?) -> (),
+	Show: (name: TextLabel, rarity: TextLabel, new: TextLabel?) -> (),
+	Hover: (isHovering: boolean) -> (),
 }
 export type Scene = {
 	Time: number,
