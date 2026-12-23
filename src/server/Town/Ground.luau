@@ -25,6 +25,7 @@ local SEA = -60 -- the same height as the sea at home
 local FLOOR = -72 -- the bottom of the sea
 local REACH, HIGHEST = 696, 236 -- of the box that the land is written in. Multiples of 4.
 local PLAZA_TOP = 0.4
+local BACKUP = 8 -- studs, the size of the blocks under the land
 
 local Ground = {}
 
@@ -373,6 +374,44 @@ function Ground.build(parent: Instance, center: CFrame, random: Random)
 	paving(t)
 	banks(t)
 	model.Parent = parent
+end
+
+-- Plain blocks under the town's own land, for the moment before Roblox draws the terrain. Each one
+-- is lower than all the ground above it. Call this after Brush.settle, which shades what it finds.
+function Ground.backup(parent: Instance, center: CFrame)
+	local folder = Instance.new("Folder")
+	folder.Name = "GroundBackups"
+	local half = BACKUP / 2
+	-- The height and material for one square, or nil past the edge.
+	local function look(x: number, forward: number): (number?, Enum.Material)
+		local lowest = math.huge
+		for sideX = -half, half, 2 do
+			for sideForward = -half, half, 2 do
+				if pastEdge(x + sideX, forward + sideForward) > -3 then
+					return nil, M.Ground
+				end
+				lowest = math.min(lowest, landAt(x + sideX, forward + sideForward))
+			end
+		end
+		local kind = Ground.getKind(x, forward)
+		local material = if kind == "Grass" or kind == "Hill" then M.Grass elseif kind == "Gravel" then M.Pavement else M.Ground
+		return math.floor(lowest * 2) / 2, material
+	end
+	for forward = -136, 168, BACKUP do
+		-- Squares beside each other that look the same become one long block.
+		local from, height: number?, material = 0, nil :: number?, M.Ground
+		for x = -152, 160, BACKUP do
+			local newHeight, newMaterial = look(x, forward)
+			if newHeight ~= height or newMaterial ~= material then
+				if height then
+					local wide = x - from
+					Land.backup(folder, center * C(from + (wide - BACKUP) / 2, height - 1, -forward), wide, BACKUP, material)
+				end
+				from, height, material = x, newHeight, newMaterial
+			end
+		end
+	end
+	folder.Parent = parent
 end
 
 return Ground
