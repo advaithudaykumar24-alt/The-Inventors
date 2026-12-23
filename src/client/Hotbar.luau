@@ -1,6 +1,6 @@
 --!strict
--- The three ability slots at the bottom: who is in them, the key to press, and how long until
--- each can be used again. Heroes are put in them in the Heroes menu.
+-- The three ability slots at the bottom: who is in them, the key to press, and under each one the
+-- seconds until it can be used again. Heroes are put in them in the Heroes menu.
 -- Pressing one goes through the input actions of Shared/Simulation, so the server and this
 -- device both work it out in Simulation/PlayerMovement. Nothing here uses an ability itself.
 
@@ -21,8 +21,11 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
-local SIZE, GAP = 64, 9
-local PICTURE = 92 -- bigger than the slot, so the hero stands out of it
+local SIZE, GAP = 84, 20
+local PICTURE = SIZE + GAP -- bigger than the slot, so the hero stands out of it, but never over the next one
+local NUMBER_HEIGHT = 32 -- the seconds, under the slot
+local NUMBER_WIDTH = 31 -- how wide "0.0" is
+local PHONE_SCALE = 0.8 -- so it fits between the thumbstick and the jump button
 local GAMEPAD_KEYS = { "L1", "R1", "Y" }
 
 type Slot = {
@@ -30,7 +33,6 @@ type Slot = {
 	Key: TextLabel,
 	Name: TextLabel,
 	Plus: TextLabel,
-	Shade: Frame,
 	Seconds: TextLabel,
 	Picture: ViewportFrame?,
 	Shown: string, -- the hero in the picture
@@ -49,42 +51,45 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	local area = Instance.new("Frame")
 	area.Name = "Slots"
 	area.AnchorPoint = Vector2.new(0.5, 1)
-	area.Position = UDim2.new(0.5, 0, 1, -12)
-	area.Size = UDim2.fromOffset(Config.AbilitySlots * (SIZE + GAP) - GAP, SIZE)
+	area.Position = UDim2.new(0.5, 0, 1, -4)
+	area.Size = UDim2.fromOffset(Config.AbilitySlots * (SIZE + GAP) - GAP, SIZE + NUMBER_HEIGHT)
 	area.BackgroundTransparency = 1
+	local scale = Instance.new("UIScale")
+	scale.Parent = area
 	area.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
+	local function fit()
+		scale.Scale = math.clamp(gui.AbsoluteSize.Y / 600, PHONE_SCALE, 1)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 
 	local slots: { Slot } = {}
 	for index = 1, Config.AbilitySlots do
-		local button = Widgets.createButton(area, `Slot{index}`, UDim2.fromOffset(SIZE, SIZE), UDim2.fromOffset((index - 1) * (SIZE + GAP), 0), Colors.Panel)
+		local left = (index - 1) * (SIZE + GAP)
+		local button = Widgets.createButton(area, `Slot{index}`, UDim2.fromOffset(SIZE, SIZE), UDim2.fromOffset(left, 0), Colors.Panel)
 		button.Text = ""
-		local plus = Widgets.createText(button, "Plus", UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0.5, -20), 34)
+		-- Only the outline shows, with the world behind it. The shadow would be a dark tint in the box.
+		button.BackgroundTransparency = 1
+		local edge = button:FindFirstChild("Edge")
+		if edge then
+			edge:Destroy()
+		end
+		local plus = Widgets.createText(button, "Plus", UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 0.5, -26), 44)
 		plus.Text = "+"
 		plus.TextColor3 = Colors.Soft
-		local shade = Instance.new("Frame")
-		shade.Name = "Shade"
-		shade.AnchorPoint = Vector2.new(0, 1)
-		shade.Position = UDim2.fromScale(0, 1)
-		shade.Size = UDim2.fromScale(1, 0)
-		shade.BackgroundColor3 = Colors.Outline
-		shade.BackgroundTransparency = 0.3
-		shade.BorderSizePixel = 0
-		shade.ZIndex = 3
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = shade
-		shade.Parent = button
-		local seconds = Widgets.createText(button, "Seconds", UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0.5, -18), 30)
-		seconds.ZIndex = 4
+		-- Digits have different widths, so a number in the middle would shake while it counts. This one
+		-- starts at the same place every time.
+		local seconds = Widgets.createText(area, `Seconds{index}`, UDim2.fromOffset(SIZE, NUMBER_HEIGHT), UDim2.fromOffset(left + (SIZE - NUMBER_WIDTH) / 2, SIZE + 2), 28)
+		seconds.TextXAlignment = Enum.TextXAlignment.Left
 		seconds.Text = ""
-		local name = Widgets.createText(button, "AbilityName", UDim2.new(1, 6, 0, 14), UDim2.new(0, -3, 1, -14), 14)
+		local name = Widgets.createText(button, "AbilityName", UDim2.new(1, 6, 0, 18), UDim2.new(0, -3, 1, -18), 18)
 		name.ZIndex = 4
-		local key = Widgets.createText(button, "Key", UDim2.fromOffset(34, 17), UDim2.fromOffset(4, 1), 17)
+		local key = Widgets.createText(button, "Key", UDim2.fromOffset(40, 21), UDim2.fromOffset(5, 1), 21)
 		key.TextXAlignment = Enum.TextXAlignment.Left
 		key.TextColor3 = Colors.Yellow
 		key.ZIndex = 4
-		slots[index] = { Button = button, Key = key, Name = name, Plus = plus, Shade = shade, Seconds = seconds, Shown = "", Waiting = false }
+		slots[index] = { Button = button, Key = key, Name = name, Plus = plus, Seconds = seconds, Shown = "", Waiting = false }
 
 		button.Activated:Connect(function()
 			if not slots[index].Class then
@@ -122,14 +127,12 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			local class = slot.Class
 			local ready = if root and class then root:GetAttribute(`{class}Ready`) else nil
 			local left = if type(ready) == "number" then ready - time() else 0
-			local ability = if class then (Config.Abilities :: any)[class] else nil
-			if left > 0 and ability then
+			if left > 0 then
 				slot.Waiting = true
-				slot.Shade.Size = UDim2.fromScale(1, math.min(left / ability.Cooldown, 1))
-				slot.Seconds.Text = tostring(math.ceil(left))
+				-- Rounded up, so it never says 0.0 while the ability can't be used yet.
+				slot.Seconds.Text = string.format("%.1f", math.ceil(left * 10) / 10)
 			elseif slot.Waiting then
 				slot.Waiting = false
-				slot.Shade.Size = UDim2.fromScale(1, 0)
 				slot.Seconds.Text = ""
 				if class then
 					UiStyle.pop(slot.Button)
