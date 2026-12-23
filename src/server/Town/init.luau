@@ -24,6 +24,7 @@ local Scenery = require(script.Scenery)
 local Stalls = require(script.Stalls)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
+local goHome = ReplicatedStorage.Shared:WaitForChild("GoHome") :: RemoteEvent -- from Client/LevelMenu
 
 local TOWN_Z = 6000 -- far past Workspace.StreamingTargetRadius from every island
 local TOWN_RADIUS = 1000 -- anyone this close to the middle is in town
@@ -65,8 +66,8 @@ local function addPrompt(parent: BasePart, offset: Vector3, action: string, obje
 end
 
 -- Loads the other end, then moves the player there. home is their own island's spawn, for trips
--- without a goal.
-local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?, home: Vector3?)
+-- without a goal. Without a prompt, it works from anywhere.
+local function teleport(player: Player, prompt: ProximityPrompt?, goal: CFrame?, home: Vector3?)
 	local now = os.clock()
 	if travelling[player] or now - (lastTeleport[player] or 0) < TELEPORT_COOLDOWN then
 		return
@@ -74,11 +75,10 @@ local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?, 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local point = prompt.Parent :: Attachment
 	if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	if (root.Position - point.WorldPosition).Magnitude > TELEPORT_REACH then
+	if prompt and (root.Position - (prompt.Parent :: Attachment).WorldPosition).Magnitude > TELEPORT_REACH then
 		return
 	end
 	if player:GetAttribute("Carrying") then
@@ -208,6 +208,14 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 			end
 		end)
 	end
+
+	-- The Level menu takes players from town to their own island, without the portal.
+	goHome.OnServerEvent:Connect(function(player)
+		local plot = HouseService.getPlot(player)
+		if plot and player:GetAttribute("InTown") == true then
+			teleport(player, nil, nil, plot.Spawn.Position)
+		end
+	end)
 
 	local wasNear: { [Player]: boolean } = {}
 	-- Falling off the town only takes you back to the plaza.

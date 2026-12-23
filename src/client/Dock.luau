@@ -21,10 +21,25 @@ local frame = Instance.new("Frame")
 frame.Name = "Buttons"
 frame.AnchorPoint = Vector2.new(1, 0)
 frame.Position = UDim2.new(1, -10, 0.55, -166) -- just above jump on a small phone
-frame.Size = UDim2.fromOffset(WIDTH, YEN_HEIGHT + MAIN_HEIGHT + TILE_HEIGHT * 2 + GAP * 3)
+local HEIGHT = YEN_HEIGHT + MAIN_HEIGHT + TILE_HEIGHT * 3 + GAP * 4
+frame.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 frame.BackgroundTransparency = 1
 frame.Parent = gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- On a small phone, everything shrinks a little, so the last row stays above the jump button.
+local JUMP = 94 -- pixels at the bottom
+local fit = Instance.new("UIScale")
+fit.Name = "Fit"
+fit.Parent = frame
+local function fitScreen()
+	local screen = gui.AbsoluteSize.Y
+	local top = math.max(screen * 0.55 - 166, 2)
+	frame.Position = UDim2.new(1, -10, 0, top)
+	fit.Scale = math.clamp((screen - JUMP - top) / HEIGHT, 0.7, 1)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
+fitScreen()
 
 local Dock = {}
 

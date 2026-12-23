@@ -214,6 +214,14 @@ local function join()
 	end)
 end
 
+-- For a trip from town without a portal, such as from the Level menu. Ask the server right after it.
+function TravelScreen.goHome()
+	local root = getRoot()
+	if not isUp and root and not player:GetAttribute("Carrying") then
+		task.spawn(travel, root.Position)
+	end
+end
+
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local marker = prompt:FindFirstAncestorWhichIsA("BasePart")
 	local root = getRoot()
