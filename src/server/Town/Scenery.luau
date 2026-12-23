@@ -172,7 +172,7 @@ local function statue(t: Tool, parent: Instance, place: CFrame)
 	end)
 
 	local y = 5.5
-	for index, hero in { Fighters.RookieNinja, Fighters.GearGuardian, Fighters.InkWitch } do
+	for index, hero in { Fighters.RookieNinja, Fighters.BeetleGuard, Fighters.InkWitch } do
 		local model = FighterModels.create(hero, true)
 		model.Name = "StatueHero"
 		for _, item in model:GetDescendants() do
