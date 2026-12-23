@@ -553,6 +553,7 @@ local function buildIsland(
 	prompt.Parent = promptPoint
 
 	MapBuilder.settle(folder, x)
+	Land.backupIsland(folder, Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land)
 
 	local house, beam, places = buildHouse(folder, x, 1)
 	local sign = addSign(beam)

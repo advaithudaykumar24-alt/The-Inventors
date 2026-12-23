@@ -239,6 +239,35 @@ function Land.island(middle: Vector3, half: Vector2, back: number, material: Enu
 	end)
 end
 
+-- Roblox draws terrain up to 4 seconds after it has loaded, and no script can see when it does. Until
+-- then people could see right through the ground. These blocks lie just under it, look the same, and
+-- show at once. They are only a picture.
+function Land.backup(parent: Instance, top: CFrame, wide: number, long: number, material: Enum.Material)
+	local block = Instance.new("Part")
+	block.Name = "GroundBackup"
+	block.Anchored = true
+	block.CanCollide, block.CanTouch, block.CanQuery = false, false, false
+	block.CastShadow = false
+	block.Size = Vector3.new(wide, 1, long)
+	block.CFrame = top * CFrame.new(0, -0.5, 0)
+	block.Material = material
+	local painted = PAINTED[material]
+	if painted then
+		block.MaterialVariant = painted.Name
+		block.Color = painted.Tint
+	else
+		block.Color = COLORS[material] or RGB(120, 110, 90)
+	end
+	block.Parent = parent
+end
+
+-- The same for a whole island made with Land.island, with the same middle, half and back.
+function Land.backupIsland(parent: Instance, middle: Vector3, half: Vector2, back: number, material: Enum.Material)
+	local under, edge, behind = 1.2, 5, 9 -- studs below the surface, and in from the uneven edge
+	Land.backup(parent, CFrame.new(middle - Vector3.new(0, under, 0)), (half.X - edge) * 2, (half.Y - edge / 2) * 2, material)
+	Land.backup(parent, CFrame.new(middle + Vector3.new(0, HOUSE_DROP - under, half.Y + (back - behind) / 2)), (half.X - behind) * 2, back - behind, material)
+end
+
 Land.snap = snap
 
 return Land

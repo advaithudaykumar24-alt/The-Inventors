@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Settings = require(script.Parent:WaitForChild("Settings"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local TAG = "PortalSurface"
 local STEP = "PortalPull"
@@ -331,7 +332,7 @@ end
 local function goIn(trip: Trip, deltaTime: number)
 	if trip.Held then
 		trip.Progress = math.min(trip.Progress + deltaTime / trip.Duration, 1)
-	elseif trip.Progress >= 1 and trip.Waited < ARRIVE_TIME then
+	elseif trip.Progress >= 1 and (trip.Waited < ARRIVE_TIME or TravelScreen.isUp()) then
 		trip.Waited += deltaTime
 	else
 		trip.Progress -= deltaTime / trip.Duration * BACK_SPEED
@@ -527,6 +528,9 @@ local function step(deltaTime: number)
 		end
 	end
 	local gone = (trip.Root.Position - trip.From).Magnitude > GONE
+	if gone and not trip.Exit and TravelScreen.isUp() then
+		return -- everyone stays hidden until the player can see the other side
+	end
 	if gone and not trip.Exit then
 		local marker = findExit(trip.Root)
 		trip.Time += deltaTime
