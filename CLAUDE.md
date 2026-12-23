@@ -111,7 +111,7 @@ Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on 
 
 ## How the houses look
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude. **Not in the live place yet.** `MapBuilder` and `Decorations` belong to AsianPo, who still has to look at it.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#57). **In the live place since 2026-12-23, not published yet.** `MapBuilder` and `Decorations` belong to AsianPo, who still has to look at it.
 
 - `Server/HouseLooks` draws everything on and in the players' houses. `MapBuilder` still builds the floor, walls, beams and places for heroes, and calls `HouseLooks.dress`. The old look was `dressHouse` in `MapBuilder`, and is in the git history.
 - **Each size has its own theme** in `THEMES`: 1 a cosy cottage, 2 a bamboo tea house, 3 a manor by the sea, 4 a blossom mansion, 5 a golden palace. Each has its own colours, painting behind the heroes, upper floors and things outside. A new house in `Config.Houses` needs a theme too.
@@ -121,7 +121,8 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude. **Not in the live place y
 - **Parts for each house:** about 600 to 1,200, up from about 190 to 270.
 - **Tested by Claude in a separate test place, with one player and a made-up save:** buying sizes 2 to 5 (each from the size below), with every hero and the name sign in the right place. A player dropped on 118 places in and around the five houses could always walk away. The game's own camera inside each house. Low graphics with size 5: nothing solid hidden, everything back. Frames per second varied a lot with how busy the computer was (30 to 60 at home), but were no lower than with the old houses in the same test.
 - **Known:** many high-rarity heroes together are very bright. That comes from their own effects, and was the same in the old house.
-- **Not tested:** two or more players, big houses on several islands at once, a real phone, and the live place.
+- **In the live place**, with one player and a real Studio save (house 2 with eight heroes): joining, home by portal, a delivery, the next parkour and dying, without script errors or loading pauses, at 60 frames per second.
+- **Not tested:** the other four sizes in the live place, two or more players, big houses on several islands at once, and a real phone.
 
 ## How the town and menus work
 
