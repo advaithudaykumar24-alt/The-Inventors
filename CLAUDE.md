@@ -237,7 +237,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 | Level | World | Its rarest hero |
 |---|---|---|
-| 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Kaede, the Thousand-Leaf Shadow |
+| 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Ancient Ninja |
 | 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
@@ -263,8 +263,9 @@ SenzTenBoi chose new names on 2026-12-23. **Not in the live place yet.** Only na
 | Epic | Shy Ninja (`BambooBlade`), Depressed Ninja (`BeetleGuard`) |
 | Legendary | Zuna (`InkWitch`), Crow Ninja (`NightOwl`) |
 | Ascendant | Raging Fox Ninja (`GearGuardian`), Wood Ninja (`RootQueen`) |
-| Arcane | Ancient Ninja (`MoonlitMaster`), and Kaede (`LeafShadow`), who has no new name yet |
+| Arcane | Ancient Ninja (`MoonlitMaster`) |
 
+- **Only these ten appear on Level 1** (SenzTenBoi's request). Kaede (`LeafShadow`) is retired: it can't be rolled and isn't in the Index, but players who own one keep it, and it still earns. To retire a hero, add its id to `RETIRED` in `Shared/Fighters`. Never delete one.
 - The renamed world heroes have no title any more. They pass `true` to `add` in `Shared/Fighters` instead, so they stay as common as before.
 - The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
 - The designs stay our own originals. Don't make them look like characters from a real anime.

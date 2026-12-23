@@ -15,6 +15,9 @@ local random = Random.new()
 type Group = { World: { Fighters.Fighter }, Other: { Fighters.Fighter } }
 local byLevel: { { [string]: Group } } = {}
 for _, fighter in Fighters do
+	if fighter.Retired then
+		continue
+	end
 	local group = byLevel[fighter.Level] or {}
 	local heroes = group[fighter.Rarity] or { World = {}, Other = {} }
 	table.insert(if fighter.World then heroes.World else heroes.Other, fighter)

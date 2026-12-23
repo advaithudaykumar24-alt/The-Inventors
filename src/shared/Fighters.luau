@@ -8,6 +8,7 @@ export type Fighter = {
 	Name: string,
 	Title: string?, -- such as "the Star Breaker"
 	World: boolean, -- made for its level's world
+	Retired: boolean, -- no longer appears. Players who own one keep it.
 	Class: string, -- Ninja, Swordsman, Sorcerer or Robot
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
@@ -20,12 +21,15 @@ export type Fighter = {
 
 local Fighters: { [string]: Fighter } = {}
 
+local RETIRED = { LeafShadow = true }
+
 local function add(level: number, rarity: string, class: string, id: string, name: string, main: Color3, accent: Color3, title: string?, world: boolean?)
 	Fighters[id] = {
 		Id = id,
 		Name = name,
 		Title = title,
 		World = world or title ~= nil,
+		Retired = RETIRED[id] == true,
 		Class = class,
 		Rarity = rarity,
 		Level = level,
@@ -39,7 +43,7 @@ end
 
 local rgb = Color3.fromRGB
 
--- Ids are saved with each player's fighters, so never change or remove one.
+-- Ids are saved with each player's fighters, so never change or remove one. Add it to RETIRED instead.
 add(1, "Rare", "Ninja", "RookieNinja", "The Chosen Ninja", rgb(45, 55, 95), rgb(255, 95, 70))
 add(1, "Epic", "Swordsman", "BambooBlade", "Shy Ninja", rgb(70, 140, 80), rgb(235, 225, 150))
 add(1, "Legendary", "Sorcerer", "InkWitch", "Zuna", rgb(50, 45, 60), rgb(120, 220, 230))
