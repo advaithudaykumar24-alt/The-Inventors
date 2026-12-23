@@ -46,7 +46,7 @@ local rgb = Color3.fromRGB
 -- Ids are saved with each player's fighters, so never change or remove one. Add it to RETIRED instead.
 add(1, "Rare", "Ninja", "RookieNinja", "The Chosen Ninja", rgb(45, 55, 95), rgb(255, 95, 70))
 add(1, "Epic", "Swordsman", "BambooBlade", "Shy Ninja", rgb(70, 140, 80), rgb(235, 225, 150))
-add(1, "Legendary", "Sorcerer", "InkWitch", "Zuna", rgb(50, 45, 60), rgb(120, 220, 230))
+add(1, "Legendary", "Sorcerer", "InkWitch", "Slug Princess", rgb(50, 45, 60), rgb(120, 220, 230))
 add(1, "Ascendant", "Robot", "GearGuardian", "Raging Fox Ninja", rgb(150, 110, 70), rgb(255, 200, 80))
 add(1, "Arcane", "Ninja", "MoonlitMaster", "Ancient Ninja", rgb(225, 230, 250), rgb(110, 130, 255))
 

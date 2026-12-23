@@ -297,7 +297,7 @@ SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not publish
 |---|---|
 | Rare | The Chosen Ninja (`RookieNinja`), Misunderstood Ninja (`MossScout`), Pink Ninja (`PaperFox`) |
 | Epic | Shy Ninja (`BambooBlade`), Depressed Ninja (`BeetleGuard`) |
-| Legendary | Zuna (`InkWitch`), Crow Ninja (`NightOwl`) |
+| Legendary | Slug Princess (`InkWitch`), Crow Ninja (`NightOwl`) |
 | Ascendant | Raging Fox Ninja (`GearGuardian`), Wood Ninja (`RootQueen`) |
 | Arcane | Ancient Ninja (`MoonlitMaster`) |
 
