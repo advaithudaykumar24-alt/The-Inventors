@@ -69,36 +69,22 @@ return {
 	},
 	AbilityPower = { Rare = 1, Epic = 1.1, Legendary = 1.2, Ascendant = 1.35, Arcane = 1.5 },
 
-	-- Chance of a modifier for each delivered fighter, by share of the time limit used.
-	Luck = {
-		{ UpTo = 0.4, Chance = 0.3 },
-		{ UpTo = 0.5, Chance = 0.2 },
-		{ UpTo = 0.65, Chance = 0.12 },
-		{ UpTo = 0.8, Chance = 0.08 },
-		{ UpTo = 1, Chance = 0.05 },
-	},
-
 	-- One event at a time, the same for everyone on the server. EventService runs them.
-	-- Times are in seconds. Reward and Luck multiply deliveries and the modifier chance.
+	-- Times are in seconds. Reward multiplies deliveries.
 	Events = {
 		Every = 180, -- from the start of one to the start of the next
 		Warning = 10, -- the countdown before it starts
 		Length = 40,
 		List = {
-			{ Name = "Gravity Surge", About = "Jump higher and farther!", Color = Color3.fromRGB(150, 95, 255), Reward = 1, Luck = 1, Lift = 0.4 }, -- share of gravity taken away
-			{ Name = "Spirit Storm", About = "Double modifier luck!", Color = Color3.fromRGB(40, 190, 170), Reward = 1, Luck = 2 },
-			{ Name = "Slippery Course", About = "Icy platforms, x1.5 Yen!", Color = Color3.fromRGB(60, 165, 245), Reward = 1.5, Luck = 1, Slide = 0.16 }, -- seconds to change direction
+			{ Name = "Gravity Surge", About = "Jump higher and farther!", Color = Color3.fromRGB(150, 95, 255), Reward = 1, Lift = 0.4 }, -- share of gravity taken away
+			{ Name = "Slippery Course", About = "Icy platforms, x1.5 Yen!", Color = Color3.fromRGB(60, 165, 245), Reward = 1.5, Slide = 0.16 }, -- seconds to change direction
 		},
 	},
 
-	-- Which modifier it is. A Weight of 40 is twice as likely as 20.
-	Modifiers = {
-		{ Name = "Blazing", Weight = 25, Income = 2 },
-		{ Name = "Shadow", Weight = 16, Income = 2.5 },
-		{ Name = "Golden", Weight = 10, Income = 3 },
-		{ Name = "Storm", Weight = 6, Income = 4 },
-		{ Name = "Cosmic", Weight = 3, Income = 6 },
-	},
+	-- Every hero looks and earns the same as others of its kind (SenzTenBoi's decision). Saves can
+	-- still name old modifiers, such as Blazing. To bring one back, add it here with its Income, and
+	-- roll it in CarryService.
+	Modifiers = {},
 
 	-- Each house replaces the one before. Spots is how many fighters can earn at once.
 	Houses = {

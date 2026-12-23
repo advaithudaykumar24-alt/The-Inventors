@@ -98,17 +98,10 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 	return math.max(getWalkSpeed(player) * (1 - slow), Config.MinCarrySpeed)
 end
 
--- The chance of a modifier if the run ended now.
-local function getLuck(delivery: Delivery): number
-	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
-	return math.min(HeroRolls.modifierChance(1 - left / delivery.RunTime) * EventService.getLuck(), 1)
-end
-
 -- Attributes are display copies for the client. The delivery table is the truth.
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
-	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
 end
@@ -249,13 +242,11 @@ local function checkPlayer(player: Player)
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
-		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
+		local shown: { { Id: string, New: boolean, Level: number, Stage: number } } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
-			local modifier = HeroRolls.modifier(luck)
-			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage })
+			table.insert(delivered, { Id = fighter.Id })
+			table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage })
 			index[fighter.Id] = true
 		end
 
@@ -275,8 +266,6 @@ local function checkPlayer(player: Player)
 		end
 		return
 	end
-
-	player:SetAttribute("ModifierChance", getLuck(delivery))
 
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then

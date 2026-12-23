@@ -88,14 +88,6 @@ local LOOKS: { [string]: { Tint: Color3, Drifts: { Drift } } } = {
 			{ Texture = "SquareParticle.png", Color = Color3.fromRGB(170, 120, 255), Color2 = Color3.fromRGB(120, 200, 255), Size = 0.28, Rate = 40, Life = 5, Speed = 6, Pull = Vector3.new(0, 2, 0), Height = -14, Direction = Enum.NormalId.Top, Fade = 0.2 },
 		},
 	},
-	["Spirit Storm"] = {
-		Tint = Color3.fromRGB(205, 245, 240),
-		Drifts = {
-			-- Wisps with a tail, flying across.
-			{ Texture = "explosion01_implosion_main.dds", Color = Color3.fromRGB(190, 255, 240), Color2 = Color3.fromRGB(90, 200, 255), Size = 1.5, Rate = 26, Life = 4, Speed = 12, Pull = Vector3.new(7, 5, 0), Height = 14, Direction = Enum.NormalId.Bottom, Fade = 0.25, Stretch = 1.2 },
-			{ Texture = "sparkles_main.dds", Color = Color3.fromRGB(255, 255, 255), Color2 = Color3.fromRGB(110, 255, 225), Size = 0.6, Rate = 45, Life = 4, Speed = 5, Pull = Vector3.new(5, 0, 2), Height = 14, Direction = Enum.NormalId.Bottom, Fade = 0.1 },
-		},
-	},
 	["Slippery Course"] = {
 		Tint = Color3.fromRGB(215, 235, 255),
 		Drifts = {
