@@ -91,7 +91,8 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			end
 		end)
 		task.spawn(function()
-			local action = player:WaitForChild("GameplayContext"):WaitForChild(`Ability{index}Action`)
+			-- The server makes this once its map is built, so a slow start needs a long wait.
+			local action = player:WaitForChild("GameplayContext", 600):WaitForChild(`Ability{index}Action`)
 			local binding = action:WaitForChild("Button") :: InputBinding
 			binding.UIButton = button
 		end)

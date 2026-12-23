@@ -133,6 +133,11 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	-- Roblox takes the edge of a thin platform for a ladder, so players who missed a jump hung
+	-- there, stuck. Nothing in the game can be climbed.
+	if humanoid:GetStateEnabled(Enum.HumanoidStateType.Climbing) then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	end
 	local inAir = humanoid.FloorMaterial == Enum.Material.Air
 	simulateEvent(humanoid, root, if inAir then nil else getFloor(root), inAir, deltaTime)
 	simulateAbilities(player, humanoid, root, inAir)

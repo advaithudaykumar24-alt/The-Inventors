@@ -41,7 +41,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 
 - **The live place** has everything up to #52, the new look (#51), and the new crate sounds from Crisp1237. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
-- **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
+- **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. A likely second cause was found and fixed later: see **Climbing is switched off**.
 
 ## Technical rules
 
@@ -49,7 +49,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Never move the character or set its speed from a LocalScript. The server ignores or undoes it.
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
-- **All UI looks like a clean anime game** (AsianPo's request, 2026-12-23, instead of the glossy candy look). Build every screen and sign with `Shared/UiStyle`: `text` for slanted comic letters, `box` for ink panels and flat buttons, `slash` for a slanted bar beside a title, `pop` for a bounce, and `Colors` (`Panel` for menus, `Accent` for what needs attention). The font has no small letters, so keep text short. Boxes with a radius of 20 or more are panels and get a slanted cut. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen.
+- **All UI looks like a clean anime game** (AsianPo's request, 2026-12-23, instead of the glossy candy look). Build every screen and sign with `Shared/UiStyle`: `text` for slanted comic letters, `box` for ink panels and flat buttons, `slash` for a slanted bar beside a title, `pop` for a bounce, and `Colors` (`Panel` for menus, `Accent` for what needs attention). The font has no small letters, so keep text short. Boxes with a radius of 20 or more are panels and get a slanted cut. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen. Checked by Claude by eye in the live place with one player: the buttons, hotbar, Heroes, Index, Levels, the run panel, the reveal card and the odds board, and the buttons and Heroes on a simulated iPhone 7. Not checked in the new look: both shops, the crate opening, My Items, Music, Settings, and a real phone.
 - **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI has its own anime look.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
@@ -216,6 +216,9 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
   - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas double jump and sorcerers glide, in the air only. Swordsmen dash, also on the ground. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
   - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
   - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
+  - **Tested by Claude in the live place with one player and a real Studio save:** all three abilities with real keys, and Dash also by clicking its slot. Cooldowns hold, and a double jump on the ground costs nothing. Equipping, swapping, taking out, made-up slots and heroes refused, and keeping them after a rejoin. The Robot ability raised the speed with five heroes from 7.7 to 11.
+  - **Not tested:** real touch and a controller, selling an equipped hero, two or more players, and lag.
+- **Climbing is switched off** in `PlayerMovement`. Roblox took the edges of thin platforms for ladders, so players who missed a jump hung there, stuck. With it on, players hung there in most tries. With it off, in 0 of 12. This may be the second cause of the glitching AsianPo reported.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
 
@@ -539,7 +542,13 @@ What each level adds (all proposed):
 | 4 (built) | Two spinning bars or three vanishing platforms in a row |
 | 5 (built) | 21 steps with everything combined, smaller and faster |
 
-**Made longer and harder on 2026-12-23** (AsianPo's request). A parkour has about twice as many steps as before and is about twice as long. The text below is about the older, shorter ones.
+**Made longer and harder on 2026-12-23** (AsianPo's request). A parkour has about twice as many steps as before and is about twice as long.
+
+- **Tested by Claude in the live place with one player:** an automatic runner with one hero, no boosts and no abilities finished all 25 parkours, about half of them mirrored. Level 1 took 19 to 20 seconds, Level 2 20 to 23, Level 3 21 to 22, Level 4 20 to 24, and Level 5 25 to 27. Rewards were switched off for these runs, to leave the save alone. With five heroes Level 1 took 30 to 33 seconds, or 22 with the Robot ability. With three, Levels 2 and 3 took 26 to 28.
+- It fell twice in six runs on "Wide swings" (Level 3), at two different rafts. On Level 5 it kept falling off the far side of a spinning bar's platform, so those platforms are 2 studs longer now. All 4 runs after that passed.
+- **Not tested:** people playing them (so nobody knows yet if the time limits feel fair), events during a run, two or more players, and a real phone. A full stack was only tried on Level 1.
+
+The text below is about the older, shorter ones.
 
 An automatic runner with one common fighter of that level and no speed boost finished Level 3 in 13 to 16 seconds (3 of 3 tries), Level 4 in about 11 (5 of 5) and Level 5 in 14 to 17 (5 of 5). It times moving platforms perfectly, so expect people to be slower. Level 4 may be too quick compared with Level 3. The Level 4 runner carried a robot, which is slowed less. Not tested by people, on a phone, with lag, or with a full stack.
 
