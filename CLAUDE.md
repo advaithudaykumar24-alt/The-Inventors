@@ -40,7 +40,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **Server Authority is on** (`Workspace.AuthorityMode = Server`). The server controls character movement.
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
-- **The live place** has everything up to #47. On 2026-12-22 every script matched `main`, except for the unused `Client.RelicPage` and the disabled first-version scripts. It has not been published with these changes.
+- **The live place** has everything up to #52, the new look (#51), and the new crate sounds from Crisp1237. It has not been published with these changes.
 - **Before publishing publicly,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. If it still happens to someone playing alone, there is a second cause.
 
@@ -51,11 +51,38 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
 - **All UI is cartoony**, now and in future (AsianPo's request). Build every screen and sign with `Shared/UiStyle`: `text` for comic outlined text, `box` for glossy panels and buttons, `pop` for a bounce, and `Colors`. The font has no small letters, so keep text short. Boxes with a radius of 20 or more get candy stripes, and every button made with `box` squashes when pressed, so don't give it another `UIScale`.
-- **The whole 3D world is studded plastic** (AsianPo's request). Give every new part its look with `Studs.apply(part)` from `Shared/Studs`. Name a face to keep it flat behind writing. Glowing and metal parts can keep their own material. UI stays cartoony, without studs.
+- **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI stays cartoony.
 - **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
+
+## How the new look works
+
+Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the live place since 2026-12-23. Not published yet.** Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
+
+- **`Shared/Surfaces`** gives a part its look. `Surfaces.apply(part, material)` picks a material from the colour if none is given, and makes the colour a little faded and uneven. `glow` is for lit things, `plain` for signs and heroes, and `round` and `oval` draw a block as a pillar or a pebble without changing what players bump into.
+- **`Shared/Models`** lists every free model from the Creator Store once, with its maker and asset id. Only the shape and the picture are used, never scripts. `Models.prepare` turns them into real MeshParts when the server starts, so they show the bumps of their material and have their true solid shape. If that fails, a simple mesh is used instead. Leaves, palms and flowers always use the simple mesh, because only that can colour a picture. Models uploaded since 2025 draw nothing in our game, so check a new one in a test place.
+- **`Decorations/Brush`** is what everything is drawn with: `Put`, `Round`, `Oval`, `Leaf` and `Model`, and the wear and tear (`moss`, `ivy`, `weeds`, `crack`, `bricks`). `Brush.hanging` is the rock under a floating island. A tool made with `solidParts` makes everything solid that is big enough to bump into, except leaves and `Flat` and `Glow` pieces. **`Decorations/Build`** has roofs, walls, windows, lanterns, gates, bridges, barrels and waterfalls. **`Decorations/Trees`** has the trees.
+- **`Server/Land`** is the ground and the sea, as real terrain. A material has one colour in the whole game (`COLORS`), so look there before using one. Players walk on invisible blocks just above it on their islands, and on the terrain itself in town.
+- **Course worlds** can have land under them: `Ground` gives its height, `Cover` its material, and `Plants` what grows there. Keep it below -31 within 36 studs of the middle, or a fall stops counting as a fall.
+- **Wear and tear** belongs everywhere except on the edges that players jump from and land on.
+- **Depth without shadows** (SenzTenBoi's request): on low graphics Roblox draws no shadows at all, so the darkest places are painted on. `Brush.gloom` darkens walls under the roof and at the foot, and `Brush.settle` puts soft shade under everything that stands on the ground. `settle` also turns grass into bare earth under low stones, so no blades grow through them. Call it once everything is in place.
+- **Scenery beside a course stays walk-through,** or players could use it to skip the parkour.
+- **Light:** the shade is dark on purpose, so shapes stand out. Raising `OutdoorAmbient` makes everything look flat again. `Land.setup` sets the shadows and clouds, and `Client/WorldSky` has a sky for every level and for the town. It also draws the far sea, because the terrain's sea ends 1,024 studs away.
+- **Two settings can't be changed by a script.** A person has to set them in the live place: `Lighting.LightingStyle` = Realistic, and `Terrain.Decoration` = off. On 2026-12-23 `Decoration` was right, and `LightingStyle` was still Soft. Without Realistic it still works, with simpler light.
+- **Our own painted ground** (Crisp1237's request, who says SenzTenBoi agreed): grass, golden grass and dirt are pictures made in Blender instead of Roblox's. They are the `MaterialVariant`s `PaintedGrass`, `PaintedLeafyGrass` and `PaintedDirt` in `MaterialService`, only in the live place and not in this repo. **Don't delete or rename them.** `Land` puts them on the terrain from its table `PAINTED`, where `Tint` sets their colour, not `COLORS`. The materials are still `Grass`, `LeafyGrass` and `Ground`, so code that checks them works as before, and parts look as before. `Terrain.Decoration` is off, so Roblox's blades of grass are gone. Tested by Claude in the live place with one player: the town, an island, low graphics on and off, the lowest graphics level, and the grass sounds. Not tested: two or more players, a real phone, and the published game. New pictures sometimes don't show right after publishing, so look at the ground then.
+- `Shared/Studs` only passes parts on to `Surfaces` now, for older branches.
+
+**Tested by Claude in separate test places, with one player and a made-up save:**
+- Joining, going home, and all five levels, by eye and without errors or loading pauses. Usually 58 to 60 frames per second on SenzTenBoi's Mac, and 50 once on Level 5. Slowest frames were 19 to 48 ms, with one of 112 ms after a level change. There are about 15,700 parts in town and 28,000 to 36,000 at home, counting all six islands.
+- An automatic runner delivered on 23 of 24 runs, on all five levels, in 10 to 18 seconds. The one fall was on Level 4, and that parkour then passed four times in a row.
+- Falling at 7 places on every level leads home within a second. Players could stand on the new land beside a course, so that counts as a fall now too (`MapBuilder.isBesideCourse`, used by `CarryService`).
+- A player dropped on 129 places in town could always walk away. An earlier check in the river and the hot spring passed too.
+- 10 portal trips, both ways. Low graphics through the menu, in town on a simulated iPhone 13 and at home: nothing solid was hidden, and everything came back.
+- **After adding depth and solid scenery** (2026-12-23, with #52 merged in): the automatic runner delivered on 10 of 10 parkours, two for each level. A player dropped on about 129 places in town could always walk away. Beside every course, only the platforms, the shortcut pads and the end platform are solid. Falls lead home. 10 of 10 portal trips worked. Low graphics in town rests everything, hides nothing solid, and brings it all back, at 60 frames per second.
+- **In the live place**, with one player and a real Studio save: joining with the saved Yen and heroes, home by portal, a delivery, dying, and Arcane on the odds board. No loading pauses and no script errors. 50 to 60 frames per second.
+- **Not tested:** two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
 
 ## How the islands work
 
@@ -84,15 +111,36 @@ Requested by AsianPo. Tested by Claude in Studio with one player. Not tested on 
 - To add a theme, add an entry to `Props.Themes`. Keep at least six, one for each island.
 - The map has about 3,500 parts and ran at 60 frames per second on AsianPo's computer.
 
+## How the houses look
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#57). **In the live place since 2026-12-23, not published yet.** `MapBuilder` and `Decorations` belong to AsianPo, who still has to look at it.
+
+- `Server/HouseLooks` draws everything on and in the players' houses. `MapBuilder` still builds the floor, walls, beams and places for heroes, and calls `HouseLooks.dress`. The old look was `dressHouse` in `MapBuilder`, and is in the git history.
+- **Each size has its own theme** in `THEMES`: 1 a cosy cottage, 2 a bamboo tea house, 3 a manor by the sea, 4 a blossom mansion, 5 a golden palace. Each has its own colours, painting behind the heroes, upper floors and things outside. A new house in `Config.Houses` needs a theme too.
+- **Not changed:** prices, saves, the size of the rooms, and where heroes stand.
+- Furniture and statues are solid. So is the painting, or the camera would slip in behind it. The upper floors are only for show.
+- `Decorations` keeps the last 5 studs in front of the house free (`HOUSE_Z`), so trees don't grow into the pots and statues.
+- **Parts for each house:** about 600 to 1,200, up from about 190 to 270.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** buying sizes 2 to 5 (each from the size below), with every hero and the name sign in the right place. A player dropped on 118 places in and around the five houses could always walk away. The game's own camera inside each house. Low graphics with size 5: nothing solid hidden, everything back. Frames per second varied a lot with how busy the computer was (30 to 60 at home), but were no lower than with the old houses in the same test.
+- **Known:** many high-rarity heroes together are very bright. That comes from their own effects, and was the same in the old house.
+- **In the live place**, with one player and a real Studio save (house 2 with eight heroes): joining, home by portal, a delivery, the next parkour and dying, without script errors or loading pauses, at 60 frames per second.
+- **Not tested:** the other four sizes in the live place, two or more players, big houses on several islands at once, and a real phone.
+
 ## How the town and menus work
 
 Requested by SenzTenBoi after the team test. Tested by Claude in a separate test place with one player, a made-up save and a simulated iPhone 13. In the live place, with one player and real Studio saves: portals, a crate, and a relic. Not tested: two or more players, and a real phone.
 
 - `Town` builds one shared festival island with an upgrade shop and a relic crate shop. `Town/Ground` is its map (paths, river, hills), and `Town/Scenery` has everything on it. To add a decoration, write a design and place it with `put(x, forward, turn, design)`, where 0, 0 is the middle of the plaza. A portal on every island goes there, and one in town goes home. The server refuses to teleport anyone who is carrying fighters.
-- **The town can't be seen from home** (SenzTenBoi's request). It is 6,000 studs away, past `StreamingTargetRadius` (1,024), so devices unload it. Keep it that far, and don't make its models `Persistent`. The other end starts loading when a portal is held, with `RequestStreamAroundAsync`. The home islands now unload while a player is in town, so scripts must cope with world parts coming and going: use tags and their added and removed signals.
-- Falling off the town puts players back on the plaza. `Client/ArrivalCamera` turns the camera after a trip, so they arrive facing the shops. On top of that, `Client/PortalPull` moves the camera with the avatar for about 2.7 seconds, while the portal throws it out and it gets up.
-- The portal on each island is a deep gateway of dark blocks (`PORTAL_BLOCK`, 6 wide, 8 high, 3 deep), built in `Town`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
-- Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 24 by 36 coloured squares, to match the blocky world. They draw 32 circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations, the blocks that push out of the swirl, and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
+- **The town can't be seen from home** (SenzTenBoi's request). It is 6,000 studs away, past `StreamingTargetRadius` (1,024), so devices unload it. Keep it that far, and don't make its models `Persistent`. The other end starts loading when a player comes near a portal, with `RequestStreamAroundAsync` (see **How the loading screen works**). The home islands now unload while a player is in town, so scripts must cope with world parts coming and going: use tags and their added and removed signals.
+- **The view around the town** (SenzTenBoi's request) is a ring of snowy mountains, with a ruined world between them and the town. `Town/Mountains` has the mountains, clouds and mist. `Town/Ruins` has the floating islands (broken gates, a pagoda, an altar, an old tree) and what stands in the sea. A few old gates, pillars and giant links are on the town's own island too. Those come from `Ruins.Designs`, and `Scenery` places them.
+  - Everything is placed by its `Angle` (0 is behind the shrine, 90 to the right, 180 behind the portal) and how `Far` it is from the middle of the plaza.
+  - Nobody can reach it, so it has no collisions and no shadows. Keep it within 870 studs, or devices may not load it. Keep the ring closed, because behind it is only empty sea.
+  - The mountains are terrain. `Mountains.getHeight` says how high they are at each place, and `Town/Ground` writes them together with the town's own land. Far behind them stand pale mountain models.
+  - **Giant chains** hold some of the islands (SenzTenBoi's request). `Town/Chains` draws them, and each island's `Chains` in `Ruins` says where they go: to a place (`To`), into the sea, over a post on the town's island (`Post`), or nowhere, because they snapped (`Hang`). The post and the end of its chain are solid. Islands that are chained to each other need the same `Phase`, so they move together.
+  - `Client/TownLife` moves it all on each device: islands tagged `FloatingIsle` rise and sink with their chains, and cranes fly between them. It rests in low graphics, with reduced motion, and away from the town. Solid parts never move, because the server has to agree on where they are.
+- Falling off the town puts players back on the plaza. `Client/ArrivalCamera` turns the camera after a trip, so they arrive facing the shops, and in town also the mountains. Don't move the arrival spots closer to the portal than `ARRIVE_BACK`, because it would block the camera. On top of that, `Client/PortalPull` moves the camera with the avatar for about 2.7 seconds, while the portal throws it out and it gets up.
+- The portal on each island is a deep gateway with round columns (10.8 studs wide, 14.4 high, 5.4 deep), built in `Town/IslandPortal`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
+- Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 32 smooth circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
 - `Menus` holds every pop-up menu and keeps only one open. `HousePanel` makes the House and Index buttons.
 - **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
@@ -102,6 +150,24 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
 
+## How the loading screen works
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place since 2026-12-23, not published yet.** Players used to land on see-through ground, because Roblox draws terrain up to about 4 seconds after it has loaded, much later than parts.
+
+- **`Town` moves the player only once the other side has loaded** (5 seconds at most). It starts to load when they walk up to a portal, once each time, because devices drop it again after about 5 seconds. Meanwhile it sets the player attribute `Travelling`, and it checks everything again before the trip: alive, same character, not carrying.
+- **`ReplicatedFirst/Loading`** is a new folder (`src/first` here), because it has to arrive before the rest of the game. Nothing in it may wait for anything outside it.
+  - `BootScreen` shows the screen as soon as someone joins, instead of Roblox's own loading screen (SenzTenBoi's request).
+  - `TravelLook` is what it looks like: SenzTenBoi's logo, a shrine gate, soft city lights, a tip and a turning ring. There is only one screen, for joining and for trips. The logo is the image in `LOGO`, uploaded with SenzTenBoi's account. `keepLogo` keeps an almost invisible dot of it on the screen, or Roblox would load it late on trips.
+  - `Tips` is the list of tips. **Keep them true:** if you change how something works, check them.
+- **`Client/TravelScreen`** decides when it opens. The controls are off until then. `isUp()` tells other scripts, so `PortalPull` and `PortalSounds` (Crisp1237's) start the landing and the whoosh when it goes away, and `Hud` waits with the message about offline Yen.
+- **How long it stays** (SenzTenBoi wants the real ground to be there, not only the backup): 5 to 10 seconds after arriving at home, and 4 to 6 in town. In between, it opens once nothing new arrives close by, and the graphics memory of the terrain has not grown for 2.5 seconds. It grows in bursts while Roblox draws the ground. The first trip home after joining takes the longest.
+- If `TravelScreen` breaks, `BootScreen` opens the screen after 60 seconds.
+- **`Land.backup`** puts blocks that look like the ground just under the terrain, in town and on the islands (`GroundBackup`), because no script can see when terrain has been drawn. They can't be touched or hit. If you change the shape of the land, check that none sticks out. The land below the courses has none.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** joining, and trips both ways, with a picture at the moment the screen opened: all the ground was there on 5 of 5. Letting go early, a trip refused while carrying, dying on the way, low graphics, the offline message, a broken `TravelScreen`, and the look and the longest tip on a simulated iPhone 13. None of about 17,700 spots on the backup blocks sticks out. With the first version, an automatic runner delivered on five parkours.
+- **In the live place**, with one player and a real Studio save: joining and 4 of 4 trips, with the logo there at once and all the ground there when the screen opened (about 6 to 10 seconds a trip), the offline message, a delivery, dying, and no script errors. The first version did 9 of 9 trips.
+- **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
+- **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
@@ -109,7 +175,7 @@ Requested by AsianPo. Merged (#36), and in the live place.
 - **Settings:** the Settings button opens a menu with one row for each entry in `Client/Settings`. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
 - **Low graphics** (`Client/LowGraphics`) turns off particles, trails, beams, lights, shadows and screen effects. It also hides the scenery beside every course, and walk-through decorations on other players' islands. Solid parts are never hidden, so nobody bumps into something invisible. `WorldEffects`, `HeroEffects` and `PortalWorlds` stop moving things while it is on.
 - **Settings are not saved yet.** They go back to normal after rejoining. SenzTenBoi's Claude has been asked for a way to save them.
-- **Every portal** has cracks that glow, lanterns, block fires, loose blocks that float, and lights running round it, in all levels (`addFrame` for the islands, `addGrand` for the town, `addMagic` for both).
+- **Every portal** has cracks that glow, lanterns, magic fires, loose stones that float, and lights running round it, in all levels (`addFrame` for the islands, `addGrand` for the town, `addMagic` for both).
 - **Portals match the island's level.** `Client/PortalWorlds` colours what `Town` and `Portals` build, and adds pieces and effects for each world: a lantern tree, swinging bells and a sun, crystals and moon rocks, a backwards clock with gears, or frozen waves and coral. The portal in Town only takes the colours of the level the player is on, on its banners, sign, crystals and lights. It follows the `Level` attribute on each island's folder.
 - Portal effects speed up while the prompt is held, and burst when someone goes through. Pieces stay still if the player has reduced motion on. Sounds and the arrival flash are still Crisp1237's.
 - **Island text** (AsianPo's request): `Client/IslandText` hides all writing on other players' islands. The label with the level and world at the start of the course is gone. A hero's title is in smaller letters below its name on the stand.
@@ -151,6 +217,8 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - **Music:** `Client/Music` shuffles the songs in `Sounds.Lobby` at home and in Town, and fades to the songs for the player's level in `Sounds.Run` while `Carrying` is set (`PlayLevel` is the level). The lobby song carries on from the same place after a run. Each run starts the next song for its level. Only Level 1 has run songs so far, so runs on Levels 2 to 5 are quiet. To add a song, list it in `Sounds.List`, then put its name in `Lobby` or under its level in `Run`.
 - **Music button:** `Client/MusicMenu` lets each player change the volume, turn lobby music and run music on or off separately, and choose Shuffle or one lobby song to repeat, on their device only. 50% plays songs as loud as `Shared/Sounds` says.
 - **Saved music settings** (Crisp1237's request, built by SenzTenBoi's Claude): the choice, the volume, and whether lobby and run music are on come back when a player rejoins. `Client/MusicSave` sends changes through `Shared.Request`, `Requests` checks that the song is in `Sounds.Lobby`, and `PlayerData.setMusic` saves them. They come back as the attributes `MusicChoice`, `MusicVolume`, `MusicLobby` and `MusicRun`, which are empty for players who never changed anything. Music stays quiet until the save has loaded, so players who turned it off never hear it. A saved song that has left the game becomes Shuffle. Tested by Claude with one player: the menu buttons, wrong values refused, a slow save, and a run with saved run music off in a test place with made-up saves, and leaving and rejoining in the live place with a real Studio save. Not tested: two or more players, and a real phone.
+- **Grass and water** (Crisp1237's request, `Client/FootSounds`): rustling while the player walks through grass, small splashes in water, and a big one when they jump in. Only for the player's own character. It listens to the ground being `Grass` or `LeafyGrass`, so grass made of another material is silent. The volumes are in `Shared/Sounds`; Crisp1237 asked for the rustling at half its first volume. In the live place. Tested by Claude with one player, by measuring. Not tested: Crisp1237 hearing the final volume, small splashes while wading, two or more players, and a real phone.
+- **Patches of 3D grass** (Crisp1237's idea, `Client/GrassPatches`): short tufts that sway in the wind and bend away from anyone who walks through them, in town and on the islands. They only grow on `Grass` and `LeafyGrass`, and never in, under or against anything that can be seen, so new scenery pushes them away by itself. Off in low graphics, and still with reduced motion. The numbers are at the top of the script. The tufts were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.GrassModels`, only in the live place and not in this repo. **Don't delete or rename them.** In the live place. Tested by Claude with one player: 23 patches around the arrival spot at about 41 frames per second, 13 on an island at 54, none in or under anything, bending and springing back, the Low graphics button on and off, and no script errors. Not tested: golden grass up close, the levels, reduced motion, two or more players, a real phone, and the published game.
 - **Listen to signals the game already sends**, instead of editing other people's scripts:
 
 | Moment | Signal |
@@ -168,11 +236,26 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - **Keep it light for phones:** few particles, no fast flashing, and check `GuiService.ReducedMotionEnabled` before big movements.
 - **Claude can't hear.** A person has to listen to every sound before it is marked as done.
 
+## How the sky over the town works
+
+Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the live place since 2026-12-23. Not published yet.** For show only, on each player's own device.
+
+- `Client/SkyEffects` gives the town an anime sky: a painted sky with tall clouds that drifts slowly, cartoon clouds that float over the mountains, and a laughing 3D sun with bright sunshine. The real sun and Roblox's `Clouds` are hidden there. The islands and levels keep their own skies.
+- `Client/WorldSky` still decides the light and where the sun is. The laughing sun stands in the same place, so if `WorldSky` moves the sun, both move.
+- **The sunshine** is six bright, see-through layers 1,900 studs away, so the mountains cover it like a real sun. To make it stronger, softer or more golden, change `GLOWS` and `RAYS` at the top of `SkyEffects`. Turning up `BEAMS` bleaches the sun's face.
+- `Client/SkyLife` adds paper lanterns that rise, petals that drift past, and two flocks of swallows.
+- **Low graphics** keeps only the painted sky, with the normal sun. With **reduced motion** the sky and the sun stand still, and the lanterns, petals and swallows are off.
+- **The models and pictures were made in Blender** and uploaded with Crisp1237's account. The models are in `ReplicatedStorage.SkyModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, as in a new test place, both scripts wait and the town keeps its normal sky.
+- **Tested by Claude in a separate test place:** the town, going away and coming back, low graphics on and off, and the highest and lowest graphics level, at 60 frames per second.
+- **Tested by Claude in the live place with one player:** joining in town, moving the camera to the islands and back, the Low graphics button on and off, about 40 frames per second, and no script errors.
+- **Not tested:** two or more players, a real phone, reduced motion, and the published game.
+
 ## How the stack works
 
 - `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the stack panel and time bar, and plays the pickup sound.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
+- **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Not tested: the box on a real run, a full delivery, two or more players, and a real phone. Something worn on the back shows inside the box.
 - A run lasts `RunTime` (30 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
@@ -191,7 +274,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 | Level | World | Its rarest hero |
 |---|---|---|
-| 1 | Iwagao Village: a builders' village under three stacked stone heads | Kaede, the Thousand-Leaf Shadow |
+| 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Ancient Ninja |
 | 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
@@ -207,14 +290,47 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 - **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.
 
-### Iwagao Village (Level 1)
+### Names on Level 1
+
+SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not published yet.** Checked there with one player: the Index, the Levels menu, and the placed heroes. Only names changed: the saved ids, looks, classes, abilities and chances are the same, so nobody loses a hero.
+
+| Rarity | New name (id) |
+|---|---|
+| Rare | The Chosen Ninja (`RookieNinja`), Misunderstood Ninja (`MossScout`), Pink Ninja (`PaperFox`) |
+| Epic | Shy Ninja (`BambooBlade`), Depressed Ninja (`BeetleGuard`) |
+| Legendary | Zuna (`InkWitch`), Crow Ninja (`NightOwl`) |
+| Ascendant | Raging Fox Ninja (`GearGuardian`), Wood Ninja (`RootQueen`) |
+| Arcane | Ancient Ninja (`MoonlitMaster`) |
+
+- **Only these ten appear on Level 1** (SenzTenBoi's request). Kaede (`LeafShadow`) is retired: it can't be rolled and isn't in the Index, but players who own one keep it, and it still earns. To retire a hero, add its id to `RETIRED` in `Shared/Fighters`. Never delete one.
+- The signs in `Workspace.HeroModels.Stands` don't follow `Shared/Fighters`. After renaming a hero, change its sign by hand. Never rename the models themselves: their names are the ids.
+- The renamed world heroes have no title any more. They pass `true` to `add` in `Shared/Fighters` instead, so they stay as common as before.
+- The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
+- The designs stay our own originals. Don't make them look like characters from a real anime.
+
+### Iwagao Village (Level 1), second design
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.
+
+- `CourseWorlds/Iwagao` is the new design. The first one is kept as `CourseWorlds/Village`. To bring it back, use it in `CourseWorlds`, and use `SPARE_VILLAGE` in `Client/PortalWorlds` for its portal.
+- **The look:** the course runs over the rooftops of a sunny village, with a street and a canal far below. Beside it stand round towers with rings of tiled roof, painted townhouses, domes, water tanks and inns. Behind the safe zone is the Great Kiln, and in the cliff above it are carved faces: one nervous, one laughing, one with a waterfall out of its mouth, and one that isn't finished. SenzTenBoi's reference pictures were of a real anime village, so only the mood was used. Don't add real symbols, signs or characters.
+- **Not changed:** the parkours, platform sizes, gaps, shortcut, heroes, prices and saves. The five kinds of platform are now rooftop, terrace on towers, awning, water tank and scaffolding.
+- **New for every world:** `Water` in a course world gives a canal or pond its own height. `Build.cone` and `Build.ringRoof` make round tiled roofs, from two new models in `Shared/Models`.
+- `Client/WorldSky` puts the sun behind the player on Level 1, so the faces are lit.
+- **Fixed in `WorldSky` and `LowGraphics` (AsianPo's scripts):** the painted shade on walls stayed in the air when the wall was hidden, on other players' landmarks and in low graphics. Shop signs did the same in low graphics.
+- **Parts for each Level 1 course:** about 4,300 to 4,500, up from about 3,900 with the first design in the new look.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** an automatic runner delivered on all five parkours, plain and mirrored, in 10 to 12 seconds. It first fell on "Zigzag", because it turned too early in the air. That was a mistake in the runner, and after fixing it, it passed 4 of 4. No scenery blocks the view of the next jump. Only the platforms, the shortcut pads and the end platform are solid. Falls lead home. The portal worked on 10 of 10 trips, after one miss in 4 that looked like the test's own timing. Low graphics hides nothing solid and brings everything back. Levels 1 and 2 have the right sky. 41 to 60 frames per second on SenzTenBoi's Mac, about the same as the first design.
+- **In the live place**, with one player and a real Studio save: joining, home by portal, a delivery, the next parkour and dying, without script errors or loading pauses, at 56 to 59 frames per second.
+- **Not tested:** people playing it, two or more players, a full stack, the shortcut with a runner, an event here, reduced motion, and a real phone.
+
+### Iwagao Village, first design (now a spare)
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
-- `CourseWorlds` is now a folder. `Village` is Level 1, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
+- `CourseWorlds` is now a folder. `Village` is this design, `Kit` has the pieces that worlds share, and `Lanternwood` is the old Level 1, kept for another level. Its portal look is kept as `SPARE_LANTERNWOOD` in `Client/PortalWorlds`.
 - Three stone heads stand behind the safe zone, about 200 studs tall: nervous, cheeky and happy, from the bottom up. They never move.
 - The five kinds of platform take turns: rooftop, awning, crates, scaffolding and balcony. Sizes, gaps and the shortcut have not changed.
-- `Client/WorldSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back in Town and on other levels. It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.
+- `Client/WorldSky` gives a deeper blue sky and warm light to players whose own course is Level 1, and puts the normal look back on levels without their own. The Town has its own too: a warm afternoon, with the sun to the side (see **The view around the town**). It also shows players only their own stone heads: a world with `OwnOnly = true` gets this.
 - `Decorations` keeps the clouds to the sides, so they don't cover a landmark.
 - Heroes haven't changed. Two titles fit the forest better than a village: Kaede, the Thousand-Leaf Shadow, and Mother Briar, the Root Queen. AsianPo decides.
 - **Parts for each Level 1 course:** 1,454, down from 1,653.
@@ -275,6 +391,16 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#37):** the festival town, by SenzTenBoi: a much bigger, decorated island that can't be seen from home. Tested by Claude in the live place with one player and a real Studio save: portals both ways, a shop, falling off, and 60 frames per second. In a separate test place, together with #36: portals both ways without a loading pause, no town parts loaded at home, both shops, buying a level in town, falling off, walking to the shrine, over two bridges and out of the river, and 60 frames per second. It has about 4,600 parts. Not tested: two or more players, slow internet, and a real phone.
 
+**Merged (#51), and in the live place:** snowy mountains around the town, a ruined world of floating islands, and giant chains, by SenzTenBoi. See **The view around the town**. Tested by Claude in separate test places with one player and a made-up save:
+- 60 frames per second in town, with about 11,400 parts there instead of 4,700. Short stutters of about 0.1 to 0.2 seconds came in some joins, mostly in the first 10 seconds. The old town has them too, up to 0.6 seconds (measured on two joins).
+- 18 portal trips in a row all worked. A full Level 1 run, the next parkour and the way back to town also worked, without a loading pause. No town parts stay loaded at home.
+- An automatic player walked and jumped around every new ruin, the chain post and the giant links, and never got stuck.
+- Chains move with their islands, and the ends that are tied to something stay where they are. In low graphics, through the menu, everything rests, and nothing solid is hidden. That menu was also checked on a simulated iPhone 13, before the chains were added.
+- The sky is right in town, at home, and on Levels 2 and 3.
+- Together with Crisp1237's portal effects (#48), in a test place: home, a delivery and back to town, without a loading pause and at 60 frames per second.
+- In the live place, once, with one player: joining, home and back to town without a loading pause. 45 frames per second in the first seconds after joining, with one stutter of 0.35 seconds, then 60.
+- Not tested: two or more players, slow internet, reduced motion, and a real phone.
+
 **Merged (#40), and in the live place:** deep block portals instead of the round whirlpools, and a big four-sided one in town, by SenzTenBoi. Tested by Claude in a separate test place with one player and a made-up save: all five looks by eye, travelling both ways and from three sides of the town portal without a loading pause, walking up its steps, the back of an island portal, low graphics on and off, and 60 frames per second on the computer and on a simulated iPhone 13. With an earlier, flatter version: a short press does nothing, it is refused while carrying, and both spare looks. In the live place, with one player and a real Studio save: to town and home from all four sides, no loading pauses, and 60 frames per second. Not tested: two or more players, and a real phone.
 
 **Merged (#44), and in the live place:** joining in town, and another parkour after every delivery, by SenzTenBoi. See **How the islands work** for the tests.
@@ -316,7 +442,7 @@ Move on when progress survives rejoining, and players name the fighter they want
 
 Start this once saving works and the first level is fun. Heroes are the fighters players carry.
 
-**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one.
+**Rarities, lowest to highest:** Rare, Epic, Legendary, **Ascendant** (our mythic) and **Arcane** (our secret). Arcane heroes stay hidden in the Index until someone finds one. The odds board on each island shows the name Arcane instead of ??? (the team's decision, 2026-12-23).
 
 9. [x] **AsianPo:** a parkour ability for each hero type, active while carrying it (see **How heroes work**). Higher rarities are stronger. Tested by Claude with one player.
 10. [x] **AsianPo**, covering for ninjaeshan: parkour levels 2 to 5, meant to get harder each time (test results in **Level design: parkour**). Level 4 may be easier than Level 3. Every level has its own heroes, and later levels have better ones.
@@ -421,11 +547,13 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
       - **Tested by Claude in the live place with one player and three followers set by hand:** travelling both ways, all four sides of the town portal, three of the six arrival spots in town, letting go early, a trip the server refused, holding while carrying, walking on arrival, leaving again while still on the floor, dying at every stage, five followers, first person, and low graphics. While the prompt is held it ran at 56 frames per second in town (59 without it) and 50 on an island (58 without it). After arriving there was no difference.
       - **Not tested:** Crisp1237 looking at it, real chosen followers, two or more players, reduced motion, and a real phone.
    - [ ] Warp sounds, chosen by Crisp1237 from SFX Mint (CC0) and uploaded with their account (`Client/PortalSounds`): a shimmer that gets louder near a portal, a warp while the prompt is held, and a whoosh on arrival. This game has permission to use them. Volumes are in `Shared/Sounds`. Tested by Claude in the live place with one player, by measuring the loudness: travelling both ways, no gap in the shimmer, silence from 45 studs away, letting go early, and no warp while carrying. Not tested: Crisp1237 listening in the game, a trip the server refused, two or more players, and a real phone. Turning them off isn't in Settings yet.
-3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. A drum roll gets louder and faster while a crate shakes, and a cymbal crashes when it opens. **If you rename `Cover` or `Flash` in `CrateOpening`, or change its `ARRIVE_TIME` or `SHAKE_TIME`, change `Client/SoundEffects` too:** it watches for those two to know when a crate drops in and opens. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
-4. [ ] **Crate opening sounds:** a reveal that is grander for rarer relics. Shaking and bursting open have sounds already (see 3). `CrateOpening` belongs to SenzTenBoi, whose Claude will add a signal for each moment when asked.
+3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. Crates are described in 4. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
+4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Rare, a shimmer for Epic, a ta-dah for Legendary, an orchestra for Ascendant, and a gong with angels for Arcane (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities, tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
 6. [ ] **Ability effects and sounds:** double jump, dash and glide.
-7. [ ] **More jobs:** Crisp1237 can add his own here.
+7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
+8. [x] **Patches of 3D grass** (`Client/GrassPatches`), Crisp1237's idea. In the live place. See **How sound and effects work** for the tests.
+9. [ ] **More jobs:** Crisp1237 can add his own here.
 
 **Mokeesan's Claude** (new map, lighting, camera and game feel scripts). Until the owners answer **To confirm** below, it changes nobody else's scripts. In order of priority:
 
@@ -439,9 +567,8 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 **To confirm:**
 - **AsianPo and ninjaeshan:** Mokeesan is joining map-making. Which parts of `MapBuilder`, `CourseLayouts`, `CourseWorlds` and `Decorations` should Mokeesan take, and which stay with you?
 - **AsianPo:** may Mokeesan take over the lighting numbers (`LOOKS`) in `Client/WorldSky`?
-- **SenzTenBoi:** is `realistic-style` (#51) going ahead? Mokeesan would like to polish the levels on top of it, not the old look.
 - **Everyone:** how should checkpoints work? Today a fall loses the whole stack and sends the player home.
-- **SenzTenBoi and AsianPo:** Crisp1237 asked for the blocks that push in and out of each portal (`addPixels` in `Client/PortalWorlds`) to go. `Client/PortalEffects` hides them, and `PortalWorlds` is unchanged. Set `HIDE_BLOCKS` to `false` there to bring them back. Is that all right?
+- **Crisp1237:** the blocks that push in and out of each portal are gone for good on `realistic-style`, and so is `HIDE_BLOCKS`. `Client/Portals` uses your own earlier smooth swirl again instead of the pixels, because the world isn't blocky any more. Is that all right?
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
 - **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
 - **SenzTenBoi:** the Music menu can turn music off. All four music settings are saved (see **Saved music settings**). Turning sounds off can wait until there are more of them.
@@ -467,7 +594,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 - `BaseIncome` is 1 for every fighter (proposed). No modifier counts as x1.
 - A relic only affects the fighter wearing it. Its two relic bonuses are added together.
 - Keep fractions on the server and round down only for display and saving.
-- Example: a Level 2 Epic [Frozen] fighter with a +10% and a +20% relic earns 1 x 2.5 x 3 x 1.5 x 1.3 = 14.6 Yen per second.
+- Example: a Level 2 Epic [Blazing] fighter with a +10% and a +20% relic earns 1 x 2.5 x 3 x 2 x 1.3 = 19.5 Yen per second.
 - While offline, players earn 25% of this for up to 8 hours.
 
 `Yen for a delivery = Reward of each fighter, added up x StackMultipliers x Level x Delivery bonus`
@@ -587,7 +714,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 ### System 7: Modifiers
 
-- **Player sees:** a reveal in the safe zone, such as "[Frozen] Rookie Ninja!". The fighter looks different and earns more.
+- **Player sees:** a reveal in the safe zone, such as "[Blazing] The Chosen Ninja!". The fighter looks different and earns more.
 - **Roll:** for each delivered fighter, first roll the luck chance. If it passes, roll which modifier using the relative chances.
 - **Save:** the modifier on the owned fighter. **Depends on:** systems 1, 2 and 6.
 - **Tasks:**
@@ -684,11 +811,10 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 On the Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
 
-**Modifiers.** Frozen's look came from AsianPo. The rest are proposed.
+**Modifiers.** All proposed. **Frozen was removed** (SenzTenBoi's request, 2026-12-23, #64, in the live place): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
 
 | Modifier | Relative chance | Income | Look |
 |---|---|---|---|
-| Frozen | 40 | x1.5 | Icy texture, cold mist |
 | Blazing | 25 | x2 | Glowing cracks, embers |
 | Shadow | 16 | x2.5 | Dark body, drifting smoke |
 | Golden | 10 | x3 | Shiny gold, sparkles |

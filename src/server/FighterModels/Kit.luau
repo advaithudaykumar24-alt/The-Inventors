@@ -6,7 +6,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 
 export type Kit = {
 	Block: (size: Vector3, at: Vector3 | CFrame, color: Color3, style: string?) -> BasePart,
@@ -16,7 +16,6 @@ export type Kit = {
 	Spin: (part: BasePart, speed: number, pivot: Vector3, axis: Vector3?) -> (),
 }
 
-local STUD_SIZE = 0.9 -- studs look messy on anything narrower than this
 local SHADOW_SIZE = 0.8
 
 local Kit = {}
@@ -24,13 +23,11 @@ local Kit = {}
 function Kit.new(model: Model, anchored: boolean): Kit
 	local function finish(part: BasePart, at: Vector3 | CFrame, color: Color3, style: string?): BasePart
 		local size = part.Size
-		local middle = size.X + size.Y + size.Z - math.max(size.X, size.Y, size.Z) - math.min(size.X, size.Y, size.Z)
-		if style == nil and middle >= STUD_SIZE then
-			Studs.apply(part)
-		else
-			part.Material = if style == "Neon" then Enum.Material.Neon elseif style == "Metal" then Enum.Material.Metal else Enum.Material.Plastic
-			part.TopSurface = Enum.SurfaceType.Smooth
-			part.BottomSurface = Enum.SurfaceType.Smooth
+		Surfaces.plain(part)
+		if style == "Neon" then
+			part.Material = Enum.Material.Neon
+		elseif style == "Metal" then
+			part.Material = Enum.Material.Metal
 		end
 		part.Name = if not model.PrimaryPart then "Body" else style or "Piece"
 		part.CFrame = if typeof(at) == "CFrame" then at else CFrame.new(at)

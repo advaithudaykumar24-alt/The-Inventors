@@ -2,7 +2,7 @@
 -- Builds the models for relics and the crates they come from. Every design is ours.
 -- It is shared so the server can put them in the world and screens can show them.
 
-local Studs = require(script.Parent.Studs)
+local Surfaces = require(script.Parent.Surfaces)
 
 local RelicModels = {}
 
@@ -152,7 +152,7 @@ function RelicModels.create(name: string): Model
 		part.Size = info.Size
 		part.CFrame = info.At
 		part.Color = info.Color
-		Studs.apply(part)
+		Surfaces.plain(part)
 		if info.Material then
 			part.Material = info.Material
 		end

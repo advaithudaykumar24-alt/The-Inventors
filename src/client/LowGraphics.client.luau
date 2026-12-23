@@ -66,12 +66,22 @@ local function lower(item: Instance)
 			hidden[item] = true
 			item.LocalTransparencyModifier = 1
 		end
+	elseif item:IsA("Decal") and hidden[item.Parent :: any] then
+		item.LocalTransparencyModifier = 1 -- the painted shade on a wall doesn't go with it by itself
+	elseif item:IsA("SurfaceGui") and item.Enabled and hidden[item.Parent :: any] then
+		stopped[item] = true
+		item.Enabled = false
 	end
 end
 
 local function showParts()
 	for part in hidden do
 		part.LocalTransparencyModifier = 0
+		for _, item in part:GetChildren() do
+			if item:IsA("Decal") then
+				item.LocalTransparencyModifier = 0
+			end
+		end
 	end
 	table.clear(hidden)
 end
@@ -101,6 +111,11 @@ local function turnOn()
 			atmosphere = item
 			item.Parent = nil
 		end
+	end
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds and clouds.Enabled then
+		clouds.Enabled = false
+		lighting[clouds] = true
 	end
 	added = Workspace.DescendantAdded:Connect(function(item)
 		-- Later in the frame, once the rest of a new model is there too.

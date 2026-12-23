@@ -8,6 +8,7 @@ export type Fighter = {
 	Name: string,
 	Title: string?, -- such as "the Star Breaker"
 	World: boolean, -- made for its level's world
+	Retired: boolean, -- no longer appears. Players who own one keep it.
 	Class: string, -- Ninja, Swordsman, Sorcerer or Robot
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
@@ -20,12 +21,15 @@ export type Fighter = {
 
 local Fighters: { [string]: Fighter } = {}
 
-local function add(level: number, rarity: string, class: string, id: string, name: string, main: Color3, accent: Color3, title: string?)
+local RETIRED = { LeafShadow = true }
+
+local function add(level: number, rarity: string, class: string, id: string, name: string, main: Color3, accent: Color3, title: string?, world: boolean?)
 	Fighters[id] = {
 		Id = id,
 		Name = name,
 		Title = title,
-		World = title ~= nil,
+		World = world or title ~= nil,
+		Retired = RETIRED[id] == true,
 		Class = class,
 		Rarity = rarity,
 		Level = level,
@@ -39,12 +43,12 @@ end
 
 local rgb = Color3.fromRGB
 
--- Ids are saved with each player's fighters, so never change or remove one.
-add(1, "Rare", "Ninja", "RookieNinja", "Rookie Ninja", rgb(45, 55, 95), rgb(255, 95, 70))
-add(1, "Epic", "Swordsman", "BambooBlade", "Bamboo Blade", rgb(70, 140, 80), rgb(235, 225, 150))
-add(1, "Legendary", "Sorcerer", "InkWitch", "Ink Witch", rgb(50, 45, 60), rgb(120, 220, 230))
-add(1, "Ascendant", "Robot", "GearGuardian", "Gear Guardian", rgb(150, 110, 70), rgb(255, 200, 80))
-add(1, "Arcane", "Ninja", "MoonlitMaster", "Moonlit Master", rgb(225, 230, 250), rgb(110, 130, 255))
+-- Ids are saved with each player's fighters, so never change or remove one. Add it to RETIRED instead.
+add(1, "Rare", "Ninja", "RookieNinja", "The Chosen Ninja", rgb(45, 55, 95), rgb(255, 95, 70))
+add(1, "Epic", "Swordsman", "BambooBlade", "Shy Ninja", rgb(70, 140, 80), rgb(235, 225, 150))
+add(1, "Legendary", "Sorcerer", "InkWitch", "Zuna", rgb(50, 45, 60), rgb(120, 220, 230))
+add(1, "Ascendant", "Robot", "GearGuardian", "Raging Fox Ninja", rgb(150, 110, 70), rgb(255, 200, 80))
+add(1, "Arcane", "Ninja", "MoonlitMaster", "Ancient Ninja", rgb(225, 230, 250), rgb(110, 130, 255))
 
 add(2, "Rare", "Swordsman", "DuskSquire", "Dusk Squire", rgb(110, 85, 150), rgb(240, 180, 200))
 add(2, "Epic", "Sorcerer", "PetalMage", "Petal Mage", rgb(245, 150, 190), rgb(120, 200, 120))
@@ -70,13 +74,13 @@ add(5, "Legendary", "Sorcerer", "NebulaSeer", "Nebula Seer", rgb(150, 60, 160), 
 add(5, "Ascendant", "Robot", "OrbitSentinel", "Orbit Sentinel", rgb(220, 225, 235), rgb(90, 110, 255))
 add(5, "Arcane", "Ninja", "EclipsePhantom", "Eclipse Phantom", rgb(20, 18, 28), rgb(255, 215, 110))
 
--- World heroes, with their titles.
--- Lanternwood
-add(1, "Rare", "Ninja", "MossScout", "Pip", rgb(120, 95, 65), rgb(110, 180, 75), "the Moss Scout")
-add(1, "Rare", "Sorcerer", "PaperFox", "Orika", rgb(245, 240, 228), rgb(225, 85, 65), "the Paper Fox")
-add(1, "Epic", "Swordsman", "BeetleGuard", "Garrun", rgb(40, 95, 85), rgb(150, 255, 150), "the Beetle Guard")
-add(1, "Legendary", "Ninja", "NightOwl", "Yoruna", rgb(95, 80, 125), rgb(255, 190, 80), "the Silent Owl")
-add(1, "Ascendant", "Sorcerer", "RootQueen", "Mother Briar", rgb(110, 75, 55), rgb(255, 130, 190), "the Root Queen")
+-- World heroes. They have a title, or true at the end if their name says enough.
+-- Ninja Village
+add(1, "Rare", "Ninja", "MossScout", "Misunderstood Ninja", rgb(120, 95, 65), rgb(110, 180, 75), nil, true)
+add(1, "Rare", "Sorcerer", "PaperFox", "Pink Ninja", rgb(245, 240, 228), rgb(225, 85, 65), nil, true)
+add(1, "Epic", "Swordsman", "BeetleGuard", "Depressed Ninja", rgb(40, 95, 85), rgb(150, 255, 150), nil, true)
+add(1, "Legendary", "Ninja", "NightOwl", "Crow Ninja", rgb(95, 80, 125), rgb(255, 190, 80), nil, true)
+add(1, "Ascendant", "Sorcerer", "RootQueen", "Wood Ninja", rgb(110, 75, 55), rgb(255, 130, 190), nil, true)
 add(1, "Arcane", "Ninja", "LeafShadow", "Kaede", rgb(45, 105, 70), rgb(255, 130, 50), "the Thousand-Leaf Shadow")
 -- Bellfall Dunes
 add(2, "Rare", "Ninja", "DuneRunner", "Sefu", rgb(215, 165, 100), rgb(60, 150, 170), "the Dune Runner")

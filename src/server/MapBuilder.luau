@@ -8,12 +8,17 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
-local Studs = require(ReplicatedStorage.Shared.Studs)
+local Models = require(ReplicatedStorage.Shared.Models)
+local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
 local CourseLayouts = require(script.Parent.CourseLayouts)
 local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
+local HouseLooks = require(script.Parent.HouseLooks)
+local Land = require(script.Parent.Land)
+local Brush = require(script.Parent.Decorations.Brush)
+local Build = require(script.Parent.Decorations.Build)
 
 export type Plot = {
 	-- In order. A fighter stands on top of each one, facing its front. A bigger house moves
@@ -50,7 +55,8 @@ export type Map = {
 type Step = CourseLayouts.Step
 type Course = CourseLayouts.Course
 
-local GROUND = 60 -- height of the island's surface
+local GROUND = 60 -- height of the island's surface. Keep it a multiple of 4, for the terrain's cells.
+local SEA_REACH = 1024 -- how far the sea goes on each side
 local ISLAND_WIDTH = 60
 local ISLAND_SPACING = 140 -- from the middle of one island to the next
 local START_EDGE = -25 -- where the island ends and the parkour begins
@@ -66,29 +72,31 @@ type HouseLook = {
 
 -- One look per entry in Config.Houses. Keep every width under ISLAND_WIDTH.
 local HOUSES: { HouseLook } = {
-	{ Width = 24, Depth = 20, Rows = 1, Walls = Color3.fromRGB(240, 230, 210), Gate = Color3.fromRGB(190, 60, 50) },
-	{ Width = 37, Depth = 20, Rows = 1, Walls = Color3.fromRGB(225, 240, 215), Gate = Color3.fromRGB(70, 150, 90) },
-	{ Width = 38, Depth = 27, Rows = 2, Walls = Color3.fromRGB(215, 230, 250), Gate = Color3.fromRGB(60, 110, 200) },
-	{ Width = 42, Depth = 28, Rows = 2, Walls = Color3.fromRGB(235, 220, 250), Gate = Color3.fromRGB(130, 75, 200) },
-	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(255, 245, 220), Gate = Color3.fromRGB(245, 185, 50) },
+	{ Width = 24, Depth = 20, Rows = 1, Walls = Color3.fromRGB(208, 194, 168), Gate = Color3.fromRGB(178, 58, 44) },
+	{ Width = 37, Depth = 20, Rows = 1, Walls = Color3.fromRGB(192, 196, 170), Gate = Color3.fromRGB(74, 118, 84) },
+	{ Width = 38, Depth = 27, Rows = 2, Walls = Color3.fromRGB(188, 196, 204), Gate = Color3.fromRGB(62, 94, 144) },
+	{ Width = 42, Depth = 28, Rows = 2, Walls = Color3.fromRGB(200, 188, 206), Gate = Color3.fromRGB(108, 72, 142) },
+	{ Width = 50, Depth = 30, Rows = 2, Walls = Color3.fromRGB(214, 200, 166), Gate = Color3.fromRGB(196, 148, 60) },
 }
 
-local STONE = Color3.fromRGB(110, 115, 135)
-local SEA = Color3.fromRGB(70, 160, 230)
-local WOOD = Color3.fromRGB(190, 130, 80)
+local STONE = Color3.fromRGB(136, 134, 142)
+local DEEP_SEA = Color3.fromRGB(34, 84, 112)
+local WOOD = Color3.fromRGB(150, 106, 72)
+local DARK_WOOD = Color3.fromRGB(88, 64, 52)
+local TILE = Color3.fromRGB(72, 92, 122)
 local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
 MapBuilder.LevelCount = CourseLayouts.LevelCount
 
-local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3)
+local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?)
 	part.Name = name
 	part.Anchored = true
 	part.Size = size
 	part.Position = position
 	part.Color = color
-	Studs.apply(part)
+	Surfaces.apply(part, material)
 	part.Parent = parent
 end
 
@@ -135,7 +143,7 @@ local function buildShortcut(folder: Folder, x: number, course: Course, color: C
 	local function addPad(padX: number, z: number, top: number, width: number, length: number)
 		count += 1
 		local pad = Instance.new("Part")
-		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), UiStyle.Colors.Dark)
+		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), Color3.fromRGB(70, 66, 80), Enum.Material.Slate)
 		-- For show: a glowing rim below, and two arrows that point the way.
 		local function show(size: Vector3, place: CFrame, material: Enum.Material)
 			local part = Instance.new("Part")
@@ -151,7 +159,15 @@ local function buildShortcut(folder: Folder, x: number, course: Course, color: C
 		end
 		local middle = CFrame.new(padX, top, z)
 		show(Vector3.new(width + 0.5, 0.35, length + 0.5), middle * CFrame.new(0, -1, 0), Enum.Material.Neon)
-		show(Vector3.new(width * 0.5, 1.6, length * 0.5), middle * CFrame.new(0, -2, 0), Enum.Material.Plastic)
+		-- A stone that hangs below, so the pad looks broken off from something bigger.
+		local rock = Instance.new("Part")
+		rock.Name = "ShortcutLook"
+		rock.Anchored = true
+		rock.CanCollide, rock.CanTouch, rock.CanQuery = false, false, false
+		rock.Size = Vector3.new(width * 0.8, 3.2, length * 0.75)
+		rock.CFrame = middle * CFrame.new(0, -2.6, 0) * CFrame.Angles(math.pi, count, 0)
+		Models.dress(rock, if count % 2 == 0 then "Rock4" else "Rock1", Color3.fromRGB(104, 98, 114))
+		rock.Parent = folder
 		for _, along in { -0.9, 0.9 } do
 			for _, side in { -1, 1 } do
 				show(Vector3.new(0.5, 0.16, 2), middle * CFrame.new(side * 0.6, 0.02, along) * CFrame.Angles(0, side * math.pi / 4, 0), Enum.Material.Neon)
@@ -175,6 +191,66 @@ local function buildShortcut(folder: Folder, x: number, course: Course, color: C
 		local z = start - index * gap - (index - 0.5) * PAD_LENGTH
 		addPad(x + shortcut.X, z, firstTop + (finalTop - firstTop) * index / (pads + 1), shortcut.Width, PAD_LENGTH)
 	end
+end
+
+-- What the end platform stands on, and its worn edge. at is the middle of its front edge.
+local function dressEnd(folder: Folder, at: CFrame)
+	local t = Brush.tool(folder, at, 1, Random.new(3), false)
+	local rock = Color3.fromRGB(122, 116, 120)
+	for index = 0, 8 do -- rocks that hold it up
+		local spot = CFrame.new((index % 3 - 1) * 14, -8, -7 - math.floor(index / 3) * 13)
+		local tall = if index == 4 then 34 else t.Random:NextNumber(14, 22)
+		t.Model(if index % 2 == 0 then "Rock2" else "Rock1", Vector3.new(17, tall, 17), spot * CFrame.new(0, 5 - tall / 2, 0) * CFrame.Angles(math.pi, index * 1.3, 0), rock)
+	end
+	for index = 0, 8 do -- a border of kerb stones round the zone, not all of them straight
+		local along = -5.4 - index * 2.9
+		for _, side in { -1, 1 } do
+			t.Put(Vector3.new(1.1, 0.5, 2.7), CFrame.new(side * 18.8, 0.05, along) * CFrame.Angles(0, t.Random:NextNumber(-0.08, 0.08), 0), Brush.vary(t, STONE), "Flat", Enum.Material.Slate)
+		end
+	end
+	for _, side in { -1, 1 } do
+		for index = 0, 5 do
+			Brush.moss(t, CFrame.new(side * 22, 0, -4 - index * 6.4) * CFrame.Angles(0, side * -math.pi / 2, 0), 3)
+		end
+		Brush.moss(t, CFrame.new(side * 14, 0, 0), 7)
+		for _, along in { -3, -37 } do
+			local spot = CFrame.new(side * 20.4, 0, along)
+			t.Round(Vector3.new(1.6, 0.6, 1.6), spot * CFrame.new(0, 0.3, 0), STONE, nil, Enum.Material.Slate)
+			t.Round(Vector3.new(0.9, 6, 0.9), spot * CFrame.new(0, 3, 0), Build.Red, nil, Enum.Material.Wood)
+			t.Round(Vector3.new(1.2, 0.3, 1.2), spot * CFrame.new(0, 6, 0), DARK_WOOD, nil, Enum.Material.Wood)
+			local lamp = t.Oval(Vector3.new(1.3, 1.5, 1.3), spot * CFrame.new(0, 6.9, 0), Build.Paper, "Glow")
+			Brush.light(lamp, 14)
+		end
+	end
+end
+
+-- Draws a turning bar as a painted beam with bands of brass, exactly as big as the bar itself.
+local function dressBar(folder: Folder, bar: BasePart)
+	local look = Instance.new("Folder")
+	look.Name = "SpinnerLook"
+	local t = Brush.tool(look, bar.CFrame, 1, Random.new(4), false)
+	local M = Enum.Material
+	local length, along = bar.Size.X, CFrame.Angles(0, 0, math.pi / 2)
+	local pieces = math.max(6, math.round(length / 1.6))
+	for index = 1, pieces do -- red and white, so everyone sees it turn
+		local color = if index % 2 == 0 then Color3.fromRGB(230, 222, 206) else UiStyle.Colors.Red
+		t.Round(Vector3.new(2.5, length / pieces, 1), CFrame.new((index - 0.5) / pieces * length - length / 2, 0, 0) * along, color, nil, M.Wood)
+	end
+	for _, x in { -length / 2 + 0.2, -0.8, 0.8, length / 2 - 0.2 } do
+		t.Round(Vector3.new(2.54, 0.36, 1.06), CFrame.new(x, 0, 0) * along, Build.Brass, nil, M.Metal)
+	end
+	t.Round(Vector3.new(1.3, 2.7, 1.3), CFrame.identity, Color3.fromRGB(92, 84, 88), nil, M.CorrodedMetal) -- the axle
+	for _, piece in look:GetChildren() do
+		if piece:IsA("BasePart") then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = bar, piece
+			weld.Parent = piece
+			piece.Massless = true
+			piece.Anchored = false
+		end
+	end
+	bar.Transparency = 1
+	look.Parent = folder
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
@@ -208,6 +284,7 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 			local bar = Instance.new("Part")
 			local length = math.min(step.Width, step.Length) - 1
 			setup(bar, folder, "Spinner", Vector3.new(length, 2.5, 1), part.Position + Vector3.new(0, 2.25, 0), UiStyle.Colors.Red)
+			dressBar(folder, bar)
 			addMotion(bar, "Spin", step)
 		end
 		edge -= step.Length
@@ -215,12 +292,14 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 	edge -= course.LastGap
 	buildShortcut(folder, x, course, world.Glow, edge, top)
 
-	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE)
+	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
 
 	local safeZone = Instance.new("Part")
 	setup(safeZone, folder, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(x, top + 0.1, edge - 17), GREEN)
 	safeZone.Material = Enum.Material.Neon
+	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
+	dressEnd(folder, CFrame.new(x, top, edge))
 	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
 
 	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
@@ -246,18 +325,25 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 	local wallX = look.Width / 2 - 0.5
 	local height = 9 + size
 
-	add("Floor", Vector3.new(look.Width, 2, look.Depth), Vector3.new(x, GROUND - 1, middle), WOOD)
-	add("BackWall", Vector3.new(look.Width, height, 1), Vector3.new(x, GROUND + height / 2, back - 0.5), look.Walls)
+	add("Floor", Vector3.new(look.Width, 2, look.Depth), Vector3.new(x, GROUND - 1, middle), WOOD).Material = Enum.Material.WoodPlanks
+	add("BackWall", Vector3.new(look.Width, height, 1), Vector3.new(x, GROUND + height / 2, back - 0.5), look.Walls).Material = Enum.Material.Plaster
 	for _, side in { -wallX, wallX } do
 		local wallSize = Vector3.new(1, height, look.Depth - 2)
-		add("SideWall", wallSize, Vector3.new(x + side, GROUND + height / 2, middle), look.Walls)
-		add("GatePost", Vector3.new(1, 12, 1), Vector3.new(x + side, GROUND + 6, HOUSE_FRONT + 0.5), look.Gate)
+		add("SideWall", wallSize, Vector3.new(x + side, GROUND + height / 2, middle), look.Walls).Material = Enum.Material.Plaster
+		local post = add("GatePost", Vector3.new(1, 12, 1), Vector3.new(x + side, GROUND + 6, HOUSE_FRONT + 0.5), look.Gate)
+		post.Material = Enum.Material.Wood
+		Surfaces.round(post)
 	end
 	local beamSize = Vector3.new(look.Width + 1, 2.5, 1.5)
 	local beam = add("GateBeam", beamSize, Vector3.new(x, GROUND + 13, HOUSE_FRONT + 0.5), look.Gate)
-	Studs.apply(beam, Enum.NormalId.Front) -- flat behind the owner's name
+	beam.Material = Enum.Material.Wood
 	if size >= 3 then -- a second beam for the grander houses
-		add("TopBeam", Vector3.new(look.Width + 5, 1, 2), Vector3.new(x, GROUND + 15.5, HOUSE_FRONT + 0.5), look.Gate)
+		add("TopBeam", Vector3.new(look.Width + 5, 1, 2), Vector3.new(x, GROUND + 15.5, HOUSE_FRONT + 0.5), look.Gate).Material = Enum.Material.Wood
+	end
+	for _, wall in folder:GetChildren() do
+		if wall.Name == "BackWall" or wall.Name == "SideWall" then
+			Brush.gloom(wall :: BasePart)
+		end
 	end
 
 	local places: { CFrame } = {}
@@ -267,7 +353,7 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 		local z = back - 5 - (look.Rows - row) * 7
 		local lift = (row - 1) * 2
 		if lift > 0 then
-			add("Step", Vector3.new(look.Width - 2, lift, 6), Vector3.new(x, GROUND + lift / 2, z + 1), WOOD)
+			add("Step", Vector3.new(look.Width - 2, lift, 6), Vector3.new(x, GROUND + lift / 2, z + 1), WOOD).Material = Enum.Material.WoodPlanks
 		end
 		for column = 1, perRow do
 			local spotX = x + (column - (perRow + 1) / 2) * spacing
@@ -275,6 +361,9 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 			table.insert(places, CFrame.new(spotX, GROUND + lift + 0.5, z))
 		end
 	end
+
+	local moss = (parent:GetAttribute("Moss") or Brush.Moss) :: Color3
+	HouseLooks.dress(folder, CFrame.new(x, GROUND, HOUSE_FRONT), look.Width, look.Depth, height, size, look.Rows, moss, places)
 
 	folder.Parent = parent
 	return folder, beam, places
@@ -312,7 +401,8 @@ local function placeSpots(parent: Instance, spots: { BasePart }, places: { CFram
 			spot.CFrame = place
 		else
 			spot = Instance.new("Part")
-			setup(spot, parent, `Spot{index}`, Vector3.new(3.5, 1, 3.5), place.Position, STONE)
+			setup(spot, parent, `Spot{index}`, Vector3.new(3.5, 1, 3.5), place.Position, STONE, Enum.Material.Slate)
+			Surfaces.round(spot)
 			spots[index] = spot
 		end
 	end
@@ -341,11 +431,21 @@ end
 -- A board beside the stand with the chance of each rarity, facing the spawn.
 local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local board = Instance.new("Part")
-	setup(board, parent, "OddsBoard", Vector3.new(11, 9, 0.6), Vector3.new(x + 15, GROUND + 6, -14), UiStyle.Colors.Purple)
-	Studs.apply(board, Enum.NormalId.Back) -- flat behind the writing
+	setup(board, parent, "OddsBoard", Vector3.new(11, 9, 0.6), Vector3.new(x + 15, GROUND + 6, -14), Color3.fromRGB(84, 62, 108), Enum.Material.Wood)
 	for _, side in { -4, 4 } do
-		setup(Instance.new("Part"), parent, "OddsPost", Vector3.new(0.8, 2, 0.6), Vector3.new(x + 15 + side, GROUND + 1, -14), WOOD)
+		setup(Instance.new("Part"), parent, "OddsPost", Vector3.new(0.8, 2, 0.6), Vector3.new(x + 15 + side, GROUND + 1, -14), WOOD, Enum.Material.Wood)
 	end
+	-- A weathered frame with a little roof.
+	local t = Brush.tool(parent, CFrame.new(x + 15, GROUND, -14), 1, Random.new(5), false, parent:GetAttribute("Moss") :: Color3?)
+	for _, side in { -1, 1 } do
+		t.Round(Vector3.new(0.75, 11.4, 0.75), CFrame.new(side * 5.7, 5.7, 0) * CFrame.Angles(0, 0, side * 0.012), DARK_WOOD, nil, Enum.Material.Wood)
+		t.Round(Vector3.new(1.4, 0.5, 1.4), CFrame.new(side * 5.7, 0.25, 0), STONE, nil, Enum.Material.Slate)
+	end
+	t.Put(Vector3.new(11.4, 0.45, 0.85), Vector3.new(0, 1.5, 0), DARK_WOOD, nil, Enum.Material.Wood)
+	Build.gable(t, 10.7, 13.4, 3.4, 1.3, TILE)
+	Brush.ivy(t, CFrame.new(5.2, 10.6, 0.5) * CFrame.Angles(0, math.pi, 0), 1.8, 3)
+	Brush.moss(t, CFrame.new(-3, 11.2, 0.9), 3)
+	Brush.weeds(t, 1.1, 3)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "OddsGui"
@@ -367,11 +467,21 @@ end
 local function showOdds(label: TextLabel, level: number)
 	local lines = { `LEVEL {level} HEROES` }
 	for index, rarity in Config.Rarities do
-		-- The rarest stays a secret until someone finds one.
-		local name = if index == #Config.Rarities then "???" else rarity.Name
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
+end
+
+-- Where players walk most: the path, and round the stand and the odds board.
+local function isWorn(x: number, z: number): boolean
+	return math.abs(x) < 5 or Vector2.new(x, z + 6).Magnitude < 5.5 or (math.abs(x - 15) < 5 and math.abs(z + 11.5) < 3)
+end
+
+-- Shades and worn earth around everything that stands on an island. See Brush.settle.
+function MapBuilder.settle(root: Instance, islandX: number)
+	Brush.settle(root, function(x, z)
+		return if math.abs(x - islandX) < ISLAND_WIDTH / 2 - 0.5 and math.abs(z) < 24.5 then GROUND else nil
+	end, 60)
 end
 
 local function buildIsland(
@@ -386,10 +496,21 @@ local function buildIsland(
 	folder.Name = `Island{index}`
 	folder:SetAttribute("Level", 1) -- Client/PortalWorlds matches the portal to it
 
-	-- The ground on top, with rock tapering away underneath.
-	setup(Instance.new("Part"), folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), theme.Ground)
-	setup(Instance.new("Part"), folder, "Rock", Vector3.new(50, 6, 56), Vector3.new(x, GROUND - 7, 8), theme.Rock)
-	setup(Instance.new("Part"), folder, "Rock", Vector3.new(32, 6, 36), Vector3.new(x, GROUND - 13, 8), theme.Rock)
+	-- What players walk on is a plain block that can't be seen, exactly under the terrain's
+	-- surface. The terrain gives it its look, with rock narrowing away underneath.
+	local ground = Instance.new("Part")
+	setup(ground, folder, "Ground", Vector3.new(ISLAND_WIDTH, 4, 50), Vector3.new(x, GROUND - 2, 0), theme.Ground)
+	ground.Transparency = 1
+	ground.CastShadow = false
+	folder:SetAttribute("Moss", theme.Moss or Brush.Moss) -- for houses that are built later
+	local hasGrass = theme.Land == Enum.Material.Grass
+	Land.island(Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land, index, if hasGrass then isWorn else nil)
+	local below = Brush.tool(folder, CFrame.new(x, GROUND, 4), 1, random, false, theme.Moss)
+	for side = 0, 6 do
+		local turn = CFrame.Angles(0, side * math.pi / 3.5 + random:NextNumber(-0.3, 0.3), 0)
+		local wide = random:NextNumber(8, 14)
+		below.Model(if side % 2 == 0 then "Rock2" else "Rock1", Vector3.new(wide, random:NextNumber(15, 24), wide), turn * CFrame.new(0, -18, random:NextNumber(14, 21)) * CFrame.Angles(math.pi + random:NextNumber(-0.12, 0.12), side, 0), theme.Rock)
+	end
 	Decorations.build(folder, Vector3.new(x, GROUND, 0), theme, random)
 
 	local spawnPad = Instance.new("SpawnLocation")
@@ -399,13 +520,20 @@ local function buildIsland(
 		"IslandSpawn",
 		Vector3.new(10, 0.4, 10),
 		Vector3.new(x, GROUND + 0.2, 14),
-		Color3.fromRGB(240, 240, 250)
+		Color3.fromRGB(188, 184, 186),
+		Enum.Material.Slate
 	)
+	Surfaces.round(spawnPad)
 	spawnPad.Neutral = true
 	spawnPad.Duration = 0 -- no spawn shield
 
 	local stand = Instance.new("Part")
-	setup(stand, folder, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(x, GROUND + 0.5, -6), fighter.AccentColor)
+	setup(stand, folder, "FighterStand", Vector3.new(6, 1, 6), Vector3.new(x, GROUND + 0.5, -6), fighter.AccentColor, Enum.Material.Slate)
+	Surfaces.round(stand)
+	local around = Brush.tool(folder, CFrame.new(x, GROUND, -6), 1, random, false, theme.Moss)
+	around.Round(Vector3.new(7.2, 0.45, 7.2), Vector3.new(0, 0.22, 0), STONE, nil, Enum.Material.Cobblestone)
+	around.Round(Vector3.new(6.3, 0.16, 6.3), Vector3.new(0, 0.86, 0), Build.Brass, "Flat", Enum.Material.Metal)
+	Brush.weeds(around, 3.7, 7, STONE)
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
 	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
@@ -423,6 +551,9 @@ local function buildIsland(
 	prompt.MaxActivationDistance = Config.PickupDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPoint
+
+	MapBuilder.settle(folder, x)
+	Land.backupIsland(folder, Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land)
 
 	local house, beam, places = buildHouse(folder, x, 1)
 	local sign = addSign(beam)
@@ -493,13 +624,16 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 		end
 	end
 
-	-- The template's floor becomes the sea far below.
+	-- The sea far below, with the template's floor as its dark bottom.
+	Land.setup()
+	Land.sea(Vector3.zero, SEA_REACH, 0)
 	local floor = Workspace:FindFirstChild("Baseplate")
 	if floor and floor:IsA("BasePart") then
 		floor:ClearAllChildren()
-		floor.Color = SEA
+		floor.Color = DEEP_SEA
 		floor.Transparency = 0
-		Studs.apply(floor)
+		floor.Position = Vector3.new(0, -20, 0)
+		Surfaces.apply(floor, Enum.Material.Sand)
 	end
 
 	local random = Random.new()
@@ -515,6 +649,20 @@ function MapBuilder.build(fighter: Fighters.Fighter): Map
 
 	map.Parent = Workspace
 	return { Plots = plots }
+end
+
+local landOnly = RaycastParams.new()
+landOnly.FilterType = Enum.RaycastFilterType.Include
+landOnly.FilterDescendantsInstances = { Workspace.Terrain }
+landOnly.IgnoreWater = true
+
+-- Whether someone stands on the scenery beside a course. That counts as a fall, or players could
+-- walk around the parkour. position is the middle of the body.
+function MapBuilder.isBesideCourse(position: Vector3): boolean
+	if position.Z > START_EDGE - 3 or math.abs(position.Z) > SEA_REACH then
+		return false -- on an island, or in town
+	end
+	return Workspace:Raycast(position, Vector3.new(0, -4.5, 0), landOnly) ~= nil
 end
 
 return MapBuilder

@@ -32,6 +32,7 @@ export type Look = {
 	Turn: number?,
 	Direction: Enum.NormalId?,
 	Flat: boolean?, -- lies on the ground
+	Flutter: boolean?, -- turns over as it falls, like a petal or a leaf
 }
 
 function WorldVfx.emit(parent: Instance, look: Look): ParticleEmitter
@@ -59,6 +60,13 @@ function WorldVfx.emit(parent: Instance, look: Look): ParticleEmitter
 	if parent:IsA("BasePart") then
 		emitter.Shape = Enum.ParticleEmitterShape.Box
 		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	end
+	if look.Flutter then
+		local folds = {}
+		for index = 0, 10 do
+			table.insert(folds, NumberSequenceKeypoint.new(index / 10, if index % 2 == 0 then 0.05 else 0.75))
+		end
+		emitter.Squash = NumberSequence.new(folds)
 	end
 	if look.Flat then
 		emitter.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
@@ -116,6 +124,7 @@ function WorldVfx.shaft(part: BasePart, from: Vector3, to: Vector3, color: Color
 end
 
 local function mark(part: BasePart, kind: string, speed: number, amount: number, pivot: Vector3, axis: Vector3, phase: number)
+	part.CanCollide, part.CanQuery = false, false -- devices move it, so the server can't know where it is
 	part:SetAttribute("Kind", kind)
 	part:SetAttribute("Rest", part.CFrame)
 	part:SetAttribute("Pivot", pivot)
