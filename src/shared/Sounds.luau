@@ -67,10 +67,10 @@ Sounds.List = {
 		Creator = "APMOfficial",
 	},
 	LoseStack = {
-		Title = "Sliding Trombone (a)",
-		Asset = "rbxassetid://1841185078",
-		Volume = 0.45,
-		Creator = "APMOfficial",
+		Title = "Slide Whistle 4 (SFX)",
+		Asset = "rbxassetid://9119198140",
+		Volume = 3, -- a very quiet recording
+		Creator = "ProSoundEffects",
 	},
 	HurryTick = {
 		Title = "Roblox_UI_Bright_Click",
@@ -88,6 +88,18 @@ Sounds.List = {
 		Title = "Cash Register 2 (SFX)",
 		Asset = "rbxassetid://9113728049",
 		Volume = 1,
+		Creator = "ProSoundEffects",
+	},
+	CrateRoll = {
+		Title = "Drum Roll And Tish 2",
+		Asset = "rbxassetid://1845231162",
+		Volume = 1.8, -- at its loudest, just before the crate opens
+		Creator = "APMOfficial",
+	},
+	CrateCrash = {
+		Title = "Crash Cymbal Metal Hit Various Hits 1 (SFX)",
+		Asset = "rbxassetid://9113966034",
+		Volume = 0.9,
 		Creator = "ProSoundEffects",
 	},
 	Refused = {

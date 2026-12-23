@@ -1,11 +1,12 @@
 --!strict
 -- The main sound effects, on this device only: delivering, losing a stack, the last seconds of a run,
--- buying, selling, refused actions and button taps. Shared/Sounds lists them.
+-- buying, opening a crate, selling, refused actions and button taps. Shared/Sounds lists them.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,6 +18,13 @@ local HURRY_SECONDS = 10 -- the same as the time bar in StackClient
 local LAST_SECONDS, LAST_SPEED = 3, 1.3 -- the ticks are higher at the very end
 local LOST_TIME = 0.5 -- a refusal this soon after a run means the stack was lost
 local SELL_START = 0.35 -- seconds to skip, because the recording starts quietly
+local SHAKE_TIME = 2.45 -- seconds until a crate opens: ARRIVE_TIME + SHAKE_TIME in CrateOpening
+-- Seconds of the drum roll to use. A loud joke ending starts at 2.95, and slow devices stop a sound a
+-- moment late, so keep ROLL_END well before that.
+local ROLL_START, ROLL_END = 0.4, 2.7
+local ROLL_QUIET = 0.2 -- how loud the drum roll starts, as a share of its volume
+local ROLL_SLOW, ROLL_FAST = 0.85, 1.05 -- its speed at the start and at the end
+local CRASH_START = 1.77 -- seconds to skip, to the best hit in the recording
 
 local player = Players.LocalPlayer
 
@@ -49,6 +57,9 @@ local buy = createSound("Buy")
 local sell = createSound("Sell")
 local refused = createSound("Refused")
 local tap = createSound("Tap")
+local crateRoll = createSound("CrateRoll")
+crateRoll.PlaybackRegion = NumberRange.new(ROLL_START, ROLL_END)
+local crateCrash = createSound("CrateCrash")
 
 local lastCarried = -math.huge
 local lastSecond: number? = nil
@@ -75,7 +86,7 @@ end)
 
 notify.OnClientEvent:Connect(function(kind: string, text: string)
 	if kind == "Crate" then
-		play(buy)
+		return -- it has its own sounds, below
 	elseif kind == "Fail" then
 		local lost = not player:GetAttribute("Carrying") and os.clock() - lastCarried < LOST_TIME
 		play(if lost then loseStack else refused)
@@ -98,3 +109,23 @@ playerGui.DescendantAdded:Connect(onAdded)
 for _, item in playerGui:GetDescendants() do
 	onAdded(item)
 end
+
+-- Suspense: the drum roll gets louder and faster while a crate shakes, and a cymbal crashes when it
+-- opens. CrateOpening adds its Cover when a crate drops in, and its Flash when that crate opens,
+-- which is sooner if the player taps to skip.
+local build = TweenService:Create(crateRoll, TweenInfo.new(SHAKE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	Volume = crateRoll.Volume,
+	PlaybackSpeed = ROLL_FAST,
+})
+playerGui:WaitForChild("CrateOpening").ChildAdded:Connect(function(child)
+	if child.Name == "Cover" then
+		crateRoll.Volume = Sounds.List.CrateRoll.Volume * ROLL_QUIET
+		crateRoll.PlaybackSpeed = ROLL_SLOW
+		play(crateRoll, ROLL_START)
+		build:Play()
+	elseif child.Name == "Flash" then
+		build:Cancel()
+		crateRoll:Stop()
+		play(crateCrash, CRASH_START)
+	end
+end)
