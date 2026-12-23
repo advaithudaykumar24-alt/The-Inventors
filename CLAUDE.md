@@ -103,7 +103,7 @@ Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi'
 
 ## How relics work
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of `sub-levels`). **Not in the live place yet.** It replaces the five old relics and three crates.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of `sub-levels`). **In the live place since December 23.** Tested there with one player and the real Studio save: a Wooden Chest, putting a relic on and taking it off, and the menus. Not tested: sounds, two or more players and a real phone. It replaces the five old relics and three crates.
 
 - **15 relics, all for the first world.** Five rarities of their own (Common, Uncommon, Rare, Fabled, Divine) with three relics each, and every relic has one, two or three stars. The numbers are in `Config.RelicRarities`, `Config.Relics`, `Config.ChestKinds` and `Config.Crates`, and in the tables under **Starter balance**.
 - **Yen** counts for whoever wears the relic, from any world. **Power** makes an ability stronger, and only counts for heroes of the relic's own world: a ninja relic for the heroes of Ninja Village, whatever their class.
