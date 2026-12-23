@@ -212,6 +212,9 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 
 local HeroIdles = {}
 
+-- For BeastIdles, which works the same way.
+HeroIdles.wave, HeroIdles.sometimes, HeroIdles.ease = wave, sometimes, ease
+
 -- The parts of an R6 rig that move.
 HeroIdles.Limbs = { "Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
 

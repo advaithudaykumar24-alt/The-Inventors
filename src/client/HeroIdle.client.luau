@@ -1,7 +1,7 @@
 --!strict
--- Moves the heroes that have an idle in Shared/HeroIdles, in houses, in town and as pets. It is
--- only for show, so each device does it for itself, and only for heroes nearby. The server has
--- already put them in their pose, so they still look right when this rests.
+-- Moves the heroes that have an idle in Shared/HeroIdles or Shared/BeastIdles, in houses, in town
+-- and as pets. It is only for show, so each device does it for itself, and only for heroes nearby.
+-- The server has already put them in their pose, so they still look right when this rests.
 --
 -- The idle only plays while a hero stands still. A pet on its way blends out of it, into the straight
 -- pose of the rig, and back into it when it stops. Carried heroes hang on joints and are left alone.
@@ -12,7 +12,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local HeroIdles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HeroIdles"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BeastIdles = require(Shared:WaitForChild("BeastIdles"))
+local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local TAG = "HeroLimb"
@@ -23,17 +25,25 @@ local BLEND_IN, BLEND_OUT = 0.2, 0.15 -- seconds
 -- Studs per second. There is a gap between them, so a slow hero doesn't switch all the time.
 local STARTS, STOPS = 1.5, 0.5
 
-type Hero = {
-	Parts: HeroIdles.Pieces,
+type Walker = {
 	Shift: number, -- so two of the same hero don't move together
-	Limbs: HeroIdles.Places?, -- where they are now. Nothing until it is first drawn.
-	From: HeroIdles.Places?, -- where they were when it last started or stopped moving
-	Since: number, -- seconds after that
 	Moves: boolean,
 	Position: Vector3?, -- in the frame before
 }
+type Hero = Walker & {
+	Parts: HeroIdles.Pieces,
+	Limbs: HeroIdles.Places?, -- where they are now. Nothing until it is first drawn.
+	From: HeroIdles.Places?, -- where they were when it last started or stopped moving
+	Since: number, -- seconds after that
+}
+-- A hero with bones.
+type Beast = Walker & {
+	Rig: BeastIdles.Beast?, -- nothing until all its bones have arrived
+	Share: number, -- how much of its idle shows, from 0 to 1
+}
 
 local heroes: { [Model]: Hero } = {}
+local beasts: { [Model]: Beast } = {}
 local owners: { [Instance]: Model } = {}
 
 local function add(item: Instance)
@@ -72,17 +82,39 @@ for _, item in CollectionService:GetTagged(TAG) do
 	add(item)
 end
 
+local function addBeast(mesh: Instance)
+	local model = mesh.Parent
+	if model and model:IsA("Model") and model.Name ~= STATUE and mesh:IsDescendantOf(Workspace) and not beasts[model] then
+		beasts[model] = { Shift = math.random() * 60, Moves = false, Share = 1 }
+	end
+end
+
+CollectionService:GetInstanceAddedSignal(BeastIdles.Tag):Connect(addBeast)
+-- A cutscene that moves the hero itself takes the tag away.
+CollectionService:GetInstanceRemovedSignal(BeastIdles.Tag):Connect(function(mesh)
+	if mesh.Parent and mesh.Parent:IsA("Model") then
+		beasts[mesh.Parent] = nil
+	end
+end)
+for _, mesh in CollectionService:GetTagged(BeastIdles.Tag) do
+	addBeast(mesh)
+end
+
 -- Adds up the length of each frame. os.clock() is read a little earlier or later in every frame,
 -- which made heroes jitter.
 local now = 0
 
+local function isMoving(walker: Walker, body: BasePart, deltaTime: number): boolean
+	local before = walker.Position
+	local speed = if before then (body.Position - before).Magnitude / math.max(deltaTime, 0.001) else 0
+	walker.Position = body.Position
+	return speed > (if walker.Moves then STOPS else STARTS)
+end
+
 -- Where the limbs of this hero belong now, blended while it starts or stops moving.
 local function getLimbs(model: Model, hero: Hero, body: BasePart, deltaTime: number): HeroIdles.Places
 	local id = model:GetAttribute("Idle") :: string
-	local before = hero.Position
-	local speed = if before then (body.Position - before).Magnitude / math.max(deltaTime, 0.001) else 0
-	hero.Position = body.Position
-	local moves = speed > (if hero.Moves then STOPS else STARTS)
+	local moves = isMoving(hero, body, deltaTime)
 	if moves ~= hero.Moves then
 		hero.Moves, hero.From, hero.Since = moves, hero.Limbs, 0
 	end
@@ -98,6 +130,19 @@ local function getLimbs(model: Model, hero: Hero, body: BasePart, deltaTime: num
 	end
 	hero.Limbs = goal
 	return goal
+end
+
+local function moveBeast(model: Model, beast: Beast, body: BasePart, deltaTime: number)
+	local rig = beast.Rig
+	if not rig or rig.Scale ~= model:GetScale() then
+		rig = BeastIdles.read(model)
+		beast.Rig = rig
+	end
+	if rig then
+		beast.Moves = isMoving(beast, body, deltaTime)
+		beast.Share = math.clamp(beast.Share + (if beast.Moves then -deltaTime / BLEND_OUT else deltaTime / BLEND_IN), 0, 1)
+		BeastIdles.pose(rig, now + beast.Shift, beast.Share * beast.Share * (3 - 2 * beast.Share))
+	end
 end
 
 RunService.RenderStepped:Connect(function(deltaTime)
@@ -120,5 +165,15 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	end
 	if #parts > 0 then
 		Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	for model, beast in beasts do
+		local body = model.PrimaryPart
+		if not model:IsDescendantOf(Workspace) then
+			beasts[model] = nil
+		elseif not body or not body.Anchored or (body.Position - eye).Magnitude > DRAW_DISTANCE then
+			beast.Position = nil
+		else
+			moveBeast(model, beast, body, deltaTime)
+		end
 	end
 end)

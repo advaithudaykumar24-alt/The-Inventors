@@ -1,10 +1,11 @@
 --!strict
 -- Shows who was inside after a delivery. Every hero gets a mystery card that flips over. The two
--- rarest kinds also get a cutscene first: a short one for Ascendant, and a different one for
--- every Arcane hero. For show only: the server has already saved the heroes, so skipping or
--- leaving never loses anything.
--- For sounds, the ScreenGui HeroReveal has the attributes Moment (Cards, Flip, Buildup, Reveal,
--- End) and Hero (the hero's id). Moments counts up with every new one.
+-- rarest kinds can also get a cutscene first: a short one for Ascendant, and a different one for
+-- every Arcane hero and the Raging Fox. For show only: the server has already saved the heroes, so
+-- skipping or leaving never loses anything.
+-- For sounds, the ScreenGui HeroReveal has the attributes Moment (Cards, Flip, Shake, Buildup,
+-- Reveal, End) and Hero (the hero's id). Moments counts up with every new one. Scenes can add their
+-- own with stage:cue, and Client/RevealSounds plays those of the Raging Fox.
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -28,12 +29,15 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
 
--- Off for now, at AsianPo's request. With this off, every hero only gets a card.
+-- Off for now, at AsianPo's request. With this off, only the heroes in ALWAYS get a cutscene.
 local CUTSCENES = false
+local ALWAYS = { GearGuardian = true } -- the Raging Fox, also at AsianPo's request
 
 local WAIT = 0.75 -- before the first card flips
 local BETWEEN = 0.45 -- between cards
+local SHAKE = 1.4 -- how long a card shakes before its cutscene
 local STAY = 2.8 -- how long the flipped cards stay
+local STAY_LONGER = 5 -- the same with a card that has its own frame, because there is more to see
 local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scene
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
@@ -76,11 +80,14 @@ end
 ----------------------------------------------------------------------
 -- From the delivery until the last cutscene ends, so a new run's timer can't start unseen.
 local function holdStill(hold: boolean)
-	local contexts = player:FindFirstChild("InputContexts")
-	local context = contexts and contexts:FindFirstChild("CharacterContext")
-	if context and context:IsA("InputContext") then
-		context.Enabled = not hold
+	local function set(context: Instance?)
+		if context and context:IsA("InputContext") then
+			context.Enabled = not hold
+		end
 	end
+	local contexts = player:FindFirstChild("InputContexts")
+	set(contexts and contexts:FindFirstChild("CharacterContext"))
+	set(player:FindFirstChild("GameplayContext")) -- the abilities
 	ProximityPromptService.Enabled = not hold
 end
 
@@ -144,10 +151,24 @@ local function createLine(name: string, y: number, height: number, maxSize: numb
 	return label
 end
 
+-- How many letters of a spoken line to show by now. It waits a little at every dot.
+local function getSpoken(text: string, seconds: number): number
+	local count = 0
+	for first, last in utf8.graphemes(text) do
+		seconds -= if string.sub(text, first, last) == "." then 0.16 else 0.035
+		if seconds < 0 then
+			break
+		end
+		count += 1
+	end
+	return count
+end
+
 local function playScene(hero: Delivered)
 	local fighter = Fighters[hero.Id]
 	local rarity, place = getRarity(hero.Id)
-	local scene = RevealScenes.get(hero.Id, place == #Config.Rarities)
+	local scene = RevealScenes.get(hero.Id)
+	local shot = scene.Shot or { Far = 1, From = 3.6, At = 2.5 }
 	local stage = RevealStage.new(hero.Id, hero.Modifier, fighter.MainColor, fighter.AccentColor)
 	local camera = Workspace.CurrentCamera
 	sceneGui.Enabled = true
@@ -183,11 +204,12 @@ local function playScene(hero: Delivered)
 		bars[2].Position = UDim2.fromScale(0, 1)
 
 		local story = createLine("Story", 0.86, 0.065, 30)
+		local voice = createLine("Voice", 0.8, 0.12, 60)
 		local name = createLine("HeroName", 0.71, 0.12, 64)
 		name.TextColor3 = rarity.Color
 		name.Text = if hero.Modifier then `[{hero.Modifier}] {fighter.Name}` else fighter.Name
 		local title = createLine("Title", 0.795, 0.055, 30)
-		title.Text = fighter.Title or `the {rarity.Name} {fighter.Class}`
+		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Class}`
 		local chance = createLine("Chance", 0.855, 0.05, 24)
 		chance.TextColor3 = Colors.Yellow
 		chance.Text = `{rarity.Name}  •  {Config.Levels[fighter.Level].Odds[place]}% chance{if hero.New then "  •  New!" else ""}`
@@ -203,6 +225,7 @@ local function playScene(hero: Delivered)
 		local start = os.clock()
 		local revealedAt: number? = nil
 		local said = ""
+		local spokenAt = 0
 		while true do
 			local step = RunService.RenderStepped:Wait()
 			local now = os.clock()
@@ -227,12 +250,12 @@ local function playScene(hero: Delivered)
 			local after = if revealedAt then now - revealedAt else nil
 			if after then
 				update(scene.Time, after)
-				-- The same last shot for everyone, slowly moving past the hero.
+				-- The same kind of last shot for everyone, slowly moving past the hero.
 				local turn = if stage.Calm then 0.2 else math.sin(after * 0.55 - 0.5) * 0.38
-				local far = 17.5 - 3 * RevealStage.ramp(after, 0, 2.5)
+				local far = (17.5 - 3 * RevealStage.ramp(after, 0, 2.5)) * shot.Far
 				local screen = camera.ViewportSize
 				far *= math.max(1, 1.1 / (screen.X / math.max(screen.Y, 1))) -- further away on tall screens
-				stage:look(Vector3.new(math.sin(turn) * far, 3.6, -math.cos(turn) * far), Vector3.new(0, 2.5, 0))
+				stage:look(Vector3.new(math.sin(turn) * far, shot.From, -math.cos(turn) * far), Vector3.new(0, shot.At, 0))
 				for _, line in names do
 					if after > line.At and not line.Label.Visible then
 						line.Label.Visible = true
@@ -252,6 +275,15 @@ local function playScene(hero: Delivered)
 				if said ~= "" then
 					UiStyle.pop(story)
 				end
+			end
+			if stage.Voice ~= voice.Text then
+				voice.Text, voice.TextColor3 = stage.Voice, stage.VoiceColor
+				spokenAt = now
+			end
+			voice.MaxVisibleGraphemes = getSpoken(voice.Text, now - spokenAt)
+			local cue = table.remove(stage.Cues, 1)
+			if cue then
+				tell(cue, hero.Id)
 			end
 			hint.Text = if after then (if after > CLOSE_DELAY then "Tap to continue" else "") elseif time > 1.5 then "Tap to skip" else ""
 
@@ -283,7 +315,8 @@ end
 local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 138 -- pixels on the right that the menu buttons need
 
-type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered }
+-- Look is for a card with its own frame, such as the burning one in Client/FoxCard.
+type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook? }
 
 local function createCard(hero: Delivered, index: number, count: number): Card
 	-- One big card, or up to five small ones that still fit a phone, between the goal and the hotbar.
@@ -333,8 +366,10 @@ local function flip(card: Card)
 	local rarity = getRarity(hero.Id)
 	turnCard(card, 0.04)
 	card.Mark:Destroy()
-	card.Box.BackgroundTransparency = 1 -- a cutscene turns it white
-	HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
+	if not card.Look then
+		card.Box.BackgroundTransparency = 1 -- a cutscene fills it with colour
+	end
+	local picture = HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 
 	local function addLine(name: string, width: number, x: number, y: number, text: string, color: Color3): TextLabel
 		local label = Widgets.createText(card.Box, name, UDim2.fromScale(width, 0.2), UDim2.fromScale(x, y), 30)
@@ -342,22 +377,62 @@ local function flip(card: Card)
 		label.TextColor3 = color
 		return label
 	end
-	addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, rarity.Color)
-	addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
-	if hero.New then
-		addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow).TextXAlignment = Enum.TextXAlignment.Left
+	local name = addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, rarity.Color)
+	local kind = addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
+	local new = if hero.New then addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow) else nil
+	if new then
+		new.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	if card.Look then
+		card.Look.Show(picture, name, kind, new)
 	end
 	tell("Flip", hero.Id)
 	turnCard(card, 1)
 	UiStyle.pop(card.Holder)
 end
 
-local function show(delivered: { Delivered })
+local function hasCutscene(hero: Delivered): boolean
+	local _, place = getRarity(hero.Id)
+	return ALWAYS[hero.Id] == true or (CUTSCENES and place >= #Config.Rarities - 1)
+end
+
+-- This card can't hold what is inside. One knock, and a moment of nothing. Then it shakes harder and
+-- harder, swells and fills with light, until the scene starts.
+local function shakeCard(card: Card)
 	local calm = GuiService.ReducedMotionEnabled
+	local box = card.Box
+	local dress = RevealScenes.get(card.Hero.Id).Dress
+	if dress then
+		card.Look = dress(box)
+		UiStyle.pop(card.Holder)
+	else
+		box.BackgroundColor3 = Colors.White
+	end
+	tell("Shake", card.Hero.Id)
+	local start = os.clock()
+	local time = 0
+	while time < SHAKE do
+		local power = if time < 0.3 then 0.5 * (1 - time / 0.3) else math.max(time - 0.5, 0) / (SHAKE - 0.5)
+		if card.Look then
+			card.Look.Light(power)
+		else
+			box.BackgroundTransparency = 1 - power
+		end
+		if not calm then
+			box.Rotation = math.sin(time * 55) * 9 * power
+			box.Position = UDim2.fromScale(0.5 + math.sin(time * 47) * 0.05 * power, 0.5 + math.cos(time * 61) * 0.04 * power)
+			box.Size = UDim2.fromScale(1 + 0.12 * power, 1 + 0.12 * power)
+		end
+		RunService.RenderStepped:Wait()
+		time = os.clock() - start
+	end
+	box.Rotation, box.Position, box.Size = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+end
+
+local function show(delivered: { Delivered })
 	local isSpecial = false
 	for _, hero in delivered do
-		local _, place = getRarity(hero.Id)
-		isSpecial = isSpecial or (CUTSCENES and place >= #Config.Rarities - 1)
+		isSpecial = isSpecial or hasCutscene(hero)
 	end
 
 	if isSpecial then
@@ -378,17 +453,8 @@ local function show(delivered: { Delivered })
 
 	wait(WAIT)
 	for _, card in cards do
-		local _, place = getRarity(card.Hero.Id)
-		if CUTSCENES and place >= #Config.Rarities - 1 then
-			-- This card can't hold what is inside. It shakes and turns white, then the scene starts.
-			local start = os.clock()
-			while os.clock() - start < 1 do
-				local power = os.clock() - start
-				card.Box.BackgroundTransparency = 1 - power
-				card.Box.Rotation = if calm then 0 else math.sin(os.clock() * 55) * 7 * power
-				RunService.RenderStepped:Wait()
-			end
-			card.Box.Rotation = 0
+		if hasCutscene(card.Hero) then
+			shakeCard(card)
 			local release = takeOver()
 			local ok, problem = pcall(playScene, card.Hero)
 			release()
@@ -403,7 +469,13 @@ local function show(delivered: { Delivered })
 		holdStill(false)
 		isSpecial = false
 	end
-	wait(STAY)
+	local stay = STAY
+	for _, card in cards do
+		if card.Look then
+			stay = STAY_LONGER
+		end
+	end
+	wait(stay)
 end
 
 local waiting: { { Delivered } } = {}
