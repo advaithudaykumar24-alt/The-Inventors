@@ -279,17 +279,26 @@ end
 ----------------------------------------------------------------------
 -- Cards
 ----------------------------------------------------------------------
+-- They look like the slots of the hotbar: only an outline, with the hero standing out of it.
+local PICTURE = 1.24 -- how much bigger than its box a hero is
+local BUTTONS = 138 -- pixels on the right that the menu buttons need
+
 type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered }
 
 local function createCard(hero: Delivered, index: number, count: number): Card
-	-- One big card, or up to five small ones that still fit a phone.
+	-- One big card, or up to five small ones that still fit a phone, between the goal and the hotbar.
+	-- The gaps are as wide as the heroes stand out, so nobody covers the next one. The row only leaves
+	-- the middle of the screen if it would cover the menu buttons.
 	local screen = cardsGui.AbsoluteSize
-	local width = math.min(if count == 1 then 170 else 128, (screen.X - 40) / count - 10, screen.Y * 0.34)
+	local free = screen.X - BUTTONS
+	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3)
+	local step = width * PICTURE
+	local middle = math.min(screen.X / 2, free - count * step / 2)
 	local holder = Instance.new("Frame")
 	holder.Name = `Card{index}`
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(width, width * 1.3)
-	holder.Position = UDim2.new(0.5, (index - (count + 1) / 2) * (width + 10), 0.46, 0)
+	holder.Size = UDim2.fromOffset(width, width)
+	holder.Position = UDim2.new(0, middle + (index - (count + 1) / 2) * step, 0.5, -37)
 	holder.BackgroundTransparency = 1
 	holder.Parent = cardsGui
 
@@ -298,9 +307,14 @@ local function createCard(hero: Delivered, index: number, count: number): Card
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Size = UDim2.fromScale(1, 1)
-	UiStyle.box(box, Colors.Purple, 16, 4)
+	UiStyle.box(box, Colors.White, 14, 3)
+	box.BackgroundTransparency = 1
+	local edge = box:FindFirstChild("Edge")
+	if edge then
+		edge:Destroy() -- its shadow would be a dark tint in the box
+	end
 	box.Parent = holder
-	local mark = Widgets.createText(box, "Mark", UDim2.fromScale(1, 0.7), UDim2.fromScale(0, 0.15), 110)
+	local mark = Widgets.createText(box, "Mark", UDim2.fromScale(1, 0.8), UDim2.fromScale(0, 0.1), 110)
 	mark.Text = "?"
 	mark.TextColor3 = Colors.Yellow
 	UiStyle.pop(holder)
@@ -319,19 +333,19 @@ local function flip(card: Card)
 	local rarity = getRarity(hero.Id)
 	turnCard(card, 0.04)
 	card.Mark:Destroy()
-	card.Box.BackgroundColor3 = Colors.Dark
-	HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(1.3, 1), UDim2.fromScale(-0.15, -0.26))
+	card.Box.BackgroundTransparency = 1 -- a cutscene turns it white
+	HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 
-	local function addLine(name: string, y: number, height: number, text: string, color: Color3)
-		local label = Widgets.createText(card.Box, name, UDim2.fromScale(0.94, height), UDim2.fromScale(0.03, y), 24)
+	local function addLine(name: string, width: number, x: number, y: number, text: string, color: Color3): TextLabel
+		local label = Widgets.createText(card.Box, name, UDim2.fromScale(width, 0.2), UDim2.fromScale(x, y), 30)
 		label.Text = text
 		label.TextColor3 = color
+		return label
 	end
-	addLine("HeroName", 0.7, 0.15, fighter.Name, rarity.Color)
-	addLine("Rarity", 0.85, 0.12, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
+	addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, rarity.Color)
+	addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
 	if hero.New then
-		addLine("New", -0.4, 0.14, -- above the hero's head
-			 "New!", Colors.Yellow)
+		addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow).TextXAlignment = Enum.TextXAlignment.Left
 	end
 	tell("Flip", hero.Id)
 	turnCard(card, 1)
@@ -370,7 +384,7 @@ local function show(delivered: { Delivered })
 			local start = os.clock()
 			while os.clock() - start < 1 do
 				local power = os.clock() - start
-				card.Box.BackgroundColor3 = Colors.Purple:Lerp(Color3.new(1, 1, 1), power)
+				card.Box.BackgroundTransparency = 1 - power
 				card.Box.Rotation = if calm then 0 else math.sin(os.clock() * 55) * 7 * power
 				RunService.RenderStepped:Wait()
 			end
