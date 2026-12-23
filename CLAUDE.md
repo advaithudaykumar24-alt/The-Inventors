@@ -172,6 +172,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.** SenzTenBoi: it adds a few lines to `HouseService` and `Pets`, so please check them first.
 
 - `Client/IncomeTags` shows what each hero earns every second in yellow, such as ¥22.5/s: above the heroes in the player's own house, and above everyone's followers. A follower shows what it earns when it is placed in the house.
+  - **Fixed:** the numbers disappeared for good after the player died once, because Roblox clears a `Folder` in `PlayerGui` then. They are in a `ScreenGui` with `ResetOnSpawn` off now. Tested by Claude with one player in a copy of the live place: three house heroes keep their numbers after dying.
 - The server works out the numbers with `Economy.getIncome`, so modifiers and relics count. Heroes in a house have the attribute `Income`, and followers use the player's attributes `PetIncome1` to `PetIncome5`. Models with the tag `IncomeTag` get a number.
 - Mystery heroes on the stand and in a stack don't get one, because it would give away who they are.
 - **Tested by Claude with one player,** in a separate test place with made-up saves: house heroes, followers, and a modifier. In a copy of the live place: a relic changing the number, and removing a hero.

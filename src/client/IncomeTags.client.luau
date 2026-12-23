@@ -20,8 +20,9 @@ local HOUSE_DISTANCE, FOLLOWER_DISTANCE = 90, 55 -- studs. Further away it is hi
 local HEAD_WIDTH = 1.4 -- studs. Wings and weapons further out don't push the number up.
 
 local player = Players.LocalPlayer
-local gui = Instance.new("Folder")
+local gui = Instance.new("ScreenGui") -- a Folder would be cleared when the player dies
 gui.Name = "IncomeTags"
+gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local tags: { [Model]: { Gui: BillboardGui, Links: { RBXScriptConnection } } } = {}
