@@ -58,7 +58,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 
 ## How the new look works
 
-Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style`. **Not merged and not in the live place yet:** SenzTenBoi looks at it first. Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
+Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style`. **In the live place since 2026-12-23, not merged yet (#51), and not published.** Heroes only lost their studs. Platform sizes, gaps, jumps, collisions, prices and saves have not changed.
 
 - **`Shared/Surfaces`** gives a part its look. `Surfaces.apply(part, material)` picks a material from the colour if none is given, and makes the colour a little faded and uneven. `glow` is for lit things, `plain` for signs and heroes, and `round` and `oval` draw a block as a pillar or a pebble without changing what players bump into.
 - **`Shared/Models`** lists every free model from the Creator Store once, with its maker and asset id. Only the shape and the picture are used, never scripts. `Models.prepare` turns them into real MeshParts when the server starts, so they show the bumps of their material and have their true solid shape. If that fails, a simple mesh is used instead. Leaves, palms and flowers always use the simple mesh, because only that can colour a picture. Models uploaded since 2025 draw nothing in our game, so check a new one in a test place.
@@ -69,7 +69,7 @@ Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style
 - **Depth without shadows** (SenzTenBoi's request): on low graphics Roblox draws no shadows at all, so the darkest places are painted on. `Brush.gloom` darkens walls under the roof and at the foot, and `Brush.settle` puts soft shade under everything that stands on the ground. `settle` also turns grass into bare earth under low stones, so no blades grow through them. Call it once everything is in place.
 - **Scenery beside a course stays walk-through,** or players could use it to skip the parkour.
 - **Light:** the shade is dark on purpose, so shapes stand out. Raising `OutdoorAmbient` makes everything look flat again. `Land.setup` sets the shadows and clouds, and `Client/WorldSky` has a sky for every level and for the town. It also draws the far sea, because the terrain's sea ends 1,024 studs away.
-- **Three settings can't be changed by a script.** Someone has to set them once in the live place, when this goes live: `Lighting.LightingStyle` = Realistic, `Terrain.Decoration` = on, and `Terrain.GrassLength` = 0.1. Without them it still works, with simpler light and no blades of grass.
+- **Three settings can't be changed by a script.** A person has to set them in the live place: `Lighting.LightingStyle` = Realistic, `Terrain.Decoration` = on, and `Terrain.GrassLength` = 0.1. On 2026-12-23 only `Decoration` was right. Without them it still works, with simpler light and no blades of grass.
 - `Shared/Studs` only passes parts on to `Surfaces` now, for older branches.
 
 **Tested by Claude in separate test places, with one player and a made-up save:**
@@ -79,7 +79,8 @@ Decided by the team, built by SenzTenBoi's Claude on the branch `realistic-style
 - A player dropped on 129 places in town could always walk away. An earlier check in the river and the hot spring passed too.
 - 10 portal trips, both ways. Low graphics through the menu, in town on a simulated iPhone 13 and at home: nothing solid was hidden, and everything came back.
 - **After adding depth and solid scenery** (2026-12-23, with #52 merged in): the automatic runner delivered on 10 of 10 parkours, two for each level. A player dropped on about 129 places in town could always walk away. Beside every course, only the platforms, the shortcut pads and the end platform are solid. Falls lead home. 10 of 10 portal trips worked. Low graphics in town rests everything, hides nothing solid, and brings it all back, at 60 frames per second.
-- **Not tested:** the live place, two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
+- **In the live place**, with one player and a real Studio save: joining with the saved Yen and heroes, home by portal, a delivery, dying, and Arcane on the odds board. No loading pauses and no script errors. 50 to 60 frames per second.
+- **Not tested:** two or more players, a real phone, slow internet, the shortcuts with a runner, events in the new light, reduced motion, buying in the shops, and bigger houses. There are many more parts than before, so try a phone before publishing.
 
 ## How the islands work
 
