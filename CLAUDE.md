@@ -85,7 +85,7 @@ Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the li
 
 ## How worlds and stages work
 
-Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi's Claude (`sub-levels`). **Not in the live place yet.** `CourseLayouts`, `MapBuilder`, `IslandService`, `HeroRolls`, `QuickActions` and `LevelPicker` are AsianPo's, and SenzTenBoi says AsianPo agreed.
+Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi's Claude (`sub-levels`). **In the live place since December 23.** Tested there with one player and the real Studio save: joining, buying Stage 2, going back to Stage 1, a delivery with the same parkour after it, and dying. Not tested: two or more players and a real phone. `CourseLayouts`, `MapBuilder`, `IslandService`, `HeroRolls`, `QuickActions` and `LevelPicker` are AsianPo's, and SenzTenBoi says AsianPo agreed.
 
 - What used to be a level is a **world**, with its name everywhere players see it: Ninja Village, Bellfall Dunes, Shardmoon, Oddwick and Tidewall. Each has **ten stages**, simply called Stage 1 to Stage 10. In the code a world is still called a level.
 - **Every stage has its own parkour, always the same one.** The random parkour after each delivery is gone. `CourseLayouts` has a row of sections for each stage, under `Stages`. `HARDER` also makes the jumps wider, the platforms smaller and the movement faster from Stage 1 to Stage 10. The first stages have three sections (four in Tidewall), and the last ones five.
