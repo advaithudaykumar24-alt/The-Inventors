@@ -31,7 +31,50 @@ local LOOKS: { [string]: Look } = {
 	Cosmic = { Material = Enum.Material.Foil, Color = Color3.fromRGB(95, 30, 150), Blend = 0.75, Texture = SPARKLE, Particles = Color3.fromRGB(230, 200, 255), Speed = 0.6, Glow = true },
 }
 
+-- How much of a painted hero shows through its modifier. Faces show a little more.
+local COAT, FACE_COAT = 0.35, 0.45
+
 local FighterModels = {}
+
+-- The picture on a mesh hides the colour and material of the part. So a painted part gets a coat: a
+-- slightly bigger, see-through copy without the picture. With a transparency of 0 it only loses its
+-- picture. Does nothing for other parts.
+function FighterModels.addCoat(part: BasePart, material: Enum.Material, color: Color3, transparency: number)
+	if not part:IsA("MeshPart") then
+		return
+	end
+	local picture = part:FindFirstChildOfClass("SurfaceAppearance")
+	if part.TextureID == "" and not picture then
+		return
+	end
+	if transparency <= 0 then
+		part.TextureID = ""
+		if picture then
+			picture:Destroy()
+		end
+		part.Material = material
+		part.Color = color
+		return
+	end
+	local coat = part:Clone() -- with its tags and attributes, so it moves along in HeroIdle
+	coat:ClearAllChildren()
+	coat.TextureID = ""
+	coat.Size = part.Size * 1.03
+	coat.Material = material
+	coat.Color = color
+	coat.Transparency = transparency
+	coat.CastShadow = false
+	if string.find(part.Name, "Leg") then
+		-- A bigger copy would sink below the top of the feet, so it goes up a little.
+		local up = CFrame.new(0, part.Size.Y * 0.015 + 0.012, 0)
+		coat.CFrame *= up
+		local offset = part:GetAttribute("Offset") :: CFrame?
+		if offset then
+			coat:SetAttribute("Offset", offset * up)
+		end
+	end
+	coat.Parent = part.Parent
+end
 
 local function addLook(model: Model, body: BasePart, look: Look)
 	for _, part in model:GetChildren() do
@@ -41,6 +84,7 @@ local function addLook(model: Model, body: BasePart, look: Look)
 				part.Material = look.Material
 			end
 			part.Color = part.Color:Lerp(look.Color, look.Blend)
+			FighterModels.addCoat(part, look.Material, look.Color, if part.Name == "Head" then FACE_COAT else COAT)
 		end
 	end
 

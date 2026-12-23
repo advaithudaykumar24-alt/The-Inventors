@@ -42,9 +42,14 @@ local function createSection(list: Instance, name: string, order: number): (Text
 	grid.BackgroundTransparency = 1
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = CARD
-	layout.CellPadding = UDim2.fromOffset(7, 8)
+	layout.CellPadding = UDim2.fromOffset(14, HeroCards.Above + 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
+	-- Room for the heroes, which are bigger than their cards.
+	local room = Instance.new("UIPadding")
+	room.PaddingTop = UDim.new(0, HeroCards.Above - 8)
+	room.PaddingLeft = UDim.new(0, 8)
+	room.Parent = grid
 	grid.Parent = list
 	return heading, grid
 end
@@ -290,7 +295,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		if picture ~= shownPicture then
 			shownPicture = picture
 			stage:ClearAllChildren()
-			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromScale(1, 1), UDim2.new())
+			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromOffset(200, 200), UDim2.new(0, -28, 1, -198))
 		end
 		local rarity = Economy.getRarity(fighter.Id)
 		name.Text = Widgets.describe(fighter)

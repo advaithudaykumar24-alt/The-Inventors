@@ -14,10 +14,11 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local TAG = "HeroLimb"
 local DRAW_DISTANCE = 90
+local LONGEST_FRAME = 1 / 20 -- a slow frame moves heroes this many seconds at most, so they don't jump
 local STATUE = "StatueHero" -- the bronze ones on the fountain in town, which hold still
 
 type Hero = {
-	Parts: { [BasePart]: { Limb: string, Offset: CFrame } },
+	Parts: HeroIdles.Pieces,
 	Shift: number, -- so two of the same hero don't move together
 }
 
@@ -29,7 +30,7 @@ local function add(item: Instance)
 	if not item:IsA("BasePart") or not model or not model:IsA("Model") then
 		return
 	end
-	-- Pictures in menus hold their pose.
+	-- HeroCards moves the ones in menus.
 	if model.Name == STATUE or not item:IsDescendantOf(Workspace) then
 		return
 	end
@@ -38,10 +39,7 @@ local function add(item: Instance)
 		hero = { Parts = {}, Shift = math.random() * 60 }
 		heroes[model] = hero
 	end
-	hero.Parts[item] = {
-		Limb = item:GetAttribute("Limb") :: string,
-		Offset = item:GetAttribute("Offset") :: CFrame,
-	}
+	HeroIdles.addPiece(hero.Parts, item)
 	owners[item] = model
 end
 
@@ -63,13 +61,17 @@ for _, item in CollectionService:GetTagged(TAG) do
 	add(item)
 end
 
-RunService.RenderStepped:Connect(function()
+-- Adds up the length of each frame. os.clock() is read a little earlier or later in every frame,
+-- which made heroes jitter.
+local now = 0
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	now += math.min(deltaTime, LONGEST_FRAME)
 	local camera = Workspace.CurrentCamera
 	if not camera or Settings.get("LowGraphics") or GuiService.ReducedMotionEnabled then
 		return
 	end
 	local eye = camera.CFrame.Position
-	local now = os.clock()
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	for model, hero in heroes do
 		local body = model.PrimaryPart
@@ -77,16 +79,7 @@ RunService.RenderStepped:Connect(function()
 		if not body or not body.Anchored or (body.Position - eye).Magnitude > DRAW_DISTANCE then
 			continue
 		end
-		local scale = model:GetScale()
-		local limbs = HeroIdles.getPlaces(model:GetAttribute("Idle") :: string, now + hero.Shift)
-		local origin = model:GetAttribute("IdleOrigin") :: CFrame
-		local size = model:GetAttribute("IdleScale") :: number
-		for part, piece in hero.Parts do
-			local limb = limbs[piece.Limb]
-			local place = origin * (limb.Rotation + limb.Position * size) * piece.Offset
-			table.insert(parts, part)
-			table.insert(places, body.CFrame * (place.Rotation + place.Position * scale))
-		end
+		HeroIdles.addPlaces(model, body, hero.Parts, now + hero.Shift, parts, places)
 	end
 	if #parts > 0 then
 		Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)

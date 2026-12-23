@@ -22,6 +22,7 @@ local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
 local SIZE, GAP = 64, 9
+local PICTURE = 92 -- bigger than the slot, so the hero stands out of it
 local GAMEPAD_KEYS = { "L1", "R1", "Y" }
 
 type Slot = {
@@ -152,7 +153,6 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			slot.Plus.Visible = design == nil
 			slot.Name.Text = if design then (Config.Abilities :: any)[design.Class].Name else "Empty"
 			slot.Name.TextColor3 = if design then Colors.White else Colors.Soft
-			slot.Button.BackgroundColor3 = if hero then Widgets.getColor(hero) else Colors.Panel
 			local wanted = if hero then `{hero.Id}/{hero.Modifier or ""}` else ""
 			if wanted ~= slot.Shown then
 				slot.Shown = wanted
@@ -161,7 +161,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 					slot.Picture = nil
 				end
 				if hero then
-					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.new(1, 4, 1, -6), UDim2.fromOffset(-2, -2))
+					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
 				end
 			end
 		end

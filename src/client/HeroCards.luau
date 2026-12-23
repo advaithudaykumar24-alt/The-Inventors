@@ -1,24 +1,35 @@
 --!strict
 -- Moving pictures of fighters, and the small square cards that show them.
 
+local ContentProvider = game:GetService("ContentProvider")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Settings = require(script.Parent:WaitForChild("Settings"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-local FRAME_TIME = 1 / 30 -- pictures move 30 times a second, to be kind to phones
-local DISTANCE = 5.4 -- from the camera to the fighter, close enough to show only the upper body
-local HEIGHT = 1.25 -- what the camera looks at, between the chest and the hat
-local SWAY = 0.5 -- how far they turn to each side
-local BOUNCE = 0.2 -- studs
+local FIELD_OF_VIEW = 40
+-- What a square picture shows, in studs from the middle of the hero: from above the knees to the
+-- top of the hair, with both arms.
+local BOTTOM = -2
+local VIEW = 5.2
+local FEET = 1.2 -- how much lower a tall picture can look, to the feet
+local FURTHEST = 1.35 -- how much further away the camera goes for big hats and wings
+local LONGEST_FRAME = 1 / 20 -- as in HeroIdle
+local PICTURE = 120 -- pixels, on a card. Bigger than the card, so the hero stands out of it.
 
 type Picture = {
 	Camera: Camera,
-	Offset: number, -- so they don't all move together
+	Shift: number, -- so they don't all move together
+	Fit: number, -- 1, or more for a hero that is too big for the picture
+	Model: Model?,
+	Pieces: HeroIdles.Pieces, -- empty for heroes without an idle, which hold still
 	Parents: { GuiBase2d },
 	Load: (() -> ())?, -- puts the model in, the first time the picture is seen
 }
@@ -27,12 +38,33 @@ local pictures: { [ViewportFrame]: Picture } = {}
 
 local HeroCards = {}
 
-local function aim(picture: Picture, now: number)
-	local time = now + picture.Offset
-	local turn = math.sin(time * 1.8) * SWAY
-	local target = Vector3.new(0, HEIGHT - math.abs(math.sin(time * 3.2)) * BOUNCE, 0)
-	local from = target + Vector3.new(math.sin(turn), 0.15, -math.cos(turn)) * DISTANCE
-	picture.Camera.CFrame = CFrame.lookAt(from, target)
+HeroCards.Above = 34
+
+-- The camera stands still in front of the hero.
+local function aim(frame: ViewportFrame, picture: Picture)
+	local size = frame.AbsoluteSize
+	if size.X < 1 or size.Y < 1 then
+		return
+	end
+	-- A narrow picture needs more distance, or it cuts off the arms.
+	local square = VIEW * picture.Fit
+	local height = square * math.max(1, size.Y / size.X)
+	local middle = BOTTOM - math.min(height - square, FEET) + height / 2
+	local distance = height / 2 / math.tan(math.rad(FIELD_OF_VIEW / 2))
+	picture.Camera.CFrame = CFrame.lookAt(Vector3.new(0, middle + 0.4, -distance), Vector3.new(0, middle, 0))
+end
+
+local function getFit(model: Model): number
+	local top, side = 0, 0
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local place, half = part.CFrame, part.Size / 2
+			local right, up, back = place.RightVector * half.X, place.UpVector * half.Y, place.LookVector * half.Z
+			top = math.max(top, place.Y + math.abs(right.Y) + math.abs(up.Y) + math.abs(back.Y))
+			side = math.max(side, math.abs(place.X) + math.abs(right.X) + math.abs(up.X) + math.abs(back.X))
+		end
+	end
+	return math.clamp(math.max((top - BOTTOM) / VIEW, side * 2 / VIEW), 1, FURTHEST)
 end
 
 -- False when a menu is closed or the picture is scrolled out of sight.
@@ -56,13 +88,10 @@ local function isShown(frame: ViewportFrame, picture: Picture): boolean
 	return true
 end
 
-local lastFrame = 0
-RunService.RenderStepped:Connect(function()
-	local now = os.clock()
-	if now - lastFrame < FRAME_TIME then
-		return
-	end
-	lastFrame = now
+local now = 0
+RunService.RenderStepped:Connect(function(deltaTime)
+	now += math.min(deltaTime, LONGEST_FRAME)
+	local resting = Settings.get("LowGraphics") or GuiService.ReducedMotionEnabled
 	for frame, picture in pictures do
 		if isShown(frame, picture) then
 			local load = picture.Load
@@ -70,12 +99,20 @@ RunService.RenderStepped:Connect(function()
 				picture.Load = nil
 				task.spawn(load)
 			end
-			aim(picture, now)
+			local model = picture.Model
+			local body = model and model.PrimaryPart
+			if model and body and not resting and next(picture.Pieces) then
+				local parts: { BasePart }, places: { CFrame } = {}, {}
+				HeroIdles.addPlaces(model, body, picture.Pieces, now + picture.Shift, parts, places)
+				for index, part in parts do
+					part.CFrame = places[index]
+				end
+			end
 		end
 	end
 end)
 
--- A picture of a fighter that bounces and sways. The parent must already be on screen.
+-- A picture of a fighter doing its idle. The parent must already be on screen.
 function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string?, size: UDim2, position: UDim2): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Picture"
@@ -84,7 +121,7 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	frame.BackgroundTransparency = 1
 	frame.Ambient = Color3.fromRGB(190, 190, 200)
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
+	camera.FieldOfView = FIELD_OF_VIEW
 	camera.Parent = frame
 	frame.CurrentCamera = camera
 	frame.Parent = parent
@@ -95,18 +132,31 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 		table.insert(parents, above)
 		above = above.Parent
 	end
-	local picture: Picture = { Camera = camera, Offset = math.random() * 10, Parents = parents }
+	local picture: Picture = { Camera = camera, Shift = math.random() * 60, Fit = 1, Pieces = {}, Parents = parents }
 	-- Models have many parts, so a long list only copies the ones on screen.
 	-- The server makes them, and they can arrive a little later.
 	picture.Load = function()
 		local folder = ReplicatedStorage:WaitForChild("FighterPictures")
 		local name = if modifier then `{id}/{modifier}` else id
 		local model = folder:WaitForChild(name, 10) or folder:FindFirstChild(id)
-		if model and pictures[frame] then
-			model:Clone().Parent = frame
+		if not model or not model:IsA("Model") or not pictures[frame] then
+			return
 		end
+		local hero = model:Clone()
+		for _, part in hero:GetChildren() do
+			if part:IsA("BasePart") and part:HasTag("HeroLimb") then
+				HeroIdles.addPiece(picture.Pieces, part)
+			end
+		end
+		picture.Model = hero
+		picture.Fit = getFit(hero)
+		aim(frame, picture)
+		hero.Parent = frame
 	end
-	aim(picture, os.clock())
+	aim(frame, picture)
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		aim(frame, picture)
+	end)
 	pictures[frame] = picture
 	frame.Destroying:Connect(function()
 		pictures[frame] = nil
@@ -114,22 +164,37 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	return frame
 end
 
+-- Heroes made of meshes would stay empty or grey for a few seconds the first time they are shown,
+-- which spoils the reveal. So their meshes and pictures load in the background from the start.
+task.spawn(function()
+	local folder = ReplicatedStorage:WaitForChild("FighterPictures", 600)
+	local meshes: { Instance } = {}
+	for _, item in if folder then folder:GetDescendants() else {} do
+		if item:IsA("MeshPart") or item:IsA("SurfaceAppearance") then
+			table.insert(meshes, item)
+		end
+	end
+	ContentProvider:PreloadAsync(meshes)
+end)
+
 export type Card = {
 	Button: TextButton,
 	setCount: (count: number) -> (),
 	setSelected: (selected: boolean) -> (),
 }
 
--- A square with the fighter's picture, short name and Yen per second. The full name with
--- its modifier belongs in the details, because the picture already shows the look.
+-- A plain box with the fighter standing out of it, a short name in the colour of its rarity, and
+-- Yen per second. The full name with its modifier belongs in the details, because the picture
+-- already shows the look. Leave HeroCards.Above pixels free above a card for the hero's head.
 function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned, size: UDim2): Card
-	local button = Widgets.createButton(parent, name, size, UDim2.new(), Widgets.getColor(fighter))
+	local button = Widgets.createButton(parent, name, size, UDim2.new(), UiStyle.Colors.Dark)
 	button.Text = ""
-	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.new(1, 12, 1, -20), UDim2.fromOffset(-6, -4))
+	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
 
 	local design = Fighters[fighter.Id]
 	local title = Widgets.createText(button, "FighterName", UDim2.new(1, 8, 0, 14), UDim2.new(0, -4, 1, -27), 12)
 	title.Text = if design then design.Name else fighter.Id
+	title.TextColor3 = Widgets.getColor(fighter)
 	local money = Widgets.createText(button, "Money", UDim2.new(1, 8, 0, 15), UDim2.new(0, -4, 1, -13), 14)
 	money.TextColor3 = UiStyle.Colors.Yellow
 	money.Text = `¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`

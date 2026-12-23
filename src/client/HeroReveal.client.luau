@@ -319,18 +319,19 @@ local function flip(card: Card)
 	local rarity = getRarity(hero.Id)
 	turnCard(card, 0.04)
 	card.Mark:Destroy()
-	card.Box.BackgroundColor3 = rarity.Color
-	HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(1, 0.72), UDim2.fromScale(0, 0.02))
+	card.Box.BackgroundColor3 = Colors.Dark
+	HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(1.3, 1), UDim2.fromScale(-0.15, -0.26))
 
 	local function addLine(name: string, y: number, height: number, text: string, color: Color3)
 		local label = Widgets.createText(card.Box, name, UDim2.fromScale(0.94, height), UDim2.fromScale(0.03, y), 24)
 		label.Text = text
 		label.TextColor3 = color
 	end
-	addLine("HeroName", 0.7, 0.15, fighter.Name, Colors.White)
+	addLine("HeroName", 0.7, 0.15, fighter.Name, rarity.Color)
 	addLine("Rarity", 0.85, 0.12, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
 	if hero.New then
-		addLine("New", 0.01, 0.14, "New!", Colors.Yellow)
+		addLine("New", -0.4, 0.14, -- above the hero's head
+			 "New!", Colors.Yellow)
 	end
 	tell("Flip", hero.Id)
 	turnCard(card, 1)

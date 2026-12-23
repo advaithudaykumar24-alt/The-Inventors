@@ -1,6 +1,7 @@
 --!strict
 -- How heroes with an R6 rig stand while they wait. Each one has its own pose that moves a little.
--- Templates puts the hero in its pose, and Client/HeroIdle keeps it moving on each device.
+-- Templates puts the hero in its pose. Client/HeroIdle keeps it moving in the world, and
+-- Client/HeroCards in menus.
 --
 -- To give another rigged hero an idle, add a function with its id to IDLES. It gets the time in
 -- seconds and returns a pose. Angles are in degrees, and lengths in studs. Heroes face -Z.
@@ -28,6 +29,7 @@ export type Pose = {
 }
 
 export type Places = { [string]: CFrame }
+export type Pieces = { [BasePart]: { Limb: string, Offset: CFrame } }
 
 local FLOOR = -3 -- from the middle of the body to the ground
 -- Where arms turn: in the middle of the arm, so its top doesn't stick up when it moves outwards.
@@ -39,7 +41,8 @@ local function wave(now: number, seconds: number, shift: number?): number
 	return math.sin((now / seconds + (shift or 0)) * 2 * math.pi)
 end
 
--- 0 most of the time, and up to 1 and back once in a while.
+-- 0 most of the time, and up to 1 and back once in a while. Keep every movement round like this
+-- one: a sharp turn, such as math.abs(wave()), looks like a jitter.
 local function sometimes(now: number, every: number, length: number): number
 	local part = (now % every) / length
 	return if part < 1 then math.sin(part * math.pi) ^ 2 else 0
@@ -54,7 +57,7 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 		local breath, late = wave(now, 1.8), wave(now, 1.8, -0.15)
 		local shift, lateShift = wave(now, 3.6), wave(now, 3.6, -0.12)
 		local eager = sometimes(now, 9, 1.8)
-		local hop = eager * math.abs(wave(now, 0.9))
+		local hop = eager * wave(now, 1.8) ^ 2
 		return {
 			Side = shift * 0.16,
 			Up = -0.2 + breath * 0.07 - hop * 0.16,
@@ -93,7 +96,7 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 	PaperFox = function(now)
 		local breath, late = wave(now, 2.2), wave(now, 2.2, -0.15)
 		local shift, lateShift = wave(now, 4.4), wave(now, 4.4, -0.12)
-		local windUp, jab = sometimes(now, 8.8, 1.4), sometimes(now - 0.8, 8.8, 0.9)
+		local windUp, jab = sometimes(now, 8.8, 1.7), sometimes(now - 0.9, 8.8, 1.4)
 		return {
 			Side = shift * 0.14,
 			Up = -0.16 + breath * 0.06 - windUp * 0.06,
@@ -192,6 +195,28 @@ function HeroIdles.getPlaces(id: string, now: number): Places
 		["Right Leg"] = placeLeg(base, torso, pose.RightFoot, 1),
 		["Left Leg"] = placeLeg(base, torso, pose.LeftFoot, -1),
 	}
+end
+
+-- What Templates wrote on a part about the limb it belongs to.
+function HeroIdles.addPiece(pieces: Pieces, part: BasePart)
+	pieces[part] = {
+		Limb = part:GetAttribute("Limb") :: string,
+		Offset = part:GetAttribute("Offset") :: CFrame,
+	}
+end
+
+-- Adds every part of this hero to parts, and where it belongs at this time to places.
+function HeroIdles.addPlaces(model: Model, body: BasePart, pieces: Pieces, now: number, parts: { BasePart }, places: { CFrame })
+	local limbs = HeroIdles.getPlaces(model:GetAttribute("Idle") :: string, now)
+	local origin = model:GetAttribute("IdleOrigin") :: CFrame
+	local size = model:GetAttribute("IdleScale") :: number
+	local scale = model:GetScale()
+	for part, piece in pieces do
+		local limb = limbs[piece.Limb]
+		local place = origin * (limb.Rotation + limb.Position * size) * piece.Offset
+		table.insert(parts, part)
+		table.insert(places, body.CFrame * (place.Rotation + place.Position * scale))
+	end
 end
 
 return HeroIdles

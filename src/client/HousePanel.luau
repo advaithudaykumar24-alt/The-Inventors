@@ -106,7 +106,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 			picture:Destroy()
 		end
 		sign.Visible = best == nil
-		picture = if best then HeroCards.createPicture(open, best.Id, best.Modifier, UDim2.fromOffset(52, 52), UDim2.fromOffset(-2, 1)) else nil
+		picture = if best then HeroCards.createPicture(open, best.Id, best.Modifier, UDim2.fromOffset(72, 72), UDim2.new(0, -14, 1, -73)) else nil
 	end
 
 	inventoryEvent.OnClientEvent:Connect(function(owned: { HeroesPage.OwnedFighter }, relics: { [string]: number }, index: { [string]: boolean })
