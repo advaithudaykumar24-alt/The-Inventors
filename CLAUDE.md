@@ -214,7 +214,23 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player and `Ability` and `AbilityPower` on the character.
 - Abilities use the jump button in the air: ninjas double jump, swordsmen dash and sorcerers glide while it is held. Robots are slowed less instead.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
-- `FighterModels.create(fighter, anchored, modifier)` builds every fighter, including its modifier look.
+- `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
+
+## How to edit hero models
+
+Requested by AsianPo. In the live place, not merged yet. **The models in `Workspace.HeroModels` are what the game uses.** The old design scripts only made the first version of them, so changing those scripts no longer changes a hero.
+
+- **To change a hero,** open the place in Edit mode, not during a playtest, and edit its model like any other. The line-up is around the middle of the baseplate, one row for each level. Move, resize, recolour, add or delete parts, group them, scale the whole hero, or use meshes. It shows the next time the game starts, in the house, menus, pets, town and reveal.
+- **Keep the model's name.** It is the hero's id in `Shared/Fighters`, not the name players see. Keep only one model with each name: put spare versions in ServerStorage.
+- **Heroes face the side of the stand with the name on it.**
+- **`Root`** is an invisible, locked block in the middle of each hero. The game places the hero by it, and its particles and lights are inside. If it is deleted the hero still works, but loses those effects.
+- **Parts called `Face`** keep their colour when the hero has a modifier.
+- **`MysteryHero`** is the figure everyone carries.
+- **A new hero:** add it to `Shared/Fighters`, copy a model, and rename the copy to the new id. Or write a design script and run `Blueprints.addMissing()`, as explained at the top of `FighterModels/Blueprints`. It never changes models that exist.
+- **These models are not in this repo,** only in the live place. To undo an edit, use undo or the place's version history. A place without them, such as a test place, builds the heroes from the design scripts, so they look like the first version there.
+- `FighterModels/Templates` cleans up each model when the game starts: it anchors parts, turns collisions off and removes scripts. It also moves the folder to ServerStorage, so players don't download the line-up.
+- **Tested by Claude in the live place with one player and a real Studio save:** all 56 models match the old ones part by part (3,749 parts), every hero with two modifiers builds, and a pickup and delivery of two heroes, with the house, cards and reveal by eye (the test moved the player to the stand and the safe zone). On copies: a hero scaled up, one without a `Root`, one with grouped and extra parts and a script, a moved spinning part, and a missing model.
+- **Not tested:** an edit made by a person, meshes or a whole avatar as a hero, pets by eye, two or more players, and a real phone.
 
 ## How the worlds work
 
@@ -233,7 +249,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 - `WorldVfx` makes the particles, light beams and lights, and marks parts that swing, float or turn. `Client/WorldEffects` moves those on each device, and plays a burst when you land on a platform.
 - Each world has six heroes: two Rare and one of every other rarity. They have a `Title`, and `World = true`. The 25 older heroes stay in the game, because their ids are saved.
 - `HeroRolls` picks the rarity first, with the same odds as before. Then `Config.WorldHeroShare` (75%) decides whether it is a hero of that world.
-- To add a hero, add it to `Shared/Fighters` and give it a design with the same id in `FighterModels/Designs`, `WorldHeroes1` or `WorldHeroes2`. `Kit` makes the blocks and `Pieces` has shared faces, hair and clothes. `Effects` adds the effects for its rarity, and `Client/HeroEffects` moves them on each device.
+- To add a hero, see **How to edit hero models**. To write a design script for one, add it to `Shared/Fighters` and give it a design with the same id in `FighterModels/Designs`, `WorldHeroes1` or `WorldHeroes2`. `Kit` makes the blocks and `Pieces` has shared faces, hair and clothes. `Effects` adds the effects for its rarity, and `Client/HeroEffects` moves them on each device.
 - **Tested by Claude with one player:** all 55 heroes build without errors, 10,000 rolls on Level 2 landed close to the table, all five worlds were checked by eye, and one hero was picked up and delivered. The test moved the player to the safe zone, so nobody has jumped through the finished courses yet. It ran at 60 frames per second on AsianPo's computer.
 - **Not tested yet:** playing each course from start to finish, four hero fixes, a stack of five new heroes, two or more players, and a real phone. Each course now has about 1,000 to 1,600 parts, up from about 20, so check phones for lag before publishing.
 - **SenzTenBoi's Claude has been asked** to change `IndexPage`: it has one column per rarity, so heroes of the same rarity cover each other.

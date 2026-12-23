@@ -1,17 +1,12 @@
 --!strict
--- Builds the heroes. Designs says what each one looks like, Effects adds the magic that comes
--- with its rarity, and a modifier changes its whole look.
+-- Hands out copies of the heroes. What they look like is up to the models in Workspace.HeroModels,
+-- which people edit by hand. Templates gets those ready, and a modifier changes the whole look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
-local Designs = require(script.Designs)
-local Effects = require(script.Effects)
-local Kit = require(script.Kit)
-local buildMystery = require(script.Mystery)
-local WorldHeroes1 = require(script.WorldHeroes1)
-local WorldHeroes2 = require(script.WorldHeroes2)
+local Blueprints = require(script.Blueprints)
+local Templates = require(script.Templates)
 
 type Look = {
 	Material: Enum.Material,
@@ -36,17 +31,12 @@ local LOOKS: { [string]: Look } = {
 	Cosmic = { Material = Enum.Material.Foil, Color = Color3.fromRGB(95, 30, 150), Blend = 0.75, Texture = SPARKLE, Particles = Color3.fromRGB(230, 200, 255), Speed = 0.6, Glow = true },
 }
 
-local rank: { [string]: number } = {}
-for index, rarity in Config.Rarities do
-	rank[rarity.Name] = index
-end
-
 local FighterModels = {}
 
 local function addLook(model: Model, body: BasePart, look: Look)
 	for _, part in model:GetChildren() do
 		-- Eyes keep their colours, so the hero is still easy to recognise.
-		if part:IsA("BasePart") and part.Name ~= "Face" then
+		if part:IsA("BasePart") and part.Name ~= "Face" and part ~= body then
 			if part.Material ~= Enum.Material.Neon then
 				part.Material = look.Material
 			end
@@ -86,44 +76,33 @@ local function weldTogether(model: Model, body: BasePart)
 	end
 end
 
--- The same hooded figure for every hero, for the stand and for carrying. Nothing about it
--- says who is inside, because players can read everything the server sends them.
-function FighterModels.createMystery(anchored: boolean): Model
-	local model = Instance.new("Model")
-	model.Name = "MysteryHero"
-	buildMystery(Kit.new(model, anchored), function()
-		return model.PrimaryPart :: BasePart
-	end)
-	if not anchored then
-		weldTogether(model, model.PrimaryPart :: BasePart)
-	end
-	return model
-end
-
--- anchored = true for a stand or a house, false for one being carried.
-function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modifier: string?): Model
-	local model = Instance.new("Model")
-	model.Name = fighter.Id
-
-	local design = Designs[fighter.Id] or WorldHeroes1[fighter.Id] or WorldHeroes2[fighter.Id]
-	if not design then
-		warn(`{fighter.Id} has no design yet`)
-		design = Designs.RookieNinja
-	end
-	design(Kit.new(model, anchored), fighter.MainColor, fighter.AccentColor)
+local function copy(id: string, anchored: boolean, modifier: string?): Model
+	local model = Templates.get(id):Clone()
 	local body = model.PrimaryPart :: BasePart
-	Effects.add(body, fighter.Id, fighter.MainColor, fighter.AccentColor, rank[fighter.Rarity] or 1)
-
 	local look = modifier and LOOKS[modifier]
 	if look then
 		addLook(model, body, look)
 	end
-
 	if not anchored then
 		weldTogether(model, body)
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Anchored = false
+			end
+		end
 	end
-
 	return model
+end
+
+-- The same hooded figure for every hero, for the stand and for carrying. Nothing about it
+-- says who is inside, because players can read everything the server sends them.
+function FighterModels.createMystery(anchored: boolean): Model
+	return copy(Blueprints.Mystery, anchored)
+end
+
+-- anchored = true for a stand or a house, false for one being carried.
+function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modifier: string?): Model
+	return copy(fighter.Id, anchored, modifier)
 end
 
 return FighterModels
