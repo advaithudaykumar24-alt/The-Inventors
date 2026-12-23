@@ -64,6 +64,12 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			notify:FireClient(player, "Fail", `Only {Config.MaxPets} heroes can follow you at once.`)
 		end
 	end,
+	-- slot is the number of a hotbar slot, or false to take the ability out.
+	EquipAbility = function(player, key, slot)
+		if type(key) == "string" and (type(slot) == "number" or slot == false) then
+			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
+		end
+	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
 	Music = function(player, settings)
 		if type(settings) == "table" then

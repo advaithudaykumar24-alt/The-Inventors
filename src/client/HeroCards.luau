@@ -143,6 +143,12 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 		pet.TextColor3 = UiStyle.Colors.Yellow
 		pet.Text = "PET"
 	end
+	if fighter.Ability then
+		-- The number of its hotbar slot.
+		local slot = Widgets.createText(button, "Slot", UDim2.fromOffset(20, 20), UDim2.new(1, -17, 0, -4), 17)
+		slot.Text = tostring(fighter.Ability)
+		UiStyle.box(slot, UiStyle.Colors.Accent, 7, 2.5)
+	end
 	local border = button:FindFirstChild("Border") :: UIStroke
 
 	return {

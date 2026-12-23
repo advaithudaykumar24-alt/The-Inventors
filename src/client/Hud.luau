@@ -1,12 +1,13 @@
 --!strict
--- Yen counter, current goal and pop-up messages. Display only.
+-- Yen counter, current goal and pop-up messages. Display only. During a run StackClient's
+-- panel takes the place of the goal.
 -- Everything stays clear of the chat, mobile thumbstick and jump button.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local Dock = require(script.Parent:WaitForChild("Dock"))
 
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
@@ -43,19 +44,20 @@ function Hud.start(notify: RemoteEvent)
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
 
-	-- On the right, because Roblox's chat covers the top left. This is below the
-	-- leaderboard and above the phone jump button.
-	local yen = createLabel(gui, "Yen", UDim2.fromOffset(110, 40), UDim2.new(1, -12, 0.45, -22), Vector2.new(1, 1), Colors.Dark)
-	yen.TextColor3 = Colors.Yellow
+	local yen = Dock.Yen
 
 	local top = Vector2.new(0.5, 0)
-	local goal = createLabel(gui, "Goal", UDim2.new(0.45, 0, 0, 40), UDim2.new(0.5, 0, 0, 8), top, Colors.Purple)
+	local goal = createLabel(gui, "Goal", UDim2.new(0.4, 0, 0, 34), UDim2.new(0.5, 0, 0, 8), top, Colors.Panel)
+	local widest = Instance.new("UISizeConstraint")
+	widest.MaxSize = Vector2.new(420, 34)
+	widest.Parent = goal
+	UiStyle.slash(goal, UDim2.fromOffset(6, 24), UDim2.new(0, 2, 0.5, 0), Colors.Accent)
 	-- Messages go above the house panel, or it would hide what was bought or won.
 	local messageGui = Instance.new("ScreenGui")
 	messageGui.Name = "HudMessages"
 	messageGui.ResetOnSpawn = false
 	messageGui.DisplayOrder = 10
-	local message = createLabel(messageGui, "Message", UDim2.new(0.6, 0, 0, 44), UDim2.new(0.5, 0, 0, 60), top, Colors.Green)
+	local message = createLabel(messageGui, "Message", UDim2.new(0.6, 0, 0, 40), UDim2.new(0.5, 0, 0, 94), top, Colors.Green)
 	message.Visible = false
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -67,36 +69,25 @@ function Hud.start(notify: RemoteEvent)
 	end
 	local function updateGoal()
 		if player:GetAttribute("Carrying") then
-			local endsAt = player:GetAttribute("RunEndsAt")
-			if type(endsAt) == "number" then
-				local left = math.max(math.ceil(endsAt - Workspace:GetServerTimeNow()), 0)
-				goal.Text = `Get to the SAFE ZONE!  {left}s`
-				goal.TextColor3 = if left <= 10 then Colors.Yellow else Colors.White
-				return
-			end
-			goal.Text = "Carry it to the green SAFE ZONE!"
+			goal.Visible = false
+			return
+		end
+		goal.Visible = true
+		if player:GetAttribute("CanEquip") then
+			goal.Text = "Open Heroes to equip an ability!"
 		elseif player:GetAttribute("CanPlace") then
-			goal.Text = "Open your House to place a fighter!"
+			goal.Text = "Open Heroes to put one in your house!"
 		elseif player:GetAttribute("InTown") then
 			goal.Text = "Use the big portal to go to your island!"
 		else
 			goal.Text = "Pick up the fighter"
 		end
-		goal.TextColor3 = Colors.White
 	end
 	player:GetAttributeChangedSignal("Yen"):Connect(updateYen)
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
-	player:GetAttributeChangedSignal("RunEndsAt"):Connect(updateGoal)
-	task.spawn(function()
-		while true do
-			task.wait(0.2)
-			if player:GetAttribute("RunEndsAt") then
-				updateGoal()
-			end
-		end
-	end)
+	player:GetAttributeChangedSignal("CanEquip"):Connect(updateGoal)
 	updateYen()
 	updateGoal()
 

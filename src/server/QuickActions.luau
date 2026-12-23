@@ -1,5 +1,5 @@
 --!strict
--- Shortcuts: a button on every island that buys the next level, and "Equip best" in the House
+-- Shortcuts: a button on every island that buys the next level, and "Place best" in the House
 -- menu, which fills the house with the best earners. PlayerData still decides and charges.
 
 local Players = game:GetService("Players")

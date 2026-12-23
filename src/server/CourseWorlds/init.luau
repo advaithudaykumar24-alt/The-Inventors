@@ -58,7 +58,7 @@ end
 
 local HALF = 68 -- how far the land reaches to each side. The next island's begins right after it.
 local BEGIN, FINISH = 16, 160 -- where it rises out of the sea, and how far behind the course it ends
-local LOW, HIGH, REACH = -72, 24, 376 -- of the box it is written in, the same for every level
+local LOW, HIGH, REACH = -72, 24, 480 -- of the box it is written in, the same for every level
 
 -- The land under a course, which rises out of the sea on all sides.
 local function buildLand(folder: Instance, world: World, middle: Vector3, length: number, random: Random)
