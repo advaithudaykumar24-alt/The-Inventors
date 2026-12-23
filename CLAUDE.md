@@ -167,6 +167,20 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the cafe works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.** SenzTenBoi and AsianPo: it changes a few lines in your scripts, so please check them first.
+
+- **Last Drop Cafe** stands in town beside the market street. `Town/Cafe` builds it, with `Town/Cafe/UpperFloor` and the shopkeeper in `Town/Cafe/Barista`. It takes away the small `Scenery` models where it stands, and moves the well from in front of its counter to the grass beside it.
+- **Food for earned Yen:** run 10% faster, jump 10% higher, 50% more modifier luck, or 25% more delivery pay. Each lasts 5 minutes, and a second helping adds 5 more. Every number is in `Shared/Food`. Prices are multiplied by the income of the highest world a player has unlocked. All of them are guesses to tune.
+- `CafeService` decides everything and checks the save, the distance, the Yen and that no run is on. `CafeService.getBonus(player, id)` says how much a food helps right now. Food isn't saved, so it is gone after rejoining.
+- `Client/CafeMenu` is the menu, and the small tiles on the left with the time left (attributes `FoodSpeed`, `FoodJump`, `FoodLuck` and `FoodYen`, in server time).
+- **Changes in other scripts:** `Town` builds the cafe, `PlayerData.spendYen` takes the Yen, `Requests` has `BuyFood`, and `CarryService` adds the bonuses.
+- **To confirm with the team:** the shopkeeper was modelled on an avatar that looks a lot like Castorice from *Honkai: Star Rail*. Is she different enough for our originals-only rule? If not, change the colours and hair in `Barista`.
+- **If #74 is merged,** there are no modifiers, so Lucky ramen needs a new effect or has to go.
+- **Tested by Claude with one player,** on this branch in a separate test place with made-up saves: all four foods, the price taken once, a food wearing off, the limit of two helpings, no sale without enough Yen or from far away, and buying through the menu. In a copy of the live place: no sale while carrying, food kept after dying, and the reward and luck shown while carrying one hero. The cafe made no clear difference to the frame rate.
+- **Not tested:** a finished delivery with food, two or more players, a phone, and low graphics.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
