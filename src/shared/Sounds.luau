@@ -59,6 +59,67 @@ Sounds.List = {
 		Volume = 0.7,
 		Creator = "SFXMint (CC0)",
 	},
+	-- For Client/SoundEffects. All from official Creator Store accounts.
+	Deliver = {
+		Title = "Get Up And Go - Hit",
+		Asset = "rbxassetid://9043151109",
+		Volume = 0.35,
+		Creator = "APMOfficial",
+	},
+	Splash = {
+		Title = "Water Splash Big Water Splash Dive In 1 (SFX)",
+		Asset = "rbxassetid://9120585252",
+		Volume = 0.9,
+		Creator = "ProSoundEffects",
+	},
+	HurryTick = {
+		Title = "Roblox_UI_Bright_Click",
+		Asset = "rbxassetid://15675059323",
+		Volume = 0.5,
+		Creator = "Roblox",
+	},
+	TimeUp = {
+		Title = "Nasa Transmission Beep 1 (SFX)",
+		Asset = "rbxassetid://9117060347",
+		Volume = 1.8, -- a quiet recording
+		Creator = "ProSoundEffects",
+	},
+	Buy = {
+		Title = "Candy Machine Coin Drops Insert Vending 7 (SFX)",
+		Asset = "rbxassetid://9113704271",
+		Volume = 1,
+		Creator = "ProSoundEffects",
+	},
+	Sell = {
+		Title = "Cash Register 2 (SFX)",
+		Asset = "rbxassetid://9113728049",
+		Volume = 1,
+		Creator = "ProSoundEffects",
+	},
+	CrateRoll = {
+		Title = "Drum Roll And Tish 2",
+		Asset = "rbxassetid://1845231162",
+		Volume = 1.8, -- at its loudest, just before the crate opens
+		Creator = "APMOfficial",
+	},
+	CrateCrash = {
+		Title = "Crash Cymbal Metal Hit Various Hits 1 (SFX)",
+		Asset = "rbxassetid://9113966034",
+		Volume = 0.9,
+		Creator = "ProSoundEffects",
+	},
+	Refused = {
+		Title = "Roblox_UI_Whistle_Low",
+		Asset = "rbxassetid://15675062723",
+		Volume = 0.4,
+		Creator = "Roblox",
+	},
+	Tap = {
+		Title = "Roblox_UI_Cute_Pop",
+		Asset = "rbxassetid://15675055424",
+		Volume = 0.25,
+		Creator = "Roblox",
+	},
 } :: { [string]: Sound }
 
 -- Songs for the home island and Town. Players can choose one in the Music menu.
