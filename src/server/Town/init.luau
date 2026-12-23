@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Brush = require(script.Parent.Decorations.Brush)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -143,6 +144,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	spawnPad.Parent = town
 
 	town.Parent = Workspace
+	Brush.settle(town, Ground.getTop(center), 420)
 
 	-- Side by side, so friends arriving together don't land on each other.
 	local arrivals: { [MapBuilder.Plot]: CFrame } = {}
@@ -151,6 +153,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 		arrivals[plot] = arrival
 		local place = CFrame.new(plot.X, ground, plot.Spawn.Position.Z) * CFrame.new(PORTAL_OFFSET) * CFrame.Angles(0, math.rad(-90), 0)
 		local surface = IslandPortal(plot.Folder, place, "TOWN")
+		MapBuilder.settle(surface.Parent :: Instance, plot.X)
 		local portal = addPrompt(surface, Vector3.new(0, 4 - surface.Size.Y / 2 - 1.8, -3.2), "Go to town", "TOWN")
 		portal.HoldDuration = PORTAL_HOLD
 		portal.PromptButtonHoldBegan:Connect(function(player)

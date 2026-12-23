@@ -67,6 +67,7 @@ function Trees.leafy(leaves: { Color3 }, bark: Color3?, petals: Color3?): Design
 		t.Model("Trunk", V(height * 0.5, height, height * 0.51), lean * C(0, height / 2 - 0.3, 0), wood, nil, M.Wood)
 		trunkBlock(t, 1.7, height * 0.6)
 		roots(t, wood, 1.7, 0.9)
+		t.Shade(V(0, 0.14, 0), wide * 1.5, 0.5)
 		for index, clump in CROWN do
 			local size = clump[4] * wide * t.Random:NextNumber(0.92, 1.12)
 			local shade = if index <= 2 then leaves[1]:Lerp(leaves[2], 0.25) elseif index <= 5 then leaves[2] else leaves[3]:Lerp(leaves[2], if index == 8 then 0.1 else 0.45)
@@ -94,6 +95,7 @@ function Trees.oldPine(needles: Color3?): Design
 		t.Model("TwistedTrunk", V(height * 0.6, height, height * 0.65), turn * C(0, height / 2 - 0.3, 0), RGB(112, 78, 60), nil, M.Wood)
 		trunkBlock(t, 1.7, height * 0.6)
 		roots(t, RGB(112, 78, 60), 1.8, 0.9)
+		t.Shade(V(0, 0.14, 0), height * 1.25, 0.5)
 		for index, shelf in { { 0.18, 0.52, -0.2, 0.42 }, { -0.26, 0.66, 0.08, 0.46 }, { 0.26, 0.8, 0.14, 0.44 }, { -0.1, 0.92, -0.14, 0.42 }, { 0.02, 1.02, 0.02, 0.46 } } do
 			local size = shelf[4] * height
 			local at = turn * C(shelf[1] * height, shelf[2] * height, shelf[3] * height)
@@ -112,6 +114,7 @@ function Trees.fir(needles: Color3, snow: Color3?): Design
 		local wide = height * 0.52
 		t.Round(V(1.5, height * 0.8, 1.5), V(0, height * 0.4, 0), Trees.Bark, "Solid", M.Wood)
 		roots(t, Trees.Bark, 1.4, 0.8)
+		t.Shade(V(0, 0.14, 0), wide * 1.5, 0.55)
 		local layers = 6
 		for layer = 0, layers - 1 do
 			local share = layer / (layers - 1)

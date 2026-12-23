@@ -56,11 +56,11 @@ function Land.setup()
 
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.15
-	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentDiffuseScale = 0.5 -- less light in the shade, so shapes stand out
 	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.Brightness = 3
-	Lighting.Ambient = RGB(70, 70, 82)
-	Lighting.OutdoorAmbient = RGB(110, 114, 130)
+	Lighting.Ambient = RGB(46, 46, 58)
+	Lighting.OutdoorAmbient = RGB(70, 73, 88)
 	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Name = "Clouds"
 	clouds.Cover, clouds.Density = 0.56, 0.32

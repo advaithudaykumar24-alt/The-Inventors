@@ -86,7 +86,7 @@ local function addFence(parent: Instance, base: CFrame, theme: Theme, random: Ra
 		tool.Oval(Vector3.new(0.9, 0.6, 0.9), at * lean * CFrame.new(0, 3.2, 0), theme.Fence:Lerp(Color3.new(), 0.25), "Flat", M.Wood)
 		for _, height in { 1.1, 2.3 } do
 			local slip = if chance > 0.86 and height > 2 then -1.5 else random:NextNumber(-0.12, 0.12)
-			Brush.bar(tool, (at * CFrame.new(0, height, -0.2)).Position, (at * CFrame.new(0, height + slip, length + 0.2)).Position, 0.36, Brush.vary(tool, theme.Fence), nil, M.Wood)
+			Brush.bar(tool, (at * CFrame.new(0, height, -0.2)).Position, (at * CFrame.new(0, height + slip, length + 0.2)).Position, 0.36, Brush.vary(tool, theme.Fence), "Solid", M.Wood)
 		end
 		if chance > 0.55 then
 			local size = random:NextNumber(1, 1.7)
@@ -105,19 +105,19 @@ end
 
 -- Stepping stones from the spawn to the stand and on to the course, worn and uneven.
 local function addPath(parent: Instance, base: CFrame, theme: Theme, random: Random)
-	local tool = Props.tool(parent, base, 1, random, false, theme.Moss)
+	local tool = Props.tool(parent, base, 1, random, true, theme.Moss)
 	for _, z in { 21.5, 6.5, 3.6, 0.4, -11.5, -14.5, -17.5, -20.5, -23 } do
 		for _, side in { -1.7, 1.7 } do
-			local size = Vector3.new(random:NextNumber(2.5, 3.5), 0.26, random:NextNumber(2.1, 2.9))
+			local size = Vector3.new(random:NextNumber(2.5, 3.5), 0.8, random:NextNumber(2.1, 2.9))
 			local at = CFrame.new(side + random:NextNumber(-0.35, 0.35), 0.05, z + random:NextNumber(-0.3, 0.3)) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
-			tool.Model(if random:NextInteger(0, 1) == 0 then "Rock4" else "Rock5", size, at, Brush.vary(tool, theme.Path), "Flat")
+			tool.Model(if random:NextInteger(0, 1) == 0 then "Rock4" else "Rock5", size, at, Brush.vary(tool, theme.Path), "Solid")
 		end
 	end
 	for _ = 1, 9 do -- small ones beside it, and tufts between them
 		local side = if random:NextInteger(0, 1) == 0 then -1 else 1
 		local at = CFrame.new(side * random:NextNumber(3.6, 5), 0.02, random:NextNumber(-22, 5))
 		local size = random:NextNumber(0.7, 1.3)
-		tool.Model("Rock4", Vector3.new(size, 0.2, size * 0.8), at * Brush.spin(tool), Brush.vary(tool, theme.Path), "Flat")
+		tool.Model("Rock4", Vector3.new(size, 0.5, size * 0.8), at * Brush.spin(tool), Brush.vary(tool, theme.Path), "Flat")
 	end
 end
 

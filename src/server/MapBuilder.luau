@@ -404,6 +404,11 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 	if size >= 3 then -- a second beam for the grander houses
 		add("TopBeam", Vector3.new(look.Width + 5, 1, 2), Vector3.new(x, GROUND + 15.5, HOUSE_FRONT + 0.5), look.Gate).Material = Enum.Material.Wood
 	end
+	for _, wall in folder:GetChildren() do
+		if wall.Name == "BackWall" or wall.Name == "SideWall" then
+			Brush.gloom(wall :: BasePart)
+		end
+	end
 	dressHouse(folder, x, look, height, size, (parent:GetAttribute("Moss") or Brush.Moss) :: Color3)
 
 	local places: { CFrame } = {}
@@ -536,6 +541,13 @@ local function isWorn(x: number, z: number): boolean
 	return math.abs(x) < 5 or Vector2.new(x, z + 6).Magnitude < 5.5 or (math.abs(x - 15) < 5 and math.abs(z + 11.5) < 3)
 end
 
+-- Shades and worn earth around everything that stands on an island. See Brush.settle.
+function MapBuilder.settle(root: Instance, islandX: number)
+	Brush.settle(root, function(x, z)
+		return if math.abs(x - islandX) < ISLAND_WIDTH / 2 - 0.5 and math.abs(z) < 24.5 then GROUND else nil
+	end, 60)
+end
+
 local function buildIsland(
 	parent: Instance,
 	index: number,
@@ -603,6 +615,8 @@ local function buildIsland(
 	prompt.MaxActivationDistance = Config.PickupDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPoint
+
+	MapBuilder.settle(folder, x)
 
 	local house, beam, places = buildHouse(folder, x, 1)
 	local sign = addSign(beam)

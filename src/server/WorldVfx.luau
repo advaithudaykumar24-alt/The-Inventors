@@ -124,6 +124,7 @@ function WorldVfx.shaft(part: BasePart, from: Vector3, to: Vector3, color: Color
 end
 
 local function mark(part: BasePart, kind: string, speed: number, amount: number, pivot: Vector3, axis: Vector3, phase: number)
+	part.CanCollide, part.CanQuery = false, false -- devices move it, so the server can't know where it is
 	part:SetAttribute("Kind", kind)
 	part:SetAttribute("Rest", part.CFrame)
 	part:SetAttribute("Pivot", pivot)

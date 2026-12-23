@@ -40,20 +40,20 @@ type Look = { Lighting: Goals, Atmosphere: Goals, Grade: Goals, Sky: Goals?, Clo
 local LOOKS: { [number | string]: Look } = {
 	-- The sun is to the side, so the mountains look good both ways.
 	Town = {
-		Lighting = { ClockTime = 15.6, GeographicLatitude = 23.5, Brightness = 3, ColorShift_Top = Color3.fromRGB(44, 28, 8), OutdoorAmbient = Color3.fromRGB(110, 112, 132) },
+		Lighting = { ClockTime = 15.6, GeographicLatitude = 23.5, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(44, 28, 8), OutdoorAmbient = Color3.fromRGB(68, 69, 82) },
 		Atmosphere = { Color = Color3.fromRGB(160, 194, 240), Decay = Color3.fromRGB(110, 138, 204), Density = 0.25, Haze = 0.6 },
-		Grade = { Saturation = 0.05, Contrast = 0.05, TintColor = Color3.fromRGB(255, 251, 245) },
+		Grade = { Saturation = 0.05, Contrast = 0.08, TintColor = Color3.fromRGB(255, 251, 245) },
 	},
 	[1] = {
-		Lighting = { ClockTime = 15.2, Brightness = 3, ColorShift_Top = Color3.fromRGB(46, 30, 8), OutdoorAmbient = Color3.fromRGB(106, 108, 124) },
+		Lighting = { ClockTime = 15.2, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(46, 30, 8), OutdoorAmbient = Color3.fromRGB(66, 67, 77) },
 		Atmosphere = { Color = Color3.fromRGB(150, 194, 244), Decay = Color3.fromRGB(104, 138, 210), Density = 0.24, Haze = 0.6 },
-		Grade = { Saturation = 0.05, Contrast = 0.05, TintColor = Color3.fromRGB(255, 250, 241) },
+		Grade = { Saturation = 0.05, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 241) },
 	},
 	[2] = {
 		Sea = Color3.fromRGB(30, 118, 134),
-		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(138, 104, 142), Ambient = Color3.fromRGB(96, 72, 104) },
+		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(110, 83, 114), Ambient = Color3.fromRGB(77, 58, 83) },
 		Atmosphere = { Color = Color3.fromRGB(112, 74, 176), Decay = Color3.fromRGB(70, 46, 140), Density = 0.22, Offset = 0.05, Haze = 1.3 },
-		Grade = { Saturation = 0.1, Contrast = 0.06, TintColor = Color3.fromRGB(238, 234, 255) },
+		Grade = { Saturation = 0.1, Contrast = 0.09, TintColor = Color3.fromRGB(238, 234, 255) },
 		-- No moon, because Shardmoon has one.
 		Sky = { MoonAngularSize = 0, StarCount = 5000 },
 		Clouds = { Cover = 0.42, Density = 0.12, Color = Color3.fromRGB(150, 130, 190) },
@@ -61,25 +61,25 @@ local LOOKS: { [number | string]: Look } = {
 	},
 	[3] = {
 		Sea = Color3.fromRGB(40, 112, 138),
-		Lighting = { ClockTime = 0.6, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(40, 24, 70), OutdoorAmbient = Color3.fromRGB(134, 118, 168), Ambient = Color3.fromRGB(92, 80, 116) },
+		Lighting = { ClockTime = 0.6, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(40, 24, 70), OutdoorAmbient = Color3.fromRGB(107, 94, 134), Ambient = Color3.fromRGB(74, 64, 93) },
 		Atmosphere = { Color = Color3.fromRGB(168, 122, 214), Decay = Color3.fromRGB(96, 66, 176), Density = 0.26, Offset = 0.05, Haze = 1.6 },
-		Grade = { Saturation = 0.08, Contrast = 0.06, TintColor = Color3.fromRGB(246, 238, 255) },
+		Grade = { Saturation = 0.08, Contrast = 0.09, TintColor = Color3.fromRGB(246, 238, 255) },
 		Sky = { MoonAngularSize = 0, StarCount = 5000 },
 		Clouds = { Cover = 0.38, Density = 0.1, Color = Color3.fromRGB(190, 150, 220) },
 	},
 	[4] = {
 		Sea = Color3.fromRGB(34, 96, 116),
-		Lighting = { ClockTime = 23.2, Brightness = 2.1, ColorShift_Top = Color3.fromRGB(34, 34, 60), OutdoorAmbient = Color3.fromRGB(110, 104, 142), Ambient = Color3.fromRGB(80, 72, 98) },
+		Lighting = { ClockTime = 23.2, Brightness = 2.1, ColorShift_Top = Color3.fromRGB(34, 34, 60), OutdoorAmbient = Color3.fromRGB(88, 83, 114), Ambient = Color3.fromRGB(64, 58, 78) },
 		Atmosphere = { Color = Color3.fromRGB(92, 88, 140), Decay = Color3.fromRGB(60, 48, 100), Density = 0.32, Offset = 0.05, Haze = 2 },
-		Grade = { Saturation = 0.06, Contrast = 0.06, TintColor = Color3.fromRGB(244, 240, 255) },
+		Grade = { Saturation = 0.06, Contrast = 0.09, TintColor = Color3.fromRGB(244, 240, 255) },
 		Sky = { StarCount = 3000 },
 		Clouds = { Cover = 0.6, Density = 0.25, Color = Color3.fromRGB(120, 112, 160) },
 	},
 	[5] = {
 		Sea = Color3.fromRGB(92, 178, 214),
-		Lighting = { ClockTime = 16.9, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(70, 40, 10), OutdoorAmbient = Color3.fromRGB(118, 112, 130) },
+		Lighting = { ClockTime = 16.9, Brightness = 3.2, ColorShift_Top = Color3.fromRGB(70, 40, 10), OutdoorAmbient = Color3.fromRGB(73, 69, 81) },
 		Atmosphere = { Color = Color3.fromRGB(214, 190, 176), Decay = Color3.fromRGB(150, 118, 120), Density = 0.27, Haze = 1.2 },
-		Grade = { Saturation = 0.05, Contrast = 0.06, TintColor = Color3.fromRGB(255, 246, 234) },
+		Grade = { Saturation = 0.05, Contrast = 0.09, TintColor = Color3.fromRGB(255, 246, 234) },
 		Clouds = { Cover = 0.68, Density = 0.5, Color = Color3.fromRGB(236, 214, 204) },
 	},
 }

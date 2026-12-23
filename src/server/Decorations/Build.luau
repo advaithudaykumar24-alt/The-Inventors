@@ -66,21 +66,26 @@ end
 function Build.storey(t: Tool, at: CFrame, wide: number, high: number, deep: number, wall: Color3, wood: Color3?)
 	local timber = wood or Build.DarkWood
 	t.Put(V(wide, high, deep), at * C(0, high / 2, 0), wall, nil, M.Plaster)
-	t.Put(V(wide + 0.7, 0.7, deep + 0.7), at * C(0, 0.35, 0), vary(t, timber), nil, M.Wood)
-	t.Put(V(wide + 0.5, 0.6, deep + 0.5), at * C(0, high - 0.3, 0), vary(t, timber), nil, M.Wood)
+	t.Put(V(wide + 1.1, 0.8, deep + 1.1), at * C(0, 0.35, 0), vary(t, timber), nil, M.Wood)
+	t.Put(V(wide + 0.9, 0.7, deep + 0.9), at * C(0, high - 0.3, 0), vary(t, timber), nil, M.Wood)
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
-			t.Round(V(1, high, 1), at * C(x * wide / 2, high / 2, z * deep / 2), vary(t, timber), nil, M.Wood)
+			t.Round(V(1.3, high, 1.3), at * C(x * wide / 2, high / 2, z * deep / 2), vary(t, timber), nil, M.Wood)
 		end
 	end
 end
 
 -- A paper window with a wooden grid. at is on the wall, facing out along -Z.
 function Build.window(t: Tool, at: CFrame, wide: number, high: number, light: Color3, isLit: boolean?)
-	t.Put(V(wide + 0.7, high + 0.7, 0.3), at, Build.DarkWood, "Flat", M.Wood)
-	t.Put(V(wide, high, 0.4), at, light, if isLit then "Glow" else "Flat", M.SmoothPlastic)
-	t.Put(V(0.2, high, 0.55), at, Build.DarkWood, "Flat", M.Wood)
-	t.Put(V(wide, 0.2, 0.55), at * C(0, high * 0.12, 0), Build.DarkWood, "Flat", M.Wood)
+	-- The glass lies deep between thick beams, with a sill below and a small ledge above.
+	t.Put(V(wide, high, 0.3), at, light, if isLit then "Glow" else "Flat", M.SmoothPlastic)
+	for _, side in { -1, 1 } do
+		t.Put(V(0.42, high + 0.5, 0.95), at * C(side * (wide / 2 + 0.16), 0, 0), Build.DarkWood, nil, M.Wood)
+	end
+	t.Put(V(wide + 1.1, 0.42, 1.3), at * C(0, high / 2 + 0.2, 0), Build.DarkWood, nil, M.Wood)
+	t.Put(V(wide + 1.3, 0.38, 1.7), at * C(0, -high / 2 - 0.2, 0), Build.Wood, nil, M.Wood)
+	t.Put(V(0.2, high, 0.6), at, Build.DarkWood, "Flat", M.Wood)
+	t.Put(V(wide, 0.2, 0.6), at * C(0, high * 0.12, 0), Build.DarkWood, "Flat", M.Wood)
 end
 
 -- A temple roof: shallow at the edge and steep at the top, with corners that turn up. y is the

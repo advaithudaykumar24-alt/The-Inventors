@@ -11,6 +11,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local TAG = "PortalSurface"
 local LOUD, SILENT = 10, 45 -- studs from the portal
@@ -118,7 +119,7 @@ local nextShimmer, turn = 0, 0
 RunService.Heartbeat:Connect(function()
 	local root = getRoot()
 	local now = os.clock()
-	if leftFrom then
+	if leftFrom and not TravelScreen.isUp() then -- the whoosh comes when the loading screen goes away
 		if root and (root.Position - leftFrom).Magnitude > GONE then
 			leftFrom = nil
 			play(travel, TRAVEL_START)

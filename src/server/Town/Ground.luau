@@ -183,13 +183,26 @@ end
 
 Ground.landAt = landAt
 
+-- Gives the height of the ground at any place in the world, or nil in water and past the edge.
+function Ground.getTop(center: CFrame): (x: number, z: number) -> number?
+	return function(worldX, worldZ)
+		local spot = center:PointToObjectSpace(V(worldX, center.Y, worldZ))
+		local x, forward = spot.X, -spot.Z
+		if pastEdge(x, forward) > -2 then
+			return nil
+		end
+		local height = Ground.getHeight(x, forward)
+		return if height > WATER_TOP then center.Y + height else nil
+	end
+end
+
 -- What the ground looks like close up ------------------------------------------------------
 
 local STONE, STONE_DARK = RGB(168, 160, 150), RGB(126, 120, 118)
 local TILE, TILE_DARK, TILE_LIGHT = RGB(214, 138, 158), RGB(146, 82, 98), RGB(236, 186, 198)
 
 -- A round floor of old paving with a cherry blossom in the middle.
-local function plaza(t: Brush.Tool)
+local function plaza(t: Brush.Tool, parent: Instance, center: CFrame)
 	local radius = Ground.PlazaRadius
 	t.Round(V(radius * 2, 1.4, radius * 2), V(0, PLAZA_TOP - 0.7, 0), STONE, "Solid", M.Cobblestone)
 	local function ring(wide: number, step: number, color: Color3, material: Enum.Material)
@@ -199,30 +212,31 @@ local function plaza(t: Brush.Tool)
 	ring(76.5, 2, STONE:Lerp(TILE_LIGHT, 0.15), M.Cobblestone)
 	ring(64, 3, STONE_DARK, M.Slate)
 	ring(62.8, 4, RGB(188, 178, 166), M.Cobblestone)
+	-- The blossom stands out of the floor, one low step for each layer.
 	for petal = 1, 5 do
 		local turn = A(0, petal * 2 * PI / 5, 0)
-		t.Round(V(18.4, 0.1, 22), turn * C(0, PLAZA_TOP + 0.13, 17.5), TILE_DARK, "Flat", M.Slate)
-		t.Round(V(16.8, 0.1, 20.1), turn * C(0, PLAZA_TOP + 0.15 + petal * 0.004, 17.5), TILE, "Flat", M.Marble)
-		t.Round(V(9, 0.1, 13), turn * C(0, PLAZA_TOP + 0.19, 15.5), TILE:Lerp(TILE_LIGHT, 0.4), "Flat", M.Marble)
-		-- The notch at the tip of the petal.
-		t.Round(V(4.4, 0.1, 5), turn * C(0, PLAZA_TOP + 0.2, 27.6), RGB(188, 178, 166), "Flat", M.Cobblestone)
+		local lift = petal * 0.006 -- so that neighbours don't flicker where they meet
+		Brush.spot(parent, center * turn * C(0, PLAZA_TOP + 0.15, 17.5), 25, 29, 0.5)
+		t.Round(V(18.4, 0.5, 22), turn * C(0, PLAZA_TOP + lift, 17.5), TILE_DARK, "Solid", M.Slate)
+		t.Round(V(16.4, 0.5, 19.8), turn * C(0, PLAZA_TOP + 0.2 + lift, 17.5), TILE, "Solid", M.Marble)
+		t.Round(V(9, 0.5, 13), turn * C(0, PLAZA_TOP + 0.32 + lift, 15.5), TILE:Lerp(TILE_LIGHT, 0.4), "Solid", M.Marble)
 	end
-	t.Round(V(25, 0.1, 25), V(0, PLAZA_TOP + 0.22, 0), TILE_DARK, "Flat", M.Slate)
-	t.Round(V(24, 0.1, 24), V(0, PLAZA_TOP + 0.24, 0), RGB(188, 178, 166), "Flat", M.Cobblestone)
-	t.Round(V(15.4, 0.1, 15.4), V(0, PLAZA_TOP + 0.26, 0), STONE_DARK, "Flat", M.Slate)
-	t.Round(V(14.6, 0.1, 14.6), V(0, PLAZA_TOP + 0.28, 0), STONE:Lerp(TILE_LIGHT, 0.2), "Flat", M.Cobblestone)
+	t.Round(V(25, 0.8, 25), V(0, PLAZA_TOP + 0.25, 0), TILE_DARK, "Solid", M.Slate)
+	t.Round(V(23.6, 0.8, 23.6), V(0, PLAZA_TOP + 0.42, 0), RGB(188, 178, 166), "Solid", M.Cobblestone)
+	t.Round(V(15.4, 0.8, 15.4), V(0, PLAZA_TOP + 0.55, 0), STONE_DARK, "Solid", M.Slate)
+	t.Round(V(14.2, 0.8, 14.2), V(0, PLAZA_TOP + 0.68, 0), STONE:Lerp(TILE_LIGHT, 0.2), "Solid", M.Cobblestone)
 	for index = 1, 20 do -- the threads in the middle of a blossom
 		local long = if index % 2 == 0 then 3.6 else 2.4
 		local turn = A(0, index / 20 * 2 * PI, 0)
-		t.Put(V(0.3, 0.1, long), turn * C(0, PLAZA_TOP + 0.25, 7.8 + long / 2), TILE_DARK, "Flat", M.Slate)
-		t.Round(V(0.9, 0.1, 0.9), turn * C(0, PLAZA_TOP + 0.255, 7.8 + long), TILE, "Flat", M.Marble)
+		t.Put(V(0.3, 0.16, long), turn * C(0, PLAZA_TOP + 0.84, 7.8 + long / 2), TILE_DARK, "Flat", M.Slate)
+		t.Oval(V(0.9, 0.3, 0.9), turn * C(0, PLAZA_TOP + 0.84, 7.8 + long), TILE, "Flat", M.Marble)
 	end
 	-- Kerb stones around the edge. A few have sunk, or are gone.
 	local count = 52
 	for index = 1, count do
 		if t.Random:NextNumber() > 0.08 then
 			local place = A(0, index / count * 2 * PI, 0) * C(0, PLAZA_TOP - 0.12 + t.Random:NextNumber(-0.14, 0.05), radius + 0.1) * A(t.Random:NextNumber(-0.05, 0.05), t.Random:NextNumber(-0.04, 0.04), 0)
-			t.Put(V(4.7, 0.7, 1.7), place, Brush.vary(t, STONE), nil, M.Slate)
+			t.Put(V(4.7, 1.1, 1.7), place * C(0, 0.18, 0), Brush.vary(t, STONE), nil, M.Slate)
 		end
 	end
 	-- Cracks, and grass that has come up between the stones.
@@ -251,8 +265,8 @@ local function paving(t: Brush.Tool)
 					local kind = Ground.getKind(place.X, place.Y)
 					if (kind == "Path" or kind == "Gravel") and t.Random:NextNumber() < 0.62 then
 						local size = t.Random:NextNumber(1.9, 3)
-						local turn = C(place.X, Ground.getHeight(place.X, place.Y) + 0.03, -place.Y) * Brush.spin(t) * A(t.Random:NextNumber(-0.03, 0.03), 0, t.Random:NextNumber(-0.03, 0.03))
-						t.Round(V(size, 0.22, size * t.Random:NextNumber(0.7, 0.95)), turn, Brush.vary(t, STONE), "Flat", M.Slate)
+						local turn = C(place.X, Ground.getHeight(place.X, place.Y) + 0.02, -place.Y) * Brush.spin(t) * A(t.Random:NextNumber(-0.03, 0.03), 0, t.Random:NextNumber(-0.03, 0.03))
+						t.Round(V(size, 0.7, size * t.Random:NextNumber(0.7, 0.95)), turn, Brush.vary(t, STONE), "Solid", M.Slate)
 					end
 				end
 			end
@@ -355,7 +369,7 @@ function Ground.build(parent: Instance, center: CFrame, random: Random)
 	local model = Instance.new("Model")
 	model.Name = "Ground"
 	local t = Brush.tool(model, center, 1, random, true)
-	plaza(t)
+	plaza(t, model, center)
 	paving(t)
 	banks(t)
 	model.Parent = parent

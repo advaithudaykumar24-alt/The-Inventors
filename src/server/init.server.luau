@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Simulation = require(ReplicatedStorage.Shared.Simulation)
 local CarryService = require(script.CarryService)
 local EventService = require(script.EventService)
@@ -15,6 +16,7 @@ local QuickActions = require(script.QuickActions)
 local Requests = require(script.Requests)
 local Town = require(script.Town)
 
+Models.prepare() -- everything below is built with them
 local map = MapBuilder.build(Fighters.RookieNinja)
 FighterPictures.start()
 PlayerData.start()
