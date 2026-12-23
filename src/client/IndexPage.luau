@@ -13,7 +13,8 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local SECRET = Config.Rarities[#Config.Rarities].Name
-local UNKNOWN = Color3.fromRGB(45, 32, 85) -- card behind a dark shape
+local CARD = Color3.fromRGB(58, 44, 104) -- light enough to see a dark shape on it
+local PICTURE = 110 -- pixels, bigger than the card
 local TAP_HINT = "Tap a hero to learn more!"
 local COLUMNS = 5
 
@@ -33,17 +34,17 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	local list = Widgets.createList(page, "Levels", UDim2.new(1, 0, 1, -46), UDim2.fromOffset(0, 46), false)
 
 	local function addCard(grid: Frame, order: number, rarity: { Name: string, Color: Color3 }, fighter: Fighters.Fighter)
-		local card = Widgets.createButton(grid, fighter.Id, UDim2.new(), UDim2.new(), UNKNOWN)
+		local card = Widgets.createButton(grid, fighter.Id, UDim2.new(), UDim2.new(), CARD)
 		card.LayoutOrder = order
 		card.Text = ""
 		local name = Widgets.createLabel(card, "FighterName", UDim2.new(1, 8, 0, 32), UDim2.new(0, -4, 1, -30))
 		name.ZIndex = 2
-		local picture = HeroCards.createPicture(card, fighter.Id, nil, UDim2.new(1, 0, 0, 58), UDim2.new())
+		local picture = HeroCards.createPicture(card, fighter.Id, nil, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 6))
 
 		local function update()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
-			card.BackgroundColor3 = if isFound then rarity.Color else UNKNOWN
+			name.TextColor3 = if isFound then rarity.Color else Colors.White
 			name.Text = if isFound then fighter.Name else "???"
 			picture.Visible = not isSecret
 			picture.ImageColor3 = if isFound then Colors.White else Color3.new(0, 0, 0)
@@ -88,10 +89,13 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		grid.BackgroundTransparency = 1
 		local layout = Instance.new("UIGridLayout")
 		layout.CellSize = UDim2.new(1 / COLUMNS, -7, 0, 84)
-		layout.CellPadding = UDim2.fromOffset(7, 8)
+		layout.CellPadding = UDim2.fromOffset(7, HeroCards.Above + 4)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		layout.Parent = grid
+		local room = Instance.new("UIPadding") -- for the heads, which stick out of the cards
+		room.PaddingTop = UDim.new(0, HeroCards.Above - 8)
+		room.Parent = grid
 		grid.Parent = list
 		for order, fighter in heroes do
 			addCard(grid, order, Config.Rarities[rank[fighter.Rarity]], fighter)

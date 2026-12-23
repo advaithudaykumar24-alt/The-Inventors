@@ -1,23 +1,17 @@
 --!strict
 -- The Settings button and its menu, with an on and off button for everything in Settings.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "SettingsButton"
-gui.ResetOnSpawn = false
--- Under the Levels button and beside Index, clear of jump on a small phone.
-local open = Widgets.createButton(gui, "Settings", UDim2.fromOffset(110, 36), UDim2.new(1, -240, 0.45, 41), Colors.Grey)
-open.Text = "Settings"
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local open = Dock.addTile("Settings", 4, "設", Colors.Soft)
 
 local content = Menus.create("Settings", "Settings", Vector2.new(460, 240))
 local list = Widgets.createList(content, "List", UDim2.fromScale(1, 1), UDim2.new(), false)
@@ -31,7 +25,7 @@ for index, setting in Settings.List do
 	local about = Widgets.createLabel(row, "About", UDim2.new(1, -120, 0, 38), UDim2.fromOffset(6, 34))
 	about.TextXAlignment = Enum.TextXAlignment.Left
 	about.Text = setting.About
-	about.TextColor3 = Color3.fromRGB(215, 205, 255)
+	about.TextColor3 = Colors.Soft
 	local limit = about:FindFirstChildOfClass("UITextSizeConstraint")
 	if limit then
 		limit.MaxTextSize = 15

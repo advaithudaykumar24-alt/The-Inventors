@@ -1,7 +1,11 @@
 --!strict
--- Hero abilities, used with the jump button in the air. CarryService sets which one the
--- character has, from the first fighter in the stack. Also the speed pads of the shortcuts,
--- and the events that change how players move. The numbers are in Shared/Config.
+-- The hero abilities in the hotbar, and the events that change how players move. HouseService
+-- sets which abilities a player has, from the owned heroes they equipped. The numbers are in
+-- Shared/Config.
+--
+-- Attributes on the HumanoidRootPart, for the hotbar, effects and sounds: NinjaReady,
+-- SwordsmanReady and SorcererReady say when that ability can be used again. DashEnds and
+-- GlideEnds say when those stop. All are in time().
 
 local Workspace = game:GetService("Workspace")
 
@@ -9,13 +13,12 @@ local Config = require(script.Parent.Parent.Config)
 
 local group = {}
 
-local function isJumpHeld(player: Player): boolean
-	-- Roblox's own jump action, so it works with a keyboard, controller or phone.
-	local contexts = player:FindFirstChild("InputContexts")
-	local context = contexts and contexts:FindFirstChild("CharacterContext")
-	local action = context and context:FindFirstChild("JumpAction")
-	return action ~= nil and (action :: InputAction):GetState() == true
-end
+-- The keys for each hotbar slot. On a phone players tap the slot.
+group.Actions = {
+	{ Name = "Ability1Action", Keys = { Enum.KeyCode.One, Enum.KeyCode.ButtonL1 } },
+	{ Name = "Ability2Action", Keys = { Enum.KeyCode.Two, Enum.KeyCode.ButtonR1 } },
+	{ Name = "Ability3Action", Keys = { Enum.KeyCode.Three, Enum.KeyCode.ButtonY } },
+}
 
 -- What the player stands on.
 local function getFloor(root: BasePart): BasePart?
@@ -29,21 +32,6 @@ end
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
-end
-
--- A pad makes the player faster while they keep moving, also through the next jump.
-local function simulateShortcut(humanoid: Humanoid, root: BasePart, floor: BasePart?)
-	local now = time()
-	local ends = (root:GetAttribute("BoostEnds") or 0) :: number
-	if floor and string.match(floor.Name, "^Shortcut%d") then
-		ends = now + Config.Shortcut.Time
-		root:SetAttribute("BoostEnds", ends)
-	end
-	local direction = humanoid.MoveDirection
-	if now < ends and direction.Magnitude > 0.1 then
-		local push = direction * humanoid.WalkSpeed * Config.Shortcut.Speed
-		root.AssemblyLinearVelocity = Vector3.new(push.X, root.AssemblyLinearVelocity.Y, push.Z)
-	end
 end
 
 local function simulateEvent(humanoid: Humanoid, root: BasePart, floor: BasePart?, inAir: boolean, deltaTime: number)
@@ -76,53 +64,83 @@ local function simulateEvent(humanoid: Humanoid, root: BasePart, floor: BasePart
 	end
 end
 
-function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
-	local character = root.Parent :: Instance
-	local ability = character:GetAttribute("Ability")
-	local power = character:GetAttribute("AbilityPower")
-	local strength = if type(power) == "number" then power else 1
-	local now = time()
+local function getNumber(item: Instance, name: string, default: number): number
+	local value = item:GetAttribute(name)
+	return if type(value) == "number" then value else default
+end
 
-	local held = isJumpHeld(player)
-	local pressed = held and root:GetAttribute("AbilityHeld") ~= true
-	local used = root:GetAttribute("AbilityUsed") == true
-	local dashEnds = (root:GetAttribute("DashEnds") or 0) :: number
-	local inAir = humanoid.FloorMaterial == Enum.Material.Air
+local function simulateAbilities(player: Player, humanoid: Humanoid, root: BasePart, inAir: boolean)
+	local context = player:FindFirstChild("GameplayContext")
+	if not context then
+		return
+	end
+	local now = time()
+	local dashEnds, dashPower = getNumber(root, "DashEnds", 0), getNumber(root, "DashPower", 1)
+	local glideEnds, glidePower = getNumber(root, "GlideEnds", 0), getNumber(root, "GlidePower", 1)
+
+	for slot, wanted in group.Actions do
+		local action = context:FindFirstChild(wanted.Name) :: InputAction?
+		local held = action ~= nil and action:GetState() == true
+		local pressed = held and root:GetAttribute(`Slot{slot}Held`) ~= true
+		root:SetAttribute(`Slot{slot}Held`, held)
+
+		local class = player:GetAttribute(`Ability{slot}`)
+		local power = getNumber(player, `AbilityPower{slot}`, 1)
+		local ability = if type(class) == "string" then (Config.Abilities :: any)[class] else nil
+		if not pressed or not ability or ability.Cooldown <= 0 or now < getNumber(root, `{class}Ready`, 0) then
+			continue
+		end
+		local velocity = root.AssemblyLinearVelocity
+		if class == "Swordsman" then
+			dashEnds, dashPower = now + ability.Time, power
+		elseif not inAir then
+			continue -- the others only work in the air, so a press on the ground costs nothing
+		elseif class == "Ninja" then
+			local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight)
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, jump * ability.Strength * power, velocity.Z)
+			glideEnds = 0
+		elseif class == "Sorcerer" then
+			glideEnds, glidePower = now + ability.Time, power
+		end
+		root:SetAttribute(`{class}Ready`, now + ability.Cooldown)
+	end
 
 	if not inAir then
-		used = false -- one use per jump
+		glideEnds = 0 -- landing ends it
 	end
-	local floor = if inAir then nil else getFloor(root)
-	simulateShortcut(humanoid, root, floor)
-	simulateEvent(humanoid, root, floor, inAir, deltaTime)
 	local velocity = root.AssemblyLinearVelocity
-
-	if inAir and ability == "Ninja" and pressed and not used then
-		used = true
-		local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight)
-		root.AssemblyLinearVelocity = Vector3.new(velocity.X, jump * Config.Abilities.Ninja.Strength * strength, velocity.Z)
-	elseif inAir and ability == "Swordsman" and pressed and not used then
-		used = true
-		dashEnds = now + Config.Abilities.Swordsman.Time
-	elseif inAir and ability == "Sorcerer" and held then
-		local fall = -Config.Abilities.Sorcerer.Strength / strength
+	if now < glideEnds then
+		local fall = -Config.Abilities.Sorcerer.Strength / glidePower
 		if velocity.Y < fall then
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, fall, velocity.Z)
 		end
 	end
-
-	if ability == "Swordsman" and now < dashEnds then
+	if now < dashEnds then
 		local direction = humanoid.MoveDirection
 		if direction.Magnitude < 0.1 then
-			direction = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			direction = flat(root.CFrame.LookVector)
 		end
-		local dash = direction.Unit * Config.Abilities.Swordsman.Strength * strength
-		root.AssemblyLinearVelocity = Vector3.new(dash.X, math.max(velocity.Y, 0), dash.Z)
+		if direction.Magnitude > 0.01 then
+			local dash = direction.Unit * Config.Abilities.Swordsman.Strength * dashPower
+			root.AssemblyLinearVelocity = Vector3.new(dash.X, math.max(velocity.Y, 0), dash.Z)
+		end
 	end
 
-	root:SetAttribute("AbilityHeld", held)
-	root:SetAttribute("AbilityUsed", used)
 	root:SetAttribute("DashEnds", dashEnds)
+	root:SetAttribute("DashPower", dashPower)
+	root:SetAttribute("GlideEnds", glideEnds)
+	root:SetAttribute("GlidePower", glidePower)
+end
+
+function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	-- Roblox takes the edge of a thin platform for a ladder, so players who missed a jump hung
+	-- there, stuck. Nothing in the game can be climbed.
+	if humanoid:GetStateEnabled(Enum.HumanoidStateType.Climbing) then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	end
+	local inAir = humanoid.FloorMaterial == Enum.Material.Air
+	simulateEvent(humanoid, root, if inAir then nil else getFloor(root), inAir, deltaTime)
+	simulateAbilities(player, humanoid, root, inAir)
 end
 
 return group

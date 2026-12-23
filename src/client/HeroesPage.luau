@@ -1,6 +1,6 @@
 --!strict
 -- The Heroes tab: fighters in the house and in the inventory as moving cards, and the
--- selected one's details with its relic slots. It only sends requests.
+-- selected one's details, with its relics and the hotbar slot its ability is in. It only sends requests.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,20 +8,26 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean? }
+export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number? }
 
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
 local CARD = UDim2.fromOffset(76, 86)
-local DETAILS_WIDTH = 200
+local DETAILS_WIDTH = 276
 local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
 
 local HeroesPage = {}
+
+local function getAbility(fighter: OwnedFighter): any
+	local design = Fighters[fighter.Id]
+	return if design then (Config.Abilities :: any)[design.Class] else nil
+end
 
 local function createSection(list: Instance, name: string, order: number): (TextLabel, Frame)
 	local heading = Widgets.createLabel(list, `{name}Heading`, UDim2.new(1, -8, 0, 28), UDim2.new())
@@ -36,9 +42,14 @@ local function createSection(list: Instance, name: string, order: number): (Text
 	grid.BackgroundTransparency = 1
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = CARD
-	layout.CellPadding = UDim2.fromOffset(7, 8)
+	layout.CellPadding = UDim2.fromOffset(14, HeroCards.Above + 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
+	-- Room for the heroes, which are bigger than their cards.
+	local room = Instance.new("UIPadding")
+	room.PaddingTop = UDim.new(0, HeroCards.Above - 8)
+	room.PaddingLeft = UDim.new(0, 8)
+	room.Parent = grid
 	grid.Parent = list
 	return heading, grid
 end
@@ -101,26 +112,51 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 	info.Size = UDim2.fromScale(1, 1)
 	info.BackgroundTransparency = 1
 	info.Parent = details
+	-- The picture on the left, with the words beside it.
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
+	stage.Position = UDim2.fromOffset(2, 4)
+	stage.Size = UDim2.new(0, 116, 1, -118)
 	stage.BackgroundTransparency = 1
 	stage.Parent = info
-	local name = Widgets.createText(info, "FighterName", UDim2.new(1, -12, 0, 22), UDim2.new(), 20)
-	local heroTitle = Widgets.createText(info, "HeroTitle", UDim2.new(1, -12, 0, 15), UDim2.new(0, 6, 1, -169), 14)
-	local stats = Widgets.createText(info, "Stats", UDim2.new(1, -12, 0, 18), UDim2.new(0, 6, 1, -153), 16)
-	local slotTitle = Widgets.createText(info, "RelicTitle", UDim2.new(1, -12, 0, 16), UDim2.new(0, 6, 1, -131), 14)
-	slotTitle.Text = "Relics"
-	local slotRow = Instance.new("Frame")
-	slotRow.Name = "Slots"
-	slotRow.Size = UDim2.new(1, -16, 0, 54)
-	slotRow.Position = UDim2.new(0, 8, 1, -112)
-	slotRow.BackgroundTransparency = 1
-	slotRow.Parent = info
-	local move = Widgets.createButton(info, "Move", UDim2.new(0.5, -10, 0, 44), UDim2.new(0, 7, 1, -51), Colors.Green)
-	local sell = Widgets.createButton(info, "Sell", UDim2.new(0.5, -10, 0, 44), UDim2.new(0.5, 3, 1, -51), Colors.Orange)
+	local function addLine(lineName: string, y: number, height: number): TextLabel
+		local line = Widgets.createText(info, lineName, UDim2.new(1, -128, 0, height), UDim2.fromOffset(120, y), height)
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		return line
+	end
+	local name = addLine("FighterName", 7, 23)
+	local heroTitle = addLine("HeroTitle", 31, 14)
+	heroTitle.TextColor3 = Colors.Soft
+	local stats = addLine("Stats", 48, 17)
+	local abilityName = addLine("AbilityName", 70, 18)
+	abilityName.TextColor3 = Colors.Yellow
+	local abilityHint = addLine("AbilityHint", 89, 14)
+	abilityHint.TextColor3 = Colors.Soft
 
-	local follow = Widgets.createButton(info, "Follow", UDim2.fromOffset(62, 32), UDim2.new(1, -65, 0, 4), Colors.Green)
-	follow.ZIndex = 3 -- above the picture
+	-- Relics on the left, and the hotbar on the right.
+	local function addRow(rowName: string, title: string, x: number): Frame
+		Widgets.createText(info, `{rowName}Title`, UDim2.new(0.5, -12, 0, 15), UDim2.new(x, 6, 1, -112), 15).Text = title
+		local row = Instance.new("Frame")
+		row.Name = rowName
+		row.Size = UDim2.new(0.5, -10, 0, 42)
+		row.Position = UDim2.new(x, 5, 1, -95)
+		row.BackgroundTransparency = 1
+		row.Parent = info
+		return row
+	end
+	local slotRow = addRow("Relics", "Relics", 0)
+	local abilityRow = addRow("Abilities", "Ability slot", 0.5)
+	local move = Widgets.createButton(info, "Move", UDim2.new(), UDim2.new(0, 7, 1, -46), Colors.Green)
+	local sell = Widgets.createButton(info, "Sell", UDim2.new(1 / 3, -8, 0, 39), UDim2.new(1 / 3, 4, 1, -46), Colors.Orange)
+	local follow = Widgets.createButton(info, "Follow", UDim2.new(1 / 3, -8, 0, 39), UDim2.new(2 / 3, 1, 1, -46), Colors.Green)
+
+	-- Tapping a slot puts this hero's ability in it, and tapping its own slot takes it out.
+	local abilityButtons: { TextButton } = {}
+	for slot = 1, Config.AbilitySlots do
+		local size = UDim2.new(1 / Config.AbilitySlots, -5, 1, 0)
+		local button = Widgets.createButton(abilityRow, `Ability{slot}`, size, UDim2.new((slot - 1) / Config.AbilitySlots, 2, 0, 0), Colors.Panel)
+		abilityButtons[slot] = button
+	end
 
 	local empty = Widgets.createLabel(details, "Empty", UDim2.new(1, -16, 0, 80), UDim2.new(0, 8, 0.5, -40))
 
@@ -154,7 +190,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			local relic = worn[index]
 			local size = UDim2.new(1 / Config.RelicsPerFighter, -6, 1, 0)
 			local position = UDim2.new((index - 1) / Config.RelicsPerFighter, 3, 0, 0)
-			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, if relic then Colors.Blue else Colors.Purple)
+			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, if relic then Colors.Blue else Colors.Panel)
 			if relic then
 				slot.Text = ""
 				Widgets.createIcon(slot, relic, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
@@ -163,7 +199,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 				slot.Text = "+"
 				local big = slot:FindFirstChildOfClass("UITextSizeConstraint")
 				if big then
-					big.MaxTextSize = 36
+					big.MaxTextSize = 28
 				end
 			end
 			slot.Activated:Connect(function()
@@ -174,6 +210,25 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 					show()
 				end
 			end)
+		end
+	end
+
+	local function showAbility(fighter: OwnedFighter)
+		local ability = getAbility(fighter)
+		abilityName.Text = if ability then ability.Name else ""
+		abilityHint.Text = if ability then ability.Hint else ""
+		for slot, button in abilityButtons do
+			local mine = fighter.Ability == slot
+			-- Slots that another hero is in show the sign of that ability.
+			local text = tostring(slot)
+			for _, other in fighters do
+				if other.Ability == slot then
+					local used = getAbility(other)
+					text ..= if used then ` {used.Sign}` else ""
+				end
+			end
+			button.Text = text
+			button.BackgroundColor3 = if mine then Colors.Accent else Colors.Panel
 		end
 	end
 
@@ -240,24 +295,20 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		if picture ~= shownPicture then
 			shownPicture = picture
 			stage:ClearAllChildren()
-			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromScale(1, 1), UDim2.new())
+			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromOffset(200, 200), UDim2.new(0, -28, 1, -198))
 		end
 		local rarity = Economy.getRarity(fighter.Id)
 		name.Text = Widgets.describe(fighter)
 		name.TextColor3 = Widgets.getColor(fighter)
-		local title = Widgets.getTitle(fighter.Id)
-		local room = if title then 15 else 0 -- the name and picture move up for it
-		heroTitle.Visible = title ~= nil
-		heroTitle.Text = title or ""
-		name.Position = UDim2.new(0, 6, 1, -176 - room)
-		stage.Size = UDim2.new(1, 0, 1, -178 - room)
+		heroTitle.Text = Widgets.getTitle(fighter.Id) or fighter.Modifier or ""
 		stats.Text = `{if rarity then rarity.Name else ""}  +¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
 		showSlots(fighter)
+		showAbility(fighter)
 		follow.Text = if fighter.Pet then "Stop" else "Follow"
 		follow.BackgroundColor3 = if fighter.Pet then Colors.Orange else Colors.Green
 
 		local full = countPlaced() >= getSpotCount()
-		move.Size = if fighter.Spot then UDim2.new(1, -14, 0, 44) else UDim2.new(0.5, -10, 0, 44)
+		move.Size = if fighter.Spot then UDim2.new(2 / 3, -11, 0, 39) else UDim2.new(1 / 3, -8, 0, 39)
 		move.Text = if fighter.Spot then "Take out" elseif full then "House full" else "Place"
 		move.BackgroundColor3 = if fighter.Spot then Colors.Blue elseif full then Colors.Grey else Colors.Green
 		showSell(fighter)
@@ -355,6 +406,14 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		choosing = false
 		show()
 	end)
+	for slot, button in abilityButtons do
+		button.Activated:Connect(function()
+			local fighter = getSelected()
+			if fighter then
+				request:FireServer("EquipAbility", fighter.Key, if fighter.Ability == slot then false else slot)
+			end
+		end)
+	end
 	follow.Activated:Connect(function()
 		local fighter = getSelected()
 		if fighter then

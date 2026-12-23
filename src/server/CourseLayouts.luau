@@ -1,6 +1,9 @@
 --!strict
--- The parkours of every level. Each level has several, and players get another one after every
--- delivery. IslandService picks them, and MapBuilder builds them.
+-- The parkours of every level. Players get another one after every delivery. IslandService
+-- picks them, and MapBuilder builds them.
+--
+-- A level has a few hand-made sections, and each parkour is a different row of them. So a new
+-- section can be used in many parkours, and every parkour is about as long as the others.
 
 export type Step = {
 	Gap: number, -- studs to jump from the platform before
@@ -17,346 +20,137 @@ export type Step = {
 	Phase: number?, -- where in the movement it starts, from 0 to 1
 }
 
--- A riskier route beside the course, from the first step to the end platform. Its small pads
--- make players faster (Simulation/PlayerMovement), so longer gaps are possible.
-export type Shortcut = {
-	X: number, -- clear of everything on the course, also of platforms that slide
-	Width: number,
-	Gap: number, -- about this many studs between pads
-}
-
 export type Course = {
 	Name: string, -- for us, players don't see it
 	Steps: { Step },
 	LastGap: number, -- from the last step to the end platform
-	Shortcut: Shortcut,
 }
 
-type Layout = { Name: string, Steps: { Step }, LastGap: number }
+type Layout = { Name: string, Sections: { number } } -- a negative number is the section mirrored
 type Level = {
-	ShortcutWidth: number,
-	ShortcutGap: number,
-	ShortcutRoom: number, -- studs between it and the widest part of the course
+	Start: Step,
+	LastGap: number,
+	Sections: { { Step } },
 	Layouts: { Layout },
 }
 
+local function pad(gap: number, length: number, width: number, x: number, rise: number): Step
+	return { Gap = gap, Length = length, Width = width, X = x, Rise = rise }
+end
+
+local function raft(gap: number, length: number, width: number, rise: number, slide: number, period: number, phase: number?): Step
+	return { Gap = gap, Length = length, Width = width, X = 0, Rise = rise, Slide = slide, Period = period, Phase = phase }
+end
+
+local function blink(gap: number, size: number, x: number, rise: number, period: number, phase: number?): Step
+	return { Gap = gap, Length = size, Width = size, X = x, Rise = rise, Vanish = true, Period = period, Phase = phase }
+end
+
+local function bar(gap: number, size: number, rise: number, period: number, phase: number?): Step
+	return { Gap = gap, Length = size, Width = size, X = 0, Rise = rise, Spinner = true, Period = period, Phase = phase }
+end
+
 -- A default jump clears about 7 studs with one fighter and 4 with five. Every parkour must be
--- possible with one fighter and no boosts, within Config.RunTime. Keep the parkours of a level
--- about as long and as hard as each other, and nothing more than 11 studs from the middle.
+-- possible with one fighter, no boosts and no abilities, within the level's RunTime in
+-- Shared/Config. Nothing may be more than 11 studs from the middle, also while it slides.
+-- Sections begin and end near the middle, so any two of them fit together.
 local LEVELS: { Level } = {
-	{ -- Level 1: wide and gentle, short enough for a stack of five
-		ShortcutWidth = 5,
-		ShortcutGap = 6.5,
-		ShortcutRoom = 0.5,
+	{ -- Level 1: small platforms, a few beams and one slow raft. Short jumps, for a stack of five
+		Start = pad(3, 9, 12, 0, 0),
+		LastGap = 4,
+		Sections = {
+			{ pad(4, 6, 8, 4, 0), pad(4, 6, 7, -1, 1.5), pad(4.5, 6, 7, -5, 0), pad(4, 6, 7, 0, 0) }, -- 1: bends
+			{ pad(4, 4.5, 6, -3, 0), pad(4, 4.5, 6, 2, 0), pad(4, 4.5, 6, -2, 1.5), pad(4, 4.5, 6, 1, 0), pad(4, 5, 6, 0, -1.5) }, -- 2: stones
+			{ pad(3.5, 5.5, 7, 2, 2), pad(3.5, 5.5, 7, -1, 2), pad(3.5, 5.5, 7, 2, 2), pad(4.5, 6, 8, 0, -3) }, -- 3: stairs
+			{ pad(4, 14, 4, -2, 0), pad(4, 6, 7, 1, 0), pad(4, 12, 4, 3, 1.5), pad(4, 6, 7, 0, -1.5) }, -- 4: beams
+			{ pad(4, 6, 7, 2, 0), raft(4, 8, 8, 0, 4, 6), pad(4, 6, 7, -2, 1.5), pad(4.5, 5.5, 6, 0, 0) }, -- 5: a raft
+			{ pad(3.5, 5.5, 6, -4.5, 0), pad(3.5, 5.5, 6, 3.5, 0), pad(3.5, 5.5, 6, -4.5, 1.5), pad(3.5, 5.5, 6, 3.5, 0), pad(4, 6, 7, 0, 0) }, -- 6: zigzag
+			{ pad(4, 6, 7, -2, 1.5), pad(4, 5.5, 6, 1, 1.5), pad(4.5, 6, 7, 3, -2.5), pad(4.5, 6, 7, 0, -1.5) }, -- 7: a hill
+		},
 		Layouts = {
-			{ Name = "Two gentle bends", LastGap = 4, Steps = {
-				{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-				{ Gap = 3, Length = 8, Width = 12, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 8, Width = 12, X = 6, Rise = 1.5 },
-				{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 8, Width = 10, X = -6, Rise = 1.5 },
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 7.5, Width = 9, X = 6, Rise = 1.5 },
-				{ Gap = 4.5, Length = 7.5, Width = 9, X = 0, Rise = 0 },
-			} },
-			{ Name = "Zigzag", LastGap = 4, Steps = {
-				{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = -5.5, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = 5.5, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = -5.5, Rise = 1.5 },
-				{ Gap = 3, Length = 7, Width = 9, X = 5.5, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = -5.5, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = 5.5, Rise = 1.5 },
-				{ Gap = 3, Length = 7, Width = 9, X = -5.5, Rise = 0 },
-				{ Gap = 3, Length = 7, Width = 9, X = 5.5, Rise = 0 },
-				{ Gap = 4, Length = 7, Width = 14, X = 0, Rise = 1.5 },
-			} },
-			{ Name = "Staircase", LastGap = 4, Steps = {
-				{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-				{ Gap = 3.5, Length = 8, Width = 12, X = 0, Rise = 1.5 },
-				{ Gap = 3.5, Length = 8, Width = 12, X = 3, Rise = 1.5 },
-				{ Gap = 3.5, Length = 8, Width = 12, X = 0, Rise = 1.5 },
-				{ Gap = 3.5, Length = 8, Width = 11, X = -3, Rise = 1.5 },
-				{ Gap = 3.5, Length = 8, Width = 11, X = 0, Rise = 1.5 },
-				{ Gap = 4, Length = 8, Width = 10, X = 3, Rise = -1.5 },
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = -1.5 },
-				{ Gap = 4, Length = 7.5, Width = 10, X = 0, Rise = 0 },
-			} },
-			{ Name = "Long bridges", LastGap = 4, Steps = {
-				{ Gap = 3, Length = 10, Width = 14, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 16, Width = 6, X = -4, Rise = 0 },
-				{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 16, Width = 6, X = 4, Rise = 1.5 },
-				{ Gap = 4, Length = 8, Width = 12, X = 0, Rise = 0 },
-				{ Gap = 4, Length = 16, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 4, Length = 9, Width = 10, X = 0, Rise = 0 },
-			} },
-			{ Name = "Stepping stones", LastGap = 4, Steps = {
-				{ Gap = 3, Length = 10, Width = 16, X = 0, Rise = 0 },
-				{ Gap = 3, Length = 5.5, Width = 8, X = -3, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = 2, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = -2, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = 3, Rise = 1.5 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = -3, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = 4, Rise = 1.5 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = -1, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = 3, Rise = 0 },
-				{ Gap = 3.5, Length = 5.5, Width = 8, X = -3, Rise = 0 },
-				{ Gap = 3.5, Length = 6, Width = 9, X = 0, Rise = 0 },
-			} },
+			{ Name = "Bends and beams", Sections = { 1, 4, 3, 5 } },
+			{ Name = "Zigzag", Sections = { 6, 2, -5, 7 } },
+			{ Name = "Staircase", Sections = { 3, -1, 5, 4 } },
+			{ Name = "Long bridges", Sections = { 4, 7, -4, -5 } },
+			{ Name = "Stepping stones", Sections = { 2, 5, 6, -2 } },
 		},
 	},
-	{ -- Level 2: narrow beams, longer gaps, steps up and down
-		ShortcutWidth = 5,
-		ShortcutGap = 7.5,
-		ShortcutRoom = 3,
+	{ -- Level 2: thin beams, longer jumps, steps up and down, and slow rafts
+		Start = pad(4, 8, 9, 0, 0),
+		LastGap = 5,
+		Sections = {
+			{ pad(5, 12, 3, 0, 0), pad(5.5, 5, 6, 4, 1.5), pad(5.5, 5, 5, 0, 0), pad(5.5, 5, 5, -3, -1.5) }, -- 1: beam and steps
+			{ pad(5, 11, 3, -3, 0), pad(4.5, 11, 3, 2.5, 0), pad(4.5, 11, 3, -2.5, 1.5), pad(5.5, 5, 6, 0, 0) }, -- 2: beam weave
+			{ pad(5, 5, 5.5, -5, 0), pad(4.5, 5, 5.5, 2, 1.5), pad(4.5, 5, 5.5, -5, 0), pad(4.5, 5, 5.5, 2, 1.5), pad(5.5, 5, 6, 0, -3) }, -- 3: switchback
+			{ pad(5, 5, 6, 2, 2), pad(5, 5, 6, -1, 2), pad(5, 5, 5.5, 2, 2), pad(6, 6, 6, 0, -4) }, -- 4: climb
+			{ raft(5, 8, 7, 0, 5, 5.5), pad(5, 5, 6, 3, 0), raft(5, 8, 7, 1.5, 5, 5.5, 0.5), pad(5.5, 5, 6, -1, 0) }, -- 5: rafts
+			{ pad(5, 20, 3, 2, 0), pad(5.5, 5, 5, -2, 1.5), pad(6, 5, 5, 1, 0), pad(5.5, 5, 5, 0, -1.5) }, -- 6: long beam
+			{ pad(5, 4, 4.5, -3, 0), pad(5, 4, 4.5, 1, 0), pad(5, 4, 4.5, -2, 1.5), pad(5, 4, 4.5, 2, 0), pad(5.5, 5, 6, 0, 0) }, -- 7: stones
+		},
 		Layouts = {
-			{ Name = "Beams and steps", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 4, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 7, X = 4, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = -1.5 },
-				{ Gap = 5, Length = 14, Width = 4, X = -3, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 4, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 4, X = 4, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
-			} },
-			{ Name = "Three long beams", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 20, Width = 4, X = -3, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 20, Width = 4, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = -1.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = -3, Rise = 0 },
-				{ Gap = 5, Length = 20, Width = 4, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
-			{ Name = "Switchback", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = -5, Rise = 0 },
-				{ Gap = 4.5, Length = 6, Width = 6, X = 3, Rise = 1.5 },
-				{ Gap = 4.5, Length = 6, Width = 6, X = -5, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 4, X = -4, Rise = 0 },
-				{ Gap = 4.5, Length = 6, Width = 6, X = 3, Rise = -1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 5, Rise = 0 },
-				{ Gap = 4.5, Length = 6, Width = 6, X = -3, Rise = 1.5 },
-				{ Gap = 5, Length = 14, Width = 4, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 0 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
-			{ Name = "Up and over", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 7, X = 3, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 14, Width = 4, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = -3, Rise = 1.5 },
-				{ Gap = 5, Length = 14, Width = 4, X = -2, Rise = -1.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
-				{ Gap = 5, Length = 14, Width = 4, X = 2, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-			} },
-			{ Name = "Beam weave", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 11, Width = 4, X = -3, Rise = 0 },
-				{ Gap = 4.5, Length = 11, Width = 4, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 11, Width = 4, X = -3, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 11, Width = 4, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 11, Width = 4, X = -3, Rise = -1.5 },
-				{ Gap = 4.5, Length = 11, Width = 4, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
+			{ Name = "Beams and rafts", Sections = { 1, 5, 3, 6 } },
+			{ Name = "Three long beams", Sections = { 6, 2, -5, -6 } },
+			{ Name = "Switchback", Sections = { 3, 4, 5, -3 } },
+			{ Name = "Up and over", Sections = { 4, 1, -4, 5 } },
+			{ Name = "Beam weave", Sections = { 2, 7, 5, -2 } },
 		},
 	},
-	{ -- Level 3: moving platforms
-		ShortcutWidth = 5,
-		ShortcutGap = 8,
-		ShortcutRoom = 0.5,
+	{ -- Level 3: fast rafts, small landings, and the first turning bar
+		Start = pad(4, 9, 9, 0, 0),
+		LastGap = 5,
+		Sections = {
+			{ raft(5, 8, 7.5, 0, 6, 4.5), pad(5, 5, 6, 3, 1.5), raft(5, 8, 7.5, 0, 6, 4.5, 0.5), pad(5.5, 5, 6, -2, 0) }, -- 1: rafts
+			{ raft(5, 7.5, 8, 0, 5, 5), raft(5, 7.5, 8, 0, 5, 5, 0.88), raft(5, 7.5, 8, 1.5, 5, 5, 0.76), pad(5.5, 5, 6, 0, 0) }, -- 2: three in a row
+			{ pad(5, 5, 5.5, -3, 0), bar(5, 11, 0, 4.5), pad(5.5, 5, 5.5, 3, 1.5), pad(5.5, 5, 5.5, 0, -1.5) }, -- 3: a bar
+			{ raft(5, 12, 4.5, 0, 6, 5.5), pad(5, 5, 6, 0, 1.5), raft(5, 12, 4.5, 0, 6, 5.5, 0.4), pad(5.5, 5, 6, 2, 0) }, -- 4: ferries
+			{ pad(5, 5, 6, 2, 2), raft(5, 8, 7, 2, 5, 4.5, 0.3), pad(5, 5, 6, -2, 2), pad(6, 6, 6, 0, -4) }, -- 5: uphill
+			{ pad(5, 12, 3, -2, 0), raft(5, 8, 7, 0, 7, 5, 0.6), pad(5, 12, 3, 2, 1.5), pad(5.5, 5, 6, 0, 0) }, -- 6: beams and a raft
+		},
 		Layouts = {
-			{ Name = "Four rafts", LastGap = 4.5, Steps = {
-				{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5 },
-				{ Gap = 4.5, Length = 7, Width = 9, X = 0, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 6, Period = 5, Phase = 0.3 },
-				{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 1.5, Slide = 6, Period = 4.5 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 7, Period = 5, Phase = 0.6 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
-			} },
-			{ Name = "Twin rafts", LastGap = 4.5, Steps = {
-				{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 10, X = 0, Rise = 0, Slide = 4, Period = 5 },
-				{ Gap = 4.5, Length = 9, Width = 10, X = 0, Rise = 0, Slide = 4, Period = 5 },
-				{ Gap = 4.5, Length = 7, Width = 9, X = 0, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 6, Period = 5.5, Phase = 0.25 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5, Phase = 0.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 1.5, Slide = 5, Period = 5, Phase = 0.5 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
-			} },
-			{ Name = "Wide swings", LastGap = 4.5, Steps = {
-				{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 7, Period = 5.5 },
-				{ Gap = 4.5, Length = 6, Width = 7, X = -3, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 7, Period = 5.5, Phase = 0.5 },
-				{ Gap = 4.5, Length = 6, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 6, Period = 5, Phase = 0.25 },
-				{ Gap = 4.5, Length = 6, Width = 7, X = 0, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 4, Period = 4.5, Phase = 0.6 },
-				{ Gap = 5, Length = 6, Width = 7, X = 0, Rise = 0 },
-			} },
-			{ Name = "Rafts uphill", LastGap = 4.5, Steps = {
-				{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 5 },
-				{ Gap = 4.5, Length = 7, Width = 8, X = 0, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 5, Period = 4.5, Phase = 0.5 },
-				{ Gap = 4.5, Length = 7, Width = 8, X = 3, Rise = 1.5 },
-				{ Gap = 4.5, Length = 9, Width = 9, X = 0, Rise = 0, Slide = 6, Period = 5, Phase = 0.2 },
-				{ Gap = 4.5, Length = 7, Width = 8, X = -3, Rise = 1.5 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = -1.5 },
-				{ Gap = 4.5, Length = 9, Width = 8, X = 0, Rise = 0, Slide = 6, Period = 4.5, Phase = 0.7 },
-			} },
-			{ Name = "Long ferries", LastGap = 4.5, Steps = {
-				{ Gap = 4, Length = 10, Width = 10, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 13, Width = 6, X = 0, Rise = 0, Slide = 5, Period = 6 },
-				{ Gap = 4.5, Length = 7, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 13, Width = 6, X = 0, Rise = 1.5, Slide = 5, Period = 6, Phase = 0.4 },
-				{ Gap = 4.5, Length = 7, Width = 8, X = 3, Rise = 0 },
-				{ Gap = 4.5, Length = 13, Width = 6, X = 0, Rise = 0, Slide = 6, Period = 6, Phase = 0.7 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0 },
-				{ Gap = 4.5, Length = 6, Width = 7, X = -2, Rise = 1.5 },
-			} },
+			{ Name = "Four rafts", Sections = { 1, 3, 4, 5 } },
+			{ Name = "Raft train", Sections = { 2, 6, 1, -3 } },
+			{ Name = "Long ferries", Sections = { 4, -5, 2, 3 } },
+			{ Name = "Rafts uphill", Sections = { 5, 1, -6, 3 } },
+			{ Name = "Wide swings", Sections = { 6, 4, 3, -1 } },
 		},
 	},
-	{ -- Level 4: spinning bars and vanishing platforms
-		ShortcutWidth = 5,
-		ShortcutGap = 8.5,
-		ShortcutRoom = 2,
+	{ -- Level 4: turning bars and vanishing platforms, several in a row
+		Start = pad(4, 8, 8, 0, 0),
+		LastGap = 5.5,
+		Sections = {
+			{ blink(5, 6.5, 0, 0, 3.6), pad(5, 5, 6, 3, 0), blink(5.5, 6.5, 0, 1.5, 3.6, 0.4), pad(5, 5, 5.5, -2, 0) }, -- 1: blinks
+			{ bar(5, 12, 0, 3.4), pad(5.5, 5, 5.5, 3, 1.5), bar(5, 12, 0, 3.4, 0.5), pad(5.5, 5, 5.5, 0, 0) }, -- 2: two bars
+			{ blink(5, 6.5, 0, 0, 3.6), blink(5, 6.5, 2, 0, 3.6, 0.78), blink(5, 6.5, -1, 1.5, 3.6, 0.56), pad(5.5, 5.5, 6, 0, 0) }, -- 3: a wave of blinks
+			{ raft(5, 8, 7, 0, 6, 4.5), blink(5, 6.5, 0, 0, 3.6, 0.2), pad(5, 5, 5.5, 2, 1.5), pad(5.5, 12, 3, 0, 0) }, -- 4: raft and blink
+			{ pad(5, 5, 6, -2, 2), blink(5, 6.5, 0, 2, 3.6, 0.3), pad(5, 5, 6, 2, 2), pad(6, 6, 6, 0, -4) }, -- 5: climb
+			{ pad(5, 14, 3, 2, 0), bar(5, 11, 1.5, 3.2, 0.25), blink(5.5, 6.5, 0, 0, 3.6, 0.6), pad(5, 5, 5.5, 0, -1.5) }, -- 6: beam and bar
+		},
 		Layouts = {
-			{ Name = "Bars and blinks", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.4 },
-				{ Gap = 5, Length = 7, Width = 7, X = -3, Rise = 0, Vanish = true, Period = 4, Phase = 0.3 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.6 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-			} },
-			{ Name = "Blinking pair", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 9, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.8 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.3 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.6 },
-			} },
-			{ Name = "Three bars", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4, Phase = 0.5 },
-				{ Gap = 5, Length = 7, Width = 7, X = -3, Rise = 1.5 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.2 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.25 },
-			} },
-			{ Name = "Blink path", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 8, Width = 9, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = -3, Rise = 0, Vanish = true, Period = 4 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = 3, Rise = 0, Vanish = true, Period = 4, Phase = 0.4 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.6 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 0, Rise = 1.5 },
-			} },
-			{ Name = "Climbing blinks", LastGap = 5, Steps = {
-				{ Gap = 4, Length = 14, Width = 12, X = 0, Rise = 0, Spinner = true, Period = 4 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 1.5, Vanish = true, Period = 4 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = -3, Rise = 0 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 1.5, Vanish = true, Period = 4, Phase = 0.35 },
-				{ Gap = 4.5, Length = 7, Width = 7, X = 3, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 12, X = 0, Rise = 1.5, Spinner = true, Period = 4, Phase = 0.3 },
-				{ Gap = 5, Length = 7, Width = 7, X = 0, Rise = 0, Vanish = true, Period = 4, Phase = 0.6 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = -1.5 },
-			} },
+			{ Name = "Bars and blinks", Sections = { 1, 2, 3, 5 } },
+			{ Name = "Blink wave", Sections = { 3, 4, 6, -1 } },
+			{ Name = "Four bars", Sections = { 2, 5, -2, 1 } },
+			{ Name = "Raft crossing", Sections = { 4, 3, -6, 1 } },
+			{ Name = "Climbing blinks", Sections = { 5, 6, -4, 3 } },
 		},
 	},
-	{ -- Level 5: everything together, on small platforms
-		ShortcutWidth = 4.5,
-		ShortcutGap = 9,
-		ShortcutRoom = 0.75,
+	{ -- Level 5: everything together, smaller, faster and longer
+		Start = pad(4.5, 7, 7, 0, 0),
+		LastGap = 6,
+		Sections = {
+			{ raft(5.5, 7, 6, 0, 6.5, 3.8), pad(5.5, 4.5, 5, 2, 1.5), blink(5.5, 5.5, 0, 0, 3.2, 0.3), pad(5.5, 4.5, 5, -2, 0) }, -- 1: raft and blink
+			{ bar(5.5, 12, 0, 2.8), blink(5.5, 5.5, 0, 1.5, 3.2, 0.5), pad(5.5, 4.5, 5, 2, 0), pad(6, 4.5, 5, -1, 0) }, -- 2: bar and blink
+			{ blink(5.5, 5.5, 0, 0, 3.2), blink(5.5, 5.5, 1.5, 0, 3.2, 0.75), blink(5.5, 5.5, -1, 1.5, 3.2, 0.5), pad(5.5, 4.5, 5, 0, 0) }, -- 3: a wave of blinks
+			{ pad(5.5, 14, 2.5, 0, 0), raft(5.5, 7, 6, 0, 6, 3.8, 0.4), pad(5.5, 14, 2.5, 1, 1.5), pad(5.5, 4.5, 5, 0, 0) }, -- 4: thin beams
+			{ raft(5.5, 7, 6.5, 0, 5, 4), raft(5.5, 7, 6.5, 1.5, 5, 4, 0.87), pad(5.5, 4.5, 5, 0, 0), bar(5.5, 12, 0, 2.8, 0.3) }, -- 5: rafts and a bar
+			{ pad(5, 4.5, 5, 2, 2.5), pad(5, 4.5, 5, -1, 2.5), blink(5, 5.5, 1, 2, 3.2, 0.2), pad(6, 6, 6, 0, -5) }, -- 6: climb
+			{ pad(5.5, 3.5, 4, -2, 0), pad(5.5, 3.5, 4, 1, 0), pad(5.5, 3.5, 4, -1, 1.5), pad(5.5, 4.5, 5, 0, 0) }, -- 7: stones
+		},
 		Layouts = {
-			{ Name = "A bit of everything", LastGap = 5.5, Steps = {
-				{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4 },
-				{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 1.5, Slide = 6, Period = 4, Phase = 0.5 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
-			{ Name = "Beam start", LastGap = 5.5, Steps = {
-				{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 1.5, Slide = 5, Period = 4 },
-				{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 0 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.4 },
-				{ Gap = 5, Length = 6, Width = 6, X = -2, Rise = 1.5 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 6, Period = 4, Phase = 0.3 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
-			{ Name = "Bar first", LastGap = 5.5, Steps = {
-				{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 6, Period = 4, Phase = 0.2 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4, Phase = 0.6 },
-				{ Gap = 5, Length = 6, Width = 6, X = 2, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.3 },
-			} },
-			{ Name = "Double beams", LastGap = 5.5, Steps = {
-				{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 5, Period = 4 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 1.5, Spinner = true, Period = 3.5, Phase = 0.4 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 2, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.2 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 0, Rise = 0 },
-			} },
-			{ Name = "Quick blinks", LastGap = 5, Steps = {
-				{ Gap = 4.5, Length = 8, Width = 8, X = 0, Rise = 0 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 0, Vanish = true, Period = 3.5, Phase = 0.78 },
-				{ Gap = 5, Length = 6, Width = 6, X = 0, Rise = 1.5 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 0, Slide = 6, Period = 4 },
-				{ Gap = 5, Length = 6, Width = 6, X = -2, Rise = 0 },
-				{ Gap = 5, Length = 12, Width = 11, X = 0, Rise = 0, Spinner = true, Period = 3.5 },
-				{ Gap = 5, Length = 8, Width = 7, X = 0, Rise = 1.5, Slide = 5, Period = 4, Phase = 0.5 },
-				{ Gap = 5.5, Length = 6, Width = 6, X = 2, Rise = 0 },
-				{ Gap = 5, Length = 14, Width = 3.5, X = 0, Rise = 0 },
-			} },
+			{ Name = "A bit of everything", Sections = { 1, 2, 4, 3, 6 } },
+			{ Name = "Beam start", Sections = { 4, 5, 1, 7, -2 } },
+			{ Name = "Bar first", Sections = { 2, 1, 7, -4, 5 } },
+			{ Name = "Quick blinks", Sections = { 3, 6, 5, -1, 7 } },
+			{ Name = "High road", Sections = { 6, 4, 3, 2, -5 } },
 		},
 	},
 }
@@ -370,29 +164,25 @@ function CourseLayouts.getCount(level: number): number
 	return #LEVELS[level].Layouts
 end
 
+local function mirror(step: Step): Step
+	local copy = table.clone(step)
+	copy.X = -step.X
+	if step.Slide then
+		copy.Phase = ((step.Phase or 0) + 0.5) % 1 -- starts towards the other side
+	end
+	return copy
+end
+
 function CourseLayouts.get(level: number, index: number, mirrored: boolean): Course
 	local entry = LEVELS[level]
 	local layout = entry.Layouts[index]
-	local steps: { Step } = {}
-	local left = 0
-	for _, step in layout.Steps do
-		local copy = table.clone(step)
-		if mirrored then
-			copy.X = -step.X
-			if step.Slide then
-				copy.Phase = ((step.Phase or 0) + 0.5) % 1 -- starts towards the other side
-			end
+	local steps: { Step } = { table.clone(entry.Start) }
+	for _, number in layout.Sections do
+		for _, step in entry.Sections[math.abs(number)] do
+			table.insert(steps, if (number < 0) ~= mirrored then mirror(step) else table.clone(step))
 		end
-		table.insert(steps, copy)
-		left = math.min(left, copy.X - copy.Width / 2 - (copy.Slide or 0))
 	end
-	-- The shortcut is always on the left.
-	return {
-		Name = layout.Name,
-		Steps = steps,
-		LastGap = layout.LastGap,
-		Shortcut = { X = left - entry.ShortcutRoom - entry.ShortcutWidth / 2, Width = entry.ShortcutWidth, Gap = entry.ShortcutGap },
-	}
+	return { Name = layout.Name, Steps = steps, LastGap = entry.LastGap }
 end
 
 return CourseLayouts

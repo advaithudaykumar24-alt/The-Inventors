@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
-local Models = require(ReplicatedStorage.Shared.Models)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
@@ -53,7 +52,6 @@ export type Map = {
 }
 
 type Step = CourseLayouts.Step
-type Course = CourseLayouts.Course
 
 local GROUND = 60 -- height of the island's surface. Keep it a multiple of 4, for the terrain's cells.
 local SEA_REACH = 1024 -- how far the sea goes on each side
@@ -131,66 +129,6 @@ local function addMotion(part: BasePart, motion: string, step: Step)
 	part:SetAttribute("Phase", step.Phase or 0)
 	part:SetAttribute("Distance", step.Slide or 0)
 	CollectionService:AddTag(part, "MovingPart")
-end
-
-local PAD_LENGTH = 6
-local ENTRY_GAP = 3.5 -- the jump sideways from the first step
-
--- finish is the Z of the end platform's front edge, and finalTop is its height.
-local function buildShortcut(folder: Folder, x: number, course: Course, color: Color3, finish: number, finalTop: number)
-	local shortcut, first = course.Shortcut, course.Steps[1]
-	local count = 0
-	local function addPad(padX: number, z: number, top: number, width: number, length: number)
-		count += 1
-		local pad = Instance.new("Part")
-		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), Color3.fromRGB(70, 66, 80), Enum.Material.Slate)
-		-- For show: a glowing rim below, and two arrows that point the way.
-		local function show(size: Vector3, place: CFrame, material: Enum.Material)
-			local part = Instance.new("Part")
-			part.Name = "ShortcutLook"
-			part.Anchored = true
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.CastShadow = false
-			part.Material = material
-			part.Color = color
-			part.Size = size
-			part.CFrame = place
-			part.Parent = folder
-		end
-		local middle = CFrame.new(padX, top, z)
-		show(Vector3.new(width + 0.5, 0.35, length + 0.5), middle * CFrame.new(0, -1, 0), Enum.Material.Neon)
-		-- A stone that hangs below, so the pad looks broken off from something bigger.
-		local rock = Instance.new("Part")
-		rock.Name = "ShortcutLook"
-		rock.Anchored = true
-		rock.CanCollide, rock.CanTouch, rock.CanQuery = false, false, false
-		rock.Size = Vector3.new(width * 0.8, 3.2, length * 0.75)
-		rock.CFrame = middle * CFrame.new(0, -2.6, 0) * CFrame.Angles(math.pi, count, 0)
-		Models.dress(rock, if count % 2 == 0 then "Rock4" else "Rock1", Color3.fromRGB(104, 98, 114))
-		rock.Parent = folder
-		for _, along in { -0.9, 0.9 } do
-			for _, side in { -1, 1 } do
-				show(Vector3.new(0.5, 0.16, 2), middle * CFrame.new(side * 0.6, 0.02, along) * CFrame.Angles(0, side * math.pi / 4, 0), Enum.Material.Neon)
-			end
-		end
-	end
-
-	-- The first pad is beside the first step, and reaches out to the others.
-	local firstTop = GROUND + first.Rise
-	local firstZ = START_EDGE - first.Gap - first.Length / 2
-	local inner = first.X - first.Width / 2 - ENTRY_GAP
-	local outer = shortcut.X - shortcut.Width / 2
-	local length = math.min(first.Length, 8)
-	addPad(x + (inner + outer) / 2, firstZ, firstTop, inner - outer, length)
-
-	local start = firstZ - length / 2
-	local distance = start - finish
-	local pads = math.max(math.round((distance - shortcut.Gap) / (PAD_LENGTH + shortcut.Gap)), 1)
-	local gap = (distance - pads * PAD_LENGTH) / (pads + 1)
-	for index = 1, pads do
-		local z = start - index * gap - (index - 0.5) * PAD_LENGTH
-		addPad(x + shortcut.X, z, firstTop + (finalTop - firstTop) * index / (pads + 1), shortcut.Width, PAD_LENGTH)
-	end
 end
 
 -- What the end platform stands on, and its worn edge. at is the middle of its front edge.
@@ -290,7 +228,6 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 		edge -= step.Length
 	end
 	edge -= course.LastGap
-	buildShortcut(folder, x, course, world.Glow, edge, top)
 
 	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
 
@@ -300,7 +237,7 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
 	dressEnd(folder, CFrame.new(x, top, edge))
-	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
+	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
 
 	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
 	folder.Parent = parent

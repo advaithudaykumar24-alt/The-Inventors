@@ -27,6 +27,7 @@ export type OwnedFighter = {
 	Spot: number?, -- its place in the house, or nil if it's in the inventory
 	Relics: { string }?, -- names from Config.Relics
 	Pet: boolean?, -- a small copy follows the player
+	Ability: number?, -- the hotbar slot its ability is in, or nil
 }
 
 export type Music = {
@@ -60,6 +61,11 @@ local FINAL_SAVE_TRIES = 4
 local MAX_NAME = 50 -- characters. Roblox allows no more in an attribute while Server Authority is on.
 local MIN_AWAY_MESSAGE = 60 -- a quick rejoin is paid, but not announced
 local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
+
+local ABILITY_SLOTS: { number } = {}
+for slot = 1, Config.AbilitySlots do
+	table.insert(ABILITY_SLOTS, slot)
+end
 
 local PlayerData = {}
 
@@ -137,8 +143,18 @@ local function prepare(data: SaveStore.Data)
 	-- Every fighter they have ever owned: { RookieNinja = true }. Selling one keeps it here.
 	data.Index = if type(data.Index) == "table" then data.Index else {}
 	local usedSpots: { [number]: boolean } = {}
+	local usedSlots: { [any]: boolean } = {}
 	local pets = 0
 	for key, fighter in data.Fighters do
+		-- One hero for each hotbar slot, and one slot for each class.
+		local slot, design = fighter.Ability, Fighters[fighter.Id]
+		if slot ~= nil then
+			if design and table.find(ABILITY_SLOTS, slot) and not usedSlots[slot] and not usedSlots[design.Class] then
+				usedSlots[slot], usedSlots[design.Class] = true, true
+			else
+				fighter.Ability = nil
+			end
+		end
 		if fighter.Pet == true and pets < Config.MaxPets then
 			pets += 1
 		else
@@ -383,7 +399,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet })
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet, Ability = fighter.Ability })
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -445,6 +461,31 @@ function PlayerData.setPet(player: Player, key: string, follow: boolean): boolea
 		end
 	end
 	chosen.Pet = if follow then true else nil
+	announceChange(player)
+	return true
+end
+
+-- Puts an owned hero's ability in a hotbar slot, or takes it out with nil. Works for placed
+-- heroes too. Whoever was in that slot leaves it, and so does another hero of the same class.
+function PlayerData.setAbility(player: Player, key: string, slot: number?): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	local design = chosen and Fighters[chosen.Id]
+	if not data or not chosen or not design or chosen.Ability == slot then
+		return false
+	end
+	if slot ~= nil then
+		if not table.find(ABILITY_SLOTS, slot) then
+			return false
+		end
+		for _, fighter in data.Fighters do
+			local other = Fighters[fighter.Id]
+			if fighter.Ability == slot or (fighter.Ability and other and other.Class == design.Class) then
+				fighter.Ability = nil
+			end
+		end
+	end
+	chosen.Ability = slot
 	announceChange(player)
 	return true
 end
