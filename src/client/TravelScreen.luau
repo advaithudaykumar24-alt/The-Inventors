@@ -1,34 +1,46 @@
 --!strict
--- The loading screen for portal trips. It covers the whole screen while the other side loads.
--- SenzTenBoi asked for it, because the ground is drawn a moment after everything that stands on it,
--- so players landed on nothing. TravelLook has what it looks like.
+-- The loading screen, for portal trips and for joining. It covers the whole screen while the world
+-- loads. SenzTenBoi asked for it, because the ground is drawn a moment after everything that stands
+-- on it, so players landed on nothing. ReplicatedFirst.Loading has what it looks like.
 --
--- Town moves the player once the screen is covered. The screen waits for the ground and everything
--- else to load. Roblox can take a few seconds more to draw the ground, and no script can see when
--- it has, so Land.backup puts a picture of it underneath. PortalPull and PortalSounds wait for
--- the screen (isUp), so nobody misses the landing. Starts the first time that a script requires it.
+-- When someone joins, BootScreen already shows it before this script arrives.
+--
+-- On a trip, Town moves the player once the screen is covered. The screen waits for the ground and
+-- everything else to load. Roblox takes a few seconds more to draw the ground. No script can see
+-- when it has, but the graphics memory of the ground grows until then, so the screen waits for that
+-- to stop. If that ever isn't enough, Land.backup has a picture of the ground underneath. PortalPull
+-- and PortalSounds wait for the screen (isUp), so nobody misses the landing. Starts the first time
+-- that a script requires it.
 
 local CollectionService = game:GetService("CollectionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local Stats = game:GetService("Stats")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local TravelLook = require(script.Parent:WaitForChild("TravelLook"))
+local TravelLook = require(ReplicatedFirst:WaitForChild("Loading"):WaitForChild("TravelLook"))
 
 local TAG = "PortalSurface"
 local FADE_IN, FADE_OUT = 0.25, 0.4 -- seconds. Town waits a little longer than FADE_IN.
+local TRAVELLING = "Teleporting to..."
 local TOWN, TOWN_PLACE = "Town", "Festival Plaza"
 
 local GONE = 100 -- studs. Only a trip moves the player this far.
 local REFUSED = 1.5 -- seconds without an answer. Then the server refused the trip.
 local LONGEST_TRIP = 10 -- seconds until the player arrives, at most
-local SHORTEST, LONGEST = 1, 8 -- seconds after arriving
+-- Seconds after arriving, at least and at most. Drawing the ground takes this long (SenzTenBoi's
+-- request). In town it goes on for much longer, for mountains far away, so that isn't waited for.
+local HOME_TIME, HOME_LONGEST = 5, 10
+local TOWN_TIME, TOWN_LONGEST = 4, 6
+local BLIND_TIME = 7 -- HOME_TIME, on a device that doesn't tell how much memory it uses
+local DRAWN = 2.5 -- seconds in which the memory of the ground may not grow. It grows in bursts, with breaks of up to 2.
+local GROWTH = 1 -- megabytes. Less than this isn't new ground.
+local LONGEST_JOIN = 25 -- seconds until the character and the save are there, at most
 local QUIET = 0.8 -- seconds in which hardly anything new may arrive close by
 local CLOSE = 90 -- studs
 local FAR_TIME = 3 -- seconds in which the far end of the player's own course counts too. It can trickle in for 10.
@@ -40,33 +52,14 @@ local SPOKES = 8
 local ABOVE, BELOW = 90, 260 -- studs that the check for ground looks up and down
 
 local player = Players.LocalPlayer
-local isUp = false
-local trips = 0
+local screen = TravelLook.getScreen()
+local isUp = screen.IsBooting
 
 local TravelScreen = {}
 
--- True from the start of a trip until the screen starts to fade away.
+-- True from joining, or from the start of a trip, until the screen starts to fade away.
 function TravelScreen.isUp(): boolean
 	return isUp
-end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "TravelScreen"
-gui.DisplayOrder = 1000
-gui.IgnoreGuiInset = true
-gui.ScreenInsets = Enum.ScreenInsets.None
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Enabled = false
-
-local look = TravelLook.create(gui)
-gui.Parent = player:WaitForChild("PlayerGui")
-TravelLook.keepLogo(gui.Parent :: Instance)
-
-local function fade(goal: number, duration: number): Tween
-	local tween = TweenService:Create(look.Group, TweenInfo.new(duration, Enum.EasingStyle.Linear), { GroupTransparency = goal })
-	tween:Play()
-	return tween
 end
 
 -- The world of the level that waits at home.
@@ -118,11 +111,19 @@ local function hasPortal(middle: Vector3): boolean
 	return false
 end
 
--- Waits until everything around the player is there. Gives up after LONGEST, so nobody gets stuck.
+-- In megabytes. 0 if the device doesn't tell.
+local function getGroundMemory(): number
+	return Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsTerrain)
+end
+
+-- Waits until everything around the player is there and drawn. It always ends, so nobody gets stuck.
 -- Other players' islands aren't waited for.
-local function waitUntilLoaded()
+local function waitUntilLoaded(isHome: boolean)
+	local shortest = if not isHome then TOWN_TIME elseif getGroundMemory() > 0 then HOME_TIME else BLIND_TIME
+	local longest = if isHome then HOME_LONGEST else TOWN_LONGEST
 	local start = os.clock()
 	local new, countedAt, quietSince = 0, start, start
+	local least, drawnSince = math.huge, start -- the memory of the ground
 	local root = getRoot()
 	local middle = if root then root.Position else Vector3.zero
 	local island = player:GetAttribute("Island") -- the name of its folder
@@ -134,7 +135,7 @@ local function waitUntilLoaded()
 			end
 		end
 	end)
-	while os.clock() - start < LONGEST do
+	while os.clock() - start < longest do
 		local delta = RunService.Heartbeat:Wait()
 		local now = os.clock()
 		if new >= FEW or delta > STUCK then
@@ -142,7 +143,12 @@ local function waitUntilLoaded()
 		elseif now - countedAt > COUNT_TIME then
 			new, countedAt = 0, now
 		end
-		if now - start > SHORTEST and now - quietSince > QUIET then
+		local memory = getGroundMemory()
+		if memory > least + GROWTH then
+			least, drawnSince = memory, now
+		end
+		least = math.min(least, memory) -- it shrinks when the place that the player left is taken away
+		if now - start > shortest and now - quietSince > QUIET and now - drawnSince > DRAWN then
 			if hasPortal(middle) and hasGround(middle) then
 				break
 			end
@@ -167,42 +173,45 @@ local function waitForTrip(from: Vector3): boolean
 	return false
 end
 
-local function travel(from: Vector3)
-	trips += 1
-	local trip = trips
-	isUp = true
-	setControls(false)
-	if player:GetAttribute("InTown") then
-		look.SetGoal("Your Island", getHomeWorld())
-	else
-		look.SetGoal(TOWN, TOWN_PLACE)
-	end
-	local start = os.clock()
-	local isCalm = GuiService.ReducedMotionEnabled
-	look.Animate(0)
-	gui.Enabled = true
-	local moving = RunService.RenderStepped:Connect(function()
-		look.Animate(if isCalm then 0 else os.clock() - start)
-	end)
-	fade(0, FADE_IN)
-
-	-- Whatever goes wrong, the screen has to open again.
-	local success, problem = pcall(function()
-		if waitForTrip(from) then
-			waitUntilLoaded()
-		end
-	end)
+-- Runs something behind the screen, then opens it. Whatever goes wrong, it has to open again.
+local function openAfter(wait: () -> ())
+	local success, problem = pcall(wait)
 	if not success then
 		warn(`TravelScreen: {problem}`)
 	end
-
 	setControls(true)
 	isUp = false
-	fade(1, FADE_OUT).Completed:Wait()
-	moving:Disconnect()
-	if trip == trips then
-		gui.Enabled = false
+	screen.IsBooting = false
+	screen.Hide(FADE_OUT)
+end
+
+local function travel(from: Vector3)
+	isUp = true
+	setControls(false)
+	local isGoingHome = player:GetAttribute("InTown") == true
+	if isGoingHome then
+		screen.Show(TRAVELLING, "Your Island", getHomeWorld(), FADE_IN)
+	else
+		screen.Show(TRAVELLING, TOWN, TOWN_PLACE, FADE_IN)
 	end
+	openAfter(function()
+		if waitForTrip(from) then
+			waitUntilLoaded(isGoingHome)
+		end
+	end)
+end
+
+-- BootScreen shows the screen. It opens once the character and the save are there, and the town
+-- around them.
+local function join()
+	openAfter(function()
+		local start = os.clock()
+		while os.clock() - start < LONGEST_JOIN and not (getRoot() and player:GetAttribute("Yen") ~= nil) do
+			RunService.Heartbeat:Wait()
+		end
+		setControls(false)
+		waitUntilLoaded(false)
+	end)
 end
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
@@ -213,5 +222,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		travel(root.Position)
 	end
 end)
+
+if isUp then
+	task.spawn(join)
+end
 
 return TravelScreen
