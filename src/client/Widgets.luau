@@ -1,9 +1,11 @@
 --!strict
 -- Buttons, labels, rows and lists shared by every menu.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local RelicModels = require(Shared:WaitForChild("RelicModels"))
@@ -158,8 +160,23 @@ function Widgets.describeRelic(relic: Economy.Relic, fighterId: string?): string
 	return text
 end
 
--- A small picture of a relic or chest.
-function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+-- Roblox gets a texture ready when it is first drawn, which takes seconds, and draws a still picture
+-- only once. So relics stayed white in menus. Two things help: drawing the pictures again now and
+-- then, by moving the camera by a hair, and Widgets.keepRelics.
+local REDRAW_TIME = 0.5 -- seconds
+local pictures: { [Camera]: CFrame } = {}
+task.spawn(function()
+	local nudge = 0.001
+	while true do
+		task.wait(REDRAW_TIME)
+		nudge = -nudge
+		for camera, place in pictures do
+			camera.CFrame = place * CFrame.new(0, 0, nudge)
+		end
+	end
+end)
+
+local function createPicture(size: UDim2, position: UDim2, view: CFrame): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Icon"
 	frame.Size = size
@@ -168,11 +185,39 @@ function Widgets.createIcon(parent: Instance, name: string, size: UDim2, positio
 	frame.Ambient = Color3.fromRGB(190, 190, 200)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0))
+	camera.CFrame = view
 	camera.Parent = frame
 	frame.CurrentCamera = camera
+	pictures[camera] = view
+	frame.Destroying:Connect(function()
+		pictures[camera] = nil
+	end)
+	return frame
+end
+
+-- A small picture of a relic or chest.
+function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+	local frame = createPicture(size, position, CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0)))
 	RelicModels.create(name).Parent = frame
 	frame.Parent = parent
+end
+
+-- Keeps every relic on the screen in a small corner, almost invisible, so their textures are ready
+-- before a menu or a chest shows them.
+function Widgets.keepRelics()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RelicKeeper"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -10
+	local frame = createPicture(UDim2.fromOffset(60, 36), UDim2.fromScale(0, 0), CFrame.lookAt(Vector3.new(0, 0, -20), Vector3.zero))
+	frame.ImageTransparency = 0.99
+	for index, relic in Config.Relics do
+		local model = RelicModels.create(relic.Name)
+		model:PivotTo(CFrame.new(((index - 1) % 5 - 2) * 4, (math.floor((index - 1) / 5) - 1) * 4, 0))
+		model.Parent = frame
+	end
+	frame.Parent = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
 return Widgets
