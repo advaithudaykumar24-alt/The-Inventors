@@ -167,6 +167,17 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the tutorial arrow works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.**
+
+- `Client/TutorialArrow` draws a big cartoon arrow on the player's own device: `pointAt(target)` shows it above a part, a model or a position, and `hide()` takes it away. It bounces, grows when it is far away, and holds still with reduced motion.
+- `Client/TutorialGuide` decides where it points. For now that is the gem on the big portal in town, until the player owns their first hero. To point at more steps, change only this script.
+- If the gem moves, change `GEM_TOP` in `TutorialGuide`.
+- **Tested by Claude with one player,** in a separate test place with made-up saves: it shows above the gem for a new player and goes away with their first hero.
+- **Known:** when players join, the camera looks at the bottom of the portal, so the arrow is above the top of the screen until they look up or step back.
+- **Not tested:** two or more players, a phone, and reduced motion.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
