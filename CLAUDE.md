@@ -227,7 +227,7 @@ Requested by AsianPo. Merged (#36), and in the live place.
 
 By AsianPo's Claude. Merged (#38), and in the live place. All numbers are in `Config.Events`.
 
-- **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. **Spirit Storm** doubles the modifier chance. **Slippery Course** makes platforms icy, but deliveries pay x1.5.
+- **Events:** every 3 minutes, after a 10 second countdown, everyone on the server gets the same one for 40 seconds. **Gravity Surge** makes jumps floaty. (Spirit Storm is gone, see **Variations of heroes are gone**.) **Slippery Course** makes platforms icy, but deliveries pay x1.5.
 - `EventService` picks the event and sets these attributes on Workspace: `Event` (from the countdown to the end), `EventStartsAt`, `EventEndsAt` and `ActiveEvent` (only while it is on). `CarryService` uses it for pay and luck, and `Simulation/PlayerMovement` for jumping and sliding. `Client/EventEffects` shows the banner, tint and what drifts through the air.
 - **The shortcuts on the left of every course are gone** (AsianPo's request, 2026-12-23).
 - **Tested by Claude in the live place with one player:**
@@ -307,9 +307,8 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## How heroes work
 
-- `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
+- `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds and ability strengths.
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
-- `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
 - **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
   - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas double jump and sorcerers glide, in the air only. Swordsmen dash, also on the ground. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
   - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
@@ -324,6 +323,16 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - **Climbing is switched off** in `PlayerMovement`. Roblox took the edges of thin platforms for ladders, so players who missed a jump hung there, stuck. With it on, players hung there in most tries. With it off, in 0 of 12. This may be the second cause of the glitching AsianPo reported.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
+
+## Variations of heroes are gone
+
+SenzTenBoi's request, built by SenzTenBoi's Claude (`no-modifiers`). **Not in the live place yet.** Older parts of this file still talk about modifiers, luck and Spirit Storm.
+
+- **Why:** a modifier put a layer over the hero. On the new painted models it hid more than half of the picture, and Blazing used the CrackedLava material twice, so heroes looked dark and cracked.
+- `Config.Modifiers` is empty and nothing rolls them. Saves keep the old names, and `Economy.getModifier` hides them, so nobody loses a hero, but it looks and earns like a normal one.
+- **Gone too, because they only worked with modifiers:** the luck number in the stack panel, `ModifierChance`, `Config.Luck`, a tip, and the event Spirit Storm. A faster delivery has no extra reward any more, only the time limit.
+- The looks are still in `FighterModels`, and the bronze statue needs `addCoat`. To bring modifiers back, see the note in `Config`, and give painted heroes a lighter look first.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** saved heroes with Blazing, Golden, Cosmic and Frozen look and earn like normal ones, also as a pet. Three deliveries of five heroes paid the right Yen and showed 15 normal cards. The banners of the other two events, the stack panel and the Heroes menu on a simulated iPhone 7, and no script errors. **Not tested:** the live place, real saves, two or more players, and a real phone.
 
 ## How to edit hero models
 
@@ -634,7 +643,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
    - [ ] Warp sounds, chosen by Crisp1237 from SFX Mint (CC0) and uploaded with their account (`Client/PortalSounds`): a shimmer that gets louder near a portal, a warp while the prompt is held, and a whoosh on arrival. This game has permission to use them. Volumes are in `Shared/Sounds`. Tested by Claude in the live place with one player, by measuring the loudness: travelling both ways, no gap in the shimmer, silence from 45 studs away, letting go early, and no warp while carrying. Not tested: Crisp1237 listening in the game, a trip the server refused, two or more players, and a real phone. Turning them off isn't in Settings yet.
 3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. Crates are described in 4. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Common, a shimmer for Uncommon, a ta-dah for Rare, an orchestra for Fabled, and a gong with angels for Divine (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities (they had other names then), tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
-5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
+5. [ ] **Delivery effects:** a burst in the safe zone.
 6. [ ] **Ability effects and sounds:** double jump, dash and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them. The sounds are still to do, and Crisp1237 can change the effects too.
 7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
 8. [x] **Patches of 3D grass** (`Client/GrassPatches`), Crisp1237's idea. In the live place. See **How sound and effects work** for the tests.
@@ -651,10 +660,10 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 - `PlayerData` offers these server functions, built by SenzTenBoi's Claude:
   - `isLoaded(player)`: true once the save is ready.
   - `canHold(player, count)`: whether the inventory has room.
-  - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has `Id` and an optional `Modifier`.
+  - `addFighters(player, fighters)`: adds a delivery, all or nothing. Each entry has an `Id`.
   - `getUpgrades(player)`: speed, jump and delivery bonus levels, the highest unlocked level, and `House`, the house size from 1 to 5. Purchases go through `PlayerData.buy`, which updates all of these.
 - `MapBuilder` returns a list of plots, one island each, with its house spots in order, built by AsianPo's Claude. SenzTenBoi's Claude assigns plots and decides what stands in each spot, using `FighterModels.create`.
-- `CarryService` sets the player attributes `RunEndsAt` (server time) and `ModifierChance` (0 to 1) for display.
+- `CarryService` sets the player attributes `RunEndsAt` (server time) for display.
 - Shared files: SenzTenBoi's Claude adds prices, houses, relics and crates to `Shared/Config`. AsianPo's Claude adds the timer, luck, rarity, level and modifier tables, and edits `Shared/Fighters`. Pull `main` before editing either.
 
 **Order:** agree the names, then SenzTenBoi's Claude merges `PlayerData` functions first so the other half can use them. Both finish the first playable version before anyone starts the next number.
@@ -786,6 +795,8 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 ### System 6: Time limit and luck
 
+**Luck is gone**, see **Variations of heroes are gone**. The time limit is still there.
+
 - **Player sees:** a countdown that starts at the first pickup, and the current modifier chance falling as time passes.
 - **Rule:** luck is only the chance of getting a modifier. It never changes fighter rarity or which modifier is rolled.
 - **Save:** nothing. **Depends on:** `CarryService`.
@@ -796,6 +807,8 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 - **Done when:** the server's return time picks the right row of the table, and running out of time loses the fighters and returns the player to the start.
 
 ### System 7: Modifiers
+
+**Gone**, see **Variations of heroes are gone**.
 
 - **Player sees:** a reveal in the safe zone, such as "[Blazing] The Chosen Ninja!". The fighter looks different and earns more.
 - **Roll:** for each delivered fighter, first roll the luck chance. If it passes, roll which modifier using the relative chances.
@@ -895,7 +908,7 @@ Chance from each chest. The three relics of a rarity are equally likely, and the
 | ★★ | 25% | 35% | 45% |
 | ★★★ | 5% | 15% | 30% |
 
-**Return time to modifier chance.** Level 1 has a 50 second limit. Other levels use the same shares of their own limit.
+**Return time to modifier chance (not used any more).** Level 1 has a 50 second limit. Other levels use the same shares of their own limit.
 
 | Share of limit used | Level 1 time | Modifier chance |
 |---|---|---|
@@ -907,7 +920,7 @@ Chance from each chest. The three relics of a rarity are equally likely, and the
 
 On the older, shorter Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
 
-**Modifiers.** All proposed. **Frozen was removed** (SenzTenBoi's request, 2026-12-23, #64, in the live place): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
+**Modifiers (not used any more).** **Frozen was removed** (SenzTenBoi's request, 2026-12-23, #64, in the live place): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
 
 | Modifier | Relative chance | Income | Look |
 |---|---|---|---|
