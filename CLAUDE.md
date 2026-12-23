@@ -240,7 +240,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 ### Iwagao Village (Level 1), second design
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude on the branch `new-level-1`. **Not merged, and not in the live place yet.** `CourseWorlds` belongs to AsianPo, so AsianPo should see it first.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.
 
 - `CourseWorlds/Iwagao` is the new design. The first one is kept as `CourseWorlds/Village`. To bring it back, use it in `CourseWorlds`, and use `SPARE_VILLAGE` in `Client/PortalWorlds` for its portal.
 - **The look:** the course runs over the rooftops of a sunny village, with a street and a canal far below. Beside it stand round towers with rings of tiled roof, painted townhouses, domes, water tanks and inns. Behind the safe zone is the Great Kiln, and in the cliff above it are carved faces: one nervous, one laughing, one with a waterfall out of its mouth, and one that isn't finished. SenzTenBoi's reference pictures were of a real anime village, so only the mood was used. Don't add real symbols, signs or characters.
@@ -250,9 +250,10 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude on the branch `new-level-1
 - **Fixed in `WorldSky` and `LowGraphics` (AsianPo's scripts):** the painted shade on walls stayed in the air when the wall was hidden, on other players' landmarks and in low graphics. Shop signs did the same in low graphics.
 - **Parts for each Level 1 course:** about 4,300 to 4,500, up from about 3,900 with the first design in the new look.
 - **Tested by Claude in a separate test place, with one player and a made-up save:** an automatic runner delivered on all five parkours, plain and mirrored, in 10 to 12 seconds. It first fell on "Zigzag", because it turned too early in the air. That was a mistake in the runner, and after fixing it, it passed 4 of 4. No scenery blocks the view of the next jump. Only the platforms, the shortcut pads and the end platform are solid. Falls lead home. The portal worked on 10 of 10 trips, after one miss in 4 that looked like the test's own timing. Low graphics hides nothing solid and brings everything back. Levels 1 and 2 have the right sky. 41 to 60 frames per second on SenzTenBoi's Mac, about the same as the first design.
-- **Not tested:** the live place, people playing it, two or more players, a full stack, the shortcut with a runner, an event here, reduced motion, and a real phone.
+- **In the live place**, with one player and a real Studio save: joining, home by portal, a delivery, the next parkour and dying, without script errors or loading pauses, at 56 to 59 frames per second.
+- **Not tested:** people playing it, two or more players, a full stack, the shortcut with a runner, an event here, reduced motion, and a real phone.
 
-### Iwagao Village, first design (now a spare on `new-level-1`)
+### Iwagao Village, first design (now a spare)
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
