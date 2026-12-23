@@ -29,9 +29,9 @@ local TOWN_Z = 6000 -- far past Workspace.StreamingTargetRadius from every islan
 local TOWN_RADIUS = 1000 -- anyone this close to the middle is in town
 local RESCUE_DEPTH = 9 -- studs below the ground. CarryService sends players home at Config.FallHeight.
 local PRELOAD_COOLDOWN = 1
-local NEAR_HOME_PORTAL, NEAR_TOWN_PORTAL = 34, 44 -- studs. The other end starts to load this close.
-local NEAR_EVERY = 12 -- seconds until it is asked for again
-local SETTLE_TIME = 5 -- seconds after arriving, so that this end can finish loading first
+-- Studs. The other end starts to load when a player walks this close, once each time, because devices
+-- soon drop it again. Less than from the portal to where players arrive.
+local NEAR_HOME_PORTAL, NEAR_TOWN_PORTAL = 19, 27
 local SCREEN_TIME = 0.4 -- seconds for Client/TravelScreen to cover the screen
 local LONGEST_LOAD = 5 -- seconds. Then the player travels anyway, so nobody gets stuck.
 local PORTAL_OFFSET = Vector3.new(-22, 0, -4) -- from an island's spawn
@@ -209,8 +209,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 		end)
 	end
 
-	local arrivedAt: { [Player]: number } = {}
-	local wasInTown: { [Player]: boolean } = {}
+	local wasNear: { [Player]: boolean } = {}
 	-- Falling off the town only takes you back to the plaza.
 	RunService.Heartbeat:Connect(function()
 		for _, player in Players:GetPlayers() do
@@ -222,16 +221,12 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 			end
 			local inTown = (root.Position - center.Position).Magnitude < TOWN_RADIUS
 			player:SetAttribute("InTown", inTown) -- for the goal at the top of the screen
-			local now = os.clock()
-			if wasInTown[player] ~= inTown then
-				wasInTown[player] = inTown
-				arrivedAt[player] = now
-			end
 			local portal = if inTown then townPortal else homePortals[plot]
-			local isNear = (root.Position - portal).Magnitude < (if inTown then NEAR_TOWN_PORTAL else NEAR_HOME_PORTAL)
-			if isNear and now - arrivedAt[player] > SETTLE_TIME and now - (lastPreload[player] or 0) > NEAR_EVERY then
+			local isNear = ((root.Position - portal) * Vector3.new(1, 0, 1)).Magnitude < (if inTown then NEAR_TOWN_PORTAL else NEAR_HOME_PORTAL)
+			if isNear and wasNear[player] == false then
 				preload(player, if inTown then plot.Spawn.Position else arrivals[plot].Position)
 			end
+			wasNear[player] = isNear
 			if inTown and root.Position.Y < ground - RESCUE_DEPTH then
 				character:PivotTo(arrivals[plot])
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -243,8 +238,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 		lastTeleport[player] = nil
 		lastPreload[player] = nil
 		travelling[player] = nil
-		arrivedAt[player] = nil
-		wasInTown[player] = nil
+		wasNear[player] = nil
 	end)
 	return spawnPad
 end
