@@ -8,6 +8,10 @@ return {
 	BaseJumpHeight = 7.2, -- studs
 	MinCarrySpeed = 6,
 
+	-- Sprinting, only in town. Speed multiplies the walking speed, with its boosts. TownDistance is in
+	-- studs from the middle of the map: the islands are closer, and the town is much further.
+	Sprint = { Speed = 1.8, TownDistance = 2000 },
+
 	PickupDistance = 10, -- studs
 	PickupCooldown = 0.5, -- seconds between pickup attempts per player
 

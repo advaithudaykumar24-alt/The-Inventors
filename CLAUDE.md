@@ -136,6 +136,19 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
 
+## How sprinting in town works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.** AsianPo: it adds a new group to `Shared/Simulation`, so please check it first. `PlayerMovement` has not changed.
+
+- Players sprint 80% faster, only in town. Hold Left Shift, or Left Ctrl for players who lock their camera with Shift. On a phone, the Sprint button turns it on and off, and on a controller a click on the left stick does.
+- `Simulation/Sprint` changes the walking speed on the server and on the player's device. It multiplies what `CarryService` sets, so speed boosts still count. The numbers are in `Config.Sprint`.
+- `Client/SprintPose` draws the run for everyone, with `R6Pose`, and rests with reduced motion. `Client/SprintButton` is the button.
+- There is no stamina, so players can sprint as long as they like.
+- **Tested by Claude with one player,** in a copy of the live place with the same sprint and movement scripts:
+  - At 80%: the speed (16 to 28.8 and back), and the run by eye in still pictures.
+  - At 60%, before the speed and the pose were turned up: a speed change in the middle of a sprint, jumping, a dash, dying, no sprint or button on an island, and the button on a simulated iPhone 7.
+- **Not tested:** this branch by itself, two or more players, lag, a controller, reduced motion, and a real phone.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
