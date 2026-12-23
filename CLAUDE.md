@@ -254,7 +254,7 @@ Requested by AsianPo. In the live place, not merged yet. **The models in `Worksp
 
 ## How hero idles work
 
-Requested by AsianPo. In the live place, not merged yet. Seven heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Zuna) and NightOwl (Crow Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side). AsianPo wants idles exaggerated, like in Anime Vanguards.
+Requested by AsianPo. In the live place, not merged yet. Seven heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Slug Princess) and NightOwl (Crow Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side). AsianPo wants idles exaggerated, like in Anime Vanguards.
 
 - `Shared/HeroIdles` holds the poses, one function for each hero id. **To give another rigged hero an idle, add a function there.** The model needs the six R6 limbs and a `HumanoidRootPart`.
 - Heroes are anchored, so normal animations can't play on them. `FighterModels/Templates` puts the hero in its pose on the server, and removes its joints and `Humanoid`. `Client/HeroIdle` moves it on each device, within 90 studs, and `Client/HeroCards` does that for the pictures in menus. The statue in town holds still. Everything rests in low graphics and with reduced motion.

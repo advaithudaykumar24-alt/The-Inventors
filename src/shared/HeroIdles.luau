@@ -160,8 +160,8 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 		}
 	end,
 
-	-- Zuna owns the room: feet apart, chin up, arms away from her hips, and her weight swinging from
-	-- hip to hip. A loop of 4 seconds. When she lands on her left she tosses her head and hair.
+	-- The Slug Princess owns the room: feet apart, chin up, arms away from her hips, and her weight
+	-- swinging from hip to hip. A loop of 4 seconds. On her left she tosses her head and hair.
 	InkWitch = function(now)
 		local breath, late = wave(now, 2), wave(now, 2, -0.12)
 		-- From 1 on her right hip to -1 on her left. She stays there for a moment, instead of rocking.
