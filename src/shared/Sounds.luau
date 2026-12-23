@@ -96,17 +96,71 @@ Sounds.List = {
 		Volume = 1,
 		Creator = "ProSoundEffects",
 	},
-	CrateRoll = {
-		Title = "Drum Roll And Tish 2",
-		Asset = "rbxassetid://1845231162",
-		Volume = 1.8, -- at its loudest, just before the crate opens
-		Creator = "APMOfficial",
+	CrateSplinter = {
+		Title = "Wood Creak Intense Cracking Splintering 2 (SFX)",
+		Asset = "rbxassetid://9120831677",
+		Volume = 0.8, -- at its loudest, just before the crate opens
+		Creator = "ProSoundEffects",
+	},
+	CrateCrack1 = {
+		Title = "Wood Cracks Multiple Variations 3 (SFX)",
+		Asset = "rbxassetid://9120826764",
+		Volume = 0.2,
+		Creator = "ProSoundEffects",
+	},
+	CrateCrack2 = {
+		Title = "Wood Splinter Destroying A Cello Cracks 4 (SFX)",
+		Asset = "rbxassetid://9120965777",
+		Volume = 0.4,
+		Creator = "ProSoundEffects",
+	},
+	CrateCrack3 = {
+		Title = "Wood Cracks Multiple Variations 4 (SFX)",
+		Asset = "rbxassetid://9120826936",
+		Volume = 0.35,
+		Creator = "ProSoundEffects",
+	},
+	CrateSmash = {
+		Title = "Wood Crate Smash Crunching Cracking Splinter (SFX)",
+		Asset = "rbxassetid://9126242477",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
 	},
 	CrateCrash = {
 		Title = "Crash Cymbal Metal Hit Various Hits 1 (SFX)",
 		Asset = "rbxassetid://9113966034",
 		Volume = 0.9,
 		Creator = "ProSoundEffects",
+	},
+	RelicShimmer = {
+		Title = "Beautiful Shimmer",
+		Asset = "rbxassetid://1841209502",
+		Volume = 0.45,
+		Creator = "APMOfficial",
+	},
+	RelicTaDah = {
+		Title = "Ta Dah",
+		Asset = "rbxassetid://1845399641",
+		Volume = 0.57,
+		Creator = "APMOfficial",
+	},
+	RelicOrchestra = {
+		Title = "Epic Visions",
+		Asset = "rbxassetid://1845441324",
+		Volume = 0.7,
+		Creator = "APMOfficial",
+	},
+	RelicGong = {
+		Title = "Gong Hit Resonant Trail 1 (SFX)",
+		Asset = "rbxassetid://9114630316",
+		Volume = 0.8,
+		Creator = "ProSoundEffects",
+	},
+	RelicAngels = {
+		Title = "Heavenly sting",
+		Asset = "rbxassetid://1839901317",
+		Volume = 0.9,
+		Creator = "APMOfficial",
 	},
 	Refused = {
 		Title = "Roblox_UI_Whistle_Low",
@@ -130,5 +184,14 @@ Sounds.Lobby = { "RisingHero", "MoonlitSakura", "Bubbles" }
 Sounds.Run = {
 	[1] = { "MedievalNinjaNocturne", "Silhouette" },
 } :: { [number]: { string } }
+
+-- What plays when a crate reveals a relic, by rarity, on top of the crash. The rarer, the grander.
+-- Rare isn't here, because it only gets the crash.
+Sounds.Relics = {
+	Epic = { "RelicShimmer" },
+	Legendary = { "RelicTaDah" },
+	Ascendant = { "RelicOrchestra" },
+	Arcane = { "RelicGong", "RelicAngels" },
+} :: { [string]: { string } }
 
 return Sounds
