@@ -3,10 +3,12 @@
 -- is the hero's id. When the game starts, the folder moves to ServerStorage, so players never see
 -- or download the line-up.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local HeroIdles = require(ReplicatedStorage.Shared.HeroIdles)
 local Blueprints = require(script.Parent.Blueprints)
 
 local FEET = 2.95 -- studs from the middle of a hero to its feet
@@ -57,6 +59,71 @@ local function getRoot(model: Model): (BasePart, number)
 	return new, 1
 end
 
+-- The limb of an R6 rig that this part belongs to. The visible meshes are inside the limbs, and
+-- can have the same names, so the outermost one counts.
+local function getLimb(part: BasePart, rig: Model): BasePart?
+	local limb: BasePart? = nil
+	local item: Instance? = part
+	while item and item ~= rig do
+		if item:IsA("BasePart") and table.find(HeroIdles.Limbs, item.Name) then
+			limb = item
+		end
+		item = item.Parent
+	end
+	return limb
+end
+
+-- Remembers which limb each part of a rigged hero moves with, if it has an idle of its own.
+local function readRig(copy: Model, model: Model, id: string, middle: CFrame)
+	local body = copy:FindFirstChild("HumanoidRootPart")
+	if not HeroIdles.has(id) or not body or not body:IsA("BasePart") then
+		return
+	end
+	for _, name in HeroIdles.Limbs do
+		if not copy:FindFirstChild(name) then
+			return
+		end
+	end
+	model:SetAttribute("Idle", id)
+	model:SetAttribute("IdleOrigin", middle:ToObjectSpace(body.CFrame))
+	model:SetAttribute("IdleScale", body.Size.Y / 2)
+	for _, part in copy:GetDescendants() do
+		if part:IsA("BasePart") and part ~= body and part.Name ~= "Root" then
+			local limb = getLimb(part, copy) or copy:FindFirstChild("Torso") :: BasePart
+			part:SetAttribute("Limb", limb.Name)
+			part:SetAttribute("Offset", limb.CFrame:ToObjectSpace(part.CFrame))
+			part:AddTag("HeroLimb")
+		end
+	end
+end
+
+-- Puts a rigged hero in its pose. The joints go, because they would pull it out of that pose.
+local function poseRig(model: Model)
+	local id = model:GetAttribute("Idle") :: string?
+	if not id then
+		return
+	end
+	local origin = model:GetAttribute("IdleOrigin") :: CFrame
+	local size = model:GetAttribute("IdleScale") :: number
+	local limbs = HeroIdles.getPlaces(id, 0)
+	for _, item in model:GetDescendants() do
+		if item:IsA("JointInstance") or item:IsA("WeldConstraint") then
+			item:Destroy()
+		end
+	end
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part:HasTag("HeroLimb") then
+			local limb = limbs[part:GetAttribute("Limb") :: string]
+			part.CFrame = origin * (limb.Rotation + limb.Position * size) * (part:GetAttribute("Offset") :: CFrame)
+		end
+	end
+	-- Only classic clothes need the Humanoid, and it costs time on every device.
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid and not model:FindFirstChildWhichIsA("Clothing") then
+		humanoid:Destroy()
+	end
+end
+
 -- A clean copy that stands around 0. Parts may be grouped, resized, scaled or come from another
 -- model: here they all end up directly in the model, and none of them can get in a player's way.
 local function prepare(source: Model, id: string): Model
@@ -67,6 +134,8 @@ local function prepare(source: Model, id: string): Model
 	-- A scaled hero stays with its feet on the ground, so its middle moves.
 	local lift = Vector3.new(0, FEET * (scale - 1), 0)
 	local middle = root.CFrame * CFrame.new(-lift)
+
+	readRig(copy, model, id, middle)
 
 	local parts: { BasePart } = {}
 	for _, item in copy:GetDescendants() do
@@ -118,6 +187,7 @@ local function prepare(source: Model, id: string): Model
 		item.Parent = model -- clothes, joints and anything else that isn't a part
 	end
 	copy:Destroy()
+	poseRig(model)
 	root.Name = "Root"
 	model.PrimaryPart = root
 	return model

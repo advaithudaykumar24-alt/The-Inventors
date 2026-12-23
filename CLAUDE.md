@@ -238,6 +238,17 @@ Requested by AsianPo. In the live place, not merged yet. **The models in `Worksp
 - **Tested by Claude in the live place with one player and a real Studio save:** all 56 models match the old ones part by part (3,749 parts), every hero with two modifiers builds, and a pickup and delivery of two heroes, with the house, cards and reveal by eye (the test moved the player to the stand and the safe zone). On copies: a hero scaled up, one without a `Root`, one with grouped and extra parts and a script, a moved spinning part, and a missing model.
 - **Not tested:** an edit made by a person, meshes or a whole avatar as a hero, pets by eye, two or more players, and a real phone.
 
+## How hero idles work
+
+Requested by AsianPo. In the live place, not merged yet. RookieNinja, BeetleGuard, PaperFox, BambooBlade and MossScout are now rigged R6 models, and each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach).
+
+- `Shared/HeroIdles` holds the poses, one function for each hero id. **To give another rigged hero an idle, add a function there.** The model needs the six R6 limbs and a `HumanoidRootPart`.
+- Heroes are anchored, so normal animations can't play on them. `FighterModels/Templates` puts the hero in its pose on the server, and removes its joints and `Humanoid`. `Client/HeroIdle` moves it on each device, within 90 studs. Pictures in menus show the pose but hold still, and so does the statue in town. Everything rests in low graphics and with reduced motion.
+- Faces are part of the head's picture, so an idle can't change an expression.
+- **Tested by Claude in the live place with one player:** all five by eye at several moments, normal and with Golden, and measured moving. The feet stay within 0.05 studs of their place. A small copy (pet size) moves too, checked with the first, calmer version. 58 frames per second with 20 of them close by, 15 of those holding still.
+- **Not tested:** in a house, low graphics, reduced motion, two or more players, and a real phone.
+- **Known problems with rigged models:** modifiers such as Golden no longer change their colours, because pictures cover the parts, so only the particles show. The hero at the bottom of the statue in town is in full colour instead of bronze, for the same reason.
+
 ## How the worlds work
 
 Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own originals.
