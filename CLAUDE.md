@@ -266,6 +266,7 @@ SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not publish
 | Arcane | Ancient Ninja (`MoonlitMaster`) |
 
 - **Only these ten appear on Level 1** (SenzTenBoi's request). Kaede (`LeafShadow`) is retired: it can't be rolled and isn't in the Index, but players who own one keep it, and it still earns. To retire a hero, add its id to `RETIRED` in `Shared/Fighters`. Never delete one.
+- The signs in `Workspace.HeroModels.Stands` don't follow `Shared/Fighters`. After renaming a hero, change its sign by hand. Never rename the models themselves: their names are the ids.
 - The renamed world heroes have no title any more. They pass `true` to `add` in `Shared/Fighters` instead, so they stay as common as before.
 - The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
 - The designs stay our own originals. Don't make them look like characters from a real anime.
@@ -757,7 +758,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 On the Level 1 course, an automatic test runner took 10.6 seconds with one fighter and 20.4 with five. Real players will be slower. So a big stack brings more fighters, and a small one has a better chance for each. Check this table again after people have played it.
 
-**Modifiers.** All proposed. **Frozen was removed** (SenzTenBoi's request, 2026-12-23): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
+**Modifiers.** All proposed. **Frozen was removed** (SenzTenBoi's request, 2026-12-23, #64, in the live place): it can't be rolled any more, and heroes that already had it look and earn like normal ones. Their saves still say Frozen, and `Economy.getModifier` hides it, so adding it back to `Config.Modifiers` brings them back. Its look is still in `FighterModels`. The chance of getting a modifier has not changed, so each of the others is now about 1.7 times as common.
 
 | Modifier | Relative chance | Income | Look |
 |---|---|---|---|
