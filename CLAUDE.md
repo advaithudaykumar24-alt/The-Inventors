@@ -255,7 +255,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 
 ### Names on Level 1
 
-SenzTenBoi chose new names on 2026-12-23. **Not in the live place yet.** Only names changed: the saved ids, looks, classes, abilities and chances are the same, so nobody loses a hero.
+SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not published yet.** Checked there with one player: the Index, the Levels menu, and the placed heroes. Only names changed: the saved ids, looks, classes, abilities and chances are the same, so nobody loses a hero.
 
 | Rarity | New name (id) |
 |---|---|
