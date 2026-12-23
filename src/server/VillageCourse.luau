@@ -42,7 +42,7 @@ local function place(parent: Instance, model: string, name: string, at: Vector3,
 	part.Name = name
 	part.Anchored = true
 	part.Size = info.Size * scale
-	part.CFrame = CFrame.new(at + info.Middle * scale)
+	part.CFrame = CFrame.new(at + info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 	part.CanCollide = isSolid
 	part.CanQuery = isSolid
 	part.CanTouch = false

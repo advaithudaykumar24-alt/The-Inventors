@@ -101,7 +101,7 @@ local function build(island: Instance, isLow: boolean)
 		part.Anchored = true
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.Size = info.Size * scale
-		part.CFrame = CFrame.new(start + Vector3.new(x, up, -along)) * CFrame.Angles(0, turn, 0) * CFrame.new(info.Middle * scale)
+		part.CFrame = CFrame.new(start + Vector3.new(x, up, -along)) * CFrame.Angles(0, turn, 0) * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 		local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < LANE_END)
 		part.CastShadow = isNear and kind ~= "Flat" and not isLow
 		part.Parent = folder
