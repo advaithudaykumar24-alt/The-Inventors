@@ -328,15 +328,27 @@ function Build.hang(from: Vector3, to: Vector3, sag: number, count: number): { V
 end
 
 -- A cloth roof that hangs down a little in the middle of every strip, with a scalloped edge.
+-- The cloth is too thin to be solid, so players stand on invisible boards just under it. The camera
+-- ignores those, so it stays where it is for someone at the counter below.
 function Build.awning(t: Tool, y: number, wide: number, deep: number, color: Color3, front: number)
 	local strips = math.round(wide / 1.7)
+	local function getPoint(x: number, step: number): Vector3
+		local share = step / 4
+		return V(x, y + 1.5 * (1 - share) - math.sin(share * PI) * 0.45, front + deep * (1 - share))
+	end
+	for step = 1, 4 do
+		local from, to = getPoint(0, step - 1), getPoint(0, step)
+		local board = t.Put(V(wide, 0.4, (to - from).Magnitude + 0.12), CFrame.lookAt((from + to) / 2, to) * C(0, -0.13, 0), color, "Solid", M.SmoothPlastic)
+		board.Name = "AwningFloor"
+		board.Transparency = 1
+		board.CastShadow = false
+	end
 	for strip = 1, strips do
 		local shade = vary(t, if strip % 2 == 0 then color else Build.Plaster)
 		local x = (strip - 0.5) / strips * wide - wide / 2
 		local last: Vector3? = nil
 		for step = 0, 4 do
-			local share = step / 4
-			local point = V(x, y + 1.5 * (1 - share) - math.sin(share * PI) * 0.45, front + deep * (1 - share))
+			local point = getPoint(x, step)
 			if last then
 				t.Put(V(wide / strips + 0.02, 0.14, (point - last).Magnitude + 0.12), CFrame.lookAt((last + point) / 2, point), shade, nil, M.Fabric)
 			end
