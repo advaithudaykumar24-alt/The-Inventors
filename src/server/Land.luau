@@ -1,11 +1,11 @@
 --!strict
--- The ground and the sea, as real terrain: grass that moves, sand, snow, rock and water.
+-- The ground and the sea, as real terrain: grass, sand, snow, rock and water.
 -- Terrain is made of cells of 4 studs. Land.full puts its surface at any height in between.
 --
 -- A material has one colour in the whole game, which is why the island themes in
 -- Decorations/Props each use a different one. Two things can only be set in the place itself,
--- not by a script: Terrain.Decoration (blades of grass, with a GrassLength of 0.1) and
--- Lighting.LightingStyle (Realistic).
+-- not by a script: Terrain.Decoration (off, because our painted grass needs no blades of grass)
+-- and Lighting.LightingStyle (Realistic).
 
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
@@ -40,6 +40,14 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[M.Pavement] = RGB(166, 158, 150),
 	[M.Limestone] = RGB(196, 190, 178),
 }
+-- Our own painted ground instead of Roblox's: a MaterialVariant in MaterialService, and its tint.
+-- White leaves the picture as it was painted. Slot is the terrain's own number for the material, so
+-- only the terrain changes, and parts of the same material don't.
+local PAINTED: { [Enum.Material]: { Slot: number, Name: string, Tint: Color3 } } = {
+	[M.Grass] = { Slot = 2, Name = "PaintedGrass", Tint = RGB(255, 255, 255) },
+	[M.LeafyGrass] = { Slot = 19, Name = "PaintedLeafyGrass", Tint = RGB(255, 255, 255) },
+	[M.Ground] = { Slot = 14, Name = "PaintedDirt", Tint = RGB(255, 255, 255) },
+}
 
 -- Colours, soft shadows and clouds for the whole game. Call this once, before anything is built.
 -- Client/WorldSky changes the light and the clouds for each world.
@@ -47,6 +55,9 @@ function Land.setup()
 	terrain:Clear()
 	for material, color in COLORS do
 		terrain:SetMaterialColor(material, color)
+	end
+	for material, painted in PAINTED do
+		terrain:SetMaterialSlot(painted.Slot, material, painted.Name, painted.Tint)
 	end
 	terrain.WaterColor = RGB(44, 112, 142)
 	terrain.WaterTransparency = 0.45
