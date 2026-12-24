@@ -1,11 +1,11 @@
 --!strict
 -- The hero abilities in the hotbar, and the events that change how players move. HouseService
 -- sets which abilities a player has, from the owned heroes they equipped. The numbers are in
--- Shared/Config.
+-- Shared/Config. What everyone can do, dashing and jumping twice, is in BasicMoves.
 --
 -- Attributes on the HumanoidRootPart, for the hotbar, effects and sounds: NinjaReady,
--- SwordsmanReady and SorcererReady say when that ability can be used again. DashEnds and
--- GlideEnds say when those stop. All are in time().
+-- SwordsmanReady and SorcererReady say when that ability can be used again. HighJumpEnds,
+-- RushEnds and GlideEnds say when those stop. All are in time().
 
 local Workspace = game:GetService("Workspace")
 
@@ -69,13 +69,35 @@ local function getNumber(item: Instance, name: string, default: number): number
 	return if type(value) == "number" then value else default
 end
 
+-- Multiplies the walking speed or the jump height while a boost is on. CarryService sets their normal
+-- value: if it isn't the one that was set here in the last step, CarryService has just changed it.
+local function boost(humanoid: Humanoid, root: BasePart, property: string, name: string, factor: number)
+	local value: number = (humanoid :: any)[property]
+	if property == "WalkSpeed" then
+		-- Sprint comes after this in every step, and makes players faster again.
+		local sprint = getNumber(root, "SprintSpeed", 0)
+		if sprint > 0 and math.abs(value - sprint) < 0.01 then
+			value = getNumber(root, "SprintBase", value)
+		end
+	end
+	local set = getNumber(root, `{name}Set`, 0)
+	local base = if set > 0 and math.abs(value - set) < 0.01 then getNumber(root, `{name}Base`, value) else value
+	local wanted = base * factor
+	if math.abs(value - wanted) >= 0.01 then
+		(humanoid :: any)[property] = wanted
+	end
+	root:SetAttribute(`{name}Base`, base)
+	root:SetAttribute(`{name}Set`, if factor > 1 then wanted else 0)
+end
+
 local function simulateAbilities(player: Player, humanoid: Humanoid, root: BasePart, inAir: boolean)
 	local context = player:FindFirstChild("GameplayContext")
 	if not context then
 		return
 	end
 	local now = time()
-	local dashEnds, dashPower = getNumber(root, "DashEnds", 0), getNumber(root, "DashPower", 1)
+	local highEnds, highPower = getNumber(root, "HighJumpEnds", 0), getNumber(root, "HighJumpPower", 1)
+	local rushEnds, rushPower = getNumber(root, "RushEnds", 0), getNumber(root, "RushPower", 1)
 	local glideEnds, glidePower = getNumber(root, "GlideEnds", 0), getNumber(root, "GlidePower", 1)
 
 	for slot, wanted in group.Actions do
@@ -90,17 +112,14 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 		if not pressed or not ability or ability.Cooldown <= 0 or now < getNumber(root, `{class}Ready`, 0) then
 			continue
 		end
-		local velocity = root.AssemblyLinearVelocity
-		if class == "Swordsman" then
-			dashEnds, dashPower = now + ability.Time, power
-		elseif not inAir then
-			continue -- the others only work in the air, so a press on the ground costs nothing
-		elseif class == "Ninja" then
-			local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight)
-			root.AssemblyLinearVelocity = Vector3.new(velocity.X, jump * ability.Strength * power, velocity.Z)
-			glideEnds = 0
-		elseif class == "Sorcerer" then
+		if class == "Ninja" then
+			highEnds, highPower = now + ability.Time, power
+		elseif class == "Swordsman" then
+			rushEnds, rushPower = now + ability.Time, power
+		elseif class == "Sorcerer" and inAir then
 			glideEnds, glidePower = now + ability.Time, power
+		else
+			continue -- a glide only works in the air, so a press on the ground costs nothing
 		end
 		root:SetAttribute(`{class}Ready`, now + ability.Cooldown)
 	end
@@ -115,19 +134,14 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, fall, velocity.Z)
 		end
 	end
-	if now < dashEnds then
-		local direction = humanoid.MoveDirection
-		if direction.Magnitude < 0.1 then
-			direction = flat(root.CFrame.LookVector)
-		end
-		if direction.Magnitude > 0.01 then
-			local dash = direction.Unit * Config.Abilities.Swordsman.Strength * dashPower
-			root.AssemblyLinearVelocity = Vector3.new(dash.X, math.max(velocity.Y, 0), dash.Z)
-		end
-	end
+	local abilities = Config.Abilities
+	boost(humanoid, root, "JumpHeight", "HighJump", if now < highEnds then 1 + abilities.Ninja.Strength * highPower else 1)
+	boost(humanoid, root, "WalkSpeed", "Rush", if now < rushEnds then 1 + abilities.Swordsman.Strength * rushPower else 1)
 
-	root:SetAttribute("DashEnds", dashEnds)
-	root:SetAttribute("DashPower", dashPower)
+	root:SetAttribute("HighJumpEnds", highEnds)
+	root:SetAttribute("HighJumpPower", highPower)
+	root:SetAttribute("RushEnds", rushEnds)
+	root:SetAttribute("RushPower", rushPower)
 	root:SetAttribute("GlideEnds", glideEnds)
 	root:SetAttribute("GlidePower", glidePower)
 end
