@@ -194,9 +194,6 @@ local function update()
 end
 Workspace:GetAttributeChangedSignal("ActiveEvent"):Connect(update)
 Settings.onChanged("LowGraphics", update)
-player:GetAttributeChangedSignal("Parkours"):Connect(function()
-	task.delay(0.5, polish) -- the new parkour is icy too, once it is here
-end)
 update()
 
 RunService.RenderStepped:Connect(function()

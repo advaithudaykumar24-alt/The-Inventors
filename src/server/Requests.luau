@@ -37,26 +37,31 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
 		end
 	end,
-	Sell = function(player, key)
-		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
-		if price then
-			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
+	-- keys is a list, so several fighters are sold together.
+	Sell = function(player, keys)
+		if type(keys) ~= "table" then
+			return
+		end
+		local price, count = PlayerData.sellFighters(player, keys :: any)
+		if count > 0 then
+			-- Client/SoundEffects knows a sale by "Sold for".
+			notify:FireClient(player, "Success", if count == 1 then `Sold for ¥{price}!` else `Sold for ¥{price}! ({count} heroes)`)
 		end
 	end,
 	OpenCrate = function(player, crateName)
-		local relicName = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
-		if relicName then
-			notify:FireClient(player, "Crate", crateName, relicName) -- CrateOpening shows it
+		local relicId = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
+		if relicId then
+			notify:FireClient(player, "Crate", crateName, relicId) -- CrateOpening shows it
 		end
 	end,
-	EquipRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.equipRelic(player, key, relicName)
+	EquipRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.equipRelic(player, key, relicId)
 		end
 	end,
-	RemoveRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.removeRelic(player, key, relicName)
+	RemoveRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.removeRelic(player, key, relicId)
 		end
 	end,
 	Follow = function(player, key, follow)
@@ -86,7 +91,7 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 		local text = `{item.Name} bought!`
 		if item.Id == "Level" then
-			text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+			text = `{item.Describe(item.Levels[PlayerData.getUpgrades(player).Progress], 0)} unlocked!`
 			-- The course never changes in the middle of a run.
 			if player:GetAttribute("Carrying") then
 				text ..= " It starts after this run."

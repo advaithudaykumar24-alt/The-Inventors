@@ -25,7 +25,7 @@ export type OwnedFighter = {
 	Id: string,
 	Modifier: string?,
 	Spot: number?, -- its place in the house, or nil if it's in the inventory
-	Relics: { string }?, -- names from Config.Relics
+	Relics: { string }?, -- ids from Economy.Relics
 	Pet: boolean?, -- a small copy follows the player
 	Ability: number?, -- the hotbar slot its ability is in, or nil
 }
@@ -42,7 +42,9 @@ export type Upgrades = {
 	Jump: number,
 	DeliveryBonus: number,
 	House: number, -- 1 is the first house
-	HighestLevel: number,
+	HighestLevel: number, -- the number of the highest world
+	HighestStage: number, -- and how far they are in it
+	Progress: number, -- both in one number: the place in Economy.Stages
 }
 
 type Visit = {
@@ -67,14 +69,18 @@ for slot = 1, Config.AbilitySlots do
 	table.insert(ABILITY_SLOTS, slot)
 end
 
+local MOST_SOLD = 500 -- fighters in one request. More than an inventory holds.
+
 local PlayerData = {}
+
+local random = Random.new() -- for the chests
 
 local visits: { [Player]: Visit } = {}
 local listeners: { (Player) -> () } = {}
 local unfinished = 0 -- visits that are still loading or making their final save
 
 local function getOwnedLevel(data: SaveStore.Data, itemId: string): number
-	return if itemId == "Level" then data.HighestLevel else data.Upgrades[itemId]
+	return if itemId == "Level" then Economy.getProgress(data.HighestLevel, data.HighestStage) else data.Upgrades[itemId]
 end
 
 -- Checked music settings, or nil if there are none or something is wrong with them.
@@ -138,8 +144,14 @@ local function prepare(data: SaveStore.Data)
 	-- Owned fighters, stored by a number that is never reused: { ["1"] = { Id = "RookieNinja", Spot = 2 } }
 	data.Fighters = if type(data.Fighters) == "table" then data.Fighters else {}
 	data.NextFighter = wholeNumber(data.NextFighter, 1)
-	-- Relics nobody is wearing, by name: { ["Jade Fan"] = 2 }
+	-- Relics nobody is wearing, by id: { ["Stray Scroll|2"] = 3 }. The ones from before the ninja
+	-- relics are gone.
 	data.Relics = if type(data.Relics) == "table" then data.Relics else {}
+	for id in data.Relics do
+		if not Economy.getRelic(id) then
+			data.Relics[id] = nil
+		end
+	end
 	-- Every fighter they have ever owned: { RookieNinja = true }. Selling one keeps it here.
 	data.Index = if type(data.Index) == "table" then data.Index else {}
 	local usedSpots: { [number]: boolean } = {}
@@ -163,9 +175,13 @@ local function prepare(data: SaveStore.Data)
 		if Fighters[fighter.Id] then
 			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
 		end
-		if type(fighter.Relics) ~= "table" then
-			fighter.Relics = nil
+		local worn: { string } = {}
+		for _, id in if type(fighter.Relics) == "table" then fighter.Relics else {} do
+			if Economy.getRelic(id) and #worn < Config.RelicsPerFighter then
+				table.insert(worn, id)
+			end
 		end
+		fighter.Relics = if #worn > 0 then worn else nil
 		data.NextFighter = math.max(data.NextFighter, (tonumber(key) or 0) + 1)
 		if fighter.Spot then
 			if usedSpots[fighter.Spot] then
@@ -183,6 +199,8 @@ local function prepare(data: SaveStore.Data)
 	upgrades.House = wholeNumber(upgrades.House, 1)
 	data.Upgrades = upgrades
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
+	-- Saves from before there were stages start at the first one of their highest world.
+	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
 end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
@@ -399,7 +417,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = fighter.Modifier, Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet, Ability = fighter.Ability })
+			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet, Ability = fighter.Ability })
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -504,13 +522,13 @@ function PlayerData.getIndex(player: Player): { [string]: boolean }
 	return if data then table.clone(data.Index) else {}
 end
 
--- Spare relics by name, with how many. This is a copy.
+-- Spare relics by id, with how many. This is a copy.
 function PlayerData.getRelics(player: Player): { [string]: number }
 	local data = getData(player)
 	return if data then table.clone(data.Relics) else {}
 end
 
--- Buys and opens a crate, and returns the relic's name, or nil if it wasn't bought.
+-- Buys and opens a chest, and returns the relic's id, or nil if it wasn't bought.
 -- The price is taken and the relic given together.
 function PlayerData.openCrate(player: Player, crateName: string): string?
 	local visit = visits[player]
@@ -519,7 +537,7 @@ function PlayerData.openCrate(player: Player, crateName: string): string?
 	if not visit or not data or not crate or data.Yen < crate.Price then
 		return nil
 	end
-	local relic = Economy.pickRelic(crate, math.random())
+	local relic = Economy.pickRelic(crate, random:NextNumber(), random:NextNumber(), random:NextNumber())
 	data.Yen -= crate.Price
 	data.Relics[relic] = (data.Relics[relic] or 0) + 1
 	show(visit)
@@ -528,30 +546,30 @@ function PlayerData.openCrate(player: Player, crateName: string): string?
 end
 
 -- Puts a spare relic on a fighter. Works for placed fighters and ones in the inventory.
-function PlayerData.equipRelic(player: Player, key: string, relicName: string): boolean
+function PlayerData.equipRelic(player: Player, key: string, relicId: string): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
-	if not data or not chosen or not Economy.getRelic(relicName) then
+	if not data or not chosen or not Economy.getRelic(relicId) then
 		return false
 	end
-	local spare = data.Relics[relicName] or 0
+	local spare = data.Relics[relicId] or 0
 	local worn = chosen.Relics or {}
 	if spare < 1 or #worn >= Config.RelicsPerFighter then
 		return false
 	end
-	table.insert(worn, relicName)
+	table.insert(worn, relicId)
 	chosen.Relics = worn
-	data.Relics[relicName] = if spare > 1 then spare - 1 else nil
+	data.Relics[relicId] = if spare > 1 then spare - 1 else nil
 	announceChange(player)
 	return true
 end
 
 -- Takes one relic off a fighter and makes it spare again.
-function PlayerData.removeRelic(player: Player, key: string, relicName: string): boolean
+function PlayerData.removeRelic(player: Player, key: string, relicId: string): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
 	local worn = chosen and chosen.Relics
-	local index = worn and table.find(worn, relicName)
+	local index = worn and table.find(worn, relicId)
 	if not data or not chosen or not worn or not index then
 		return false
 	end
@@ -559,27 +577,36 @@ function PlayerData.removeRelic(player: Player, key: string, relicName: string):
 	if #worn == 0 then
 		chosen.Relics = nil
 	end
-	data.Relics[relicName] = (data.Relics[relicName] or 0) + 1
+	data.Relics[relicId] = (data.Relics[relicId] or 0) + 1
 	announceChange(player)
 	return true
 end
 
--- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
--- Placed fighters must be taken out first, so nobody sells one by accident.
-function PlayerData.sellFighter(player: Player, key: string): number?
+-- Sells fighters from the inventory together, and returns the Yen paid and how many were sold. Skips
+-- any that can't be sold. Placed fighters must be taken out first, so nobody sells one by accident.
+function PlayerData.sellFighters(player: Player, keys: { unknown }): (number, number)
 	local visit = visits[player]
 	local data = visit and visit.Data
-	local chosen = data and data.Fighters[key]
-	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
-		return nil
+	if not visit or not data then
+		return 0, 0
 	end
-	local price = Economy.getSellPrice(chosen)
-	returnRelics(data, chosen)
-	data.Fighters[key] = nil
-	data.Yen += price
-	show(visit)
-	announceChange(player)
-	return price
+	local paid, count = 0, 0
+	for index = 1, math.min(#keys, MOST_SOLD) do
+		local key = keys[index]
+		local chosen = if type(key) == "string" then data.Fighters[key] else nil
+		if chosen and not chosen.Spot and Fighters[chosen.Id] then
+			paid += Economy.getSellPrice(chosen)
+			count += 1
+			returnRelics(data, chosen)
+			data.Fighters[key :: string] = nil -- so the same key can't pay twice
+		end
+	end
+	if count > 0 then
+		data.Yen += paid
+		show(visit)
+		announceChange(player)
+	end
+	return paid, count
 end
 
 -- Buys the next level of something in Economy.Shop. The price is taken and the level given
@@ -599,7 +626,7 @@ function PlayerData.buy(player: Player, itemId: string): boolean
 
 	data.Yen -= nextLevel.Price
 	if itemId == "Level" then
-		data.HighestLevel = owned + 1
+		data.HighestLevel, data.HighestStage = nextLevel.Level, nextLevel.Stage
 	else
 		data.Upgrades[itemId] = owned + 1
 	end
@@ -630,7 +657,7 @@ end
 function PlayerData.getUpgrades(player: Player): Upgrades
 	local data = getData(player)
 	if not data then
-		return { Speed = 0, Jump = 0, DeliveryBonus = 0, House = 1, HighestLevel = 1 }
+		return { Speed = 0, Jump = 0, DeliveryBonus = 0, House = 1, HighestLevel = 1, HighestStage = 1, Progress = 1 }
 	end
 	return {
 		Speed = data.Upgrades.Speed,
@@ -638,6 +665,8 @@ function PlayerData.getUpgrades(player: Player): Upgrades
 		DeliveryBonus = data.Upgrades.DeliveryBonus,
 		House = data.Upgrades.House,
 		HighestLevel = data.HighestLevel,
+		HighestStage = data.HighestStage,
+		Progress = getOwnedLevel(data, "Level"),
 	}
 end
 

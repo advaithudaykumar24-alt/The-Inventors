@@ -1,5 +1,5 @@
 --!strict
--- The show when a crate is opened: the crate shakes over the game while light builds up,
+-- The show when a chest is opened: the chest shakes over the game while light builds up,
 -- bursts open, and reveals the relic. Display only. The server has already picked and saved the
 -- relic, so skipping this or leaving early never loses anything.
 
@@ -200,13 +200,18 @@ local function createLine(name: string, y: number, size: UDim2, maxSize: number,
 	return label
 end
 
-local function play(crateName: string, relicName: string)
-	local relic = Economy.getRelic(relicName)
-	local rarity, place = Economy.getRelicRarity(relicName)
+-- Such as 0.8 or 0.005, without zeros at the end.
+local function formatChance(chance: number): string
+	return tostring(math.round(chance * 1000) / 1000)
+end
+
+local function play(crateName: string, relicId: string)
+	local relic = Economy.getRelic(relicId)
 	local crate = Economy.getCrate(crateName)
-	if not relic or not rarity or not crate then
+	if not relic or not crate then
 		return
 	end
+	local rarity = relic.Rarity
 	local calm = GuiService.ReducedMotionEnabled
 	gui.Enabled = true
 
@@ -279,19 +284,19 @@ local function play(crateName: string, relicName: string)
 	local relicView, relicCamera = createView("Relic", UDim2.fromScale(0.52, 0.52), UDim2.fromScale(0.5, RELIC_HEIGHT), 5)
 	local square = Instance.new("UIAspectRatioConstraint")
 	square.Parent = relicView
-	RelicModels.create(relicName).Parent = relicView
+	RelicModels.create(relic.Name).Parent = relicView
 	local grow = Instance.new("UIScale")
 	grow.Scale = 0
 	grow.Parent = relicView
 	TweenService:Create(grow, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 
-	local name = createLine("RelicName", 0.62, UDim2.fromScale(0.9, 0.1), 42, relic.Name, rarity.Color)
+	local name = createLine("RelicName", 0.62, UDim2.fromScale(0.9, 0.1), 42, relic.Title, rarity.Color)
 	local tag = createLine("Rarity", 0.7, UDim2.fromScale(0.3, 0.06), 22, rarity.Name, Colors.White)
 	local tagShape = Instance.new("UISizeConstraint")
 	tagShape.MaxSize = Vector2.new(150, 36)
 	tagShape.Parent = tag
 	UiStyle.box(tag, rarity.Color, 12, 3)
-	local stats = createLine("Stats", 0.765, UDim2.fromScale(0.9, 0.06), 26, `+{math.round(relic.Bonus * 100)}% income   ({crate.Odds[place]}% chance)`, Colors.Yellow)
+	local stats = createLine("Stats", 0.765, UDim2.fromScale(0.9, 0.06), 26, `{Widgets.describeRelic(relic)}   ({formatChance(Economy.getRelicChance(crate, relic))}% chance)`, Colors.Yellow)
 	local hint = createLine("Hint", 0.82, UDim2.fromScale(0.9, 0.045), 18, "Tap to continue", Colors.White)
 	local lines = { { Label = name, At = 0.3 }, { Label = tag, At = 0.5 }, { Label = stats, At = 0.7 }, { Label = hint, At = 1.1 } }
 
@@ -334,11 +339,11 @@ function CrateOpening.start(notify: RemoteEvent)
 	-- One at a time, in case two were bought quickly.
 	local waiting: { { Crate: string, Relic: string } } = {}
 	local playing = false
-	notify.OnClientEvent:Connect(function(kind: string, crateName: string, relicName: string)
+	notify.OnClientEvent:Connect(function(kind: string, crateName: string, relicId: string)
 		if kind ~= "Crate" then
 			return
 		end
-		table.insert(waiting, { Crate = crateName, Relic = relicName })
+		table.insert(waiting, { Crate = crateName, Relic = relicId })
 		if playing then
 			return
 		end

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
@@ -120,11 +121,14 @@ function Hud.start(notify: RemoteEvent)
 	local function showOffline()
 		local earned = player:GetAttribute("OfflineYen")
 		if type(earned) == "number" then
+			while TravelScreen.isUp() do -- the loading screen would cover it
+				task.wait()
+			end
 			showMessage(`Welcome back! Your fighters earned ¥{earned} while you were away.`, true, 6)
 		end
 	end
 	player:GetAttributeChangedSignal("OfflineYen"):Connect(showOffline)
-	showOffline()
+	task.spawn(showOffline)
 end
 
 return Hud

@@ -174,6 +174,37 @@ Sounds.List = {
 		Volume = 0.25,
 		Creator = "Roblox",
 	},
+	-- For Client/FootSounds, which also uses Splash. Grass is only rustling, without thuds.
+	GrassRustle1 = {
+		Title = "Foliage Movement 1 (SFX)",
+		Asset = "rbxassetid://9114518077",
+		Volume = 0.7,
+		Creator = "ProSoundEffects",
+	},
+	GrassRustle2 = {
+		Title = "Foliage Movement 2 (SFX)",
+		Asset = "rbxassetid://9114518070",
+		Volume = 0.21,
+		Creator = "ProSoundEffects",
+	},
+	GrassRustle3 = {
+		Title = "Foliage Movement 3 (SFX)",
+		Asset = "rbxassetid://9114518245",
+		Volume = 0.18,
+		Creator = "ProSoundEffects",
+	},
+	WaterStep1 = {
+		Title = "Puddle Stomps Small Water Splashes 20 (SFX)",
+		Asset = "rbxassetid://9117948326",
+		Volume = 2,
+		Creator = "ProSoundEffects",
+	},
+	WaterStep2 = {
+		Title = "Puddle Stomps Small Water Splashes 26 (SFX)",
+		Asset = "rbxassetid://9117948637",
+		Volume = 2,
+		Creator = "ProSoundEffects",
+	},
 } :: { [string]: Sound }
 
 -- Songs for the home island and Town. Players can choose one in the Music menu.
@@ -188,10 +219,10 @@ Sounds.Run = {
 -- What plays when a crate reveals a relic, by rarity, on top of the crash. The rarer, the grander.
 -- Rare isn't here, because it only gets the crash.
 Sounds.Relics = {
-	Epic = { "RelicShimmer" },
-	Legendary = { "RelicTaDah" },
-	Ascendant = { "RelicOrchestra" },
-	Arcane = { "RelicGong", "RelicAngels" },
+	Uncommon = { "RelicShimmer" },
+	Rare = { "RelicTaDah" },
+	Fabled = { "RelicOrchestra" },
+	Divine = { "RelicGong", "RelicAngels" },
 } :: { [string]: { string } }
 
 return Sounds

@@ -250,18 +250,17 @@ local function checkPlayer(player: Player)
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean } } = {}
+		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
 			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id] })
+			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage })
 			index[fighter.Id] = true
 		end
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
 		IslandService.sendHome(player)
-		IslandService.nextParkour(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			if PlayerData.addFighters(player, delivered) then

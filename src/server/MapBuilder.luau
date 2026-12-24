@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
@@ -14,6 +15,7 @@ local Decorations = require(script.Parent.Decorations)
 local CourseLayouts = require(script.Parent.CourseLayouts)
 local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
+local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
@@ -35,10 +37,9 @@ export type Plot = {
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
 
-	-- Replaced whenever the level changes, so always read them from the plot.
-	Level: number,
-	Layout: number, -- which of the level's parkours
-	Mirrored: boolean,
+	-- Replaced whenever the stage changes, so always read them from the plot.
+	Level: number, -- the number of the world
+	Stage: number,
 	Course: Folder,
 	SafeZone: BasePart,
 
@@ -85,7 +86,7 @@ local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-MapBuilder.LevelCount = CourseLayouts.LevelCount
+MapBuilder.LevelCount = CourseLayouts.WorldCount
 
 local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?)
 	part.Name = name
@@ -191,8 +192,8 @@ local function dressBar(folder: Folder, bar: BasePart)
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
-local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
-	local course = CourseLayouts.get(level, layout, mirrored)
+local function buildCourse(parent: Instance, x: number, level: number, stage: number): (Folder, BasePart)
+	local course = CourseLayouts.get(level, stage)
 	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
@@ -243,71 +244,6 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 	return folder, safeZone
 end
 
--- What makes the house look lived in: a timber frame, tiles on the walls, stones it stands on,
--- and cracks and ivy. All of it is for show, so the house is as big as it always was.
-local function dressHouse(folder: Folder, x: number, look: HouseLook, height: number, size: number, moss: Color3)
-	local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
-	local M = Enum.Material
-	local t = Brush.tool(folder, C(x, GROUND, HOUSE_FRONT), 1, Random.new(size * 10 + 1), false, moss)
-	local wide, deep = look.Width, look.Depth
-
-	-- The stones and rock below the floor.
-	t.Put(V(wide - 0.4, 2.4, deep - 0.4), V(0, -3.1, deep / 2), STONE, nil, M.Cobblestone)
-	for index = 1, 5 do -- boards that were replaced or have worn pale
-		local board = V(t.Random:NextNumber(-0.42, 0.42) * wide, 0.02, t.Random:NextNumber(0.15, 0.85) * deep)
-		t.Put(V(t.Random:NextNumber(3, 6), 0.05, 0.95), board, Brush.vary(t, if index % 2 == 0 then DARK_WOOD:Lerp(WOOD, 0.5) else WOOD:Lerp(Color3.new(1, 1, 1), 0.18)), "Flat", M.Wood)
-	end
-
-	-- One wall, seen from inside and outside. at is the middle of its foot, facing inwards.
-	local function wall(at: CFrame, length: number)
-		local posts = math.max(2, math.round(length / 6.5))
-		for index = 0, posts do
-			local place = at * C((index / posts - 0.5) * (length - 0.7), height / 2, 0)
-			t.Put(V(0.62, height, 1.5), place, Brush.vary(t, DARK_WOOD), nil, M.Wood)
-		end
-		for _, y in { 0.35, height * 0.62, height - 0.3 } do
-			t.Put(V(length, 0.5, 1.36), at * C(0, y, 0), Brush.vary(t, DARK_WOOD), nil, M.Wood)
-		end
-		-- A small tiled roof on top.
-		for _, side in { 0, math.pi } do
-			t.Wedge(V(length + 0.8, 1, 1.5), at * C(0, height + 0.5, 0) * A(0, side, 0) * C(0, 0, -0.75), TILE, nil, M.ClayRoofTiles)
-		end
-		t.Round(V(0.6, length + 1, 0.6), at * C(0, height + 1.05, 0) * A(0, 0, math.pi / 2), TILE:Lerp(Color3.new(), 0.25), nil, M.Slate)
-		-- Plaster that came off, with the bricks behind it, and cracks.
-		for index = 1, math.max(1, math.round(length / 11)) do
-			local spot = at * C(t.Random:NextNumber(-0.4, 0.4) * length, t.Random:NextNumber(1.6, height * 0.5), -0.51)
-			Brush.bricks(t, spot, t.Random:NextNumber(1.5, 2.6))
-			Brush.crack(t, spot * C(1.4, 1.3, -0.02), t.Random:NextNumber(1.4, 2.4))
-		end
-	end
-	wall(C(0, 0, deep - 0.5), wide)
-	for _, side in { -1, 1 } do
-		wall(C(side * (wide / 2 - 0.5), 0, deep / 2) * A(0, side * math.pi / 2, 0), deep - 2)
-		-- The gate: stone feet, brass caps and beams whose ends curve up.
-		local post = C(side * (wide / 2 - 0.5), 0, 0.5)
-		t.Round(V(1.9, 0.7, 1.9), post * C(0, 0.35, 0), STONE, nil, M.Slate)
-		t.Round(V(1.12, 1.3, 1.12), post * C(0, 1.3, 0), DARK_WOOD, nil, M.Wood)
-		t.Round(V(1.03, 0.9, 1.03), post * C(0, 2.5, 0), WOOD, "Flat", M.Wood) -- worn to bare wood
-		t.Round(V(1.3, 0.35, 1.3), post * C(0, 11.4, 0), Build.Brass, nil, M.Metal)
-		local top = if size >= 3 then 16 else 14.25
-		local reach = if size >= 3 then wide / 2 + 2.5 else wide / 2 + 0.5
-		for step = 0, 2 do
-			t.Put(V(1.5, 0.5, 2.1), C(side * (reach + step * 1.2), top + 0.2 + step * step * 0.16, 0.5) * A(0, 0, side * (0.1 + step * 0.13)), TILE, nil, M.ClayRoofTiles)
-		end
-		local lamp = Build.paperLantern(t, C(side * (wide / 2 - 2.4), 11.6, 0.1), 0.95, Build.Paper)
-		Brush.light(lamp[2], 13)
-		-- Ivy in the corners at the back, and weeds along the outside.
-		Brush.ivy(t, C(side * (wide / 2 - 2.2), height + 0.4, deep - 1.1), 2.6, height * 0.55)
-		Brush.ivy(t, C(side * (wide / 2 + 0.1), height + 0.6, deep * 0.7) * A(0, side * -math.pi / 2, 0), 4, height * 0.8)
-		Brush.moss(t, C(side * (wide / 2 + 0.1), 0.3, deep * 0.35) * A(0, side * -math.pi / 2, 0), deep * 0.4)
-	end
-	local top = if size >= 3 then 16.2 else 14.45
-	local reach = if size >= 3 then wide + 5 else wide + 1
-	t.Put(V(reach, 0.5, 2.3), C(0, top, 0.5), TILE, nil, M.ClayRoofTiles)
-	t.Round(V(0.55, reach, 0.55), C(0, top + 0.4, 0.5) * A(0, 0, math.pi / 2), TILE:Lerp(Color3.new(), 0.25), nil, M.Slate)
-	Brush.moss(t, C(wide * 0.2, top + 0.2, -0.5), 4)
-end
-
 -- Builds the walls and gate, and returns the gate's beam and where each spot goes.
 -- The house sits at the back of the island, with its gate facing the course.
 local function buildHouse(parent: Instance, x: number, size: number): (Folder, BasePart, { CFrame })
@@ -346,7 +282,6 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 			Brush.gloom(wall :: BasePart)
 		end
 	end
-	dressHouse(folder, x, look, height, size, (parent:GetAttribute("Moss") or Brush.Moss) :: Color3)
 
 	local places: { CFrame } = {}
 	local perRow = Config.Houses[size].Spots / look.Rows
@@ -363,6 +298,9 @@ local function buildHouse(parent: Instance, x: number, size: number): (Folder, B
 			table.insert(places, CFrame.new(spotX, GROUND + lift + 0.5, z))
 		end
 	end
+
+	local moss = (parent:GetAttribute("Moss") or Brush.Moss) :: Color3
+	HouseLooks.dress(folder, CFrame.new(x, GROUND, HOUSE_FRONT), look.Width, look.Depth, height, size, look.Rows, moss, places)
 
 	folder.Parent = parent
 	return folder, beam, places
@@ -455,7 +393,7 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextSize = 46
+	label.TextSize = 44
 	label.RichText = true
 	UiStyle.text(label, 4)
 	label.Parent = gui
@@ -463,10 +401,11 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	return label
 end
 
-local function showOdds(label: TextLabel, level: number)
-	local lines = { `LEVEL {level} HEROES` }
+local function showOdds(label: TextLabel, level: number, stage: number)
+	local info = Economy.getStage(level, stage)
+	local lines = { info.World, `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>` }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {info.Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end
@@ -536,7 +475,7 @@ local function buildIsland(
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
 	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
-	showOdds(odds, 1)
+	showOdds(odds, 1, 1)
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -552,12 +491,13 @@ local function buildIsland(
 	prompt.Parent = promptPoint
 
 	MapBuilder.settle(folder, x)
+	Land.backupIsland(folder, Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land)
 
 	local house, beam, places = buildHouse(folder, x, 1)
 	local sign = addSign(beam)
 	local spots: { BasePart } = {}
 	placeSpots(folder, spots, places)
-	local course, safeZone = buildCourse(folder, x, 1, 1, false)
+	local course, safeZone = buildCourse(folder, x, 1, 1)
 	folder.Parent = parent
 
 	local plot: Plot = {
@@ -573,8 +513,7 @@ local function buildIsland(
 		HouseSize = 1,
 		House = house,
 		Level = 1,
-		Layout = 1,
-		Mirrored = false,
+		Stage = 1,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
@@ -599,19 +538,18 @@ function MapBuilder.setHouse(plot: Plot, size: number)
 	plot.HouseSize = size
 end
 
--- Swaps one island's course for another level's, or for another parkour of the same level.
--- Every other island stays as it is.
-function MapBuilder.setCourse(plot: Plot, level: number, layout: number, mirrored: boolean)
+-- Swaps one island's course for another stage's. Every other island stays as it is.
+function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	level = math.clamp(level, 1, MapBuilder.LevelCount)
-	layout = math.clamp(layout, 1, CourseLayouts.getCount(level))
-	if plot.Level == level and plot.Layout == layout and plot.Mirrored == mirrored then
+	stage = math.clamp(stage, 1, Economy.StagesPerWorld)
+	if plot.Level == level and plot.Stage == stage then
 		return
 	end
 	plot.Course:Destroy()
-	plot.Level, plot.Layout, plot.Mirrored = level, layout, mirrored
+	plot.Level, plot.Stage = level, stage
 	plot.Folder:SetAttribute("Level", level)
-	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, layout, mirrored)
-	showOdds(plot.Odds, level)
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, stage)
+	showOdds(plot.Odds, level, stage)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map

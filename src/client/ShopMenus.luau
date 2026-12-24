@@ -1,5 +1,5 @@
 --!strict
--- The two shops in Town: upgrades, and relic crates with their exact chances. The server's
+-- The two shops in Town: upgrades, and relic chests with their exact chances. The server's
 -- Town script marks each shop's prompt with the menu it opens. It only sends requests.
 
 local Players = game:GetService("Players")
@@ -18,16 +18,23 @@ local Colors = UiStyle.Colors
 
 local WALK_AWAY = 24 -- studs from the counter before the shop closes
 
+local SPACE = utf8.char(160) -- keeps a rarity and its chance on the same line
+
 local ShopMenus = {}
 
-local function describeOdds(odds: { number }): string
-	local parts = {}
-	for index, chance in odds do
+-- Each rarity's chance in its own colour, then the chances of the stars. The text is RichText.
+local function describeOdds(kind: { Odds: { number }, Stars: { number } }): string
+	local rarities, stars = {}, {}
+	for index, chance in kind.Odds do
 		if chance > 0 then
-			table.insert(parts, `{Config.Relics[index].Name} {chance}%`)
+			local rarity = Config.RelicRarities[index]
+			table.insert(rarities, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}{SPACE}{chance}%</font>`)
 		end
 	end
-	return table.concat(parts, ", ")
+	for count, chance in kind.Stars do
+		table.insert(stars, `{string.rep("★", count)} {chance}%`)
+	end
+	return `{table.concat(rarities, "  ")}\n{table.concat(stars, "   ")}`
 end
 
 local function createUpgrades(request: RemoteEvent)
@@ -71,20 +78,22 @@ local function createUpgrades(request: RemoteEvent)
 end
 
 local function createCrates(request: RemoteEvent)
-	local content = Menus.create("Crates", "Relic crates", Vector2.new(460, 360))
+	local content = Menus.create("Crates", "Relic chests", Vector2.new(500, 360))
 	local list = Widgets.createList(content, "Items", UDim2.fromScale(1, 1), UDim2.new(), false)
 
 	for order, crate in Config.Crates do
 		local row = Widgets.createRow(list, crate.Name, order)
-		row.Size = UDim2.new(1, -8, 0, 82)
-		Widgets.createIcon(row, crate.Name, UDim2.fromOffset(66, 66), UDim2.fromOffset(4, 8))
-		local name = Widgets.createLabel(row, "Info", UDim2.new(1, -174, 0, 30), UDim2.fromOffset(72, 2))
+		row.Size = UDim2.new(1, -8, 0, 96)
+		Widgets.createIcon(row, crate.Name, UDim2.fromOffset(70, 70), UDim2.fromOffset(2, 12))
+		local name = Widgets.createLabel(row, "Info", UDim2.new(1, -174, 0, 26), UDim2.fromOffset(74, 2))
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = crate.Name
-		local odds = Widgets.createLabel(row, "Odds", UDim2.new(1, -174, 0, 50), UDim2.fromOffset(72, 30))
+		local odds = Widgets.createText(row, "Odds", UDim2.new(1, -174, 0, 62), UDim2.fromOffset(74, 28), 16)
 		odds.TextXAlignment = Enum.TextXAlignment.Left
-		odds.Text = describeOdds(crate.Odds)
-		local buy = Widgets.createButton(row, "Buy", UDim2.fromOffset(92, 44), UDim2.new(1, -98, 0, 19), Colors.Grey)
+		odds.TextWrapped = true
+		odds.RichText = true
+		odds.Text = describeOdds((Config.ChestKinds :: any)[crate.Kind])
+		local buy = Widgets.createButton(row, "Buy", UDim2.fromOffset(92, 44), UDim2.new(1, -98, 0, 26), Colors.Grey)
 		buy.Text = `¥{Widgets.shortNumber(crate.Price)}`
 		buy.Activated:Connect(function()
 			request:FireServer("OpenCrate", crate.Name)

@@ -23,6 +23,8 @@ local BOARD_BACK = 2
 local PORTAL_Z = 10 -- the portal to town, on the left, and the way to it
 local PORTAL_HALF = 10 -- as wide as the pieces that Client/PortalWorlds adds
 
+local HOUSE_Z = 19 -- from here on, in front of the house, are the pots and statues of HouseLooks
+
 local HALF_WIDTH, HALF_LENGTH = 29, 24
 local CLOUD = Color3.fromRGB(246, 249, 255)
 local M = Enum.Material
@@ -44,6 +46,9 @@ local function isFree(placed: { Placed }, x: number, z: number, radius: number):
 	if math.abs(x) + radius > HALF_WIDTH or math.abs(z) + radius > HALF_LENGTH or math.abs(x) - radius < PATH then
 		return false
 	end
+	if z + radius > HOUSE_Z then
+		return false
+	end
 	if x > 0 and x - radius < BOARD_RIGHT and z - radius < BOARD_BACK then
 		return false
 	end
@@ -60,7 +65,7 @@ end
 
 -- side is -1 for the left, 1 for the right, or 0 for either.
 local function findPlace(placed: { Placed }, radius: number, side: number, random: Random): Vector3?
-	for _ = 1, 80 do
+	for _ = 1, 160 do
 		local x = random:NextNumber(PATH, HALF_WIDTH) * (if side ~= 0 then side elseif random:NextInteger(0, 1) == 0 then -1 else 1)
 		local z = random:NextNumber(-HALF_LENGTH, HALF_LENGTH)
 		if isFree(placed, x, z, radius) then

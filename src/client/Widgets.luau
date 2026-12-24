@@ -148,7 +148,17 @@ function Widgets.getKind(fighter: Economy.Owned): string
 	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}`
 end
 
--- A small picture of a relic or crate.
+-- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it
+-- doesn't count for that fighter.
+function Widgets.describeRelic(relic: Economy.Relic, fighterId: string?): string
+	local text = `+{math.round(relic.Yen * 100)}% Yen`
+	if not fighterId or Economy.hasPower(fighterId, relic) then
+		text ..= `  +{math.round(relic.Power * 100)}% Power`
+	end
+	return text
+end
+
+-- A small picture of a relic or chest.
 function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Icon"

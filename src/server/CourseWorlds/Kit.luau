@@ -21,6 +21,8 @@ export type World = {
 	-- Within 36 studs of the middle keep it below -31, so that falling still counts as a fall.
 	Ground: ((x: number, along: number, past: number) -> number)?, -- without it there is only sea
 	Cover: ((x: number, along: number, height: number, slope: number) -> (Enum.Material, Enum.Material))?,
+	-- How high the water of a canal or pond is, or nil where there is none.
+	Water: ((x: number, along: number, past: number) -> number?)?,
 	-- What stands or lies on the land. heightAt is the finished land, and forward is -Z.
 	Plants: ((t: Tool, heightAt: (x: number, along: number) -> number, length: number) -> ())?,
 	Air: { WorldVfx.Look }, -- drifts through the whole course
