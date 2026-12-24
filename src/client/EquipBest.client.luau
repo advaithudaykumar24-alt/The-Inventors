@@ -14,7 +14,7 @@ local menus = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("Menus"
 local house = menus:WaitForChild("House")
 
 -- Beside the tabs, before the close button.
-local button = Widgets.createButton(house, "EquipBest", UDim2.fromOffset(120, 38), UDim2.fromOffset(266, 8), UiStyle.Colors.Green)
+local button = Widgets.createButton(house, "EquipBest", UDim2.fromOffset(98, 36), UDim2.fromOffset(356, 9), UiStyle.Colors.Green)
 button.Text = "Place best"
 button.Activated:Connect(function()
 	UiStyle.pop(button)

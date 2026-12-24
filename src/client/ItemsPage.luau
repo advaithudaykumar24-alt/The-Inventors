@@ -41,7 +41,7 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 	relicGrid.Parent = list
 
 	-- One card for each relic, with how many the player has of each number of stars.
-	local cards: { [string]: { Card: Frame, Count: TextLabel } } = {}
+	local cards: { [string]: { Card: Frame, Title: TextLabel, Count: TextLabel, Color: Color3 } } = {}
 	for index, relic in Economy.Relics do
 		if cards[relic.Name] then
 			continue
@@ -50,6 +50,7 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 		card.Name = relic.Name
 		card.LayoutOrder = index
 		UiStyle.box(card, Colors.Dark, 14, 3)
+		UiStyle.dots(card, Colors.Outline, 0.6)
 		card.Parent = relicGrid
 		Widgets.createIcon(card, relic.Name, UDim2.new(1, 0, 0, 54), UDim2.fromOffset(0, 2))
 		local title = Widgets.createText(card, "RelicName", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 55), 14)
@@ -57,7 +58,7 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 		title.TextColor3 = relic.Rarity.Color
 		local count = Widgets.createText(card, "Count", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 72), 14)
 		count.TextColor3 = Colors.Yellow
-		cards[relic.Name] = { Card = card, Count = count }
+		cards[relic.Name] = { Card = card, Title = title, Count = count, Color = relic.Rarity.Color }
 	end
 
 	addHeading("My upgrades", 3)
@@ -101,7 +102,9 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 		for name, shown in cards do
 			local text = texts[name]
 			shown.Count.Text = if text then table.concat(text, "  ") else "None"
-			shown.Card.BackgroundColor3 = if text then Colors.Blue else Colors.Dark
+			-- The ones the player has are lit in the colour of their rarity.
+			shown.Card.BackgroundColor3 = if text then shown.Color:Lerp(Colors.Outline, 0.3) else Colors.Dark
+			shown.Title.TextColor3 = if text then Colors.White else shown.Color
 		end
 	end
 end

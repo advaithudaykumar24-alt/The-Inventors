@@ -39,6 +39,11 @@ function Widgets.createButton(parent: Instance, name: string, size: UDim2, posit
 	button.Size = size
 	button.Position = position
 	UiStyle.box(button, color, 14, 3)
+	-- Low and wide buttons are pills.
+	local low = size.Y.Scale == 0 and size.Y.Offset <= 48
+	if low and (size.X.Offset >= 80 or size.X.Scale >= 0.3) then
+		UiStyle.round(button)
+	end
 	styleText(button, 20)
 	button.Parent = parent
 	return button
@@ -110,6 +115,7 @@ function Widgets.createList(parent: Instance, name: string, size: UDim2, positio
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
+	list.ScrollBarImageColor3 = Colors.Soft
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = if sideways then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
 	list.ScrollingDirection = if sideways then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y

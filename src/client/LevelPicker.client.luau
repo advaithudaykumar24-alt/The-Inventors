@@ -84,7 +84,7 @@ local function update()
 			then "Playing"
 			elseif isOwned then "Open"
 			else `¥{Widgets.shortNumber(Economy.Stages[progress].Price)}`
-		tile.Border.Color = if progress == picked then Colors.White else Colors.Outline
+		tile.Border.Color = if progress == picked then Colors.White else UiStyle.getRim(tile.Button.BackgroundColor3)
 		tile.Border.Thickness = if progress == picked then 3 else 1.8
 	end
 

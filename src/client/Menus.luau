@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -25,6 +26,8 @@ function Menus.open(name: string?)
 	for menuName, panel in menus do
 		panel.Visible = menuName == name
 	end
+	-- Roblox's player list would cover the close button of a big menu, and take its clicks.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, name == nil)
 	for _, listener in listeners do
 		listener(name)
 	end
@@ -61,17 +64,25 @@ function Menus.create(name: string, title: string, maxSize: Vector2): (Frame, Te
 	limit.MaxSize = maxSize
 	limit.Parent = panel
 
-	local label = Widgets.createLabel(panel, "Title", UDim2.new(1, -92, 0, 40), UDim2.fromOffset(28, 6))
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Text = title
-	if title ~= "" then
-		UiStyle.slash(panel, UDim2.fromOffset(7, 30), UDim2.fromOffset(19, 26), UiStyle.Colors.Accent)
-	end
-	local close = Widgets.createButton(panel, "Close", UDim2.fromOffset(44, 40), UDim2.new(1, -52, 0, 7), UiStyle.Colors.Red)
+	local width = math.clamp(66 + #title * 12.5, 140, 270)
+	local label = UiStyle.ribbon(panel, title, width)
+	local close = Widgets.createButton(panel, "Close", UDim2.fromOffset(40, 40), UDim2.new(1, -49, 0, 7), UiStyle.Colors.Red)
+	UiStyle.round(close)
 	close.Text = "X"
 	close.Activated:Connect(function()
 		Menus.open(nil)
 	end)
+
+	local line = Instance.new("Frame") -- below the title, brightest on the left
+	line.Name = "Line"
+	line.Position = UDim2.fromOffset(12, 51)
+	line.Size = UDim2.new(1, -24, 0, 1)
+	line.BackgroundColor3 = UiStyle.Colors.Accent
+	line.BorderSizePixel = 0
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new(0.2, 0.9)
+	fade.Parent = line
+	line.Parent = panel
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"

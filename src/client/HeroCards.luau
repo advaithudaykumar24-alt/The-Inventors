@@ -34,7 +34,6 @@ local NEON: { [string]: { Color3 } } = {
 	Ascendant = { Color3.fromRGB(255, 125, 45), Color3.fromRGB(255, 15, 65) },
 	Arcane = { Color3.fromRGB(150, 255, 100), Color3.fromRGB(0, 225, 215) },
 }
-local DOTS = string.rep(string.rep("● ", 30) .. "\n" .. string.rep(" ●", 30) .. "\n", 20) -- like a printed comic
 
 type Picture = {
 	Camera: Camera,
@@ -204,6 +203,11 @@ function HeroCards.light(box: GuiObject, id: string): Neon
 	local shine = box:FindFirstChild("Shine") :: UIGradient
 	local border = box:FindFirstChild("Border") :: UIStroke
 	local before = { Color = shine.Color, Rotation = shine.Rotation, Thickness = border.Thickness, Edge = border.Color }
+	local metal = border:FindFirstChildOfClass("UIGradient")
+	if metal then
+		metal.Enabled = false
+	end
+	box:SetAttribute("OwnRim", true)
 	shine.Rotation = 55
 	border.Thickness = 2.5
 	border.Color = White
@@ -220,24 +224,7 @@ function HeroCards.light(box: GuiObject, id: string): Neon
 	halo.ZIndex = -1
 	table.insert(added, halo)
 
-	local dots = Instance.new("TextLabel")
-	dots.Name = "Dots"
-	dots.Position = UDim2.fromOffset(4, 3)
-	dots.Size = UDim2.new(1, -8, 1, -6)
-	dots.BackgroundTransparency = 1
-	dots.ClipsDescendants = true
-	dots.Font = Enum.Font.Code
-	dots.TextSize = 9
-	dots.LineHeight = 0.62
-	dots.TextXAlignment = Enum.TextXAlignment.Left
-	dots.TextYAlignment = Enum.TextYAlignment.Top
-	dots.TextColor3 = last:Lerp(Ink, 0.6)
-	dots.Text = DOTS
-	local fade = Instance.new("UIGradient") -- strong in one corner, gone in the other
-	fade.Rotation = 55
-	fade.Transparency = NumberSequence.new(0.25, 1)
-	fade.Parent = dots
-	dots.Parent = box
+	local dots = UiStyle.dots(box, last:Lerp(Ink, 0.6))
 	table.insert(added, dots)
 
 	local function setLit(lit: boolean)
@@ -267,6 +254,10 @@ function HeroCards.light(box: GuiObject, id: string): Neon
 			end
 			shine.Color, shine.Rotation = before.Color, before.Rotation
 			border.Color, border.Thickness = before.Edge, before.Thickness
+			box:SetAttribute("OwnRim", nil)
+			if metal then
+				metal.Enabled = true
+			end
 		end,
 	}
 end

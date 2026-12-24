@@ -80,7 +80,7 @@ end
 local function updateControls()
 	local lobbyOn, runOn, volume = Music.isOn("Lobby"), Music.isOn("Run"), Music.getVolume()
 	local isOn = lobbyOn or runOn
-	openSign.TextColor3 = if isOn then Colors.Green else Colors.Grey
+	openSign.TextColor3 = if isOn then Colors.Green:Lerp(Colors.White, 0.35) else Colors.Grey
 	lobbySwitch.Text = if lobbyOn then "Lobby music: on" else "Lobby music: off"
 	lobbySwitch.BackgroundColor3 = if lobbyOn then Colors.Green else Colors.Grey
 	runSwitch.Text = if runOn then "Run music: on" else "Run music: off"

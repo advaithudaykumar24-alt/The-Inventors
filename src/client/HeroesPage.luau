@@ -459,14 +459,17 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		if picture ~= shownPicture then
 			shownPicture = picture
 			stage:ClearAllChildren()
-			local backdrop = Instance.new("Frame")
-			backdrop.Name = "Backdrop"
-			backdrop.Position = UDim2.fromOffset(6, 6)
-			backdrop.Size = UDim2.new(1, -10, 1, -6)
-			UiStyle.box(backdrop, Colors.Dark, 14, 3)
-			backdrop.Parent = stage
-			HeroCards.light(backdrop, fighter.Id)
-			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromOffset(200, 200), UDim2.new(0, -28, 1, -198))
+			local big = HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.new(), UDim2.new())
+			local function fit() -- on a phone, a hero of full size would cover the tabs
+				local tall = math.clamp(stage.AbsoluteSize.Y + 30, 120, 200)
+				big.Size = UDim2.fromOffset(tall, tall)
+				big.Position = UDim2.new(0, (144 - tall) / 2, 1, 2 - tall)
+			end
+			local link = stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+			big.Destroying:Connect(function()
+				link:Disconnect()
+			end)
+			fit()
 		end
 		local rarity = Economy.getRarity(fighter.Id)
 		name.Text = Widgets.describe(fighter)

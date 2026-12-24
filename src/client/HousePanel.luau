@@ -34,8 +34,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	local openIndex = Dock.addTile("Index", 1, "図", Colors.Yellow)
 
 	-- Still called House inside the game, because other scripts use that name.
-	local content, title = Menus.create("House", "", Vector2.new(690, 420))
-	title.Visible = false -- the tabs go here instead
+	local content = Menus.create("House", "Heroes", Vector2.new(690, 420))
 	local panel = content.Parent :: Frame
 	local pages: { [string]: { Page: Frame, Tab: TextButton } } = {}
 	local function showPage(name: string)
@@ -45,7 +44,7 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		end
 	end
 	local function addPage(name: string, text: string, x: number): Frame
-		local tab = Widgets.createButton(panel, `{name}Tab`, UDim2.fromOffset(120, 38), UDim2.fromOffset(x, 8), Colors.Dark)
+		local tab = Widgets.createButton(panel, `{name}Tab`, UDim2.fromOffset(98, 36), UDim2.fromOffset(x, 9), Colors.Dark)
 		tab.Text = text
 		tab.Activated:Connect(function()
 			showPage(name)
@@ -58,8 +57,8 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 		pages[name] = { Page = page, Tab = tab }
 		return page
 	end
-	local heroes = HeroesPage.create(addPage("Heroes", "Heroes", 10), request)
-	local updateItems = ItemsPage.create(addPage("Items", "My Items", 138))
+	local heroes = HeroesPage.create(addPage("Heroes", "Heroes", 148), request)
+	local updateItems = ItemsPage.create(addPage("Items", "My Items", 252))
 	showPage("Heroes")
 
 	local updateIndex = IndexPage.create((Menus.create("Index", "Anime Index", Vector2.new(520, 420))))
