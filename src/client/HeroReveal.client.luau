@@ -46,6 +46,9 @@ local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scen
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
 local TO_BLACK = 0.35 -- how a scene with its own Stay ends, and the cards come back out of the black
+local BLACK = 0.5 -- the black in between. Roblox needs that to draw the ground again, which is rough and brown at first.
+local GOAL, HOTBAR = 42, 145 -- pixels above and below the cards: the goal, and the hotbar with the Yen above it
+local ABOVE, BELOW = 0.72, 0.84 -- how far a card and its text reach from its middle, in card widths
 
 type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number }
 
@@ -116,6 +119,13 @@ local function takeOver(): () -> ()
 			set(gui, "Enabled", false)
 		end
 	end
+	-- Client/SprintButton switches its screen back on in every frame, so hide what is in it.
+	local sprint = cardsGui.Parent:FindFirstChild("Sprint")
+	for _, item in if sprint then sprint:GetChildren() else {} do
+		if item:IsA("GuiObject") then
+			set(item, "Visible", false)
+		end
+	end
 	for _, kind in CORE do
 		if StarterGui:GetCoreGuiEnabled(kind) then
 			StarterGui:SetCoreGuiEnabled(kind, false)
@@ -180,7 +190,8 @@ local function getSpoken(text: string, seconds: number): number
 	return count
 end
 
-local function playScene(hero: Delivered)
+-- Returns for how many more seconds the screen stays black.
+local function playScene(hero: Delivered): number
 	local fighter = Fighters[hero.Id]
 	local rarity, place = getRarity(hero.Id)
 	local scene = RevealScenes.get(hero.Id)
@@ -329,14 +340,16 @@ local function playScene(hero: Delivered)
 	end)
 
 	stage:destroy()
-	local fade = if ok and scene.Stay then sceneGui:FindFirstChild("Fade") else nil
+	local fade = if ok and scene.Stay then (sceneGui:FindFirstChild("Fade") :: Frame?) else nil
 	if fade then
+		fade.BackgroundTransparency = 0 -- also when the last shot was closed early, or the player died
 		fade.Parent = nil
 	end
 	sceneGui:ClearAllChildren()
 	if fade then
 		fade.Parent = sceneGui
-		local tween = TweenService:Create(fade, TweenInfo.new(TO_BLACK), { BackgroundTransparency = 1 })
+		local info = TweenInfo.new(TO_BLACK, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, BLACK)
+		local tween = TweenService:Create(fade, info, { BackgroundTransparency = 1 })
 		tween.Completed:Once(function()
 			fade:Destroy()
 			sceneGui.Enabled = false
@@ -349,6 +362,7 @@ local function playScene(hero: Delivered)
 	if not ok then
 		warn(`Could not show the cutscene of {hero.Id}: {problem}`)
 	end
+	return if fade then BLACK else 0
 end
 
 ----------------------------------------------------------------------
@@ -376,14 +390,15 @@ local function createCard(hero: Delivered, index: number, count: number): Card
 	-- the middle of the screen if it would cover the menu buttons.
 	local screen = cardsGui.AbsoluteSize
 	local free = screen.X - BUTTONS
-	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3)
+	local room = math.max((screen.Y - GOAL - HOTBAR) / (ABOVE + BELOW), screen.Y * 0.25) -- on a very small phone they cover the goal
+	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3, room)
 	local step = width * PICTURE
 	local middle = math.min(screen.X / 2, free - count * step / 2)
 	local holder = Instance.new("Frame")
 	holder.Name = `Card{index}`
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Size = UDim2.fromOffset(width, width)
-	holder.Position = UDim2.new(0, middle + (index - (count + 1) / 2) * step, 0.5, -37)
+	holder.Position = UDim2.new(0, middle + (index - (count + 1) / 2) * step, 0.5, math.min(-37, screen.Y / 2 - HOTBAR - width * BELOW))
 	holder.BackgroundTransparency = 1
 	holder.Parent = cardsGui
 
@@ -580,10 +595,12 @@ local function show(delivered: { Delivered })
 		if hasCutscene(card.Hero) then
 			shakeCard(card)
 			local release = takeOver()
-			local ok, problem = pcall(playScene, card.Hero)
+			local ok, result = pcall(playScene, card.Hero)
 			release()
-			if not ok then
-				warn(`Could not show the cutscene of {card.Hero.Id}: {problem}`)
+			if ok then
+				task.wait(result)
+			else
+				warn(`Could not show the cutscene of {card.Hero.Id}: {result}`)
 			end
 		end
 		flip(card)
