@@ -26,6 +26,7 @@ local FURTHEST = 1.35 -- how much further away the camera goes for big hats and 
 -- The same for big heroes with bones, and the lowest point: all nine tails and the paws of the fox.
 local BEAST_FIT, BEAST_BOTTOM = 2.7, -4
 local LONGEST_FRAME = 1 / 20 -- as in HeroIdle
+local MANY = 6 -- with more pictures than this on screen, only half of them move in each frame
 local SIZE = 76.5 -- pixels, of a card
 local PICTURE = Vector2.new(101, 84) -- on a card, and bigger than it, so the hero stands out of it a little
 
@@ -40,6 +41,7 @@ local CLASSES: { [string]: { Icon: string, Sign: string, Color: Color3 } } = {
 type Picture = {
 	Camera: Camera,
 	Shift: number, -- so they don't all move together
+	Turn: number, -- 0 or 1, for the frames in which it moves if there are many
 	Fit: number, -- 1, or more for a hero that is too big for the picture
 	Bottom: number, -- the lowest point it shows
 	Beast: BeastIdles.Beast?, -- for heroes with bones
@@ -83,12 +85,17 @@ local function getFit(model: Model): number
 	return math.clamp(math.max((top - BOTTOM) / VIEW, side * 2 / VIEW), 1, FURTHEST)
 end
 
-local now = 0
+local now, frames, shown = 0, 0, 0
+local nextTurn = 0
 RunService.RenderStepped:Connect(function(deltaTime)
 	now += math.min(deltaTime, LONGEST_FRAME)
+	frames += 1
 	local resting = Settings.get("LowGraphics") or GuiService.ReducedMotionEnabled
+	local isMany = shown > MANY
+	shown = 0
 	for frame, picture in pictures do
 		if NeonBox.isShown(frame, picture.Parents) then
+			shown += 1
 			local load = picture.Load
 			if load then
 				picture.Load = nil
@@ -96,13 +103,16 @@ RunService.RenderStepped:Connect(function(deltaTime)
 			end
 			local model = picture.Model
 			local body = model and model.PrimaryPart
-			if model and body and not resting and next(picture.Pieces) then
+			if resting or (isMany and picture.Turn ~= frames % 2) then
+				continue
+			end
+			if model and body and next(picture.Pieces) then
 				local parts: { BasePart }, places: { CFrame } = {}, {}
 				HeroIdles.addPlaces(model, body, picture.Pieces, now + picture.Shift, parts, places)
 				for index, part in parts do
 					part.CFrame = places[index]
 				end
-			elseif picture.Beast and not resting then
+			elseif picture.Beast then
 				BeastIdles.pose(picture.Beast, now + picture.Shift, 1)
 			end
 		end
@@ -123,7 +133,8 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	frame.CurrentCamera = camera
 	frame.Parent = parent
 
-	local picture: Picture = { Camera = camera, Shift = math.random() * 60, Fit = 1, Bottom = BOTTOM, Pieces = {}, Parents = NeonBox.getParents(frame) }
+	nextTurn = 1 - nextTurn
+	local picture: Picture = { Camera = camera, Shift = math.random() * 60, Turn = nextTurn, Fit = 1, Bottom = BOTTOM, Pieces = {}, Parents = NeonBox.getParents(frame) }
 	-- Models have many parts, so a long list only copies the ones on screen.
 	-- The server makes them, and they can arrive a little later.
 	picture.Load = function()

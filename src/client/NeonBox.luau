@@ -26,6 +26,7 @@ local TEXT_SIZE, LINE_HEIGHT = 5, 0.5475
 local LETTER, LINE = 2.757, 2.717 -- pixels from one to the next
 local START = Vector2.new(-2, -4) -- where the letters begin, from the corner of the box
 local FIRST = START + Vector2.new(LETTER / 2, 3.1) -- the middle of the first letter
+local MANY = 6 -- with more boxes than this on screen, only half of them change in each frame
 local KEEP_IN = 1.6 -- pixels between the middle of a dot and the edge of a round corner
 local INSIDE = 0.5 -- how bright the box is next to its edge, and the dots next to the box
 local OFF = 0.4 -- how bright everything is with the light off
@@ -81,7 +82,7 @@ local function getPattern(size: Vector2, radius: number): string
 	return patterns[key]
 end
 
-type Dots = { Box: GuiObject, Parents: { GuiBase2d }, Fades: { UIGradient }, Step: number, Lit: boolean }
+type Dots = { Box: GuiObject, Parents: { GuiBase2d }, Fades: { UIGradient }, Step: number, Lit: boolean, Turn: number }
 
 -- A colour from the first to the last one, with less light.
 local function blend(first: Color3, last: Color3, light: number): ColorSequence
@@ -160,6 +161,7 @@ for step = 0, STEPS - 1 do
 end
 
 local allDots: { [Frame]: Dots } = {}
+local frames, shown, nextTurn = 0, 0, 0
 
 local function setStep(dots: Dots, step: number)
 	if dots.Step ~= step then
@@ -252,7 +254,8 @@ local function addDots(box: GuiObject): (Frame, Dots)
 	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 
-	local dots: Dots = { Box = box, Parents = parents, Fades = fades, Step = -1, Lit = true }
+	nextTurn = 1 - nextTurn
+	local dots: Dots = { Box = box, Parents = parents, Fades = fades, Step = -1, Lit = true, Turn = nextTurn }
 	setStep(dots, 0)
 	allDots[frame] = dots
 	frame.Destroying:Connect(function()
@@ -264,16 +267,24 @@ end
 RunService.RenderStepped:Connect(function()
 	local still = Settings.get("LowGraphics") or GuiService.ReducedMotionEnabled
 	local now = os.clock()
+	frames += 1
+	local isMany = shown > MANY
+	shown = 0
 	for _, dots in allDots do
+		if not NeonBox.isShown(dots.Box, dots.Parents) then
+			continue
+		end
+		shown += 1
+		if isMany and dots.Turn ~= frames % 2 then
+			continue
+		end
 		local step = 0
 		if not still and dots.Lit then
 			local place = dots.Box.AbsolutePosition
 			local time = (now - (place.X + place.Y) * DELAY) % SWEEP_TIME
 			step = math.floor(time / SWEEP_TIME * STEPS) % STEPS
 		end
-		if dots.Step ~= step and NeonBox.isShown(dots.Box, dots.Parents) then
-			setStep(dots, step)
-		end
+		setStep(dots, step)
 	end
 end)
 
