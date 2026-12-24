@@ -256,7 +256,7 @@ Requested by AsianPo. Merged (#39), and in the live place.
   - Tested by Claude in the live place with one player: two cards after a real delivery. With made-up deliveries: five cards by eye on a computer and on a simulated iPhone 7, where they stay clear of the goal, the buttons and the hotbar, and the layout of a single card.
   - Not tested: a real phone, and how a card turns white before a cutscene. On a small phone, the green message about the delivery covers the middle of the cards for 2.5 seconds. The old cards had that too.
 - **Cutscenes are built but switched off** (AsianPo's request). To turn them on, set `CUTSCENES` to `true` at the top of `Client/HeroReveal`. Ascendant heroes share a 4 second scene in their own colours, and each of the 10 Arcane heroes has their own of 7 to 8 seconds, in `Client/RevealScenes`. `Client/RevealStage` is the film set, high above the map and only on that device. A tap skips. A new Arcane hero gets the Ascendant scene until someone adds one.
-- **The Raging Fox always gets its cutscene** (AsianPo's request), through `ALWAYS` in `Client/HeroReveal`. Its id is still `GearGuardian`. In the live place and published, not merged yet.
+- **The Raging Fox always gets its cutscene** (AsianPo's request), through `ALWAYS` in `Client/HeroReveal`. Its id is still `GearGuardian`. **Merged (#66)**, in the live place and published.
   - `Client/FoxScene` is the scene: 9 seconds with a giant eye behind bars, then the fox at a shrine. `Client/RevealSounds` has its sounds, and turns the game's songs down while it plays.
   - **The fox's card** (AsianPo's request): `Client/FoxCard` is the burning frame, and `Client/FoxEye` the eye that darts around in it instead of a model. `Client/Drawing` has the shapes they share. The eye watches the pointer. Hovering over the card, or using any ability (also Heavy Lifter, at a pickup), shows impact frames. There is at least a second between two of those, so the flashes stay safe. Low graphics and reduced motion have none. `Client/AbilityWatch` notices the abilities, for every card that reacts to them.
   - **It stays until the player puts it away** with a click, a tap or B. Then it hops and drops out of the screen. The next delivery drops it too, and an open menu hides it for a while. Other cards still leave by themselves.
@@ -357,7 +357,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## How to edit hero models
 
-Requested by AsianPo. In the live place, not merged yet. **The models in `Workspace.HeroModels` are what the game uses.** The old design scripts only made the first version of them, so changing those scripts no longer changes a hero.
+Requested by AsianPo. **Merged (#56)**, and in the live place. **The models in `Workspace.HeroModels` are what the game uses.** The old design scripts only made the first version of them, so changing those scripts no longer changes a hero.
 
 - **To change a hero,** open the place in Edit mode, not during a playtest, and edit its model like any other. The line-up is around the middle of the baseplate, one row for each level. Move, resize, recolour, add or delete parts, group them, scale the whole hero, or use meshes. It shows the next time the game starts, in the house, menus, pets, town and reveal.
 - **Keep the model's name.** It is the hero's id in `Shared/Fighters`, not the name players see. Keep only one model with each name: put spare versions in ServerStorage.
@@ -373,7 +373,7 @@ Requested by AsianPo. In the live place, not merged yet. **The models in `Worksp
 
 ## How hero idles work
 
-Requested by AsianPo. In the live place, not merged yet. Eight heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Slug Princess), NightOwl (Crow Ninja) and RootQueen (Wood Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side, a tilt of the head with both hands at his waist). AsianPo wants idles exaggerated, like in Anime Vanguards.
+Requested by AsianPo. **Merged (#66)**, and in the live place. Only the Wood Ninja's idle still waits for #91. Eight heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Slug Princess), NightOwl (Crow Ninja) and RootQueen (Wood Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side, a tilt of the head with both hands at his waist). AsianPo wants idles exaggerated, like in Anime Vanguards.
 
 - `Shared/HeroIdles` holds the poses, one function for each hero id. **To give another rigged hero an idle, add a function there.** The model needs the six R6 limbs and a `HumanoidRootPart`.
 - Heroes are anchored, so normal animations can't play on them. `FighterModels/Templates` puts the hero in its pose on the server, and removes its joints and `Humanoid`. `Client/HeroIdle` moves it on each device, within 90 studs, and `Client/HeroCards` does that for the pictures in menus. The statue in town holds still. Everything rests in low graphics and with reduced motion.
