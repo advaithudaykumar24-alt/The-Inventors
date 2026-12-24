@@ -51,7 +51,10 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
 - **All UI is almost black, with a bright colour of its own for every menu** (SenzTenBoi's request, `ui-redesign` and `ui-reference`, after pictures of an anime game's menus). It replaces the purple ink panels and slanted comic letters. Build every screen and sign with `Shared/UiStyle`; see **How the UI looks**. Keep text short. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen.
 - **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI has its own anime look.
-- **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
+- **Every player is R15** (AsianPo's request, 2026-12-24; they were R6 before). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R6 parts such as `Torso`. Heroes are still R6. See **How players move**.
+- **Everything stored on a player's `HumanoidRootPart` has to fit in 1,024 bytes.** With more attributes, Roblox gives the error `Attribute total payload exceeds 1024 bytes` in every step, and the groups in `Simulation` after that one stop working. It happened on 2026-12-24, in World 1 with the shurikens.
+  - Measured: an attribute costs the length of its name plus 6, plus its value: 1 for yes or no, 8 for a number or a `Vector2`, 12 for a `Vector3`, and 4 plus its length for a text.
+  - Roblox's own animation script takes about 400 of them, and only 78 to 103 are left when everything is in use. So use short names, don't store what can be worked out, and put several yes and no values in one number, like `SlotsHeld` in `PlayerMovement`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
@@ -107,13 +110,13 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of
 
 - **15 relics, all for the first world.** Five rarities of their own (Common, Uncommon, Rare, Fabled, Divine) with three relics each, and every relic has one, two or three stars. The numbers are in `Config.RelicRarities`, `Config.Relics`, `Config.ChestKinds` and `Config.Crates`, and in the tables under **Starter balance**.
 - **Yen** counts for whoever wears the relic, from any world. **Power** makes an ability stronger, and only counts for heroes of the relic's own world: a ninja relic for the heroes of Ninja Village, whatever their class.
-- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. With it a double jump lifts a player about 21 studs, instead of 5 for a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "Double Jump x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
+- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. With it a High Jump doubles how high a player jumps, instead of half as high again for a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "High Jump x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
 - **Every world gets its own chests**, which only hold that world's relics. Only the Ninja Wooden, Silver and Golden Chest exist now. To add a world's: add its relics (at least one of each rarity) and chests to `Config` with its `Level`, and a design for each in `RelicModels`. The shop and the Items menu show them by themselves.
 - **Saving:** a relic is saved as its name and stars, such as `Stray Scroll|2`. Never change or remove a name once the game is out. Relics the game doesn't know are dropped when a save loads. That is how the old five disappear, without anything in return, because nobody plays yet (SenzTenBoi's decision).
 - The names are SenzTenBoi's. The designs are our own originals: keep them that way.
 - `Sounds.Relics` (Crisp1237's) goes by these rarities now: nothing extra for Common, then the same four sounds as before.
 - **Tested by Claude in a separate test place, with one player and a made-up save:** 200,000 rolls of each chest match the tables, and the chances add up to 100%. Buying a golden chest in the shop took 100,000 Yen once. An old save with old relics loads without them. Equipping, taking off, a fourth relic, relics and chests that don't exist, and getting relics back after a sale. Yen and Power on heroes of world 1, only Yen on one of world 2, and the limit. The shop, the opening, the relic slots, the list and My Items on a simulated iPhone 7. All 18 models by eye.
-- **Not tested:** real saves, the sounds (nobody has listened to them with the new rarities), dash, glide and the Robot at full strength, whole runs with a lot of Power, whether prices feel right, two or more players, and a real phone.
+- **Not tested:** real saves, the sounds (nobody has listened to them with the new rarities), Speed Rush, glide and the Robot at full strength, whole runs with a lot of Power, whether prices feel right, two or more players, and a real phone.
 
 ## How the islands work
 
@@ -219,6 +222,7 @@ Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTe
 - **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
 - **Measured in Roblox:** half of a `UIShadow`'s `Spread` goes to each side, and a `UIScale` doesn't scale a `Path2D`.
 - **The Sprint button** (`SprintButton`, #78, Mokeesan's) gets the same look (SenzTenBoi's request): blue, and green while sprinting. `Dock.createFace` draws it. Its script isn't on this branch: the new one is only in the live place, and still has to go into #78. Tested by Claude in the test copy with one player: holding Shift, tapping on and off, and an iPhone 7 size.
+  - Since players are R15, `Client/Locomotion` shows the sprint, with an animation of its own. Mokeesan's `SprintPose` was made for R6, so it is in `ServerStorage.OldPlayerAnimations` now. How sprinting works hasn't changed.
 - **The arrow in town** (`TutorialGuide`, Mokeesan's) always stays above the gem on top of the big portal (SenzTenBoi's request), also when that is off the screen, such as where players join. The new script is only in the live place, and still has to go into Mokeesan's branch. Tested by Claude with one player.
 - **Mokeesan's food timers** (`CafeMenu`, #75) were on the left too. In the live place they are at x 156 now, beside the buttons. That still has to go into #75.
 - **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:**
@@ -357,7 +361,9 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Good or bad news, a crate | `Shared.Notify`, with the kind `Success`, `Fail` or `Crate` |
 | Pickup, delivery, carrying | Player attributes `StackCount` and `Carrying` |
 | Time running out | Player attribute `RunEndsAt`, in server time |
-| Hero abilities | `NinjaReady`, `SwordsmanReady` and `SorcererReady` on the `HumanoidRootPart` change when a double jump, dash or glide is used. `DashEnds` and `GlideEnds` say when it stops. All are in `time()` |
+| Double jump and dash | On the `HumanoidRootPart`, in `time()`: `AirJumpAt` is when the last double jump was, and `DashReady` goes up when a dash starts. A dash lasts `Config.Moves.Dash.Time`. `DashEnds` doesn't exist any more |
+| Hero abilities | The same for `NinjaReady` (High Jump), `SwordsmanReady` (Speed Rush) and `SorcererReady` (glide). The first two last `Config.Abilities[class].Time`. `GlideEnds` is 0 again when a glide is over |
+| Changes in these times | The server can correct them by a tiny bit. That isn't a new start: see `SIGNALS` in `Client/PlayerAnimator` |
 | Portals | Parts tagged `PortalSurface`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
 | Finding out who a hero is | `Moments`, `Moment` and `Hero` on the ScreenGui `HeroReveal` |
@@ -386,7 +392,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the panel with the time bar, at the top where the goal is between runs, and plays the pickup sound.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
-- **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Not tested: the box on a real run, a full delivery, two or more players, and a real phone. Something worn on the back shows inside the box.
+- **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Something worn on the back shows inside the box. Since players are R15 it is a module that `PlayerAnimator` uses, with the same poses: see **How players move** for the tests.
 - A run lasts the level's `RunTime` in `Config.Levels` (50, 55, 60, 65 and 75 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
@@ -396,19 +402,52 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
 - **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
-  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas double jump and sorcerers glide, in the air only. Swordsmen dash, also on the ground. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas give a **High Jump** (jumps go half as high again) and swordsmen a **Speed Rush** (35% faster), each for 5 seconds. Sorcerers glide, in the air only. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - Until 2026-12-24 ninjas gave a double jump and swordsmen a dash. Everyone can do those now, so AsianPo wanted something else for these heroes. Nobody lost a hero or a slot.
   - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
   - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
   - **The slots** (AsianPo's request) are see-through with only an outline, and big enough for the heroes to move in. The cooldown counts down in seconds below the slot, such as 3.4. Tested by Claude in the live place with one player: every number from start to end on all three abilities, and the layout on a simulated iPhone 7, between the thumbstick and the jump button.
-  - **Ability animations** (AsianPo's request: calm and clean, with effects): `Client/AbilityPoses` shows every player's move: one loose flip for the double jump, a slide for the dash, standing on the air for the glide, and a dip and lift when someone with a Robot picks up a hero. To change one, edit its function in `MOVES`. `Client/R6Pose` explains the angles.
-    - **Their effects** are in `Client/AbilityEffects`, with one function for each class: rings and a puff, ribbons and dust, a magic circle, or a ring on the floor. It replaces `BoostTrail`, the old streak behind a dash. The camera is behind the player, so big things in the way of it look messy. Low graphics turns all effects off.
-    - The pose is there only while a frame is drawn, and goes before the physics. So it never changes a jump or a hitbox. `CarryPose` does the same for carried heroes. `AbilityPoses` has to start before it and end after it, or a pose gets stuck.
-    - Tested by Claude in the live place with one player, on video: the double jump, dash and glide from the side and from behind, the same with five heroes from the side, and the Robot's lift. While walking, jumping and using abilities with five heroes, none of 1,269 physics steps saw a pose, and it ran at 60 frames per second. Effects clean up after themselves, also after dying in the middle of a glide. The dash got its final effects after the test with five heroes. Not tested: two or more players, lag, reduced motion, and a real phone.
-  - **Tested by Claude in the live place with one player and a real Studio save:** all three abilities with real keys, and Dash also by clicking its slot. Cooldowns hold, and a double jump on the ground costs nothing. Equipping, swapping, taking out, made-up slots and heroes refused, and keeping them after a rejoin. The Robot ability raised the speed with five heroes from 7.7 to 11.
+  - Their animations and effects are in **How players move**.
+  - **Tested by Claude in the live place with one player and a real Studio save:** all three abilities with real keys (still with the old double jump and dash), and one also by clicking its slot. Cooldowns hold. Equipping, swapping, taking out, made-up slots and heroes refused, and keeping them after a rejoin. The Robot ability raised the speed with five heroes from 7.7 to 11.
   - **Not tested:** real touch and a controller, selling an equipped hero, two or more players, and lag.
 - **Climbing is switched off** in `PlayerMovement`. Roblox took the edges of thin platforms for ladders, so players who missed a jump hung there, stuck. With it on, players hung there in most tries. With it off, in 0 of 12. This may be the second cause of the glitching AsianPo reported.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
+
+## How players move
+
+Asked for by AsianPo, built by AsianPo's Claude (`r15-moves`, on top of `hero-roles`). **In the live place since 2026-12-24, not merged and not published yet.**
+
+- **Everyone can dash and jump twice,** without any hero. Dash with Q, R2 or the Dash button beside the hotbar (`Client/DashButton`), which is above the jump button on a phone. Press jump again in the air for the second jump. The numbers are in `Config.Moves`, and `Simulation/BasicMoves` does it on the server and the player's device.
+- **The parkours were made without these two moves,** so they are easier now. Nobody has changed the parkours or the time limits for that.
+- `CarryService` refuses deliveries that are too quick to be real. It leaves room for dashes and the strongest Speed Rush.
+
+**Bodies**
+
+- Players have their own avatar as R15. All are 5.5 studs tall and bump into things with the same box, which starts as high above the floor as with R6. So the parkour is the same for everyone. `Characters` has the numbers.
+- Roblox joins these bodies with `AnimationConstraint`s, which a script can't pose while a frame is drawn. So `Characters` replaces them with `Motor6D`s.
+- **The camera** aims 4.4 studs above the floor (`CAMERA_OFFSET` in `Characters`), about where it was with R6. The curtain on the gate of every house hangs right there. When the camera aimed a stud higher, it covered the whole screen after each trip home. **For SenzTenBoi:** a camera that looks down between about 24 and 26 degrees is still inside the curtain, as it was with R6. Hanging it a little higher would solve that.
+
+**Animations and effects,** for show only, on every device
+
+- **`Client/PlayerAnimator` is the only script that moves players' joints.** Two of them would fight. It puts these on top of each other: `Locomotion` (standing, walking, running, sprinting, jumping, falling, landing), `PlayerMoves` (double jump, dash, glide, the two boosts, lifting a hero with a Robot) and `CarryPose` (carried heroes).
+- **To change a move,** edit its keys in `PlayerMoves`: the seconds since it started, and the pose at that moment. `R15Pose` explains the angles. There are three different double jumps, and a dash looks different standing, running and in the air.
+- **`ReplicatedStorage.PlayerClips`** holds the clips for standing, walking, running, sprinting and jumping, from AsianPo's asset pack. **It is only in the live place. Don't delete or rename it, and never copy it or its numbers into this repo:** the pack may be used in our games but not shared, and this repo is public. Without it, players move with Roblox's own animations.
+- Roblox's own animations also show for emotes, swimming, sitting, and players more than 200 studs away.
+- A pose is only there while a frame is drawn, and comes off before the physics. So it never changes a jump or what a player bumps into.
+- **`Client/AbilityEffects`** has one function for each effect: a dash leaves blue shadows, a ring, ribbons and dust, a double jump rings and a puff, and each hero ability has its own colour. Low graphics turns them all off. Rings are made of beams, because a new `SurfaceGui` can show up to half a second late.
+- **`Client/CameraKick`** opens the player's own camera a little for a dash or a double jump. Off with reduced motion.
+- **To go back:** the old scripts `AbilityPoses`, `CarryPose` and `SprintPose` are in `ServerStorage.OldPlayerAnimations`. They only work with R6.
+- **Changed in Crisp1237's scripts:** in `PortalPull` the flying copy is R15 and bends its arms and legs. `FootSounds` only has another height for the feet. The loading screen has three new tips.
+
+**Tested by Claude in the live place with one player,** without script errors:
+
+- Real keys: Space twice, Q, 1 and 2. Real taps on a simulated iPhone 7: the jump button twice and the Dash button.
+- The server agreed with every move. High Jump (7.2 to 10.8 studs) and Speed Rush (16 to 21.6) start and stop at the same time on both sides, and everything goes back to normal. The glide works too. None of 1,310 physics steps saw a pose.
+- An automatic runner delivered in Tidewall Stage 9 with one hero (30 seconds, 46 frames per second), and in Ninja Village Stage 1 with three heroes and real shurikens (28 seconds, 59 frames per second). It used double jumps on the roofs. Rewards were switched off, to leave the save alone.
+- By eye, on video: every move, both portals, two and five carried heroes. Five heroes with a double jump and a dash ran at 53 frames per second.
+- Portals both ways, dying while carrying (back after 4 seconds, and all moves work), and no effects at all in low graphics.
+- **Not tested:** two or more players (so nobody has seen someone else's moves, or lag), a real phone, a controller, reduced motion, emotes, swimming and sitting, abilities at full strength, very unusual avatars, and people playing with the new moves.
 
 ## How to edit hero models
 
@@ -560,6 +599,8 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#47):** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
 
+**In the live place, not merged yet (`r15-moves`):** R15 players with new animations, and dash and double jump for everyone, by AsianPo. See **How players move**.
+
 **Asked for by AsianPo, not started:**
 - Nothing at the moment. The worlds and sub-levels are built: see **How worlds and stages work**.
 
@@ -622,7 +663,8 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
-- Abilities have cooldowns of 4 to 6 seconds, and two heroes of the same class can't be equipped together. AsianPo didn't ask for either. Claude added them so that the harder parkours stay hard.
+- Abilities have cooldowns of 6 to 12 seconds, a dash has one of 2.5, and two heroes of the same class can't be equipped together. AsianPo didn't ask for any of these. Claude added them so that the harder parkours stay hard.
+- Dash and double jump make every parkour easier. Should the parkours or the time limits get harder for that?
 
 **Decided:** levels unlock with Yen.
 
@@ -723,7 +765,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. Crates are described in 4. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Common, a shimmer for Uncommon, a ta-dah for Rare, an orchestra for Fabled, and a gong with angels for Divine (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities (they had other names then), tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
-6. [ ] **Ability effects and sounds:** double jump, dash and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them. The sounds are still to do, and Crisp1237 can change the effects too.
+6. [ ] **Ability effects and sounds:** double jump, dash, High Jump, Speed Rush and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them. The sounds are still to do (their signals are in the table above), and Crisp1237 can change the effects too.
 7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
 8. [x] **Patches of 3D grass** (`Client/GrassPatches`), Crisp1237's idea. In the live place. See **How sound and effects work** for the tests.
 9. [ ] **More jobs:** Crisp1237 can add his own here.
