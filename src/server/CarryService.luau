@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local CafeService = require(script.Parent.CafeService)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -32,9 +33,8 @@ type Delivery = {
 	Character: Model,
 	EarliestFinish: number,
 	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
-	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- in os.clock()
-	EndsAt: number, -- when the run times out, in server time
+	EndsAt: number, -- when the run times out, in server time. Every pickup resets it.
 }
 
 local CHECK_INTERVAL = 0.1
@@ -95,14 +95,14 @@ local function getReward(player: Player, delivery: Delivery): number
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
-	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * PassService.getYen(player)
+	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * (1 + CafeService.getBonus(player, "Yen")) * PassService.getYen(player)
 	return math.floor(total * getStackMultiplier(#delivery.Stack) * multiplier)
 end
 
--- Walking speed with the player's speed boost, before any slowdown from carrying.
+-- Walking speed with the player's speed boost and food, before any slowdown from carrying.
 local function getWalkSpeed(player: Player): number
 	local boost = Config.SpeedBoosts[PlayerData.getUpgrades(player).Speed]
-	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0))
+	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0) + CafeService.getBonus(player, "Speed"))
 end
 
 local function getCarrySpeed(player: Player, delivery: Delivery): number
@@ -122,17 +122,10 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 	return math.max(getWalkSpeed(player) * (1 - slow), Config.MinCarrySpeed)
 end
 
--- The chance of a modifier if the run ended now.
-local function getLuck(delivery: Delivery): number
-	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
-	return math.min(HeroRolls.modifierChance(1 - left / delivery.RunTime) * EventService.getLuck(), 1)
-end
-
 -- Attributes are display copies for the client. The delivery table is the truth.
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
-	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
 end
@@ -211,7 +204,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
 	-- They are faster now, so they can honestly arrive sooner.
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM))
 	showStack(player, delivery)
 	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
 end
@@ -341,7 +334,6 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		return
 	end
 
-	local runTime = Config.Levels[plot.Level].RunTime
 	local current: Delivery = delivery
 		or {
 			Stack = {},
@@ -352,11 +344,12 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			Character = character,
 			EarliestFinish = 0,
 			LastHit = getHit(root),
-			RunTime = runTime,
-			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
+			EndsAt = 0,
 		}
 
 	addToStack(current, root, plot.Fighter, plot.Lucky == true)
+	-- The full time again, so building a bigger stack doesn't use up the run.
+	current.EndsAt = Workspace:GetServerTimeNow() + Config.Levels[plot.Level].RunTime
 	deliveries[player] = current
 
 	local speed = getCarrySpeed(player, current)
@@ -412,13 +405,11 @@ local function checkPlayer(player: Player)
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
-		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Lucky: boolean } } = {}
+		local shown: { { Id: string, New: boolean, Level: number, Stage: number, Lucky: boolean } } = {}
 		local index = PlayerData.getIndex(player)
 		for place, fighter in delivery.Stack do
-			local modifier = HeroRolls.modifier(luck)
-			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage, Lucky = delivery.Lucky[place] })
+			table.insert(delivered, { Id = fighter.Id })
+			table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage, Lucky = delivery.Lucky[place] })
 			index[fighter.Id] = true
 		end
 
@@ -439,8 +430,6 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	player:SetAttribute("ModifierChance", getLuck(delivery))
-
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
 		stopCarrying(player)
@@ -453,7 +442,7 @@ local function updateMovement(player: Player)
 	local _, humanoid = getLivingCharacter(player)
 	if humanoid then
 		local jump = Config.JumpBoosts[PlayerData.getUpgrades(player).Jump]
-		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0))
+		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0) + CafeService.getBonus(player, "Jump"))
 		local delivery = deliveries[player]
 		humanoid.WalkSpeed = if delivery then getCarrySpeed(player, delivery) else getWalkSpeed(player)
 	end
@@ -501,6 +490,12 @@ function CarryService.start(map: MapBuilder.Map)
 
 	-- A gamepass can make a stack worth more.
 	PassService.onChanged(function(player)
+		showStack(player, deliveries[player])
+	end)
+
+	-- Food from the cafe can change all of these.
+	CafeService.onChanged(function(player)
+		updateMovement(player)
 		showStack(player, deliveries[player])
 	end)
 

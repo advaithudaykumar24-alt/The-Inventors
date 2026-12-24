@@ -83,7 +83,7 @@ local function build(parent: Instance, name: string, place: CFrame, color: Color
 end
 
 function Stalls.buildUpgrades(parent: Instance, place: CFrame): BasePart
-	local _, counter, t = build(parent, "UpgradeShop", place, UiStyle.Colors.Blue, "UPGRADES", Fighters.GearGuardian)
+	local _, counter, t = build(parent, "UpgradeShop", place, UiStyle.Colors.Blue, "UPGRADES", Fighters.BeetleGuard)
 	-- A little house, and an arrow for the boosts.
 	local small = Brush.inside(t, C(-6, 4.15, -2.5), 1)
 	small.Round(V(3.4, 0.2, 3.2), V(0, 0.1, 0), RGB(104, 140, 68), nil, M.Grass)

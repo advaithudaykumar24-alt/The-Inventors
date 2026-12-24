@@ -14,7 +14,9 @@ local Workspace = game:GetService("Workspace")
 local Brush = require(script.Parent.Decorations.Brush)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
+local CafeService = require(script.Parent.CafeService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local Cafe = require(script.Cafe)
 local GrandPortal = require(script.GrandPortal)
 local Ground = require(script.Ground)
 local IslandPortal = require(script.IslandPortal)
@@ -151,6 +153,13 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	addPrompt(upgrades, Vector3.new(0, 2.5, -3), "Shop", "Upgrades"):SetAttribute("Menu", "Upgrades")
 	local relics = Stalls.buildRelics(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
 	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open chests", "Relic shop"):SetAttribute("Menu", "Crates")
+
+	-- The cafe, beside the market street.
+	task.wait() -- a short pause, so Roblox doesn't stop the script for running too long
+	local cafe = Cafe.build(town, center)
+	addPrompt(cafe, Vector3.new(0, 2.5, -2), "Order", "Last Drop Cafe"):SetAttribute("Menu", "Cafe")
+	CafeService.start(cafe)
+	task.wait()
 
 	-- Behind the arrival spot, with a way home on every side.
 	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, PORTAL_BACK), "MY ISLAND") do

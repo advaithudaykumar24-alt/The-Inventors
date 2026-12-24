@@ -72,10 +72,9 @@ local seconds = addText("Seconds", UDim2.fromScale(1, 1), UDim2.new(), 21, CENTE
 seconds.ZIndex = 2
 seconds.Parent = track
 
-local hint = addText("Hint", UDim2.new(0.6, -14, 0, 18), UDim2.fromOffset(12, 55), 15, LEFT)
+local hint = addText("Hint", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 55), 15, LEFT)
 hint.TextColor3 = Colors.Soft
 hint.Text = "Reach the green safe zone!"
-local luck = addText("Luck", UDim2.new(0.4, -14, 0, 18), UDim2.new(0.6, 2, 0, 55), 15, RIGHT)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -112,7 +111,6 @@ local function updatePanel()
 	panel.Visible = count > 0
 	stack.Text = `Stack {count}/{player:GetAttribute("MaxStack") or Config.MaxStack}`
 	reward.Text = `¥{player:GetAttribute("StackReward") or 0}`
-	luck.Text = `Luck {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
 end
 
 ----------------------------------------------------------------------
@@ -149,7 +147,6 @@ end
 
 player:GetAttributeChangedSignal("StackCount"):Connect(onCountChanged)
 player:GetAttributeChangedSignal("StackReward"):Connect(updatePanel)
-player:GetAttributeChangedSignal("ModifierChance"):Connect(updatePanel)
 player:GetAttributeChangedSignal("Carrying"):Connect(updatePanel)
 player:GetAttributeChangedSignal("MaxStack"):Connect(updatePanel)
 onCountChanged()

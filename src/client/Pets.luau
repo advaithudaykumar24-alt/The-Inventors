@@ -55,6 +55,7 @@ local function rebuild(player: Player)
 		return
 	end
 	local models: { Model } = {}
+	local slots: { number } = {}
 	local pictures = ReplicatedStorage:WaitForChild("FighterPictures")
 	for index = 1, #PLACES do
 		local name = player:GetAttribute(`Pet{index}`)
@@ -63,6 +64,7 @@ local function rebuild(player: Player)
 			local source = pictures:WaitForChild(name, 10)
 			if source and source:IsA("Model") then
 				table.insert(models, source)
+				table.insert(slots, index)
 			end
 		end
 	end
@@ -87,6 +89,10 @@ local function rebuild(player: Player)
 			end
 		end
 		model:ScaleTo(SCALE)
+		-- For the Yen above their head, in IncomeTags.
+		model:SetAttribute("Owner", player.UserId)
+		model:SetAttribute("Slot", slots[index])
+		model:AddTag("IncomeTag")
 		local old = before[index]
 		local pet: Pet = {
 			Model = model,

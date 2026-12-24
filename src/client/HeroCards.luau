@@ -50,7 +50,7 @@ local SIZE = 76.5 -- pixels, of a card
 -- The icon and colour of each Role in Fighters. Sign replaces the icon if there are none.
 local ROLES: { [string]: { Icon: string, Sign: string, Color: Color3 } } = {
 	Offensive = { Icon = "sword", Sign = "攻", Color = Color3.fromRGB(255, 120, 90) },
-	Defensive = { Icon = "shield-check", Sign = "守", Color = Color3.fromRGB(110, 200, 255) },
+	Defensive = { Icon = "shield", Sign = "守", Color = Color3.fromRGB(110, 200, 255) },
 }
 
 type Picture = {

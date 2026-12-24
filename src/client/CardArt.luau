@@ -341,12 +341,21 @@ function CardArt.addBackdrop(parent: GuiObject, rarity: string, icon: string, si
 	fan.Parent = rays
 	rays.Parent = group
 
-	local emblem = UiStyle.icon(holder, icon, sign, 90, look.Light)
+	-- As a group too, or the piece that fills the shield (see UiStyle) would show through.
+	local faint = Instance.new("CanvasGroup")
+	faint.Name = "EmblemGroup"
+	faint.AnchorPoint = Vector2.new(0.5, 0.5)
+	faint.Position = UDim2.fromScale(0.5, 0.5)
+	faint.Size = UDim2.fromOffset(260, 260) -- with room for its corners, because a group cuts them off
+	faint.BackgroundTransparency = 1
+	faint.GroupTransparency = 0.72
+	faint.ZIndex = 2
+	faint.Parent = holder
+	local emblem = UiStyle.icon(faint, icon, sign, 90, look.Light)
 	emblem.Name = "Emblem"
 	emblem.AnchorPoint = Vector2.new(0.5, 0.5)
 	emblem.Position = UDim2.fromScale(0.5, 0.5)
 	emblem.Rotation = -12
-	emblem.TextTransparency = 0.72
 	local outline = emblem:FindFirstChildOfClass("UIStroke")
 	if outline then
 		outline:Destroy()
@@ -367,7 +376,7 @@ function CardArt.addBackdrop(parent: GuiObject, rarity: string, icon: string, si
 	local state: Moving = { Box = holder, Parents = NeonBox.getParents(holder), Fan = fan, Sparkles = sparkles, Sizes = sizes, Shift = math.random() * 60, IsOn = true, Sparkling = true }
 	function backdrop.setFound(found)
 		state.IsOn = found
-		group.Visible, emblem.Visible = found, found
+		group.Visible, faint.Visible = found, found
 		glow.BackgroundTransparency = if found then 0 else 0.6
 		for _, sparkle in sparkles do
 			sparkle.Visible = found

@@ -1,5 +1,5 @@
 --!strict
--- Every random roll: which fighter appears, and whether a delivery gets a modifier.
+-- Every random roll: which fighter appears.
 -- Only the server requires this. The odds are all in Shared/Config.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,11 +29,6 @@ local function pick(weights: { number }): number
 	return 1
 end
 
-local modifierWeights: { number } = {}
-for index, modifier in Config.Modifiers do
-	modifierWeights[index] = modifier.Weight
-end
-
 -- level is the number of the world. Also returns whether it was rolled with the 2x Luck buff.
 function HeroRolls.fighter(level: number, stage: number): (Fighters.Fighter, boolean)
 	local isLucky = Luck.isOn()
@@ -42,24 +37,6 @@ function HeroRolls.fighter(level: number, stage: number): (Fighters.Fighter, boo
 	local isWorld = #heroes.Other == 0 or random:NextNumber() < Config.WorldHeroShare
 	local list = if isWorld and #heroes.World > 0 then heroes.World else heroes.Other
 	return list[random:NextInteger(1, #list)], isLucky
-end
-
--- The chance of a modifier for finishing with this much of the time limit used, from 0 to 1.
-function HeroRolls.modifierChance(shareUsed: number): number
-	for _, row in Config.Luck do
-		if shareUsed <= row.UpTo then
-			return row.Chance
-		end
-	end
-	return Config.Luck[#Config.Luck].Chance
-end
-
--- Luck only decides whether there is a modifier, never which one.
-function HeroRolls.modifier(chance: number): string?
-	if random:NextNumber() >= chance then
-		return nil
-	end
-	return Config.Modifiers[pick(modifierWeights)].Name
 end
 
 return HeroRolls

@@ -371,6 +371,19 @@ local function getData(player: Player): SaveStore.Data?
 	return visit and visit.Data
 end
 
+-- Takes Yen for something that isn't saved, such as food. Returns false, and takes nothing, if the
+-- player can't afford it.
+function PlayerData.spendYen(player: Player, amount: number): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data or amount ~= amount or amount < 0 or data.Yen < amount then
+		return false
+	end
+	data.Yen -= amount
+	show(visit)
+	return true
+end
+
 -- True once the save is ready. Block pickups and purchases until then.
 function PlayerData.isLoaded(player: Player): boolean
 	return getData(player) ~= nil

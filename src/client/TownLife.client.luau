@@ -14,6 +14,7 @@ local TAG = "FloatingIsle"
 local RISE = 1.8 -- studs up and down
 local PERIOD = 11 -- seconds for each time up and down
 local RANGE = 900 -- studs from the camera
+local STEP = 0.4 -- of a pixel. An island only moves once it would move this much on the screen
 
 local FLOCKS = {
 	{ Birds = 5, Radius = 168, Height = 50, Speed = 0.075, Start = 3.6 },
@@ -27,7 +28,7 @@ local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 -- The islands -----------------------------------------------------------------------------
 
 type Piece = { Rest: CFrame, Share: number } -- how much of the way it goes along with the island
-type Isle = { Parts: { [BasePart]: Piece }, Links: { RBXScriptConnection }, Place: Vector3, Phase: number, Due: number }
+type Isle = { Parts: { [BasePart]: Piece }, Links: { RBXScriptConnection }, Low: Vector3, High: Vector3, Phase: number, Height: number }
 local isles: { [Instance]: Isle } = {}
 
 -- A chain with one end on something that doesn't move only goes along at the other end.
@@ -45,12 +46,13 @@ local function add(model: Instance)
 	if isles[model] or not model:IsDescendantOf(Workspace) then
 		return
 	end
-	local isle: Isle = { Parts = {}, Links = {}, Place = Vector3.zero, Phase = (model:GetAttribute("Phase") :: number?) or 0, Due = 0 }
+	local isle: Isle = { Parts = {}, Links = {}, Low = Vector3.one * math.huge, High = -Vector3.one * math.huge, Phase = (model:GetAttribute("Phase") :: number?) or 0, Height = 0 }
 	local function addPart(item: Instance)
 		-- Players can bump into the end of one chain, so that part stays where the server has it.
 		if item:IsA("BasePart") and not item.CanCollide then
 			isle.Parts[item] = { Rest = item.CFrame, Share = getShare(item) }
-			isle.Place = item.Position
+			local half = Vector3.one * item.Size.Magnitude / 2
+			isle.Low, isle.High = isle.Low:Min(item.Position - half), isle.High:Max(item.Position + half)
 		end
 	end
 	-- Its parts load and unload as the player travels.
@@ -78,6 +80,7 @@ for _, model in CollectionService:GetTagged(TAG) do
 end
 
 local function lift(isle: Isle, height: number)
+	isle.Height = height
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	for part, piece in isle.Parts do
 		table.insert(parts, part)
@@ -193,12 +196,23 @@ RunService.RenderStepped:Connect(function()
 	if not isOn then
 		return
 	end
+	-- Moving thousands of parts is expensive, because Roblox has to draw them one by one while they
+	-- move. So islands that aren't on the screen wait, and the others move in steps too small to see.
 	local now = Workspace:GetServerTimeNow() % 100000
+	local look, corner = camera.CFrame.LookVector, math.rad(camera.DiagonalFieldOfView / 2)
+	local pixels = camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView / 2))) -- in a stud, from 1 stud away
 	for _, isle in isles do
-		if now >= isle.Due or isle.Due > now + 1 then
-			-- Far ones move less often. Nobody can tell from there.
-			isle.Due = now + math.clamp((isle.Place - eye).Magnitude / 2600, 0.02, 0.1)
-			lift(isle, math.sin(now * 2 * math.pi / PERIOD + isle.Phase) * RISE)
+		if not next(isle.Parts) then
+			continue
+		end
+		local way = (isle.Low + isle.High) / 2 - eye
+		local far, wide = math.max(way.Magnitude, 1), (isle.High - isle.Low).Magnitude / 2 + RISE
+		if far > wide and math.acos(math.clamp(look:Dot(way) / far, -1, 1)) > corner + math.asin(wide / far) then
+			continue
+		end
+		local height = math.sin(now * 2 * math.pi / PERIOD + isle.Phase) * RISE
+		if math.abs(height - isle.Height) * pixels / math.max(far - wide, 1) > STEP then
+			lift(isle, height)
 		end
 	end
 	fly(now, middle)

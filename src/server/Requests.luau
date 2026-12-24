@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local BuffService = require(script.Parent.BuffService)
+local CafeService = require(script.Parent.CafeService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -82,6 +83,14 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			local choice = (settings :: any).Choice
 			if choice == "Shuffle" or table.find(Sounds.Lobby, choice) then
 				PlayerData.setMusic(player, settings)
+			end
+		end
+	end,
+	BuyFood = function(player, foodId)
+		if type(foodId) == "string" then
+			local text, worked = CafeService.buy(player, foodId)
+			if text then
+				notify:FireClient(player, if worked then "Success" else "Fail", text)
 			end
 		end
 	end,
