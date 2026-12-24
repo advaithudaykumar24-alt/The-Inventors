@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local PassService = require(script.Parent.PassService)
 local SaveStore = require(script.Parent.SaveStore)
 
 export type NewFighter = {
@@ -62,12 +63,15 @@ local MAX_LOAD_ERRORS = 5
 local FINAL_SAVE_TRIES = 4
 local MAX_NAME = 50 -- characters. Roblox allows no more in an attribute while Server Authority is on.
 local MIN_AWAY_MESSAGE = 60 -- a quick rejoin is paid, but not announced
+local PASS_WAIT = 4 -- the most seconds that a save waits for the gamepasses
 local SHUTDOWN_TIME = 25 -- Roblox allows 30 seconds
 
 local ABILITY_SLOTS: { number } = {}
-for slot = 1, Config.AbilitySlots do
+for slot = 1, Config.MaxAbilitySlots do -- HouseService skips the ones that need a gamepass
 	table.insert(ABILITY_SLOTS, slot)
 end
+
+local MOST_SOLD = 500 -- fighters in one request. More than an inventory holds.
 
 local PlayerData = {}
 
@@ -203,7 +207,7 @@ end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
 -- Only the server's clock is used, so changing a phone's clock does nothing.
-local function payOffline(data: SaveStore.Data): (number, number)
+local function payOffline(data: SaveStore.Data, yen: number): (number, number)
 	local lastSeen = data.LastSeen
 	if type(lastSeen) ~= "number" then
 		return 0, 0 -- a new player, or a save from before this existed
@@ -216,7 +220,7 @@ local function payOffline(data: SaveStore.Data): (number, number)
 		end
 	end
 	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
-	local earned = math.floor(income * away * Config.OfflineShare)
+	local earned = math.floor(income * away * Config.OfflineShare * yen)
 	data.Yen += earned
 	return earned, away
 end
@@ -268,7 +272,8 @@ local function open(visit: Visit)
 	local data = loadData(visit)
 	if data then
 		prepare(data)
-		local earned, away = payOffline(data)
+		PassService.waitFor(visit.Player, PASS_WAIT) -- a gamepass changes what they earned
+		local earned, away = payOffline(data, PassService.getYen(visit.Player))
 		data.Yen += visit.Pending
 		visit.Pending = 0
 		visit.Data = data
@@ -491,7 +496,7 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 		return false
 	end
 	if slot ~= nil then
-		if not table.find(ABILITY_SLOTS, slot) then
+		if not table.find(ABILITY_SLOTS, slot) or slot > PassService.getAbilitySlots(player) then
 			return false
 		end
 		for _, fighter in data.Fighters do
@@ -580,22 +585,31 @@ function PlayerData.removeRelic(player: Player, key: string, relicId: string): b
 	return true
 end
 
--- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
--- Placed fighters must be taken out first, so nobody sells one by accident.
-function PlayerData.sellFighter(player: Player, key: string): number?
+-- Sells fighters from the inventory together, and returns the Yen paid and how many were sold. Skips
+-- any that can't be sold. Placed fighters must be taken out first, so nobody sells one by accident.
+function PlayerData.sellFighters(player: Player, keys: { unknown }): (number, number)
 	local visit = visits[player]
 	local data = visit and visit.Data
-	local chosen = data and data.Fighters[key]
-	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
-		return nil
+	if not visit or not data then
+		return 0, 0
 	end
-	local price = Economy.getSellPrice(chosen)
-	returnRelics(data, chosen)
-	data.Fighters[key] = nil
-	data.Yen += price
-	show(visit)
-	announceChange(player)
-	return price
+	local paid, count = 0, 0
+	for index = 1, math.min(#keys, MOST_SOLD) do
+		local key = keys[index]
+		local chosen = if type(key) == "string" then data.Fighters[key] else nil
+		if chosen and not chosen.Spot and Fighters[chosen.Id] then
+			paid += Economy.getSellPrice(chosen)
+			count += 1
+			returnRelics(data, chosen)
+			data.Fighters[key :: string] = nil -- so the same key can't pay twice
+		end
+	end
+	if count > 0 then
+		data.Yen += paid
+		show(visit)
+		announceChange(player)
+	end
+	return paid, count
 end
 
 -- Buys the next level of something in Economy.Shop. The price is taken and the level given

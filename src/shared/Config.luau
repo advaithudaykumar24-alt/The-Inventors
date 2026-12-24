@@ -57,13 +57,20 @@ return {
 		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
 	},
 
-	-- One per fighter class. Only heroes the player owns give them: each of the AbilitySlots
+	-- What every player can do, without any hero. Simulation/BasicMoves uses these.
+	Moves = {
+		DoubleJump = { Strength = 0.85 }, -- share of a normal jump, once in the air
+		Dash = { Speed = 38, Time = 0.2, Cooldown = 2.5 }, -- studs per second, and seconds
+	},
+
+	-- One for each Class in Fighters. Only heroes the player owns give them: each of the AbilitySlots
 	-- holds one owned hero, and two heroes of the same class can't be equipped together.
 	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
 	AbilitySlots = 3,
+	MaxAbilitySlots = 5, -- with the gamepass in Shared/Passes
 	Abilities = {
-		Ninja = { Name = "Double Jump", Sign = "跳", Hint = "Jump again in the air", Strength = 0.85, Time = 0, Cooldown = 4 }, -- share of a normal jump
-		Swordsman = { Name = "Dash", Sign = "斬", Hint = "Burst forward", Strength = 38, Time = 0.2, Cooldown = 5 }, -- studs per second
+		Ninja = { Name = "High Jump", Sign = "跳", Hint = "Jump much higher for 5 seconds", Strength = 0.5, Time = 5, Cooldown = 12 }, -- how much higher
+		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster
 		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
 		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed
 	},

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local BuffService = require(script.Parent.BuffService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -37,10 +38,15 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
 		end
 	end,
-	Sell = function(player, key)
-		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
-		if price then
-			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
+	-- keys is a list, so several fighters are sold together.
+	Sell = function(player, keys)
+		if type(keys) ~= "table" then
+			return
+		end
+		local price, count = PlayerData.sellFighters(player, keys :: any)
+		if count > 0 then
+			-- Client/SoundEffects knows a sale by "Sold for".
+			notify:FireClient(player, "Success", if count == 1 then `Sold for ¥{price}!` else `Sold for ¥{price}! ({count} heroes)`)
 		end
 	end,
 	OpenCrate = function(player, crateName)
@@ -78,6 +84,10 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 				PlayerData.setMusic(player, settings)
 			end
 		end
+	end,
+	-- For Robux. Roblox asks the player first.
+	BuyLuck = function(player)
+		BuffService.promptLuck(player)
 	end,
 	Buy = function(player, itemId)
 		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil

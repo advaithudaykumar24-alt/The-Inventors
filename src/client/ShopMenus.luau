@@ -11,12 +11,15 @@ local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
+local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
 local WALK_AWAY = 24 -- studs from the counter before the shop closes
+-- The rarity whose neon colours are behind each kind of chest.
+local LIGHTS = { Wooden = "Common", Silver = "Rare", Golden = "Divine" } :: { [string]: string }
 
 local SPACE = utf8.char(160) -- keeps a rarity and its chance on the same line
 
@@ -37,16 +40,32 @@ local function describeOdds(kind: { Odds: { number }, Stars: { number } }): stri
 	return `{table.concat(rarities, "  ")}\n{table.concat(stars, "   ")}`
 end
 
+-- A row with a picture in a square on the left, and a button with a price on the right.
+local function addItem(list: ScrollingFrame, name: string, order: number, height: number, theme: UiStyle.Theme): (Frame, Frame, TextButton)
+	local row = Widgets.createRow(list, name, order, theme)
+	row.Size = UDim2.new(1, -8, 0, height)
+	local square = Widgets.createSquare(row, height - 14, UDim2.fromOffset(7, 7))
+	local title = Widgets.createText(row, "Title", UDim2.new(1, -height - 116, 0, 17), UDim2.fromOffset(height + 4, 9), 15)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = name
+	local buy = Widgets.createButton(row, "Buy", UDim2.fromOffset(94, 32), UDim2.new(1, -103, 0.5, -16), Colors.Grey, 15)
+	return row, square, buy
+end
+
 local function createUpgrades(request: RemoteEvent)
-	local content = Menus.create("Upgrades", "Upgrades", Vector2.new(460, 360))
+	local content = Menus.create("Upgrades", "Upgrades", Vector2.new(470, 408))
 	local list = Widgets.createList(content, "Items", UDim2.fromScale(1, 1), UDim2.new(), false)
 
 	-- One row for each thing in the shop. Green when it can be bought, grey when it can't.
 	for order, item in Economy.Shop do
-		local row = Widgets.createRow(list, item.Id, order)
-		local label = Widgets.createLabel(row, "Info", UDim2.new(1, -122, 1, 0), UDim2.fromOffset(4, 0))
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		local buy = Widgets.createButton(row, "Buy", UDim2.fromOffset(108, 40), UDim2.new(1, -114, 0, 5), Colors.Grey)
+		local row, square, buy = addItem(list, item.Name, order, 54, UiStyle.Themes.Blue)
+		NeonBox.hero(square, "Rare")
+		local icon = UiStyle.icon(square, Widgets.ShopIcons[item.Id] or "star", "強", 26)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		local about = Widgets.createText(row, "About", UDim2.new(1, -170, 0, 15), UDim2.fromOffset(58, 28), 12.5)
+		about.TextXAlignment = Enum.TextXAlignment.Left
+		about.TextColor3 = Colors.Soft
 		buy.Activated:Connect(function()
 			request:FireServer("Buy", item.Id)
 		end)
@@ -55,18 +74,18 @@ local function createUpgrades(request: RemoteEvent)
 			local owned = player:GetAttribute(item.Attribute)
 			local yen = player:GetAttribute("Yen")
 			if type(owned) ~= "number" or type(yen) ~= "number" then
-				label.Text = item.Name
+				about.Text = ""
 				buy.Text = "Loading..."
 				buy.BackgroundColor3 = Colors.Grey
 				return
 			end
 			local nextLevel = item.Levels[owned + 1]
 			if nextLevel then
-				label.Text = `{item.Name}\n{item.Describe(nextLevel, owned + 1)}`
+				about.Text = item.Describe(nextLevel, owned + 1)
 				buy.Text = `¥{Widgets.shortNumber(nextLevel.Price)}`
 				buy.BackgroundColor3 = if yen >= nextLevel.Price then Colors.Green else Colors.Grey
 			else
-				label.Text = item.Name
+				about.Text = "You have the best one!"
 				buy.Text = "MAX"
 				buy.BackgroundColor3 = Colors.Grey
 			end
@@ -78,22 +97,19 @@ local function createUpgrades(request: RemoteEvent)
 end
 
 local function createCrates(request: RemoteEvent)
-	local content = Menus.create("Crates", "Relic chests", Vector2.new(500, 360))
+	local content = Menus.create("Crates", "Relic chests", Vector2.new(500, 396))
 	local list = Widgets.createList(content, "Items", UDim2.fromScale(1, 1), UDim2.new(), false)
 
 	for order, crate in Config.Crates do
-		local row = Widgets.createRow(list, crate.Name, order)
-		row.Size = UDim2.new(1, -8, 0, 96)
-		Widgets.createIcon(row, crate.Name, UDim2.fromOffset(70, 70), UDim2.fromOffset(2, 12))
-		local name = Widgets.createLabel(row, "Info", UDim2.new(1, -174, 0, 26), UDim2.fromOffset(74, 2))
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Text = crate.Name
-		local odds = Widgets.createText(row, "Odds", UDim2.new(1, -174, 0, 62), UDim2.fromOffset(74, 28), 16)
+		local row, square, buy = addItem(list, crate.Name, order, 88, UiStyle.Themes.Sunset)
+		NeonBox.relic(square, LIGHTS[crate.Kind] or "Common")
+		Widgets.createIcon(square, crate.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
+		local odds = Widgets.createText(row, "Odds", UDim2.new(1, -204, 0, 50), UDim2.fromOffset(92, 29), 12.5)
 		odds.TextXAlignment = Enum.TextXAlignment.Left
+		odds.TextYAlignment = Enum.TextYAlignment.Top
 		odds.TextWrapped = true
 		odds.RichText = true
 		odds.Text = describeOdds((Config.ChestKinds :: any)[crate.Kind])
-		local buy = Widgets.createButton(row, "Buy", UDim2.fromOffset(92, 44), UDim2.new(1, -98, 0, 26), Colors.Grey)
 		buy.Text = `¥{Widgets.shortNumber(crate.Price)}`
 		buy.Activated:Connect(function()
 			request:FireServer("OpenCrate", crate.Name)

@@ -18,11 +18,19 @@ local WALL_X = 48 -- from the middle of the course to the middle of the wall
 local WALL_LOW, WALL_HIGH = -30, 90 -- from the height of the start
 local WALL_BACK = 4 -- how far they reach back beside the island
 
-local RAIL = 3.4 -- the height of the railing around the roof of the start house
+local RAIL = 3.4 -- the height of the railing around the roof of the round house
+
+-- From this stage the village is turned around: players run away from the cliff, to the round house.
+local TURNED_BACK = 92 -- how far the course goes on behind the start of the finish then
+
+-- The flat roofs, for the wet spots, are simple blocks. Trap doors need nothing here: they lie on the
+-- normal roofs, Client/VillageHazards draws them, and Simulation/Trips catches the player.
+local FLAT, THICK = 14, 1.3
 
 local VillageCourse = {}
 
 VillageCourse.World = 1
+VillageCourse.TurnedFrom = 8 -- the first stage that is turned around. The same as in Client/NinjaVillage
 
 function VillageCourse.isReady(): boolean
 	local models = ReplicatedStorage:FindFirstChild("NinjaVillageModels")
@@ -38,13 +46,14 @@ function VillageCourse.isReady(): boolean
 	return true
 end
 
-local function place(parent: Instance, model: string, name: string, at: Vector3, scale: Vector3, isSolid: boolean)
+-- frame is where the model stands and which way it looks.
+local function place(parent: Instance, model: string, name: string, frame: CFrame, scale: Vector3, isSolid: boolean)
 	local info = VillageData.Models[model]
 	local part = (ReplicatedStorage :: any).NinjaVillageModels[model]:Clone() :: MeshPart
 	part.Name = name
 	part.Anchored = true
 	part.Size = info.Size * scale
-	part.CFrame = CFrame.new(at + info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
+	part.CFrame = frame * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 	part.CanCollide = isSolid
 	part.CanQuery = isSolid
 	part.CanTouch = false
@@ -66,6 +75,34 @@ local function wall(parent: Instance, size: Vector3, position: Vector3)
 	part.Parent = parent
 end
 
+-- An invisible block that players stand on or bump into.
+local function block(parent: Instance, name: string, size: Vector3, at: CFrame)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanQuery, part.CanTouch = name == "Roof", false
+	part.Size = size
+	part.CFrame = at
+	part.Parent = parent
+end
+
+-- The round house. frame is the middle of the front edge of its roof, looking away from the house.
+local function buildRoundHouse(folder: Instance, frame: CFrame)
+	for _, name in { "HomeHouse", "HomeTower", "HomeRoof" } do
+		place(folder, name, name, frame, Vector3.one, false)
+	end
+	place(folder, "Solid_Home", "Roof", frame, Vector3.one, true)
+	for _, rail in VillageData.Home.Rails do
+		local from, to = frame * V(rail[1], RAIL / 2, -rail[2]), frame * V(rail[3], RAIL / 2, -rail[4])
+		block(folder, "Barrier", V(1, RAIL, (to - from).Magnitude + 0.5), CFrame.lookAt(from:Lerp(to, 0.5), to))
+	end
+	for _, thing in VillageData.Home.Things do
+		block(folder, "Barrier", V(thing[3], thing[5], thing[4]), frame * CFrame.new(thing[1], thing[5] / 2, -thing[2]))
+	end
+end
+
 -- start is the middle of the island's front edge. Returns how far away the finish begins, and how
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
 function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
@@ -73,15 +110,26 @@ function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (
 		-- What players see, and the simple invisible shapes they stand on.
 		local at = start + V(roof.X, roof.Up, -roof.Along)
 		local scale = V(roof.Wide, 1, roof.Long)
-		place(folder, roof.Model, `Step{index}`, at, scale, false)
+		local frame = CFrame.new(at)
+		place(folder, roof.Model, `Step{index}`, frame, scale, false)
+		if roof.Model == "Deck" then
+			block(folder, "Roof", V(FLAT * scale.X, THICK, FLAT * scale.Z), CFrame.new(at + V(0, -THICK / 2, 0)))
+			continue
+		end
 		for _, solid in VillageData.Solids[roof.Model] do
-			place(folder, solid, "Roof", at, scale, true)
+			place(folder, solid, "Roof", frame, scale, true)
 		end
 	end
 	local finish = VillageData.Finish
-	place(folder, "Finish", "FinishLook", start + V(0, finish.Up, -finish.Along), Vector3.one, false)
+	local isTurned = stage >= VillageCourse.TurnedFrom
+	local edge = CFrame.new(start + V(0, finish.Up, -finish.Along))
+	if isTurned then
+		buildRoundHouse(folder, edge * CFrame.Angles(0, math.pi, 0))
+	else
+		place(folder, "Finish", "FinishLook", edge, Vector3.one, false)
+	end
 
-	local length = finish.Along + finish.Length + WALL_BACK
+	local length = finish.Along + (if isTurned then TURNED_BACK else finish.Length) + WALL_BACK
 	local middle = start + V(0, (WALL_LOW + WALL_HIGH) / 2, WALL_BACK - length / 2)
 	for _, side in { -1, 1 } do
 		wall(folder, V(2, WALL_HIGH - WALL_LOW, length), middle + V(side * WALL_X, 0, 0))
@@ -95,29 +143,7 @@ end
 function VillageCourse.buildHome(start: Vector3): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "StartHouse"
-	for _, name in { "HomeHouse", "HomeTower", "HomeRoof" } do
-		place(folder, name, name, start, Vector3.one, false)
-	end
-	place(folder, "Solid_Home", "Roof", start, Vector3.one, true)
-
-	local function block(size: Vector3, at: CFrame)
-		local part = Instance.new("Part")
-		part.Name = "Barrier"
-		part.Anchored = true
-		part.Transparency = 1
-		part.CastShadow = false
-		part.CanQuery, part.CanTouch = false, false
-		part.Size = size
-		part.CFrame = at
-		part.Parent = folder
-	end
-	for _, rail in VillageData.Home.Rails do
-		local from, to = start + V(rail[1], RAIL / 2, -rail[2]), start + V(rail[3], RAIL / 2, -rail[4])
-		block(V(1, RAIL, (to - from).Magnitude + 0.5), CFrame.lookAt(from:Lerp(to, 0.5), to))
-	end
-	for _, thing in VillageData.Home.Things do
-		block(V(thing[3], thing[5], thing[4]), CFrame.new(start + V(thing[1], thing[5] / 2, -thing[2])))
-	end
+	buildRoundHouse(folder, CFrame.new(start))
 	return folder
 end
 

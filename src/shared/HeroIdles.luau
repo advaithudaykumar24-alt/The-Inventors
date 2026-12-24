@@ -11,6 +11,7 @@ export type Arm = {
 	In: number?, -- turns a raised arm towards the other one
 	Out: number?, -- away from the body
 	Shoulder: number?, -- studs the shoulder is drawn in
+	Raise: number?, -- studs the shoulder goes up, for a breath
 }
 
 export type Pose = {
@@ -21,11 +22,13 @@ export type Pose = {
 	Sway: number?, -- tips the body sideways
 	Twist: number?, -- turns the body, but not the feet
 	Head: Vector3, -- up, to its own left, and tilted
+	HeadBack: number?, -- studs, so long hair stays outside the clothes
 	Right: Arm,
 	Left: Arm,
 	-- Where the feet stand: to the side, and back (negative is in front). They never slide.
 	RightFoot: Vector2,
 	LeftFoot: Vector2,
+	Lift: number?, -- the whole hero, if its soles reach lower than the legs of the rig
 }
 
 export type Places = { [string]: CFrame }
@@ -46,6 +49,12 @@ end
 local function sometimes(now: number, every: number, length: number): number
 	local part = (now % every) / length
 	return if part < 1 then math.sin(part * math.pi) ^ 2 else 0
+end
+
+-- From 0 to 1 between two moments, with a soft start and stop.
+local function ease(now: number, from: number, to: number): number
+	local part = math.clamp((now - from) / (to - from), 0, 1)
+	return part * part * part * (part * (part * 6 - 15) + 10)
 end
 
 -- Relaxed poses with big, slow movement: arms low, weight rolling from leg to leg, and the arms and
@@ -150,12 +159,74 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 			LeftFoot = Vector2.new(-0.64, 0.32),
 		}
 	end,
+
+	-- The Slug Princess owns the room: feet apart, chin up, arms away from her hips, and her weight
+	-- swinging from hip to hip. A loop of 4 seconds. On her left she tosses her head and hair.
+	InkWitch = function(now)
+		local breath, late = wave(now, 2), wave(now, 2, -0.12)
+		-- From 1 on her right hip to -1 on her left. She stays there for a moment, instead of rocking.
+		local shift = math.sin(wave(now, 4, 0.25) * math.pi / 2)
+		local lateShift = math.sin(wave(now, 4, 0.16) * math.pi / 2)
+		local toss = sometimes(now - 1.1, 4, 2)
+		return {
+			Lift = 0.3,
+			Side = shift * 0.21,
+			Up = -0.21 + breath * 0.065,
+			Lean = 3 + breath * 3.5,
+			Sway = shift * -7,
+			Twist = lateShift * 11 + toss * 9,
+			Head = Vector3.new(-1 - late * 4 + toss * 4, lateShift * -6 + toss * 16, shift * 7 - toss * 13),
+			HeadBack = 0.08,
+			Right = { Forward = -4 + lateShift * 18 + late * 4, Out = 19 + late * 6 + shift * 4, Raise = breath * 0.06 },
+			Left = { Forward = -4 - lateShift * 18 + late * 4, Out = 19 + late * 6 - shift * 4, Raise = breath * 0.06 },
+			RightFoot = Vector2.new(0.74, -0.12),
+			LeftFoot = Vector2.new(-0.74, -0.17),
+		}
+	end,
+
+	-- The Crow Ninja keeps watch: feet close, one hand near his sash, and deep breaths that lift his
+	-- whole cloak. A loop of 6 seconds: he slowly looks far to the side, waits, and comes back.
+	NightOwl = function(now)
+		local time = now % 6
+		local breath, late = wave(now, 3), wave(now, 3, -0.12)
+		local drift, lateDrift = wave(now, 6), wave(now, 6, -0.1)
+		-- The head goes first, and the body follows.
+		local look = ease(time, 0.5, 2) - ease(time, 3.4, 5.1)
+		local follow = ease(time, 0.8, 2.4) - ease(time, 3.6, 5.5)
+		return {
+			Lift = 0.21,
+			Turn = 24,
+			Side = drift * 0.13,
+			Up = -0.2 + breath * 0.1,
+			Lean = -0.5 + breath * 4.5,
+			Sway = drift * -5,
+			Twist = -8 + follow * 21 + lateDrift * 4,
+			Head = Vector3.new(-12 - late * 5, -16 + look * 48, drift * 4 + look * 8),
+			Right = { Forward = 6 + late * 9 - follow * 14, Out = 8 + late * 8, Raise = breath * 0.07 },
+			Left = { Forward = 26 + late * 8, In = 20, Out = -12 + late * 5, Raise = breath * 0.07 },
+			RightFoot = Vector2.new(0.54, -0.2),
+			LeftFoot = Vector2.new(-0.54, 0.24),
+		}
+	end,
 }
 
 local HeroIdles = {}
 
+-- For BeastIdles, which works the same way.
+HeroIdles.wave, HeroIdles.sometimes, HeroIdles.ease = wave, sometimes, ease
+
 -- The parts of an R6 rig that move.
 HeroIdles.Limbs = { "Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
+
+-- The rig as it was made, with straight arms and legs.
+local REST: Places = {
+	Torso = CFrame.identity,
+	Head = CFrame.new(0, 1.5, 0),
+	["Right Arm"] = CFrame.new(1.5, 0, 0),
+	["Left Arm"] = CFrame.new(-1.5, 0, 0),
+	["Right Leg"] = CFrame.new(0.5, -2, 0),
+	["Left Leg"] = CFrame.new(-0.5, -2, 0),
+}
 
 local function turn(up: number, left: number, tilt: number): CFrame
 	return CFrame.fromOrientation(math.rad(up), math.rad(left), math.rad(tilt))
@@ -163,7 +234,7 @@ end
 
 -- side is 1 for the right arm and -1 for the left one.
 local function placeArm(torso: CFrame, arm: Arm, side: number): CFrame
-	local shoulder = CFrame.new(side * (ARM_SIDE - (arm.Shoulder or 0)), ARM_HEIGHT, 0)
+	local shoulder = CFrame.new(side * (ARM_SIDE - (arm.Shoulder or 0)), ARM_HEIGHT + (arm.Raise or 0), 0)
 	local swing = turn(arm.Forward or 0, side * (arm.In or 0), side * (arm.Out or 0))
 	return torso * shoulder * swing * CFrame.new(side * (1.5 - ARM_SIDE), -0.5, 0)
 end
@@ -178,8 +249,30 @@ local function placeLeg(base: CFrame, torso: CFrame, foot: Vector2, side: number
 	return leg + Vector3.new(0, FLOOR + lowest - leg.Y, 0)
 end
 
+local function lift(places: Places, up: number): Places
+	local lifted: Places = {}
+	for name, place in places do
+		lifted[name] = place + Vector3.new(0, up, 0)
+	end
+	return lifted
+end
+
 function HeroIdles.has(id: string): boolean
 	return IDLES[id] ~= nil
+end
+
+-- Where each limb is when the idle doesn't play.
+function HeroIdles.getRest(id: string): Places
+	return lift(REST, IDLES[id](0).Lift or 0)
+end
+
+-- share is 0 for the first places and 1 for the second ones.
+function HeroIdles.mix(from: Places, to: Places, share: number): Places
+	local mixed: Places = {}
+	for name, place in to do
+		mixed[name] = from[name]:Lerp(place, share)
+	end
+	return mixed
 end
 
 -- Where each limb of the rig is at this time, seen from its HumanoidRootPart.
@@ -187,14 +280,14 @@ function HeroIdles.getPlaces(id: string, now: number): Places
 	local pose = IDLES[id](now)
 	local base = turn(0, pose.Turn or 0, 0)
 	local torso = base * CFrame.new(pose.Side or 0, pose.Up, 0) * turn(pose.Lean, pose.Twist or 0, pose.Sway or 0)
-	return {
+	return lift({
 		Torso = torso,
-		Head = torso * CFrame.new(0, 1, 0) * turn(pose.Head.X, pose.Head.Y, pose.Head.Z) * CFrame.new(0, 0.5, 0),
+		Head = torso * CFrame.new(0, 1, pose.HeadBack or 0) * turn(pose.Head.X, pose.Head.Y, pose.Head.Z) * CFrame.new(0, 0.5, 0),
 		["Right Arm"] = placeArm(torso, pose.Right, 1),
 		["Left Arm"] = placeArm(torso, pose.Left, -1),
 		["Right Leg"] = placeLeg(base, torso, pose.RightFoot, 1),
 		["Left Leg"] = placeLeg(base, torso, pose.LeftFoot, -1),
-	}
+	}, pose.Lift or 0)
 end
 
 -- What Templates wrote on a part about the limb it belongs to.
@@ -205,9 +298,8 @@ function HeroIdles.addPiece(pieces: Pieces, part: BasePart)
 	}
 end
 
--- Adds every part of this hero to parts, and where it belongs at this time to places.
-function HeroIdles.addPlaces(model: Model, body: BasePart, pieces: Pieces, now: number, parts: { BasePart }, places: { CFrame })
-	local limbs = HeroIdles.getPlaces(model:GetAttribute("Idle") :: string, now)
+-- Adds every part of this hero to parts, and where it belongs with these limbs to places.
+function HeroIdles.addLimbs(model: Model, body: BasePart, pieces: Pieces, limbs: Places, parts: { BasePart }, places: { CFrame })
 	local origin = model:GetAttribute("IdleOrigin") :: CFrame
 	local size = model:GetAttribute("IdleScale") :: number
 	local scale = model:GetScale()
@@ -217,6 +309,33 @@ function HeroIdles.addPlaces(model: Model, body: BasePart, pieces: Pieces, now: 
 		table.insert(parts, part)
 		table.insert(places, body.CFrame * (place.Rotation + place.Position * scale))
 	end
+end
+
+-- The other way round: where the limbs are now. Nothing while some of them haven't arrived yet.
+function HeroIdles.readLimbs(model: Model, body: BasePart, pieces: Pieces): Places?
+	local origin = (model:GetAttribute("IdleOrigin") :: CFrame):Inverse()
+	local size = model:GetAttribute("IdleScale") :: number
+	local scale = model:GetScale()
+	local limbs: Places = {}
+	for part, piece in pieces do
+		if not limbs[piece.Limb] then
+			local place = body.CFrame:ToObjectSpace(part.CFrame)
+			local limb = origin * (place.Rotation + place.Position / scale) * piece.Offset:Inverse()
+			limbs[piece.Limb] = limb.Rotation + limb.Position / size
+		end
+	end
+	for _, name in HeroIdles.Limbs do
+		if not limbs[name] then
+			return nil
+		end
+	end
+	return limbs
+end
+
+-- The same as addLimbs, for a hero that only does its idle.
+function HeroIdles.addPlaces(model: Model, body: BasePart, pieces: Pieces, now: number, parts: { BasePart }, places: { CFrame })
+	local limbs = HeroIdles.getPlaces(model:GetAttribute("Idle") :: string, now)
+	HeroIdles.addLimbs(model, body, pieces, limbs, parts, places)
 end
 
 return HeroIdles

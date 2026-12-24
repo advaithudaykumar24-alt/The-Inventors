@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Luck = require(ReplicatedStorage.Shared.Luck)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
@@ -34,6 +35,7 @@ export type Plot = {
 	Stand: BasePart,
 	StandLabel: TextLabel,
 	Odds: TextLabel,
+	Lucky: boolean?, -- its fighter was rolled with the 2x Luck buff
 
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
@@ -416,7 +418,7 @@ end
 
 -- Puts a different fighter on one island's stand. It is a secret until it is delivered, so only
 -- plot.Fighter, on the server, says who it is.
-function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
+function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter, isLucky: boolean?)
 	plot.Display:Destroy()
 	local display = FighterModels.createMystery(true)
 	display:PivotTo(CFrame.new(plot.X, GROUND + 4, -6) * CFrame.Angles(0, math.pi, 0))
@@ -424,6 +426,7 @@ function MapBuilder.setFighter(plot: Plot, fighter: Fighters.Fighter)
 
 	plot.Display = display
 	plot.Fighter = fighter
+	plot.Lucky = isLucky
 	plot.Stand.Color = UiStyle.Colors.Purple
 	plot.Prompt.ObjectText = "Mystery Hero"
 	plot.StandLabel.Text = "???\n<font size=\"16\">Deliver it to find out who it is</font>"
@@ -467,10 +470,14 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 end
 
 local function showOdds(label: TextLabel, level: number, stage: number)
-	local info = Economy.getStage(level, stage)
-	local lines = { info.World, `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>` }
+	local odds = Luck.getOdds(level, stage)
+	local title = `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>`
+	if Luck.isOn() then
+		title ..= `  <font color="#{UiStyle.Colors.Green:ToHex()}">2x LUCK</font>`
+	end
+	local lines = { Economy.getStage(level, stage).World, title }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {info.Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end
@@ -628,6 +635,11 @@ function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	plot.Folder:SetAttribute("Level", level)
 	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, stage)
 	showOdds(plot.Odds, level, stage)
+end
+
+-- Writes the chances on an island's board again, after the 2x Luck buff started or ended.
+function MapBuilder.updateOdds(plot: Plot)
+	showOdds(plot.Odds, plot.Level, plot.Stage)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map

@@ -15,7 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local Tips = require(script.Parent:WaitForChild("Tips"))
 
-local FONT = Enum.Font.Bangers -- the same as UiStyle.Font
+local FONT = Enum.Font.FredokaOne -- the same as UiStyle.Font
 local OUTLINE = Color3.fromRGB(20, 14, 38) -- the same as UiStyle.Colors.Outline
 local TIP_TIME = 6 -- seconds until the next tip
 local TIP_FADE = 0.3

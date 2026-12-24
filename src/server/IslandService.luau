@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local BuffService = require(script.Parent.BuffService)
 local Characters = require(script.Parent.Characters)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
@@ -163,6 +164,16 @@ end
 function IslandService.start(townSpawn: SpawnLocation)
 	-- Runs when a save loads, and when a house or stage is bought.
 	PlayerData.onChanged(update)
+
+	-- With 2x Luck, whoever is waiting on a stand is rolled again, so the luck counts straight away.
+	BuffService.onLuck(function(isOn)
+		for _, plot in HouseService.getPlots() do
+			MapBuilder.updateOdds(plot)
+			if isOn then
+				IslandService.nextFighter(plot)
+			end
+		end
+	end)
 
 	chooseEvent.OnServerEvent:Connect(choose)
 	Players.PlayerRemoving:Connect(function(player)

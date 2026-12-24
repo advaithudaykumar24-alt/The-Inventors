@@ -1,6 +1,6 @@
 --!strict
 -- The tips at the bottom of the loading screen. Keep each one true, and short enough for one line
--- on a phone. The letters have no small versions, so they all look like capitals.
+-- on a phone.
 
 return {
 	"The faster you deliver, the better your chance of a modifier.",
@@ -17,7 +17,9 @@ return {
 	"Buy a bigger house in town to make room for more heroes.",
 	"An event starts every three minutes. Watch the top of the screen!",
 	"During Gravity Surge you jump higher and farther.",
-	"Ninjas jump twice, swordsmen dash and sorcerers glide.",
+	"Press jump again in the air to jump twice.",
+	"Press Q to dash. On a phone, tap the Dash button.",
+	"Some heroes help you jump higher, run faster or glide. Pick up to three!",
 	"Up to five of your heroes can follow you around.",
 	"Is the game slow? Try low graphics in the settings.",
 }

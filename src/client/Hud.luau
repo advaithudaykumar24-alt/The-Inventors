@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local Colors = UiStyle.Colors
@@ -23,6 +24,7 @@ local function createLabel(parent: Instance, name: string, size: UDim2, position
 	label.AnchorPoint = anchor
 	label.TextScaled = true
 	UiStyle.box(label, color)
+	UiStyle.round(label)
 	UiStyle.text(label)
 
 	local padding = Instance.new("UIPadding")
@@ -52,7 +54,8 @@ function Hud.start(notify: RemoteEvent)
 	local widest = Instance.new("UISizeConstraint")
 	widest.MaxSize = Vector2.new(420, 34)
 	widest.Parent = goal
-	UiStyle.slash(goal, UDim2.fromOffset(6, 24), UDim2.new(0, 2, 0.5, 0), Colors.Accent)
+	local rim = goal:FindFirstChild("Border") :: UIStroke
+	rim.Color = Colors.Accent
 	-- Messages go above the house panel, or it would hide what was bought or won.
 	local messageGui = Instance.new("ScreenGui")
 	messageGui.Name = "HudMessages"
@@ -69,7 +72,8 @@ function Hud.start(notify: RemoteEvent)
 		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
 	end
 	local function updateGoal()
-		if player:GetAttribute("Carrying") then
+		yen.Visible = Menus.getOpen() == nil -- menus have their own
+		if player:GetAttribute("Carrying") or Menus.getOpen() then
 			goal.Visible = false
 			return
 		end
@@ -89,6 +93,7 @@ function Hud.start(notify: RemoteEvent)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("CanEquip"):Connect(updateGoal)
+	Menus.onChanged(updateGoal)
 	updateYen()
 	updateGoal()
 

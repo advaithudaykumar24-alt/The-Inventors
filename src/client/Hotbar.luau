@@ -1,5 +1,5 @@
 --!strict
--- The three ability slots at the bottom: who is in them, the key to press, and under each one the
+-- The ability slots at the bottom, three or with a gamepass five: who is in them, the key to press, and under each one the
 -- seconds until it can be used again. Heroes are put in them in the Heroes menu.
 -- Pressing one goes through the input actions of Shared/Simulation, so the server and this
 -- device both work it out in Simulation/PlayerMovement. Nothing here uses an ability itself.
@@ -26,7 +26,8 @@ local PICTURE = SIZE + GAP -- bigger than the slot, so the hero stands out of it
 local NUMBER_HEIGHT = 32 -- the seconds, under the slot
 local NUMBER_WIDTH = 31 -- how wide "0.0" is
 local PHONE_SCALE = 0.8 -- so it fits between the thumbstick and the jump button
-local GAMEPAD_KEYS = { "L1", "R1", "Y" }
+local GAMEPAD_KEYS = { "L1", "R1", "Y", "◄", "►" }
+local TOUCH_SIDE = 150 -- pixels on each side that the thumbstick and the jump button need
 
 type Slot = {
 	Button: TextButton,
@@ -35,12 +36,24 @@ type Slot = {
 	Plus: TextLabel,
 	Seconds: TextLabel,
 	Picture: ViewportFrame?,
+	Neon: HeroCards.Neon?,
 	Shown: string, -- the hero in the picture
 	Class: string?,
 	Waiting: boolean,
 }
 
 local Hotbar = {}
+
+-- How many slots this player has. PassService sets the attribute.
+function Hotbar.getSlots(): number
+	local slots = player:GetAttribute("AbilitySlots")
+	return if type(slots) == "number" then slots else Config.AbilitySlots
+end
+
+-- From the middle of the screen to the end of the slots, in pixels before it is made smaller.
+function Hotbar.getEnd(): number
+	return (Hotbar.getSlots() * (SIZE + GAP) - GAP) / 2
+end
 
 -- onEmpty runs when an empty slot is tapped.
 function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
@@ -52,24 +65,29 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	area.Name = "Slots"
 	area.AnchorPoint = Vector2.new(0.5, 1)
 	area.Position = UDim2.new(0.5, 0, 1, -4)
-	area.Size = UDim2.fromOffset(Config.AbilitySlots * (SIZE + GAP) - GAP, SIZE + NUMBER_HEIGHT)
 	area.BackgroundTransparency = 1
 	local scale = Instance.new("UIScale")
 	scale.Parent = area
 	area.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local function fit()
+		local count = Hotbar.getSlots()
+		local width = count * (SIZE + GAP) - GAP
+		area.Size = UDim2.fromOffset(width, SIZE + NUMBER_HEIGHT)
 		scale.Scale = math.clamp(gui.AbsoluteSize.Y / 600, PHONE_SCALE, 1)
+		if count > Config.AbilitySlots and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			scale.Scale = math.min(scale.Scale, math.max((gui.AbsoluteSize.X - TOUCH_SIDE * 2) / width, 0.45))
+		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
 
 	local slots: { Slot } = {}
-	for index = 1, Config.AbilitySlots do
+	for index = 1, Config.MaxAbilitySlots do
 		local left = (index - 1) * (SIZE + GAP)
 		local button = Widgets.createButton(area, `Slot{index}`, UDim2.fromOffset(SIZE, SIZE), UDim2.fromOffset(left, 0), Colors.Panel)
 		button.Text = ""
-		-- Only the outline shows, with the world behind it. The shadow would be a dark tint in the box.
+		-- An empty slot is only an outline, with the world behind it. The shadow would be a dark tint in
+		-- the box. With a hero in it, the slot fills with the neon colour of its rarity.
 		button.BackgroundTransparency = 1
 		local edge = button:FindFirstChild("Edge")
 		if edge then
@@ -114,7 +132,20 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 				else tostring(index)
 		end
 	end
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateKeys)
+	-- Hides the slots that need a gamepass.
+	local function updateSlots()
+		for index, slot in slots do
+			slot.Button.Visible = index <= Hotbar.getSlots()
+			slot.Seconds.Visible = slot.Button.Visible
+		end
+		fit()
+	end
+	player:GetAttributeChangedSignal("AbilitySlots"):Connect(updateSlots)
+	updateSlots()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		updateKeys()
+		fit()
+	end)
 
 	Menus.onChanged(function(open)
 		area.Visible = open == nil
@@ -163,7 +194,13 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 					slot.Picture:Destroy()
 					slot.Picture = nil
 				end
+				if slot.Neon then
+					slot.Neon.destroy()
+					slot.Neon = nil
+					slot.Button.BackgroundTransparency = 1
+				end
 				if hero then
+					slot.Neon = HeroCards.light(slot.Button, hero.Id)
 					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
 				end
 			end

@@ -10,6 +10,7 @@ local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
 local FighterPictures = require(script.Parent.FighterPictures)
 local MapBuilder = require(script.Parent.MapBuilder)
+local PassService = require(script.Parent.PassService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local inventoryEvent = ReplicatedStorage.Shared:WaitForChild("Inventory") :: RemoteEvent
@@ -58,6 +59,8 @@ local function refresh(player: Player)
 		MapBuilder.setHouse(house.Plot, houseSize)
 	end
 
+	local yen = PassService.getYen(player) -- a gamepass makes every hero earn more
+	local slots = PassService.getAbilitySlots(player)
 	local owned = PlayerData.getFighters(player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
@@ -68,13 +71,13 @@ local function refresh(player: Player)
 		if fighter.Pet then
 			table.insert(pets, FighterPictures.getName(fighter.Id, fighter.Modifier))
 		end
-		if fighter.Ability then
+		if fighter.Ability and fighter.Ability <= slots then
 			abilities[fighter.Ability] = fighter
 		end
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1
-			income += Economy.getIncome(fighter)
+			income += Economy.getIncome(fighter) * yen
 		else
 			waitingCount += 1
 		end
@@ -110,7 +113,7 @@ local function refresh(player: Player)
 		player:SetAttribute(`Pet{index}`, pets[index])
 	end
 	-- Simulation/PlayerMovement and CarryService use these too.
-	for slot = 1, Config.AbilitySlots do
+	for slot = 1, Config.MaxAbilitySlots do
 		local hero = abilities[slot]
 		player:SetAttribute(`AbilityPower{slot}`, if hero then Economy.getAbilityPower(hero) else nil)
 		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then Fighters[hero.Id].Class else nil)
@@ -154,10 +157,16 @@ function HouseService.getPlot(player: Player): MapBuilder.Plot?
 	return house and house.Plot
 end
 
+-- Every island, also the ones without an owner.
+function HouseService.getPlots(): { MapBuilder.Plot }
+	return plots
+end
+
 function HouseService.start(housePlots: { MapBuilder.Plot })
 	plots = housePlots
 
 	PlayerData.onChanged(refresh)
+	PassService.onChanged(refresh)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do
