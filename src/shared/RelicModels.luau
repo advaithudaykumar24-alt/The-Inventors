@@ -1,15 +1,11 @@
 --!strict
--- The models of the relics, and of the chests they come from. The relics are SenzTenBoi's, made in
--- Blender. The chests are built here from parts. It is shared so the server can put them in the
--- world and screens can show them.
-
-local Surfaces = require(script.Parent.Surfaces)
+-- The models of the relics, and of the chests they come from. All are SenzTenBoi's, made in Blender.
+-- It is shared so the server can put them in the world and screens can show them.
 
 local RelicModels = {}
 
 local rgb = Color3.fromRGB
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
-local PI = math.pi
 
 -- Relics
 
@@ -55,73 +51,48 @@ local RELICS: { [string]: Relic } = {
 
 -- Chests
 
-type Piece = {
-	Shape: Enum.PartType?, -- a block if left out
-	Size: Vector3,
-	At: CFrame, -- from the middle of the model
-	Color: Color3,
-	Material: Enum.Material?, -- studded plastic if left out
+type Chest = {
+	Glow: Color3, -- of its signs and gems
+	Pieces: { { Name: string, Mesh: number, Texture: number?, Size: Vector3, Middle: Vector3 } }, -- without a Texture it glows
 }
 
-local BLOCK, BALL, CYLINDER = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
-local METAL, NEON, WOOD = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Wood
+local CHEST_SCALE = 0.62
+local CHEST_BOTTOM = -1.32 -- below the middle of the model
 
-local GOLD, SILVER = rgb(255, 200, 60), rgb(214, 222, 238)
-local INK, IRON = rgb(38, 32, 44), rgb(92, 96, 112)
-local OAK, WALNUT = rgb(176, 118, 70), rgb(98, 62, 42)
-local FACING = A(0, PI / 2, 0) -- points a cylinder's flat side forward
-
-local function piece(shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3, material: Enum.Material?): Piece
-	return { Shape = shape, Size = size, At = at, Color = color, Material = material }
-end
-
--- A ninja's chest: a round lid, metal bands, and a throwing star for a lock. CrateOpening cuts it
--- at a height of 0.5, so nothing that is turned may cross that line, apart from the lock.
-type ChestLook = { Body: Color3, Lid: Color3, Trim: Color3, Metal: Enum.Material, Star: Color3, StarMaterial: Enum.Material, Cloth: Color3 }
-local function ninjaChest(look: ChestLook): { Piece }
-	local pieces: { Piece } = {
-		piece(BLOCK, V(3, 1.75, 2.2), C(0, -0.4, 0), look.Body, WOOD),
-		piece(BLOCK, V(3.16, 0.24, 2.36), C(0, -1.2, 0), look.Trim, look.Metal),
-		piece(BLOCK, V(3.12, 0.16, 2.32), C(0, 0.4, 0), look.Trim, look.Metal),
-		-- The lid, rounder towards the top
-		piece(BLOCK, V(3.12, 0.34, 2.32), C(0, 0.7, 0), look.Lid, WOOD),
-		piece(BLOCK, V(3.02, 0.3, 1.96), C(0, 1, 0), look.Lid, WOOD),
-		piece(BLOCK, V(2.92, 0.22, 1.3), C(0, 1.24, 0), look.Lid, WOOD),
-		-- A cloth tied around it, with its knot on the lid
-		piece(BLOCK, V(0.5, 1.7, 2.26), C(0, -0.42, 0), look.Cloth),
-		piece(BALL, V(0.5, 0.36, 0.5), C(0, 1.42, 0), look.Cloth),
-		piece(BLOCK, V(0.7, 0.16, 0.34), C(0.42, 1.44, 0) * A(0, 0.3, 0.3), look.Cloth),
-		piece(BLOCK, V(0.7, 0.16, 0.34), C(-0.42, 1.44, 0) * A(0, -0.3, -0.3), look.Cloth),
-		piece(BLOCK, V(0.5, 0.36, 2.38), C(0, 0.7, 0), look.Cloth),
-		piece(BLOCK, V(0.5, 0.32, 2.02), C(0, 1.01, 0), look.Cloth),
-		piece(BLOCK, V(0.5, 0.26, 1.36), C(0, 1.25, 0), look.Cloth),
-	}
-	for _, x in { -1.2, 1.2 } do
-		table.insert(pieces, piece(BLOCK, V(0.32, 1.7, 2.3), C(x, -0.42, 0), look.Trim, look.Metal))
-		table.insert(pieces, piece(BLOCK, V(0.32, 0.38, 2.4), C(x, 0.7, 0), look.Trim, look.Metal))
-		table.insert(pieces, piece(BLOCK, V(0.32, 0.36, 2.04), C(x, 1, 0), look.Trim, look.Metal))
-		table.insert(pieces, piece(BLOCK, V(0.32, 0.28, 1.38), C(x, 1.25, 0), look.Trim, look.Metal))
-	end
-	-- The throwing star
-	for _, turn in { PI / 4, -PI / 4 } do
-		table.insert(pieces, piece(BLOCK, V(0.26, 1.05, 0.12), C(0, 0.1, -1.24) * A(0, 0, turn), look.Star, look.StarMaterial))
-	end
-	table.insert(pieces, piece(BLOCK, V(0.5, 0.5, 0.16), C(0, 0.1, -1.25), look.Star, look.StarMaterial))
-	table.insert(pieces, piece(CYLINDER, V(0.2, 0.26, 0.26), C(0, 0.1, -1.27) * FACING, INK))
-	return pieces
-end
-
-local CHESTS: { [string]: () -> { Piece } } = {
-	["Ninja Wooden Chest"] = function()
-		return ninjaChest({ Body = OAK, Lid = rgb(160, 104, 62), Trim = WALNUT, Metal = WOOD, Star = IRON, StarMaterial = METAL, Cloth = rgb(62, 108, 92) })
-	end,
-	["Ninja Silver Chest"] = function()
-		return ninjaChest({ Body = rgb(64, 82, 128), Lid = rgb(76, 98, 150), Trim = SILVER, Metal = METAL, Star = rgb(150, 226, 255), StarMaterial = NEON, Cloth = rgb(236, 240, 250) })
-	end,
-	["Ninja Golden Chest"] = function()
-		return ninjaChest({ Body = rgb(126, 28, 48), Lid = rgb(158, 36, 56), Trim = GOLD, Metal = METAL, Star = rgb(255, 232, 130), StarMaterial = NEON, Cloth = rgb(52, 34, 70) })
-	end,
+-- The lid is a model of its own, and turns around RelicModels.Hinge. Uploaded with SenzTenBoi's
+-- account. 11,500 triangles each, and 18,000 for the golden one.
+local CHESTS: { [string]: Chest } = {
+	["Ninja Wooden Chest"] = {
+		Glow = rgb(86, 239, 150),
+		Pieces = {
+			{ Name = "Base", Mesh = 133233943849031, Texture = 79126808422177, Size = V(4.074, 2.3086, 3.0968), Middle = V(0.0025, 1.1543, 0.0364) },
+			{ Name = "BaseGlow", Mesh = 95760244705779, Size = V(3.6932, 1.2641, 2.7132), Middle = V(0, 1.5186, 0) },
+			{ Name = "Lid", Mesh = 136673984091205, Texture = 140509049468909, Size = V(3.9452, 4.0383, 3.3418), Middle = V(0, 3.0349, -0.0861) },
+			{ Name = "LidGlow", Mesh = 92270333791499, Size = V(3.6932, 3.247, 3.1556), Middle = V(0, 2.8075, -0.2142) },
+		},
+	},
+	["Ninja Silver Chest"] = {
+		Glow = rgb(70, 235, 221),
+		Pieces = {
+			{ Name = "Base", Mesh = 133233943849031, Texture = 133524407866214, Size = V(4.074, 2.3086, 3.0968), Middle = V(0.0025, 1.1543, 0.0364) },
+			{ Name = "BaseGlow", Mesh = 95760244705779, Size = V(3.6932, 1.2641, 2.7132), Middle = V(0, 1.5186, 0) },
+			{ Name = "Lid", Mesh = 136673984091205, Texture = 132605236528553, Size = V(3.9452, 4.0383, 3.3418), Middle = V(0, 3.0349, -0.0861) },
+			{ Name = "LidGlow", Mesh = 92270333791499, Size = V(3.6932, 3.247, 3.1556), Middle = V(0, 2.8075, -0.2142) },
+		},
+	},
+	["Ninja Golden Chest"] = {
+		Glow = rgb(255, 226, 120),
+		Pieces = {
+			{ Name = "Base", Mesh = 111382272349263, Texture = 96457284742092, Size = V(4.3624, 2.3086, 3.0772), Middle = V(0, 1.1543, 0.0462) },
+			{ Name = "BaseGlow", Mesh = 86588771330501, Size = V(2.45, 0.686, 0.0308), Middle = V(0, 0.868, 1.2754) },
+			{ Name = "Lid", Mesh = 75853742628974, Texture = 87413611832893, Size = V(3.9452, 4.1363, 3.3418), Middle = V(0, 3.0839, -0.0861) },
+			{ Name = "LidGlow", Mesh = 72928147380452, Size = V(1.1879, 3.492, 2.142), Middle = V(0, 2.93, -0.721) },
+		},
+	},
 }
+
+-- Where the lid of a chest turns, from the middle of its model.
+RelicModels.Hinge = V(0, 2.226 * CHEST_SCALE + CHEST_BOTTOM, 1.498 * CHEST_SCALE)
 
 local function addPart(model: Model, size: Vector3, at: CFrame): Part
 	local part = Instance.new("Part")
@@ -149,25 +120,31 @@ function RelicModels.create(name: string): Model
 	center.Transparency = 1
 	model.PrimaryPart = center
 
+	local function addMesh(size: Vector3, at: CFrame, id: number, texture: number?, scale: number): Part
+		local part = addPart(model, size * scale, at)
+		part.Material = if texture then Enum.Material.SmoothPlastic else Enum.Material.Neon
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.FileMesh
+		mesh.MeshId = `rbxassetid://{id}`
+		if texture then
+			mesh.TextureId = `rbxassetid://{texture}`
+		end
+		mesh.Scale = Vector3.one * scale
+		mesh.Parent = part
+		return part
+	end
+
 	if relic then
 		for _, info in relic.Parts do
-			local part = addPart(model, info.Size * relic.Scale, relic.At * C((info.X or 0) * relic.Scale, 0, 0))
-			part.Material = Enum.Material.SmoothPlastic
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.FileMesh
-			mesh.MeshId = `rbxassetid://{info.Mesh}`
-			mesh.TextureId = `rbxassetid://{relic.Texture}`
-			mesh.Scale = Vector3.one * relic.Scale
-			mesh.Parent = part
+			addMesh(info.Size, relic.At * C((info.X or 0) * relic.Scale, 0, 0), info.Mesh, relic.Texture, relic.Scale)
 		end
 	else
-		for _, info in chest() do
-			local part = addPart(model, info.Size, info.At)
-			part.Shape = info.Shape or BLOCK
-			part.Color = info.Color
-			Surfaces.plain(part)
-			if info.Material then
-				part.Material = info.Material
+		for _, info in chest.Pieces do
+			local at = C(info.Middle * CHEST_SCALE + V(0, CHEST_BOTTOM, 0))
+			local part = addMesh(info.Size, at, info.Mesh, info.Texture, CHEST_SCALE)
+			part.Name = info.Name
+			if not info.Texture then
+				part.Color = chest.Glow
 			end
 		end
 	end
