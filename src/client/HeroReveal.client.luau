@@ -1,11 +1,11 @@
 --!strict
 -- Shows who was inside after a delivery. Every hero gets a mystery card that flips over. The two
 -- rarest kinds can also get a cutscene first: a short one for Ascendant, and a different one for
--- every Arcane hero and the Raging Fox. For show only: the server has already saved the heroes, so
--- skipping or leaving never loses anything.
+-- every Arcane hero, the Raging Fox and the Wood Ninja. For show only: the server has already saved
+-- the heroes, so skipping or leaving never loses anything.
 -- For sounds, the ScreenGui HeroReveal has the attributes Moment (Cards, Flip, Shake, Buildup,
 -- Reveal, End) and Hero (the hero's id). Moments counts up with every new one. Scenes can add their
--- own with stage:cue, and Client/RevealSounds plays those of the Raging Fox.
+-- own with stage:cue, and Client/RevealSounds plays those of the Raging Fox and the Wood Ninja.
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -34,7 +34,7 @@ local player = Players.LocalPlayer
 
 -- Off for now, at AsianPo's request. With this off, only the heroes in ALWAYS get a cutscene.
 local CUTSCENES = false
-local ALWAYS = { GearGuardian = true } -- the Raging Fox, also at AsianPo's request
+local ALWAYS = { GearGuardian = true, RootQueen = true } -- the Raging Fox and the Wood Ninja, also at AsianPo's request
 
 local WAIT = 0.75 -- before the first card flips
 local BETWEEN = 0.45 -- between cards
@@ -44,6 +44,7 @@ local CLICK_DELAY = 0.6 -- so the tap that ends a scene doesn't also put its car
 local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scene
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
+local TO_BLACK = 0.35 -- how a scene with its own Stay ends, and the cards come back out of the black
 
 type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number }
 
@@ -133,11 +134,21 @@ local function takeOver(): () -> ()
 	end
 
 	local camera = Workspace.CurrentCamera
-	local place, view = camera.CFrame, camera.FieldOfView
+	local place, view, character = camera.CFrame, camera.FieldOfView, player.Character
 	table.insert(undo, function()
 		camera.CameraType = Enum.CameraType.Custom
 		camera.CFrame = place
 		camera.FieldOfView = view
+		-- Roblox doesn't point the camera at a new character while a scene has it.
+		local new = player.Character
+		if new and new ~= character then
+			task.spawn(function()
+				local humanoid = new:WaitForChild("Humanoid", 10)
+				if humanoid and player.Character == new then
+					camera.CameraSubject = humanoid
+				end
+			end)
+		end
 	end)
 
 	return function()
@@ -175,6 +186,7 @@ local function playScene(hero: Delivered)
 	local shot = scene.Shot or { Far = 1, From = 3.6, At = 2.5 }
 	local stage = RevealStage.new(hero.Id, hero.Modifier, fighter.MainColor, fighter.AccentColor)
 	local camera = Workspace.CurrentCamera
+	local character = player.Character
 	sceneGui.Enabled = true
 
 	local ok, problem = pcall(function()
@@ -211,12 +223,17 @@ local function playScene(hero: Delivered)
 		local voice = createLine("Voice", 0.8, 0.12, 60)
 		local name = createLine("HeroName", 0.71, 0.12, 64)
 		name.TextColor3 = rarity.Color
-		name.Text = if hero.Modifier then `[{hero.Modifier}] {fighter.Name}` else fighter.Name
+		local called = scene.Headline or fighter.Name
+		name.Text = if hero.Modifier then `[{hero.Modifier}] {called}` else called
 		local title = createLine("Title", 0.795, 0.055, 30)
 		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Class}`
 		local chance = createLine("Chance", 0.855, 0.05, 24)
 		chance.TextColor3 = Colors.Yellow
 		chance.Text = `{rarity.Name}  •  {Economy.getStage(hero.Level, hero.Stage).Odds[place]}% chance{if hero.New then "  •  New!" else ""}`
+		if scene.Headline then
+			title.Text, title.TextColor3 = rarity.Name, rarity.Color
+			chance.Text = string.gsub(chance.Text, `^{rarity.Name}  •  `, "")
+		end
 		local hint = createLine("Hint", 0.95, 0.04, 18)
 		local names = { { Label = name, At = 0.45 }, { Label = title, At = 0.8 }, { Label = chance, At = 1.1 } }
 		for _, line in names do
@@ -234,16 +251,22 @@ local function playScene(hero: Delivered)
 			local step = RunService.RenderStepped:Wait()
 			local now = os.clock()
 			local time = now - start
+			if player.Character ~= character then
+				break -- they died and came back, so they need their camera
+			end
 			if not revealedAt then
 				if time < SKIP_DELAY then
 					tapped = false
 				end
 				if tapped or time >= scene.Time then
+					local isSkipped = tapped
 					revealedAt = now
 					tapped = false
 					stage:runEvents(scene.Time)
 					stage:reveal()
-					stage:boom(0.7, 1, Color3.new(1, 1, 1):Lerp(rarity.Color, 0.25))
+					if isSkipped or not scene.Stay then
+						stage:boom(0.7, 1, Color3.new(1, 1, 1):Lerp(rarity.Color, 0.25))
+					end
 					tell("Reveal", hero.Id)
 				else
 					stage:runEvents(time)
@@ -268,7 +291,7 @@ local function playScene(hero: Delivered)
 				end
 				if after < CLOSE_DELAY then
 					tapped = false
-				elseif tapped or after > CLOSE_AFTER then
+				elseif tapped or after > (scene.Stay or CLOSE_AFTER) then
 					break
 				end
 			end
@@ -289,14 +312,15 @@ local function playScene(hero: Delivered)
 			if cue then
 				tell(cue, hero.Id)
 			end
-			hint.Text = if after then (if after > CLOSE_DELAY then "Tap to continue" else "") elseif time > 1.5 then "Tap to skip" else ""
+			hint.Text = if after then (if after > CLOSE_DELAY and not scene.Stay then "Tap to continue" else "") elseif time > 1.5 then "Tap to skip" else ""
 
 			camera.CameraType = Enum.CameraType.Scriptable
 			camera.CFrame = stage:getCamera(step)
 			camera.FieldOfView = stage.View
 			flash.BackgroundColor3 = stage.FlashColor
 			flash.BackgroundTransparency = 1 - stage.Flash * (if stage.Calm then 0.35 else 0.9)
-			fade.BackgroundTransparency = RevealStage.ramp(time, 0, 0.5)
+			local dark = if after and scene.Stay then RevealStage.ramp(after, scene.Stay - TO_BLACK, scene.Stay) else 0
+			fade.BackgroundTransparency = RevealStage.ramp(time, 0, 0.5) - dark
 			local bar = 0.09 * RevealStage.ramp(time, 0, 0.6)
 			bars[1].Size = UDim2.fromScale(1, bar)
 			bars[2].Size = UDim2.fromScale(1, bar)
@@ -304,8 +328,22 @@ local function playScene(hero: Delivered)
 	end)
 
 	stage:destroy()
+	local fade = if ok and scene.Stay then sceneGui:FindFirstChild("Fade") else nil
+	if fade then
+		fade.Parent = nil
+	end
 	sceneGui:ClearAllChildren()
-	sceneGui.Enabled = false
+	if fade then
+		fade.Parent = sceneGui
+		local tween = TweenService:Create(fade, TweenInfo.new(TO_BLACK), { BackgroundTransparency = 1 })
+		tween.Completed:Once(function()
+			fade:Destroy()
+			sceneGui.Enabled = false
+		end)
+		tween:Play()
+	else
+		sceneGui.Enabled = false
+	end
 	tell("End", hero.Id)
 	if not ok then
 		warn(`Could not show the cutscene of {hero.Id}: {problem}`)
