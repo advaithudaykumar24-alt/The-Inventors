@@ -33,6 +33,9 @@ local SOUNDS = {
 	-- The heart of whoever is watching. The same recording twice, because the two beats overlap.
 	HeartOne = { Title = "Underwater Impact 105 (SFX)", Asset = "rbxassetid://9120316945", Volume = 1.9, Creator = "ProSoundEffects" },
 	HeartTwo = { Title = "Underwater Impact 105 (SFX)", Asset = "rbxassetid://9120316945", Volume = 1.25, Creator = "ProSoundEffects" },
+	-- The Ancient Ninja's is louder.
+	LoudHeartOne = { Title = "Underwater Impact 105 (SFX)", Asset = "rbxassetid://9120316945", Volume = 2.7, Creator = "ProSoundEffects" },
+	LoudHeartTwo = { Title = "Underwater Impact 105 (SFX)", Asset = "rbxassetid://9120316945", Volume = 1.8, Creator = "ProSoundEffects" },
 	-- The eye
 	Breath = { Title = "Lion Roar Growl Exhale Low Rumble Breath 1 (SFX)", Asset = "rbxassetid://9116300504", Volume = 0.8, Creator = "ProSoundEffects" },
 	WetOne = { Title = "Eyeball Toss In Liquid 1 (SFX)", Asset = "rbxassetid://9114365225", Volume = 2.4, Creator = "ProSoundEffects" },
@@ -126,7 +129,7 @@ local ANCIENT: Moments = {
 	Buildup = { { { Sound = "WarDrums" }, { Sound = "Army" }, { Sound = "WindTwo", After = 1.6 } } },
 	Brace = { { { Sound = "Thud" } } },
 	Step = { { { Sound = "SettleThud", Speed = 1.25 } } },
-	Heart = { { { Sound = "HeartOne", Speed = 0.85 }, { Sound = "HeartTwo", After = 0.3, Speed = 0.72 } } }, -- slow (SenzTenBoi's request)
+	Heart = { { { Sound = "LoudHeartOne", Speed = 0.85 }, { Sound = "LoudHeartTwo", After = 0.3, Speed = 0.72 } } }, -- slow (SenzTenBoi's request)
 	EyeOpens = {
 		{
 			{ Sound = "BassDrop" },

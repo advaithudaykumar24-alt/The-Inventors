@@ -2,7 +2,7 @@
 -- The cutscene of the Ancient Ninja, in four shots. Over his shoulder, at sunset: a canyon with an army of
 -- about 1,500 Depressed and Crow Ninjas, who walk towards him behind The Chosen Ninja and the Raging Fox. On the
 -- ground between them, with him far above in front of the moon. His face, with both eyes closed, and everything goes quiet.
--- Cut to his red eye, wide open. Then him, with energy that circles around him and crows that fly up.
+-- Cut to his red eye, wide open. Then him, in a calm red aura, and crows that fly up.
 --
 -- RevealScenes explains t and r, and Client/RevealSounds plays something at every cue. The reveal at TIME is
 -- the moment he is seen. Both times together are T, for everything that just goes on.
@@ -22,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BeastIdles = require(Shared:WaitForChild("BeastIdles"))
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
+local Models = require(Shared:WaitForChild("Models"))
 local AncientCanyon = require(script.Parent:WaitForChild("AncientCanyon"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
@@ -959,60 +960,85 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		look.Rotation, look.RotSpeed = NumberRange.new(-40, 40), NumberRange.new(-60, 60)
 		return look
 	end
-	-- Ribbons of energy circle around him, in front of him and behind him. Nothing comes out of
-	-- the ground (SenzTenBoi's request). Each is a thin glowing streak, a solid shape, that leaves fire and
-	-- smoke behind in the air all along its way.
-	type Ribbon = { Parts: { BasePart }, Fires: { { Part: BasePart, Link: number } }, Phase: number, Speed: number, Long: number, Radius: number, High: number, Climb: number, Tilt: number, Lean: number }
-	local ribbons: { Ribbon } = {}
-	local LINKS = if isLow then 26 else 44
-	local function drop(size: Vector3, color: Color3, style: string): BasePart
-		local part = s:part(size, FAR, color, style)
-		local shape = Instance.new("SpecialMesh")
-		shape.MeshType, shape.Parent = Enum.MeshType.Sphere, part
-		return part
-	end
-	for index, look in {
-		{ Phase = 0.3, Speed = 1.7, Long = 4, Radius = 2.8, High = 1.5, Climb = 1.4, Tilt = 0.9, Wide = 0.17, Lean = 0.3 },
-		{ Phase = 2.6, Speed = 1.35, Long = 4.3, Radius = 3.4, High = 2.3, Climb = 2.2, Tilt = 1.7, Wide = 0.21, Lean = 0.45 },
-		{ Phase = 4.7, Speed = 1.55, Long = 3.6, Radius = 3.1, High = 1.9, Climb = 2.8, Tilt = 1.3, Wide = 0.14, Lean = 0.4 },
+	-- A calm aura (SenzTenBoi's request): dark and red flames rise from his whole body, from his legs to his hair.
+	-- They are behind him and beside him, so his face and his armour stay clear. Nothing comes out of the ground.
+	for _, body in {
+		{ Size = V(1, 2.2, 1), At = V(-1.3, 1.8, 0.7), Big = 0.9, Rate = 9 },
+		{ Size = V(1, 2.2, 1), At = V(1.3, 1.8, 0.7), Big = 0.9, Rate = 9 },
+		{ Size = V(1.2, 1.8, 1), At = V(-1.9, 3.7, 0.8), Big = 1.05, Rate = 12 },
+		{ Size = V(1.2, 1.8, 1), At = V(1.9, 3.7, 0.8), Big = 1.05, Rate = 12 },
+		{ Size = V(2.6, 1, 0.8), At = V(0, 5.1, 1), Big = 0.95, Rate = 11 },
 	} do
-		local ribbon: Ribbon = { Parts = {}, Fires = {}, Phase = look.Phase, Speed = look.Speed, Long = look.Long, Radius = look.Radius, High = look.High, Climb = look.Climb, Tilt = look.Tilt, Lean = look.Lean }
-		local long = look.Long * look.Radius / LINKS * 3.2
-		for link = 1, LINKS do
-			-- Thin at both ends, and thickest and hottest behind its head
-			local share = (link - 0.5) / LINKS
-			local wide = 0.03 + look.Wide * math.min((1 - share) * 5, 1) ^ 0.8 * share ^ 1.2
-			ribbon.Parts[link] = drop(V(wide * 0.5, wide, long), rgb(120, 6, 16):Lerp(rgb(255, 120, 84), share ^ 1.5), "Neon")
-		end
-		for place = 1, if isLow then 5 else 14 do
-			local share = 0.12 + place * (if isLow then 0.165 else 0.06)
-			local part = hidden(V(0.3, 0.3, 0.3), FAR)
-			table.insert(surge, emit(part, 2, flame({
-				Color = colors(rgb(120, 12, 20), rgb(44, 3, 12), rgb(8, 0, 4)),
+		local part = hidden(body.Size, C(body.At))
+		table.insert(surge, emit(part, 3, flame({
+			Color = colors(rgb(96, 8, 18), rgb(40, 2, 12), rgb(8, 0, 5)), ZOffset = -0.6,
+			Size = curve({ { 0, 1.1 * body.Big, 0.3 }, { 0.35, 2.7 * body.Big, 0.5 }, { 1, 0.7 * body.Big, 0.3 } }),
+			Transparency = curve({ { 0, 1 }, { 0.2, 0.35 }, { 0.6, 0.55 }, { 1, 1 } }), Rotation = NumberRange.new(-14, 14), RotSpeed = NumberRange.new(-16, 16),
+			Lifetime = NumberRange.new(0.9, 1.5), Speed = NumberRange.new(0.8, 1.8), Rate = body.Rate, SpreadAngle = V2(14, 14), Acceleration = V(0.4, 1.8, 0),
+		})))
+		table.insert(surge, emit(part, 2, flame({
+			Color = colors(rgb(236, 64, 50), rgb(186, 14, 28), rgb(64, 0, 14)), LightEmission = 0.5, ZOffset = -0.4,
+			Size = curve({ { 0, 0.8 * body.Big, 0.2 }, { 0.3, 1.6 * body.Big, 0.4 }, { 1, 0.4 * body.Big, 0.1 } }),
+			Transparency = curve({ { 0, 1 }, { 0.18, 0.4 }, { 0.55, 0.58 }, { 1, 1 } }), Rotation = NumberRange.new(-12, 12), RotSpeed = NumberRange.new(-14, 14),
+			Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(1, 2.2), Rate = body.Rate * 0.75, SpreadAngle = V2(10, 10), Acceleration = V(0.4, 2.2, 0),
+		})))
+	end
+	-- Fire circles all the way around him too (SenzTenBoi's request). Each flame flies on its own way around him and
+	-- leaves fire and smoke in the air: high behind him, and low and thin in front of him, so nothing covers him.
+	type Comet = { Part: BasePart, Fires: { { Source: Source, Few: number, Rate: number } }, IsThin: boolean, Glow: PointLight?, Phase: number, Speed: number, Radius: number, High: number, Tilt: number }
+	local comets: { Comet } = {}
+	for _, look in {
+		{ Phase = 0.4, Speed = 1.5, Radius = 3.7, High = 1.9, Tilt = 1.65 },
+		{ Phase = 0.4 + PI, Speed = 1.5, Radius = 4, High = 2.4, Tilt = 2.1 },
+	} do
+		local count = if isLow then 5 else 13
+		for index = 1, count do
+			local share = 1 - (index - 1) / count -- 1 at its head, and thinner towards its end
+			local part = hidden(V(0.35, 0.35, 0.35), FAR)
+			local smoke = emit(part, 4, flame({
+				Color = colors(rgb(104, 10, 18), rgb(42, 3, 12), rgb(8, 0, 4)),
 				Size = curve({ { 0, 0.5 * share, 0.1 }, { 0.3, 1.5 * share, 0.3 }, { 1, 0.5 * share, 0.2 } }),
-				Transparency = curve({ { 0, 0.5 }, { 0.2, 0.25 }, { 0.6, 0.5 }, { 1, 1 } }),
-				Lifetime = NumberRange.new(0.45, 0.8), Speed = NumberRange.new(0.2, 1), Rate = 11, SpreadAngle = V2(180, 180), Acceleration = V(0, 2.4, 0),
-			})))
-			table.insert(surge, emit(part, 2, flame({
-				Color = colors(rgb(255, 150, 96), rgb(240, 36, 34), rgb(90, 0, 14)), LightEmission = 0.7,
-				Size = curve({ { 0, 0.3 * share, 0.1 }, { 0.3, 0.75 * share, 0.2 }, { 1, 0.2 * share, 0.1 } }),
-				Transparency = curve({ { 0, 0.3 }, { 0.4, 0.35 }, { 1, 1 } }),
-				Lifetime = NumberRange.new(0.3, 0.55), Speed = NumberRange.new(0.1, 0.6), Rate = 11, SpreadAngle = V2(180, 180), Acceleration = V(0, 2, 0), ZOffset = 0.05,
-			})))
-			ribbon.Fires[place] = { Part = part, Link = math.max(1, math.floor(share * LINKS)) }
+				Transparency = curve({ { 0, 0.6 }, { 0.2, 0.35 }, { 0.6, 0.6 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.45, 0.8), Speed = NumberRange.new(0.2, 0.9), Rate = 10, SpreadAngle = V2(180, 180), Acceleration = V(0, 2.4, 0),
+			}))
+			local fire = emit(part, 6, flame({
+				Color = colors(rgb(255, 156, 100), rgb(236, 40, 34), rgb(90, 0, 14)), LightEmission = 0.7, ZOffset = 0.05,
+				Size = curve({ { 0, 0.35 * share, 0.1 }, { 0.3, 0.95 * share, 0.2 }, { 1, 0.2 * share, 0.1 } }),
+				Transparency = curve({ { 0, 0.25 }, { 0.4, 0.3 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(0.1, 0.6), Rate = 13, SpreadAngle = V2(180, 180), Acceleration = V(0, 2, 0),
+			}))
+			local fires = {}
+			for _, source in { smoke, fire } do
+				table.insert(surge, source)
+				table.insert(fires, { Source = source, Few = source.Few, Rate = source.Emitter.Rate })
+			end
+			local passing: PointLight? = nil
+			if index == 2 then -- it lights the rock and his sides while it passes
+				local light = Instance.new("PointLight")
+				light.Color, light.Range, light.Brightness = rgb(255, 70, 40), 7, 0
+				light.Parent = part
+				passing = light
+			end
+			table.insert(comets, { Part = part, Fires = fires, IsThin = false, Glow = passing, Phase = look.Phase - (1 - share) * 2.3, Speed = look.Speed, Radius = look.Radius, High = look.High + (1 - share) * 0.4, Tilt = look.Tilt })
 		end
-		ribbons[index] = ribbon
 	end
-	local function getSpot(ribbon: Ribbon, share: number, r: number, size: number): Vector3
-		local around = ribbon.Phase + r * ribbon.Speed + share * ribbon.Long * math.sign(ribbon.Speed)
-		local radius = ribbon.Radius * size * (1 + 0.1 * math.sin(share * 5 + r * 1.7 + ribbon.Phase))
-		-- Low in front of him and high behind him, so his face stays free
-		local high = ribbon.High + ribbon.Climb * (1 - share) + ribbon.Tilt * math.cos(around) + 0.18 * math.sin(share * 9 - r * 2.6 + ribbon.Phase)
-		return V(math.sin(around) * radius, mix(3.2, high, size), math.cos(around) * radius)
+	-- Glowing splinters rise around him in a wide spiral, and get smaller until they are gone.
+	type Splinter = { Part: BasePart, Phase: number, Start: number, Radius: number, Long: number, Size: number }
+	local splinters: { Splinter } = {}
+	for index = 1, if isCalm then 0 elseif isLow then 10 else 34 do
+		splinters[index] = {
+			Part = s:part(V(0.05, 0.05, 0.05), FAR, rgb(255, random:NextInteger(28, 70), 26), "Neon", Enum.PartType.CornerWedge),
+			Phase = random:NextNumber(0, 2 * PI), Start = random:NextNumber(0, 1), Radius = random:NextNumber(2.9, 5.2), Long = random:NextNumber(2.2, 3.8), Size = random:NextNumber(0.06, 0.13),
+		}
 	end
+	-- and a soft red glow behind him, that breathes slowly
+	local auraPart, auraGui = s:picture(V2(12, 13), FAR, 30)
+	local aura = fill(auraGui, rgb(226, 24, 34))
+	aura.BackgroundTransparency = 1
+	soften(aura, true, { { 0, 0.35 }, { 0.3, 0.55 }, { 0.6, 0.82 }, { 1, 1 } })
 	table.insert(surge, emit(hidden(V(12, 7, 9), C(0, 4, 2)), 6, {
 		Texture = GLINT, Color = colors(rgb(255, 190, 130), rgb(255, 70, 40)), LightEmission = 1, Size = curve({ { 0, 0 }, { 0.15, 0.13, 0.06 }, { 1, 0 } }),
-		Lifetime = NumberRange.new(1.6, 3), Speed = NumberRange.new(0.5, 2), Rate = 18, SpreadAngle = V2(180, 180), Acceleration = V(1.6, 1.4, 0),
+		Lifetime = NumberRange.new(1.6, 3), Speed = NumberRange.new(0.5, 1.6), Rate = 12, SpreadAngle = V2(180, 180), Acceleration = V(0.8, 1.6, 0),
 	}))
 	table.insert(surge, emit(hidden(V(18, 0.5, 4), C(0, 0.5, 5)), 2, cloud({
 		Color = colors(rgb(150, 96, 88), rgb(70, 44, 54)), Size = curve({ { 0, 2.5, 0.6 }, { 1, 7, 1.5 } }),
@@ -1040,16 +1066,18 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		Texture = EMBERS, Color = colors(WHITE, CRIMSON), LightEmission = 1, Size = curve({ { 0, 1.4, 0.5 }, { 1, 0 } }), Lifetime = NumberRange.new(0.5, 1.1), Speed = NumberRange.new(18, 48), SpreadAngle = V2(180, 180), Drag = 2, Orientation = Enum.ParticleOrientation.VelocityParallel,
 	}), Count = 14 })
 
-	-- Broken rock circles around him too, the same rock as the cliff.
-	type Stone = { Part: BasePart, Phase: number, Radius: number, Speed: number, High: number, Turn: Vector3 }
+	-- Broken rock circles around him too, real rocks in the colour of the cliff.
+	type Stone = { Part: BasePart, Phase: number, Radius: number, Speed: number, High: number, Tilt: number, Turn: Vector3 }
 	local stones: { Stone } = {}
-	for index = 1, if isCalm then 0 elseif isLow then 8 else 24 do
-		local size = random:NextNumber(0.1, 0.34) * (if index % 6 == 0 then 2 else 1)
-		local part = s:part(V(size * random:NextNumber(0.8, 1.6), size * random:NextNumber(0.6, 1), size * random:NextNumber(0.8, 1.4)), FAR, ROCK, nil, ({ Enum.PartType.Wedge, Enum.PartType.CornerWedge, Enum.PartType.Block })[index % 3 + 1])
-		part.Material = Enum.Material.Rock
+	for index = 1, if isCalm then 0 elseif isLow then 7 else 18 do
+		local size = if index % 5 == 0 then random:NextNumber(0.55, 0.75) else random:NextNumber(0.16, 0.42)
+		local shape = V(random:NextNumber(0.8, 1.35), random:NextNumber(0.6, 1), random:NextNumber(0.7, 1.1))
+		local part = s:part(shape * size, FAR, ROCK, "Flat")
+		Models.dress(part, "Boulder", ROCK)
+		local high = random:NextNumber(1.8, 3.6)
 		stones[index] = {
-			Part = part, Phase = random:NextNumber(0, 2 * PI), Radius = random:NextNumber(3.6, 6.4), Speed = random:NextNumber(0.35, 0.8),
-			High = random:NextNumber(1.2, 4.6), Turn = V(random:NextNumber(-2, 2), random:NextNumber(-2, 2), random:NextNumber(-2, 2)),
+			Part = part, Phase = index * 2.4, Radius = random:NextNumber(4.2, 6.2), Speed = random:NextNumber(0.45, 0.8),
+			High = high, Tilt = high - random:NextNumber(0.25, 0.7), Turn = V(random:NextNumber(-2, 2), random:NextNumber(-2, 2), random:NextNumber(-2, 2)),
 		}
 	end
 	-- The light of it all, on him and on the rock
@@ -1404,36 +1432,51 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		-- The energy
 		local parts: { BasePart }, places: { CFrame } = {}, {}
 		if r then
-			-- Everything swirls out from him in the first moment, and then keeps circling.
+			-- Everything swirls out from him in the first moment, and then keeps circling, low in front of him.
 			local size = 1 - math.exp(r * -3.2) * 0.85
 			local turned = r + (1 - math.exp(r * -2)) * 1.6
 			for _, stone in stones do
 				local around = stone.Phase + turned * stone.Speed
 				local radius = stone.Radius * size
 				table.insert(parts, stone.Part)
-				table.insert(places, C(math.sin(around) * radius, stone.High + 1.6 * math.cos(around), math.cos(around) * radius) * A(stone.Turn.X * r * 0.5 + stone.Phase, stone.Turn.Y * r * 0.5, stone.Turn.Z * r * 0.5))
+				table.insert(places, C(math.sin(around) * radius, stone.High + stone.Tilt * math.cos(around) + math.sin(r * 1.3 + stone.Phase) * 0.12, math.cos(around) * radius) * A(stone.Turn.X * r * 0.5 + stone.Phase, stone.Turn.Y * r * 0.5, stone.Turn.Z * r * 0.5))
 			end
-			local now = if isCalm then 1.2 else turned
-			for _, ribbon in ribbons do
-				local line: { CFrame } = {}
-				local before = getSpot(ribbon, -1 / LINKS, now, size)
-				local spot = getSpot(ribbon, 0, now, size)
-				for link = 1, LINKS do
-					local after = getSpot(ribbon, link / LINKS, now, size)
-					local out = V(spot.X, 0, spot.Z).Unit
-					local at = CFrame.lookAt(spot, spot + (after - before), V(0, 1, 0) + out * ribbon.Lean)
-					table.insert(parts, ribbon.Parts[link])
-					table.insert(places, at)
-					line[link] = at
-					before, spot = spot, after
+			local flown = if isCalm then 1.2 else turned
+			for _, comet in comets do
+				local around = comet.Phase + flown * comet.Speed
+				local radius = comet.Radius * size
+				table.insert(parts, comet.Part)
+				table.insert(places, C(math.sin(around) * radius, comet.High + comet.Tilt * math.cos(around), math.cos(around) * radius))
+				local isThin = math.cos(around) < -0.45
+				if isThin ~= comet.IsThin then
+					comet.IsThin = isThin
+					for _, item in comet.Fires do
+						local share = if isThin then 0.3 else 1
+						item.Source.Few, item.Source.Emitter.Rate = item.Few * share, item.Rate * share
+					end
 				end
-				for _, fire in ribbon.Fires do
-					table.insert(parts, fire.Part)
-					table.insert(places, line[fire.Link])
+				if comet.Glow then
+					comet.Glow.Brightness = 0.9 * power
 				end
+			end
+			for _, splinter in splinters do
+				local share = (r / splinter.Long + splinter.Start) % 1
+				local around = splinter.Phase + share * 2.6
+				local wide = splinter.Size * math.min(share * 6, 1) * (1 - share) * power
+				splinter.Part.Size = V(math.max(wide, 0.01), math.max(wide * 2.4, 0.01), math.max(wide * 0.7, 0.01))
+				-- They rise high behind him, and stay low in front of him.
+				local rise = share ^ 1.2 * (4.2 + 3 * math.cos(around))
+				table.insert(parts, splinter.Part)
+				table.insert(places, C(math.sin(around) * splinter.Radius * size, 0.3 + rise, math.cos(around) * splinter.Radius * size) * A(r * 2 + splinter.Phase, splinter.Phase * 3 + r, 0.4))
 			end
 		end
 		s:moveAll(parts, places)
+		if r then
+			local middle = V(0, 3.6, 0)
+			local away = ((s.Camera :: CFrame).Position - middle).Unit
+			s:move(auraPart, CFrame.lookAt(middle - away * 2.2, middle))
+			aura.BackgroundTransparency = 1 - ramp(r, 0, 0.8) * (0.62 + (if isCalm then 0 else math.sin(T * 2.2) * 0.12))
+		end
 		for _, item in lights do
 			item.Light.Brightness = item.Power * power * (1 + math.sin(T * 5 + item.Phase) * 0.1) * (1 + 0.6 * fade(r or 0, 2))
 		end
