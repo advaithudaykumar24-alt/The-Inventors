@@ -922,7 +922,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 		s:move(carrier, at + V(0, 3, 0))
 		streak.Enabled = not isLow and not isCalm and t > LEAPS + 0.04 and t < LANDS
 		s:move(shade, C(at.X, 0.04, at.Z) * A(PI / 2, 0, 0))
-		dark.BackgroundTransparency = if t < LEAPS and not isCalm then 1 else math.clamp(at.Y / 14, 0, 1)
+		dark.BackgroundTransparency = if t < (if isCalm then LANDS else LEAPS) then 1 else math.clamp(at.Y / 14, 0, 1)
 	end
 
 	local last = getLast(0, isCalm)
