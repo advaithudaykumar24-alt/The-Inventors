@@ -66,6 +66,33 @@ local OUTLINE = {
 -- The black line of a closed eye: from its outer to its inner corner, and how far it hangs down in between
 local LINE = { From = V2(0.066, 0.514), To = V2(0.898, 0.629), Hang = 0.162, Thick = 0.045 }
 local LASH = rgb(16, 11, 15)
+-- Along his lower eyelid, measured on his face: where the glow of the iris ends, in shares of IRIS.Size, and the
+-- light line that is painted there, in shares of LID.Size.
+local GLOW_END = { V2(0, 0.685), V2(0.062, 0.714), V2(0.118, 0.743), V2(0.174, 0.76), V2(0.229, 0.772), V2(0.285, 0.785), V2(0.341, 0.794), V2(0.397, 0.8), V2(0.453, 0.809), V2(0.509, 0.822), V2(0.565, 0.827), V2(0.621, 0.825), V2(0.677, 0.818), V2(0.733, 0.814), V2(0.789, 0.805), V2(0.845, 0.8), V2(0.901, 0.793), V2(0.957, 0.785), V2(1, 0.78) }
+local RIM = {
+	V2(0.171, 0.538), V2(0.181, 0.559), V2(0.201, 0.585), V2(0.22, 0.613), V2(0.24, 0.636), V2(0.26, 0.655), V2(0.28, 0.671), V2(0.299, 0.686), V2(0.319, 0.700),
+	V2(0.339, 0.712), V2(0.359, 0.721), V2(0.378, 0.729), V2(0.398, 0.736), V2(0.418, 0.741), V2(0.438, 0.746), V2(0.457, 0.750), V2(0.477, 0.754), V2(0.497, 0.757),
+	V2(0.516, 0.757), V2(0.536, 0.756), V2(0.556, 0.752), V2(0.576, 0.749), V2(0.595, 0.746), V2(0.615, 0.742), V2(0.635, 0.738), V2(0.655, 0.735), V2(0.674, 0.729),
+	V2(0.694, 0.721), V2(0.714, 0.711), V2(0.734, 0.701), V2(0.753, 0.691), V2(0.773, 0.680), V2(0.793, 0.666), V2(0.812, 0.648), V2(0.832, 0.630), V2(0.847, 0.614),
+}
+-- The dark crease under that eye, which SenzTenBoi wants gone: where it is, in shares of LID.Size, and the colour of
+-- his skin above and below it.
+local CREASE: { { any } } = {
+	{ 0.418, 0.869, rgb(194, 135, 113), rgb(229, 185, 151) },
+	{ 0.444, 0.875, rgb(196, 137, 115), rgb(230, 186, 152) },
+	{ 0.47, 0.881, rgb(200, 139, 118), rgb(234, 190, 156) },
+	{ 0.497, 0.884, rgb(199, 138, 116), rgb(236, 192, 156) },
+	{ 0.523, 0.887, rgb(200, 141, 119), rgb(238, 192, 156) },
+	{ 0.549, 0.892, rgb(208, 152, 127), rgb(242, 197, 159) },
+	{ 0.576, 0.888, rgb(209, 154, 129), rgb(238, 195, 159) },
+	{ 0.602, 0.885, rgb(208, 154, 131), rgb(240, 195, 161) },
+	{ 0.628, 0.878, rgb(206, 153, 129), rgb(237, 192, 159) },
+	{ 0.655, 0.865, rgb(203, 148, 129), rgb(236, 191, 159) },
+	{ 0.681, 0.852, rgb(199, 142, 122), rgb(231, 186, 154) },
+	{ 0.707, 0.837, rgb(196, 138, 119), rgb(227, 182, 150) },
+	{ 0.734, 0.821, rgb(193, 131, 113), rgb(218, 173, 144) },
+	{ 0.76, 0.809, rgb(191, 127, 111), rgb(214, 168, 143) },
+}
 -- His lids are flat, in the colour of his skin, with one black line (SenzTenBoi's request).
 local LID_COLORS = { rgb(220, 172, 140), rgb(249, 204, 166), rgb(255, 214, 177) } -- at the outside, in the middle and at his nose
 -- The iris is a part of the picture he wears. Its middle and size there, in shares of the picture, and where
@@ -99,6 +126,7 @@ local STEP = V2(4.1, 4.6)
 local FRONT = -136 -- the first row, before it walks
 local LEADERS = { Ninja = V(-4, 0, -121), Fox = V(9, 0, -123) }
 local FOX_SIZE = 0.72
+local FOX_LEGS = { { "Front", "L" }, { "Front", "R" }, { "Back", "R" }, { "Back", "L" } } -- every other one moves together
 
 local function mix(a: number, b: number, share: number): number
 	return a + (b - a) * share
@@ -701,11 +729,12 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 	----------------------------------------------------------------------
 	local foxPicture = pictures and pictures:FindFirstChild("GearGuardian")
 	local beast: BeastIdles.Beast? = nil
-	local foxModel: Model = nil :: any
+	local foxModel: Model? = nil
 	if foxPicture and foxPicture:IsA("Model") then
 		local model = foxPicture:Clone()
 		usePlainPicture(model)
 		model:ScaleTo(model:GetScale() * FOX_SIZE)
+		beast = BeastIdles.read(model) -- before its tag goes, which it needs
 		for _, item in model:GetDescendants() do
 			item:RemoveTag(BeastIdles.Tag)
 			if item:IsA("Light") or item:IsA("ParticleEmitter") then
@@ -713,11 +742,11 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 			end
 		end
 		model.Parent = s.Folder
-		beast = BeastIdles.read(model)
 		foxModel = model
 		model:PivotTo(ORIGIN * C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z) + V(0, BODY * FOX_SIZE, 0)) * A(0, PI, 0))
 	end
-	addWind(hidden(V(7, 5, 6), C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z) + V(0, 4, 0))), 4, {
+	local foxEmbers = hidden(V(7, 5, 6), C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z) + V(0, 4, 0)))
+	addWind(foxEmbers, 4, {
 		Texture = GLINT, Color = colors(rgb(255, 214, 120), rgb(255, 120, 30)), LightEmission = 1,
 		Size = curve({ { 0, 0 }, { 0.2, 0.4, 0.15 }, { 1, 0 } }), Lifetime = NumberRange.new(1, 1.8), Speed = NumberRange.new(1, 4), Rate = 14, Acceleration = V(2, 3, 0), SpreadAngle = V2(180, 180),
 	})
@@ -750,7 +779,7 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 
 	-- His own iris, cut out of the picture on his face and laid exactly over the painted one, so that it can
 	-- glow. What is around it in his eye is black, so nobody sees the cut.
-	local irisPart, irisGui = s:picture(IRIS.Size, FAR, 2400)
+	local irisPart, irisGui = s:picture(IRIS.Size, FAR, 4800)
 	local iris = Instance.new("ImageLabel")
 	iris.BackgroundTransparency, iris.Size = 1, UDim2.fromScale(1, 1)
 	iris.ImageRectOffset = V2(IRIS.U - IRIS.Radius, IRIS.V - IRIS.Radius) * IRIS.Pixels
@@ -762,12 +791,72 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		end
 	end
 	soften(iris, true, { { 0, 0 }, { 0.9, 0 }, { 1, 1 } })
-	-- Nothing of it over his eyelids
+	-- It ends just above his lower eyelid, in thin upright strips. A light line is painted along that eyelid, and
+	-- the glow would turn it white.
+	local canvas = math.floor(irisGui.CanvasSize.X)
+	irisGui.CanvasSize = V2(canvas, canvas) -- whole pixels, so nothing shows between two strips
+	local top, seam = math.floor(canvas * 0.12), math.floor(canvas * GLOW_END[1].Y)
 	local window = fill(irisGui, WHITE)
 	window.BackgroundTransparency, window.ClipsDescendants = 1, true
-	window.Position, window.Size = UDim2.fromScale(0, 0.12), UDim2.fromScale(1, 0.72)
-	iris.Position, iris.Size = UDim2.fromScale(0, -0.12 / 0.72), UDim2.fromScale(1, 1 / 0.72)
+	window.Position, window.Size = UDim2.fromOffset(0, top), UDim2.fromOffset(canvas, seam - top)
+	iris.Position, iris.Size = UDim2.fromOffset(0, -top), UDim2.fromOffset(canvas, canvas)
 	iris.Parent = window
+	local scale = IRIS.Radius * 2 * IRIS.Pixels / canvas -- pixels of the picture for one of the canvas
+	for left = math.floor(canvas * 0.06), math.floor(canvas * 0.94), 6 do
+		local x, bottom = (left + 3) / canvas, seam
+		for index = 2, #GLOW_END do
+			local a, b = GLOW_END[index - 1], GLOW_END[index]
+			if x >= a.X and x <= b.X then
+				bottom = math.floor(canvas * mix(a.Y, b.Y, (x - a.X) / (b.X - a.X)))
+			end
+		end
+		-- and it stays round
+		bottom = math.min(bottom, math.floor(canvas * (0.5 + math.sqrt(0.47 ^ 2 - math.min(math.abs(x - 0.5), 0.47) ^ 2))))
+		if bottom > seam then
+			local strip = Instance.new("ImageLabel")
+			strip.BackgroundTransparency, strip.BorderSizePixel = 1, 0
+			strip.ImageContent = iris.ImageContent
+			strip.ImageRectOffset = iris.ImageRectOffset + V2(left, seam) * scale
+			strip.ImageRectSize = V2(6, bottom - seam) * scale
+			strip.Position, strip.Size = UDim2.fromOffset(left, seam), UDim2.fromOffset(6, bottom - seam)
+			strip.ImageTransparency = math.clamp((math.abs(x - 0.5) - 0.34) / 0.1, 0, 1) -- the glow is soft at the sides
+			strip.Parent = irisGui
+		end
+	end
+	-- and the line itself gets the black of the eyelid while his eye fills the picture
+	local rimPart, rimGui = s:picture(LID.Size, FAR, 3000)
+	rimGui.LightInfluence = 1
+	for index = 2, #RIM do
+		local a, b = RIM[index - 1] * rimGui.CanvasSize, RIM[index] * rimGui.CanvasSize
+		local line = fill(rimGui, LASH)
+		line.AnchorPoint = V2(0.5, 0.5)
+		line.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+		local thick = mix(7, 14, math.min((index - 1) / 5, (#RIM + 1 - index) / 5, 1)) -- thinner at both ends
+		line.Size = UDim2.fromOffset((b - a).Magnitude + thick * 0.7, thick)
+		line.Rotation = math.deg(math.atan2(b.Y - a.Y, b.X - a.X))
+		round(line)
+	end
+	-- Skin over the crease below, in thin upright strips that fade out on all sides
+	local from, to = CREASE[1][1] - 0.04, CREASE[#CREASE][1] + 0.04
+	for left = math.floor(from * rimGui.CanvasSize.X), math.floor(to * rimGui.CanvasSize.X), 4 do
+		local x = left / rimGui.CanvasSize.X
+		local index = 2
+		while index < #CREASE and CREASE[index][1] < x do
+			index += 1
+		end
+		local a, b = CREASE[index - 1], CREASE[index]
+		local share = math.clamp((x - a[1]) / (b[1] - a[1]), 0, 1)
+		local skin = fill(rimGui, WHITE)
+		skin.Position = UDim2.new(0, left, mix(a[2], b[2], share) - 0.042, 0)
+		skin.Size = UDim2.new(0, 4, 0.084, 0)
+		local side = 1 - math.clamp(math.min(x - from, to - x) / 0.035, 0, 1)
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		local above: Color3, below: Color3 = a[3]:Lerp(b[3], share), a[4]:Lerp(b[4], share)
+		gradient.Color = ColorSequence.new(above, below)
+		gradient.Transparency = curve({ { 0, 1 }, { 0.28, side }, { 0.72, side }, { 1, 1 } })
+		gradient.Parent = skin
+	end
 	-- The light in it: a hot ring around the pupil, which stays dark
 	local core = fill(irisGui, rgb(255, 96, 70))
 	place(core, 0, -0.114, 0.62, 0.62)
@@ -1225,10 +1314,27 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 				table.insert(places, at * C(0, 8.5, 0))
 			end
 			s:moveAll(parts, places)
-			if beast then
-				local hop = if walked > 0 and not isCalm then math.abs(math.sin(step * PI)) * 0.35 else 0
-				foxModel:PivotTo(ORIGIN * C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z + walked) + V(0, BODY * FOX_SIZE + hop, 0)) * A(0, PI, 0))
-				BeastIdles.pose(beast, if isCalm then 0 else t, 1)
+			-- The fox trots in front of them, just as fast. Its legs go in pairs, across from each other.
+			if foxModel then
+				local isWalking = walked > 0
+				local hop = if isWalking then math.abs(math.sin(step * 2 * PI)) * 0.2 else 0
+				local at = onGround(LEADERS.Fox.X, LEADERS.Fox.Z + walked)
+				foxModel:PivotTo(ORIGIN * C(at + V(0, BODY * FOX_SIZE + hop, 0)) * A(0, PI, 0))
+				s:move(foxEmbers, C(at + V(0, 4, 0)))
+				if beast then
+					BeastIdles.pose(beast, if isCalm then 0 else t, if isWalking then 0 else 1)
+					if isWalking then
+						for index, leg in FOX_LEGS do
+							local phase = step * 2 * PI + (if index % 2 == 0 then PI else 0)
+							for name, angle in { [`{leg[1]}UpperLeg_{leg[2]}`] = math.sin(phase) * 0.42, [`{leg[1]}LowerLeg_{leg[2]}`] = math.max(math.cos(phase), 0) * -0.7 } do
+								local rest = beast.Rest[name]
+								for _, bone in beast.Bones[name] or {} do
+									bone.Transform = rest.Back * A(angle, 0, 0) * rest.Axes
+								end
+							end
+						end
+					end
+				end
 			end
 			s:move(stompPart, if isGround then C(onGround(10, FRONT + walked)) else FAR)
 			for _, streak in streaks do
@@ -1256,7 +1362,7 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 			s.Flash, s.FlashColor = math.min(s.Flash, 0.4 * fade(r, 9)), rgb(255, 196, 176)
 		end
 		-- Seen from the ground he stands closer to the edge.
-		poseHero(if r then getCrossed(if isCalm then 0 else T * 0.7) else getCalm(if isCalm then 0 else T * 0.7), if isGround then V(0, -0.3, -2.2) else nil)
+		poseHero(if r then getCrossed(if isCalm then 0 else T * 0.7) else getCalm(if isCalm then 0 else T * 0.7), if isGround then V(0, -1.4, -2.2) else nil)
 
 		-- His eyes are closed until the cut.
 		local since = T - OPENS
@@ -1268,6 +1374,7 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		-- The glow is in his iris as soon as the eye opens, and then breathes slowly. The iris is already
 		-- there behind the closed lids, because Roblox draws a new picture a moment late.
 		s:move(irisPart, if t >= CLOSE then headAt * C(EYE + V(0, 0, if r then -0.02 else -0.05)) * SLANT * C(0, 0, 0.1) else FAR)
+		s:move(rimPart, if t >= CLOSE and not r then headAt * C(LID.At + V(0, 0, -0.045)) * SLANT * C(0, 0, 0.1) else FAR)
 		local lit = ramp(since, OPENING * 0.2, OPENING * 1.15)
 		local breath = if isCalm then 0 else math.sin(T * 2.6) * 0.12
 		irisGui.Brightness = 1 + lit * (2.6 + breath * 4)
