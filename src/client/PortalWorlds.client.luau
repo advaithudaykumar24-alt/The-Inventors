@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Models = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"))
+local PortalKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PortalKit"))
 local Surfaces = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Surfaces"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
@@ -26,6 +27,7 @@ local TEXTURES = "rbxasset://textures/particles/"
 local STAR, SQUARE, SMOKE = TEXTURES .. "sparkles_main.dds", TEXTURES .. "SquareParticle.png", TEXTURES .. "smoke_main.dds"
 local WAVE, GLOW = TEXTURES .. "explosion01_shockwave_main.dds", TEXTURES .. "explosion01_implosion_main.dds"
 local DRAW_DISTANCE = 130 -- studs. Farther ones stand still.
+local FIRE_DISTANCE = 300 -- the same for the fires, which you see from farther away
 local HOLD_BOOST = 4 -- how much faster everything goes while the prompt is held
 
 local player = Players.LocalPlayer
@@ -57,6 +59,7 @@ type Tool = {
 	Model: (name: string, size: Vector3, at: CFrame, color: Color3) -> BasePart, -- one of Shared/Models
 	Move: (kind: string, parts: { BasePart }, pivot: CFrame, speed: number, amount: number?, phase: number?) -> (),
 	Emit: (at: CFrame, size: Vector3, look: Look) -> ParticleEmitter,
+	Burn: (at: CFrame, scale: number) -> (), -- a bowl with a fire in it, from Shared/PortalKit
 }
 
 type World = {
@@ -545,6 +548,7 @@ type Portal = {
 	Movers: { Mover },
 	Busy: { [ParticleEmitter]: number }, -- faster while the prompt is held, with the normal rate
 	Burst: { ParticleEmitter },
+	Fires: { { Fire: PortalKit.Fire, At: CFrame, Size: Vector3, Phase: number } },
 	Lamp: PointLight?,
 	Level: number,
 	Clock: number,
@@ -615,6 +619,11 @@ end
 -- A magic fire in a stone bowl.
 local function addFire(t: Tool, world: World, fire: CFrame, scale: number)
 	local violet, _, stone, dark = getDark(world)
+	if PortalKit.isHere() then
+		t.Burn(fire, scale)
+		t.Emit(fire * C(0, 3 * scale, 0), V(1, 0.4, 1) * scale, { Texture = STAR, Color = violet, Color2 = world.Glow, Size = 0.35 * scale, Grow = 0.2, Rate = 5, Life = 1.5, Speed = 3 * scale, Spread = 14, Light = 1 })
+		return
+	end
 	for index, ring in { V(2, 0.35, 0.17), V(1.2, 0.3, 0.45), V(0.8, 0.9, 1), V(1.2, 0.25, 1.5), V(1.8, 0.3, 1.72), V(2.2, 0.35, 2) } do
 		drum(t, ring.X * scale, ring.Y * scale, fire * C(0, ring.Z * scale, 0), if index % 2 == 0 then stone else dark, M.Slate)
 	end
@@ -636,6 +645,9 @@ local function addFrame(t: Tool, world: World)
 	for _, side in { -1, 1 } do
 		for _, face in { 0, PI } do
 			local front = A(0, face, 0) * C(side * (HALF_WIDE - BLOCK / 2), 0, -FRONT - 0.01)
+			if PortalKit.isHere() then -- the models have signs that glow in the stone
+				break
+			end
 			crack(t, front * C(0.1, -2.6, 0), 3.6, light, side + 3)
 			crack(t, front * C(-0.1, 2.9, 0), 2.6, light, side + 6)
 			-- A glowing sign in a ring of stone.
@@ -645,10 +657,12 @@ local function addFrame(t: Tool, world: World)
 			t.Put(V(0.3, 0.62, 0.5), front * C(0, 0.4, 0), world.Glow:Lerp(violet, 0.35), "Neon", "Oval")
 		end
 		-- Cracks down the outside, and lines of light inside the gateway.
-		crack(t, C(side * (HALF_WIDE - 0.02), -1, -1.8) * A(0, side * -PI / 2, 0), 5, light, side + 9)
-		crack(t, C(side * (HALF_WIDE - 0.02), 2, 1.8) * A(0, side * -PI / 2, 0), 4, light, side + 11)
-		for _, z in { -2, 2 } do
-			bar(t, V(side * (HALF_WIDE - BLOCK), -5.3, z), V(side * (HALF_WIDE - BLOCK), 5.3, z), 0.16, light, "Neon")
+		if not PortalKit.isHere() then
+			crack(t, C(side * (HALF_WIDE - 0.02), -1, -1.8) * A(0, side * -PI / 2, 0), 5, light, side + 9)
+			crack(t, C(side * (HALF_WIDE - 0.02), 2, 1.8) * A(0, side * -PI / 2, 0), 4, light, side + 11)
+			for _, z in { -2, 2 } do
+				bar(t, V(side * (HALF_WIDE - BLOCK), -5.3, z), V(side * (HALF_WIDE - BLOCK), 5.3, z), 0.16, light, "Neon")
+			end
 		end
 		-- A lantern on a chain, in front of each side.
 		bar(t, V(side * 4.5, 4.6, -2.4), V(side * 4.5, 4.7, -4.4), 0.22, iron, M.CorrodedMetal)
@@ -673,8 +687,10 @@ local function addGrand(t: Tool, world: World, face: number)
 		addFire(t, world, C(side * 6.4, GRAND_GROUND, -9.4), 1.5)
 		addLantern(t, world, C(side * 3.6, 8.5, -3.4), 1.3, side + face)
 		-- Cracks that glow, up the columns.
-		crack(t, C(side * 6 - 0.2, -1.5, GRAND_FRONT - 0.28), 5.6, light, side + face)
-		crack(t, C(side * 6 + 0.3, 5, GRAND_FRONT - 0.24), 3, light, side + face + 5)
+		if not PortalKit.isHere() then
+			crack(t, C(side * 6 - 0.2, -1.5, GRAND_FRONT - 0.28), 5.6, light, side + face)
+			crack(t, C(side * 6 + 0.3, 5, GRAND_FRONT - 0.24), 3, light, side + face + 5)
+		end
 	end
 	if face ~= 1 then
 		return
@@ -792,7 +808,9 @@ local function paint(portal: Portal, item: Instance)
 		elseif portal.Side == 0 and (item.Name == "Base" or item.Name == "Step") then
 			item.Color = world.Floor
 		elseif item.Name == "WorldBanner" then
-			item.Color = world.Sign:Lerp(world.Glow, 0.15)
+			PortalKit.paint(item, world.Sign:Lerp(world.Glow, 0.15))
+		elseif item.Name == "Frame" then
+			PortalKit.light(item, rgb(160, 70, 255):Lerp(world.Glow, 0.25))
 		elseif item.Name == "WorldGlow" then
 			item.Color = rgb(112, 38, 235):Lerp(world.Glow, 0.35)
 		elseif item.Name == "Water" then
@@ -814,6 +832,7 @@ local function dress(portal: Portal, level: number)
 	portal.Folder:ClearAllChildren()
 	table.clear(portal.Movers)
 	table.clear(portal.Busy)
+	table.clear(portal.Fires)
 	local world = WORLDS[level]
 	local base = portal.Marker.CFrame
 
@@ -888,6 +907,16 @@ local function dress(portal: Portal, level: number)
 			end
 			return emitter
 		end,
+		Burn = function(at, scale)
+			local size = Vector3.one * scale * 2
+			local bowl = PortalKit.put(portal.Folder, "Brazier", base * at, size)
+			PortalKit.light(bowl, world.Glow)
+			local fire = PortalKit.createFire(portal.Folder)
+			local place, high = base * at * C(0, size.Y * 0.8, 0), size * V(1, 0.75, 1)
+			local phase = #portal.Fires * 0.37 -- so that they don't all move together
+			table.insert(portal.Fires, { Fire = fire, At = place, Size = high, Phase = phase })
+			PortalKit.burn(fire, place, high, phase)
+		end,
 	}
 	if portal.Side == 0 then -- the great portal only takes the world's colours
 		world.Dress(t)
@@ -910,7 +939,7 @@ local function add(marker: Instance)
 	folder.Parent = home
 	local side = marker:GetAttribute("Grand")
 	local portal: Portal =
-		{ Marker = marker, Side = if type(side) == "number" then side else 0, Scale = if side then GRAND_SCALE else 1, Folder = folder, Movers = {}, Busy = {}, Burst = {}, Lamp = nil, Level = 0, Clock = 0, Boost = 0, Held = false, Links = {} }
+		{ Marker = marker, Side = if type(side) == "number" then side else 0, Scale = if side then GRAND_SCALE else 1, Folder = folder, Movers = {}, Busy = {}, Burst = {}, Fires = {}, Lamp = nil, Level = 0, Clock = 0, Boost = 0, Held = false, Links = {} }
 	portals[marker] = portal
 
 	-- An island has a Level. The portal in Town follows the player's own level.
@@ -993,8 +1022,16 @@ RunService.RenderStepped:Connect(function(deltaTime: number)
 	end
 	local eye = camera.CFrame.Position
 	local parts: { BasePart }, places: { CFrame } = {}, {}
+	local now = Workspace:GetServerTimeNow() % 1000
 	for marker, portal in portals do
-		if (marker.Position - eye).Magnitude > DRAW_DISTANCE then
+		local far = (marker.Position - eye).Magnitude
+		if far > FIRE_DISTANCE then
+			continue
+		end
+		for _, item in portal.Fires do
+			PortalKit.burn(item.Fire, item.At, item.Size, now + item.Phase)
+		end
+		if far > DRAW_DISTANCE then
 			continue
 		end
 		portal.Boost += ((if portal.Held then 1 else 0) - portal.Boost) * (1 - math.exp(-4 * deltaTime))
