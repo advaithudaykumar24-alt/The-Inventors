@@ -259,6 +259,8 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`hero-roles`). **In the l
 - `Role` in `Shared/Fighters` says which one a hero is. Claude picked them: 30 offensive and 25 defensive. To change one, change that word.
 - **It is only a label for now.** What a hero can do didn't change: `Class` in `Fighters` still picks its ability, and nothing about saving, the hotbar or balance is different.
 - The icon and colour of each role are in `ROLES` in `Client/HeroCards`: a red sword and a blue shield. They are on the hero cards, in the Heroes menu and in the Index. Searching for "defensive" there finds them.
+- **The shield is plain** (SenzTenBoi's request, `plain-shield`, in the live place since 2026-12-25, not published yet). Roblox only has shields with something cut out of them, so `UiStyle.setIcon` covers the tick when an icon is called `shield`. An icon like that can't be made see-through by itself: put it in a `CanvasGroup` and fade that, as `CardArt.addBackdrop` does.
+  - Tested by Claude in the live place with one player: the Heroes menu and the Index by eye, small and big, at 60 frames per second in Heroes and without script errors. Not tested: a real phone.
 - **Tested by Claude** in a separate copy with 30 made-up heroes, and in the live place with the real Studio save, one player each time: the Heroes menu and the Index by eye. No class name is left in them.
 - **Not tested:** the new title of a hero's reveal, the search, the loading tip, two or more players, and a real phone.
 
