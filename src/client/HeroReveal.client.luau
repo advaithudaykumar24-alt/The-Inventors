@@ -316,15 +316,16 @@ end
 ----------------------------------------------------------------------
 -- Cards
 ----------------------------------------------------------------------
--- They look like the slots of the hotbar, with the hero standing out of it. A card is dark until it
--- flips, so its colour doesn't give away what is inside. Then it fills with the neon colour of its rarity.
+-- They look like the slots of the hotbar, with the hero standing out of it. A card is violet until it
+-- flips, so its colour doesn't give away what is inside. Then it fills with the colours of its rarity.
 local FILL = Colors.Outline
 local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 152 -- pixels on the left that the menu buttons need
+local LONG_NAME = 12 -- longer names get two lines, or their letters would be tiny
 
 -- Look is for a card with its own frame, such as the burning one in Client/FoxCard. That kind stays until
 -- the player clicks it.
-type Card = { Holder: Frame, Box: Frame, Back: CardArt.Art, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean? }
+type Card = { Holder: Frame, Box: Frame, Back: CardArt.Art, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean?, Early: ViewportFrame? }
 
 local waiting: { { Delivered } } = {} -- deliveries that still have to be shown
 local staying: { Card } = {}
@@ -458,6 +459,10 @@ local function flip(card: Card)
 		HeroCards.light(card.Box, hero.Id)
 		HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 	end
+	local early = card.Early
+	if early then
+		task.delay(0.5, early.Destroy, early)
+	end
 
 	local function addLine(name: string, width: number, x: number, y: number, text: string, color: Color3): TextLabel
 		local label = Widgets.createText(card.Box, name, UDim2.fromScale(width, 0.2), UDim2.fromScale(x, y), 30)
@@ -465,7 +470,12 @@ local function flip(card: Card)
 		label.TextColor3 = color
 		return label
 	end
-	local name = addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, Colors.White)
+	local isLong = #fighter.Name > LONG_NAME
+	local name = addLine("HeroName", 0.94, 0.03, if isLong then 0.65 else 0.79, fighter.Name, Colors.White)
+	if isLong then
+		name.Size = UDim2.fromScale(0.94, 0.34)
+		name.TextYAlignment = if card.Look then Enum.TextYAlignment.Center else Enum.TextYAlignment.Bottom
+	end
 	local kind = addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, rarity.Color)
 	local new = if hero.New then addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow) else nil
 	if new then
@@ -528,7 +538,12 @@ local function show(delivered: { Delivered })
 	end
 	local cards = {}
 	for index, hero in delivered do
-		table.insert(cards, createCard(hero, index, #delivered))
+		local card = createCard(hero, index, #delivered)
+		if not hasCutscene(hero) then
+			-- Behind the mystery side, so its colours have loaded when the card turns.
+			card.Early = HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1), true)
+		end
+		table.insert(cards, card)
 	end
 	tell("Cards", nil)
 	-- Starting a new run puts the cards away, unless a cutscene is coming.

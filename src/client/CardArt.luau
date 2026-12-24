@@ -18,7 +18,7 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 local HEAD = Vector2.new(0, -0.12) -- where the light comes from, from the middle of the card
 local RAYS = 11
 local RAY_SPEED = 7 -- degrees a second
-local RIM = 2.5 -- pixels, the neon edge
+local RIM = 2.5 -- pixels, the neon edge of a button, which is inside it. Around other boxes it is outside.
 local SHINE_TIME, SHINE_SHARE = 4.5, 0.3 -- seconds between two shines, and the part of it that one takes
 local OFF = 0.45 -- how bright a card is with the light off. The black shape in front has to stay visible.
 local MANY = 6 -- with more cards than this on screen, only half of them move in each frame
@@ -151,6 +151,7 @@ end
 function CardArt.fill(box: GuiObject, rarity: string): Art
 	local look = LOOKS[rarity] or LOOKS.Rare
 	local added: { Instance } = {}
+	local edge = if box:IsA("GuiButton") then RIM else 0 -- as in UiStyle.box
 
 	local sky, blend = addSheet(box, "Sky", 0, 1)
 	blend.Type = Enum.GradientType.Radial
@@ -168,7 +169,7 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 	glow.Transparency = points({ 0, 0 }, { 0.4, 0.35 }, { 1, 1 })
 
 	-- A thin line of light inside the neon edge, like the edge of glass.
-	local glass, clear = addSheet(box, "Glass", RIM, 1)
+	local glass, clear = addSheet(box, "Glass", edge, 1)
 	glass.BackgroundTransparency = 1
 	clear:Destroy()
 	local line = Instance.new("UIStroke")
@@ -182,7 +183,7 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 	lineFade.Parent = line
 	line.Parent = glass
 
-	local shade, dark = addSheet(box, "Shade", RIM, 2)
+	local shade, dark = addSheet(box, "Shade", edge, 2)
 	dark.Rotation = 90
 	dark.Transparency = points({ 0, 1 }, { 0.6, 1 }, { 0.82, 0.4 }, { 1, 0.05 })
 
@@ -248,17 +249,17 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 		end
 	end
 	function art.place(item, standOut)
-		cover(item, box, RIM)
-		item.Position -= UDim2.new(0, 0, standOut, RIM)
-		item.Size += UDim2.new(0, 0, standOut, RIM)
-		addCorner(item, box, RIM) -- or it would cover the round corners of the edge
+		cover(item, box, edge)
+		item.Position -= UDim2.new(0, 0, standOut, edge)
+		item.Size += UDim2.new(0, 0, standOut, edge)
+		addCorner(item, box, edge) -- or it would cover the round corners of the edge
 	end
 	function art.addStrip()
 		local strip = Instance.new("Frame")
 		strip.Name = "Strip"
 		strip.BorderSizePixel = 0
 		strip.BackgroundColor3 = look.Shade:Lerp(BLACK, 0.4)
-		strip.Position = UDim2.fromOffset(RIM, RIM)
+		strip.Position = UDim2.fromOffset(edge, edge)
 		strip.Size = UDim2.new(0.56, 0, 0, 18)
 		strip.ZIndex = 3
 		local corner = Instance.new("UICorner")
@@ -292,6 +293,11 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 		moving[art] = nil
 	end)
 	return art
+end
+
+-- A dark colour of a rarity, for a hero whose own colours haven't loaded yet.
+function CardArt.getShade(rarity: string): Color3
+	return (LOOKS[rarity] or LOOKS.Rare).Shade
 end
 
 -- Light behind a big hero that has no card, with the sign of its class. Icon and sign are as in UiStyle.icon.

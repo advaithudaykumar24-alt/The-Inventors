@@ -163,22 +163,37 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	end
 end)
 
+-- The picture of the bumps on a painted hero sometimes doesn't load, and then Roblox draws the whole hero
+-- grey. They hardly show on a card, so there it only gets the plain picture. Says if there is one.
+local function makePlain(part: MeshPart): boolean
+	local look = part:FindFirstChildOfClass("SurfaceAppearance")
+	if look then
+		part.TextureContent = look.ColorMapContent
+		look:Destroy()
+	end
+	return part.TextureID ~= ""
+end
+
 -- A picture of a fighter doing its idle. The parent must already be on screen. In a box that HeroCards.light
--- filled, the hero fills the box too, and size and position don't count.
-function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string?, size: UDim2, position: UDim2): ViewportFrame
+-- filled, the hero fills the box too, and size and position don't count. A hidden one is behind everything
+-- else in the box, so its colours have loaded by the time that the hero is shown.
+function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string?, size: UDim2, position: UDim2, isHidden: boolean?): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Picture"
 	frame.Size = size
 	frame.Position = position
 	frame.BackgroundTransparency = 1
 	frame.Ambient, frame.LightColor, frame.LightDirection = AMBIENT, LIGHT, LIGHT_FROM
-	local card = cards[parent]
-	if card then
+	local rarity = getRarity(id)
+	local card = if isHidden then nil else cards[parent]
+	if isHidden then
+		frame.ZIndex = 0
+	elseif card then
 		card.place(frame, STAND_OUT)
 	else
 		local design = Fighters[id]
 		local class = CLASSES[if design then design.Class else "Ninja"]
-		local backdrop = CardArt.addBackdrop(parent, getRarity(id), class.Icon, class.Sign)
+		local backdrop = CardArt.addBackdrop(parent, rarity, class.Icon, class.Sign)
 		frame:GetPropertyChangedSignal("ImageColor3"):Connect(function()
 			backdrop.setFound(frame.ImageColor3 ~= UNKNOWN)
 		end)
@@ -219,12 +234,8 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 			if part:IsA("BasePart") and part:HasTag("HeroLimb") then
 				HeroIdles.addPiece(picture.Pieces, part)
 			end
-			-- The picture of the bumps sometimes doesn't load, and then Roblox draws the whole hero grey.
-			-- They hardly show on a card, so it only gets the plain picture.
-			local look = part:FindFirstChildOfClass("SurfaceAppearance")
-			if look and part:IsA("MeshPart") then
-				part.TextureContent = look.ColorMapContent
-				look:Destroy()
+			if part:IsA("MeshPart") and makePlain(part) then
+				part.Color = CardArt.getShade(rarity) -- a dark shape until its colours have loaded
 				picture.IsPainted = true
 			end
 		end
@@ -280,17 +291,21 @@ function HeroCards.light(box: GuiObject, id: string): Neon
 	}
 end
 
--- Heroes made of meshes would stay empty or grey for a few seconds the first time they are shown,
+-- Heroes made of meshes would stay empty or dark for a few seconds the first time they are shown,
 -- which spoils the reveal. So their meshes and pictures load in the background from the start.
 task.spawn(function()
 	local folder = ReplicatedStorage:WaitForChild("FighterPictures", 600)
-	local meshes: { Instance } = {}
+	local ahead: { Instance } = {}
 	for _, item in if folder then folder:GetDescendants() else {} do
-		if item:IsA("MeshPart") or item:IsA("SurfaceAppearance") then
-			table.insert(meshes, item)
+		if item:IsA("SurfaceAppearance") then
+			table.insert(ahead, item)
+		elseif item:IsA("MeshPart") then
+			local plain = item:Clone() -- as it is on cards
+			makePlain(plain)
+			table.insert(ahead, plain)
 		end
 	end
-	ContentProvider:PreloadAsync(meshes)
+	ContentProvider:PreloadAsync(ahead)
 end)
 
 export type Card = {
