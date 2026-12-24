@@ -248,6 +248,8 @@ Asked for by AsianPo: brighter, and not so empty, for every hero and everywhere.
   - Low graphics on and off, and on a simulated iPhone 7 the Heroes menu and five delivery cards.
   - All 55 heroes on cards, only in a preview in Edit mode.
 - **The Heroes menu is slow on AsianPo's computer, because of the moving dots.** With 20 heroes in the list it ran at 14 to 15 frames per second, and just as slow without the new pictures. Without the dots of `NeonBox` it was 25 to 38, and with the menu hidden 43. SenzTenBoi's Claude knows.
+  - **The dots are faster now** (2026-12-24, in the live place, not published yet): `NeonBox` draws them with three small pictures that repeat, instead of hundreds of letters in every box. They look and move as before. The pictures are listed in `LAYERS`, and were uploaded with SenzTenBoi's account.
+  - Tested by Claude in the live place with one player: Heroes, Index and Items by eye, 60 frames per second in Heroes and Index on SenzTenBoi's Mac, and no script errors. In a test copy with 30 heroes: 59 to 60, against 49 to 51 with the letters. Not tested: AsianPo's computer, where it was slowest, and a real phone.
 - **Not tested:** a real delivery, the Raging Fox's cutscene and card after this change, reduced motion, a controller, two or more players, and a real phone.
 
 ## Offensive and defensive heroes
