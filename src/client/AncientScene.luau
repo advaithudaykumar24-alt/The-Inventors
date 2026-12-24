@@ -1,23 +1,28 @@
 --!strict
--- The cutscene of the Ancient Ninja, in three shots. He stands on the edge of a cliff, and an army waits for
--- him in the canyon below: hundreds of Crow, Misunderstood and Pink Ninjas, led by The Chosen Ninja and the
--- Raging Fox. Cut: his face, with his eye closed, and everything goes quiet. Cut: the eye snaps open, with a
--- pattern that turns in it, and dark energy breaks out of him.
+-- The cutscene of the Ancient Ninja, in four shots. Over his shoulder, at sunset: a canyon with an army of
+-- about 1,500 Depressed and Crow Ninjas, who walk towards him behind The Chosen Ninja and the Raging Fox. On the
+-- ground between them, with him far above in front of the moon. His face, with both eyes closed, and everything goes quiet.
+-- Cut to his red eye, wide open. Then him, with energy that circles around him and crows that fly up.
 --
 -- RevealScenes explains t and r, and Client/RevealSounds plays something at every cue. The reveal at TIME is
--- the moment the energy breaks out. Both times together are T, for everything that just goes on.
+-- the moment he is seen. Both times together are T, for everything that just goes on.
 --
--- The eye flashes at OPENS, and HeroReveal does at TIME. Keep them the only two, because more than three
+-- The rock is real terrain, from Client/AncientCanyon. The canyon and the army take a moment to make, so
+-- Early starts on them while his card shakes. Build makes whatever is still missing.
+--
+-- The eye glows up at AWAKE, and HeroReveal does at TIME. Keep them the only two, because more than three
 -- flashes in a second can give people seizures. With reduced motion the camera stands still, and nothing
--- shakes. In low graphics the army is smaller, and there are no particles.
+-- shakes. In low graphics the army is smaller, and there are far fewer particles.
 
+local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BeastIdles = require(Shared:WaitForChild("BeastIdles"))
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
-local Models = require(Shared:WaitForChild("Models"))
+local AncientCanyon = require(script.Parent:WaitForChild("AncientCanyon"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
@@ -28,39 +33,72 @@ local V, V2, C, A = Vector3.new, Vector2.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local ramp = RevealStage.ramp
 local PI = math.pi
-local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
-local FAR = C(0, -140, 0) -- out of sight
+local WHITE = Color3.new(1, 1, 1)
+local FAR = C(0, -400, 0) -- out of sight
+local ORIGIN = C(0, 3000, 0) -- the same as in RevealStage
 
-local CLOSE = 4.4 -- seconds until the shot of his face
-local OPENS = 6.5 -- the eye
-local TIME = 7.7 -- the energy
-local SHOT = { Far = 0.76, From = 1.5, At = 2.7 } -- close, and a little from below
+local LEAD = 1.6 -- seconds of black at the start: Roblox needs them to draw the canyon
+local MARCH = LEAD - 0.6 -- the army is walking when the picture appears
+local GROUND = LEAD + 5.2 -- the shot between the walking soldiers
+local CLOSE = LEAD + 9 -- the shot of his face, with both eyes closed
+local OPENS = CLOSE + 1.4 -- a cut to his red eye, which is open already (SenzTenBoi's request)
+local OPENING = 0.12 -- how long it takes to light up
+local AWAKE = OPENS + 0.04 -- the glow in it is there
+local TIME = OPENS + 2.4 -- the reveal
+local SHOT = { Far = 0.72, From = 1.5, At = 4.5 } -- from below, with the sky behind him
 
-local DEEP = -62 -- the ground of the canyon
-local EDGE = -1.9 -- where the cliff ends, in front of his feet
 local BODY = 3 -- the middle of a hero, above its feet
 
--- His eyes, seen from the middle of his head. On the picture of his face they are painted open, so the lids
--- cover both. The first one is the one that opens. Turn is how much its outer end goes up.
-local EYE = V(0.208, 0.315, -0.66)
-local TURN = 0.2
-local FACE = V(0.02, 0.27, -0.66) -- what the camera looks at first
-local EYE_SIZE = V2(0.35, 0.25)
-local SKIN, LASH = rgb(214, 178, 156), rgb(20, 14, 20)
-
-local CRIMSON, BLOOD, VIOLET, HOT = rgb(255, 28, 40), rgb(120, 4, 18), rgb(126, 40, 220), rgb(255, 214, 206)
-local DUSK, EMBER, HAZE = rgb(38, 22, 46), rgb(255, 132, 62), rgb(214, 112, 76)
-local STONE = rgb(122, 98, 96)
-
--- The army: who stands where, seen from the cliff, and the colour of their banners.
-local BLOCKS = {
-	{ Id = "NightOwl", X = -47, Color = rgb(168, 40, 52) },
-	{ Id = "MossScout", X = 0, Color = rgb(70, 116, 196) },
-	{ Id = "PaperFox", X = 47, Color = rgb(240, 120, 160) },
+-- His eyes, seen from the middle of his head. On his picture both are painted open, so for the shot of his face a
+-- lid is drawn over each. The purple one mirrors the red one.
+local EYE = V(0.2263, 0.3248, -0.7793)
+local SLANT = A(0, math.rad(-15), 0) -- his face bends back there
+-- While his eyes are closed, a patch of skin covers the painted eye and the red and purple shade around it
+-- (SenzTenBoi's request). Its edges, measured on his face: how far along, and its upper edge, which follows his
+-- eyebrow, and where it starts to fade out below. All in shares of LID, and from the outside to his nose.
+local LID = { Size = V2(0.3243, 0.2192), At = V(0.2181, 0.3426, -0.7806) }
+local OUTLINE = {
+	{ 0, 0.038, 0.629 }, { 0.053, 0.019, 0.667 }, { 0.115, 0, 0.762 }, { 0.207, 0.059, 0.867 }, { 0.26, 0.089, 0.905 },
+	{ 0.326, 0.128, 0.924 }, { 0.391, 0.166, 0.931 }, { 0.457, 0.196, 0.933 }, { 0.523, 0.227, 0.933 }, { 0.589, 0.258, 0.933 },
+	{ 0.655, 0.288, 0.929 }, { 0.72, 0.32, 0.919 }, { 0.786, 0.355, 0.905 }, { 0.852, 0.392, 0.876 }, { 0.918, 0.428, 0.838 },
+	{ 0.97, 0.438, 0.79 }, { 1, 0.442, 0.743 },
 }
-local FRONT = -98 -- the first row
-local LEADERS = { Ninja = V(-3, DEEP, -84), Fox = V(15, DEEP, -86) }
-local FOX_SIZE = 2.1
+-- The black line of a closed eye: from its outer to its inner corner, and how far it hangs down in between
+local LINE = { From = V2(0.066, 0.514), To = V2(0.898, 0.629), Hang = 0.162, Thick = 0.045 }
+local LASH = rgb(16, 11, 15)
+-- His lids are flat, in the colour of his skin, with one black line (SenzTenBoi's request).
+local LID_COLORS = { rgb(220, 172, 140), rgb(249, 204, 166), rgb(255, 214, 177) } -- at the outside, in the middle and at his nose
+-- The iris is a part of the picture he wears. Its middle and size there, in shares of the picture, and where
+-- it is on his face, seen from EYE.
+local IRIS = { U = 0.2912, V = 0.7521, Radius = 0.033, Pixels = 1024, Size = V2(0.1144, 0.1144) }
+
+local CRIMSON, HOT = rgb(255, 28, 40), rgb(255, 214, 206)
+local ROCK = rgb(124, 118, 120) -- the colour of rock in Server/Land, so loose stones match the ground
+
+-- Pictures from the Creator Store, all free. The sheets hold the frames of a small film.
+local function asset(id: number): string
+	return `rbxassetid://{id}`
+end
+local FIRE = asset(17703378809) -- 4 by 4, by VeryStrangeSituation
+local SMOKE = asset(80021188912089) -- 2 by 2, four different clouds, by roblox_user_1447941197
+local RING = asset(112096280571499) -- by Chaotic loom
+local EMBERS = "rbxasset://textures/particles/fire_sparks_main.dds"
+local GLINT = "rbxasset://textures/particles/sparkles_main.dds"
+-- A sunset with storm clouds, by bigcrazycarboy (248433628)
+local SKY = { SkyboxBk = 248433154, SkyboxDn = 248433165, SkyboxFt = 248433132, SkyboxLf = 248433170, SkyboxRt = 248433148, SkyboxUp = 248433139 }
+-- A castle in one piece, by RobinTNinja (8688966806)
+local KEEP = { Mesh = asset(5723744454), Picture = asset(5723744527), Size = V(1.8538, 2.1685, 2.1144), Shape = V(64.63, 75.58, 61.25) }
+
+-- The army stands in companies, seen from the cliff. In low graphics only every other soldier is there.
+-- Depressed Ninjas with Crow Ninjas between them, shuffled (SenzTenBoi's request)
+local IDS = { "BeetleGuard", "NightOwl" }
+local BANNERS = { rgb(150, 26, 38), rgb(38, 34, 46), rgb(96, 18, 30) }
+local ACROSS, DEEP = 5, 7 -- companies
+local COLUMNS, ROWS = 8, 6 -- soldiers in one
+local STEP = V2(4.1, 4.6)
+local FRONT = -136 -- the first row, before it walks
+local LEADERS = { Ninja = V(-4, 0, -121), Fox = V(9, 0, -123) }
+local FOX_SIZE = 0.72
 
 local function mix(a: number, b: number, share: number): number
 	return a + (b - a) * share
@@ -123,7 +161,7 @@ local function usePlainPicture(model: Instance)
 	end
 end
 
--- Calm on the cliff, and with his arms out when it breaks loose. now moves his breath.
+-- Calm on the cliff. now moves his breath.
 local function getCalm(now: number): Places
 	local breath = math.sin(now * 1.6)
 	return HeroIdles.place({
@@ -136,29 +174,51 @@ local function getCalm(now: number): Places
 		LeftFoot = V2(-0.58, -0.12),
 	})
 end
-local function getFierce(now: number): Places
-	local breath, tremble = math.sin(now * 2.2), math.sin(now * 41) * 0.5
-	return HeroIdles.place({
-		Up = -0.3 + breath * 0.04,
-		Lean = 7 + breath * 2,
-		Head = V(-9 + breath, 0, 0),
-		Right = { Forward = -16 + tremble, Out = 34 + breath * 3, Raise = 0.06 },
-		Left = { Forward = -16 - tremble, Out = 34 + breath * 3, Raise = 0.06 },
-		RightFoot = V2(0.86, 0.22),
-		LeftFoot = V2(-0.86, -0.16),
+-- After his eye has opened: arms crossed (SenzTenBoi's request), a little turned away, and he looks down on you.
+-- A pose of HeroIdles puts crossed arms inside his armour. So here each one goes from its shoulder to where its
+-- hand is, in front of his chest, the right one on top.
+local CROSSED: { [string]: { Shoulder: Vector3, Hand: Vector3 } } = {
+	["Right Arm"] = { Shoulder = V(1.4, 0.45, -0.95), Hand = V(-0.75, 0.25, -1.75) },
+	["Left Arm"] = { Shoulder = V(-1.4, 0.35, -0.75), Hand = V(0.75, -0.3, -1.5) },
+}
+local function getCrossed(now: number): Places
+	local breath = math.sin(now * 1.6)
+	local places = HeroIdles.place({
+		Turn = -10,
+		Up = -0.1 + breath * 0.03,
+		Lean = 2 + breath,
+		Head = V(-4 + breath, 7, 0),
+		Right = {}, Left = {},
+		RightFoot = V2(0.62, -0.12),
+		LeftFoot = V2(-0.62, 0.14),
 	})
+	for name, arm in CROSSED do
+		local up = (arm.Shoulder - arm.Hand).Unit
+		places[name] = places.Torso * CFrame.fromMatrix(arm.Shoulder - up * 0.8, up:Cross(-Vector3.yAxis).Unit, up)
+	end
+	return places
 end
--- A soldier who waits, and one who is ready to jump.
+-- A soldier who waits, and one who marches. phase goes from 0 to 1 for two steps.
 local READY = HeroIdles.place({
 	Up = -0.2, Lean = -7, Head = V(12, 0, 0),
 	Right = { Forward = 34, In = 14, Out = 6 }, Left = { Forward = 12, Out = 12 },
 	RightFoot = V2(0.6, 0.35), LeftFoot = V2(-0.6, -0.3),
 })
-local BRACED = HeroIdles.place({
-	Up = -0.55, Lean = -20, Twist = 14, Head = V(24, -12, 0),
-	Right = { Forward = 78, In = 24, Out = 4 }, Left = { Forward = -42, Out = 22 },
-	RightFoot = V2(0.85, 0.75), LeftFoot = V2(-0.8, -0.6),
-})
+local STRIDE = 1.1 -- how far a foot goes to the front and to the back
+local PACE = 1.15 -- double steps in a second
+local SPEED = STRIDE * 4 * PACE
+local FRAMES = 40
+local function getMarch(phase: number): Places
+	local swing, lift = math.sin(phase * 2 * PI), math.cos(phase * 2 * PI)
+	local places = HeroIdles.place({
+		Up = -0.22 + math.abs(lift) * 0.14, Lean = -11, Twist = swing * 7, Head = V(14, -swing * 5, 0),
+		Right = { Forward = 30 - swing * 22, In = 10, Out = 5 }, Left = { Forward = 6 + swing * 40, Out = 9 },
+		RightFoot = V2(0.5, -swing * STRIDE), LeftFoot = V2(-0.5, swing * STRIDE),
+	})
+	places["Right Leg"] += V(0, math.max(lift, 0) * 0.42, 0)
+	places["Left Leg"] += V(0, math.max(-lift, 0) * 0.42, 0)
+	return places
+end
 
 ----------------------------------------------------------------------
 -- Flat pictures
@@ -196,43 +256,198 @@ local function place(item: GuiObject, x: number, y: number, wide: number, tall: 
 	item.Position, item.Size = UDim2.fromScale(0.5 + x, 0.5 + y), UDim2.fromScale(wide, tall)
 	item.Rotation = turn or 0
 end
--- The sides of a shape with this many corners.
-local function addShape(holder: Frame, corners: number, radius: number, thick: number, color: Color3, order: number)
-	local flat = radius * math.cos(PI / corners)
-	local long = 2 * radius * math.sin(PI / corners) + thick
-	for index = 1, corners do
-		local turn = index / corners * 2 * PI
-		local side = fill(holder, color)
-		place(side, math.sin(turn) * flat, -math.cos(turn) * flat, long, thick, math.deg(turn))
-		side.ZIndex = order
+
+----------------------------------------------------------------------
+-- The army
+----------------------------------------------------------------------
+type Body = { Ready: { CFrame }, March: { { CFrame } } }
+type Soldier = { Parts: { BasePart }, Body: Body, X: number, Z: number, Turn: number, Phase: number, Depth: number }
+type Army = { Folder: Folder, Moving: { Soldier }, Banners: { { Cloth: BasePart, Pole: BasePart, X: number, Z: number, Phase: number } }, Job: thread, Used: boolean }
+local army: Army? = nil
+
+local function onGround(x: number, z: number): Vector3
+	return V(x, AncientCanyon.getGround(x, z), z)
+end
+
+-- Runs as a coroutine: it yields after every few soldiers, so that the game doesn't stand still.
+local function fillArmy(self: Army, isLow: boolean)
+	local random = Random.new(11) -- the same army every time
+	local folder = self.Folder
+	local pictures = ReplicatedStorage:FindFirstChild("FighterPictures")
+	local rigs: { [string]: Rig }, bodies: { [string]: Body } = {}, {}
+	for _, id in { "RookieNinja", table.unpack(IDS) } do
+		local picture = pictures and pictures:FindFirstChild(id)
+		if picture and picture:IsA("Model") then
+			local model = picture:Clone()
+			usePlainPicture(model)
+			local rig = readRig(model)
+			rigs[id] = rig
+			for _, piece in rig.Pieces do
+				if piece.Part:IsA("MeshPart") then
+					piece.Part.Material = Enum.Material.Fabric -- or their clothes shine like metal in the low sun
+				end
+			end
+			local body: Body = { Ready = {}, March = {} }
+			for index, piece in rig.Pieces do
+				body.Ready[index] = getPlace(rig, piece, READY)
+			end
+			table.insert(body.Ready, C(1.35, 4.4, -0.9))
+			for frame = 1, FRAMES do
+				local limbs, places = getMarch((frame - 1) / FRAMES), {}
+				for index, piece in rig.Pieces do
+					places[index] = getPlace(rig, piece, limbs)
+				end
+				table.insert(places, C(1.35, 4.4 + (limbs.Torso.Y - READY.Torso.Y), -0.9) * A(-0.1, 0, 0)) -- the spear
+				body.March[frame] = places
+			end
+			bodies[id] = body
+		end
+	end
+
+	local spear = Instance.new("Part")
+	spear.Name = "Spear"
+	spear.Size, spear.Color, spear.Material = V(0.16, 9, 0.16), rgb(46, 32, 28), Enum.Material.Wood
+	local function finish(part: BasePart, at: CFrame, hasShadow: boolean)
+		part.Anchored, part.CastShadow = true, hasShadow
+		part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+		part.CFrame = ORIGIN * at
+		part.Parent = folder
+	end
+	local function addSoldier(id: string, x: number, z: number, turned: number, depth: number, hasSpear: boolean)
+		local rig, body = rigs[id], bodies[id]
+		if not rig then
+			return
+		end
+		local at = C(onGround(x, z)) * A(0, turned, 0)
+		local parts: { BasePart } = {}
+		for index, piece in rig.Pieces do
+			local part = piece.Part:Clone()
+			parts[index] = part
+			finish(part, at * body.Ready[index], depth == 0)
+		end
+		if hasSpear then
+			local part = spear:Clone()
+			table.insert(parts, part)
+			finish(part, at * body.Ready[#body.Ready], depth == 0)
+		end
+		table.insert(self.Moving, { Parts = parts, Body = body, X = x, Z = z, Turn = turned, Phase = random:NextNumber(0, 1), Depth = depth })
+	end
+
+	addSoldier("RookieNinja", LEADERS.Ninja.X, LEADERS.Ninja.Z, PI, 0, false)
+	local wide, long = COLUMNS * STEP.X + 6.5, ROWS * STEP.Y + 8
+	for depth = 0, DEEP - 1 do
+		for side = 1, ACROSS do
+			local kind = (side - 1 + depth * 2) % 3 + 1
+			local middle = (side - (ACROSS + 1) / 2) * wide
+			for row = 1, ROWS do
+				for column = 1, COLUMNS do
+					local x = middle + (column - (COLUMNS + 1) / 2) * STEP.X + random:NextNumber(-0.4, 0.4)
+					local z = FRONT - depth * long - (row - 1) * STEP.Y + random:NextNumber(-0.45, 0.45)
+					if AncientCanyon.isFree(x, z) and AncientCanyon.isFree(x, z + 30) and (not isLow or (row + column) % 2 == 0) then
+						-- The two kinds take turns, so nobody stands beside or behind his double (SenzTenBoi's request).
+						local place = if isLow then row else row + column + side * COLUMNS + depth * ROWS
+						addSoldier(IDS[place % 2 + 1], x, z, PI + random:NextNumber(-0.1, 0.1), depth, random:NextNumber() < 0.5)
+					end
+				end
+				coroutine.yield()
+			end
+			-- Their banners
+			for index = -1, 1 do
+				local x, z = middle + index * wide * 0.36, FRONT - depth * long + 1.6
+				if AncientCanyon.isFree(x, z) and (depth > 0 or index ~= 0 and x ~= wide * 0.36) then -- one would hang in front of him in the shot from the ground
+					local at = onGround(x, z)
+					local pole = Instance.new("Part")
+					pole.Size, pole.Color, pole.Material = V(0.3, 17, 0.3), rgb(40, 28, 26), Enum.Material.Wood
+					finish(pole, C(at + V(0, 8.5, 0)), depth == 0)
+					local cloth = Instance.new("Part")
+					cloth.Size, cloth.Color, cloth.Material = V(3, 9, 0.12), BANNERS[kind], Enum.Material.Fabric
+					local hangs = C(at + V(1.7, 12, 0))
+					finish(cloth, hangs, depth == 0)
+					table.insert(self.Banners, { Cloth = cloth, Pole = pole, X = x, Z = z, Phase = index * 1.3 + middle })
+				end
+			end
+		end
+	end
+
+	-- The fortress closes the canyon behind them: a wall with a gate, five towers and a great keep.
+	local function addKeep(x: number, z: number, high: number, turn: number, base: number)
+		local part = Instance.new("Part")
+		part.Size = KEEP.Shape * (high / KEEP.Shape.Y)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType, mesh.MeshId, mesh.TextureId = Enum.MeshType.FileMesh, KEEP.Mesh, KEEP.Picture
+		mesh.Scale = part.Size / KEEP.Size
+		mesh.VertexColor = V(0.62, 0.52, 0.52)
+		mesh.Parent = part
+		finish(part, C(x, base + high / 2, z) * A(0, turn, 0), false)
+	end
+	local ground = AncientCanyon.Floor
+	addKeep(34, -548, 132, 0.3, ground + 8)
+	addKeep(-66, -520, 74, -0.2, ground)
+	addKeep(108, -508, 70, 0.1, ground)
+	addKeep(-24, -470, 50, 0, ground)
+	addKeep(24, -470, 50, 0, ground)
+	for side = -1, 1, 2 do
+		for index, look in { { 30, 15, rgb(92, 80, 80), Enum.Material.Cobblestone }, { 3, 19, rgb(44, 34, 38), Enum.Material.WoodPlanks } } do
+			local wall = Instance.new("Part")
+			wall.Size, wall.Color, wall.Material = V(120, look[1] :: number, look[2] :: number), look[3] :: Color3, look[4] :: Enum.Material
+			finish(wall, C(side * 76, ground + (if index == 1 then 15 else 31), -470), false)
+		end
+	end
+	local gate = Instance.new("Part")
+	gate.Size, gate.Color, gate.Material = V(34, 24, 6), rgb(36, 24, 24), Enum.Material.WoodPlanks
+	finish(gate, C(0, ground + 12, -468), false)
+end
+
+local function clearArmy(which: Army)
+	which.Folder:Destroy()
+	if army == which then
+		army = nil
+		AncientCanyon.remove()
 	end
 end
 
--- A triangle out of two wedges.
-local function setTriangle(first: BasePart, second: BasePart, a: Vector3, b: Vector3, c: Vector3): (CFrame, CFrame)
-	local ab, ac, bc = b - a, c - a, c - b
-	local x, y, z = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
-	if x > y and x > z then
-		c, a = a, c
-	elseif y > z and y > x then
-		a, b = b, a
-	end
-	ab, ac, bc = b - a, c - a, c - b
-	local right = ac:Cross(ab).Unit
-	local up, back = bc:Cross(right).Unit, bc.Unit
-	local high = math.abs(ab:Dot(up))
-	first.Size = V(0.05, high, math.abs(ab:Dot(back)))
-	second.Size = V(0.05, high, math.abs(ac:Dot(back)))
-	return CFrame.fromMatrix((a + b) / 2, right, up, back), CFrame.fromMatrix((a + c) / 2, -right, up, -back)
+local function startArmy(): Army
+	local folder = Instance.new("Folder")
+	folder.Name = "AncientArmy"
+	folder.Parent = Workspace
+	local isLow = Settings.get("LowGraphics")
+	local new = { Folder = folder, Moving = {}, Banners = {}, Used = false } :: any
+	new.Job = coroutine.create(function()
+		fillArmy(new, isLow)
+	end)
+	army = new
+	return new
 end
+local function work(which: Army): boolean
+	if coroutine.status(which.Job) == "dead" then
+		return false
+	end
+	local ok, problem = coroutine.resume(which.Job)
+	if not ok then
+		warn("AncientScene army:", problem)
+	end
+	return true
+end
+
 
 ----------------------------------------------------------------------
 -- The scene
 ----------------------------------------------------------------------
 local AncientScene = {}
 
+local function getSky(): Sky
+	local sky = Instance.new("Sky")
+	sky.Name = "AncientSky"
+	for side, id in SKY :: { [string]: number } do
+		(sky :: any)[side] = asset(id)
+	end
+	sky.CelestialBodiesShown = false -- the sun is on the picture
+	return sky
+end
+
 -- Roblox only gets a picture when something shows it, and that takes a second or two. So the heroes are
--- already behind the card while it shakes, or they would stand in the canyon in plain grey.
+-- already behind the card while it shakes, or they would stand in the canyon in plain grey. The canyon and
+-- the army get ready at the same time, a little in every frame.
 local early: ViewportFrame? = nil
 function AncientScene.Early(box: Frame)
 	local view = Instance.new("ViewportFrame")
@@ -242,7 +457,7 @@ function AncientScene.Early(box: Frame)
 	view.ImageTransparency = 0.99 -- the card is see-through, and mustn't give away who is inside
 	view.ZIndex = -20
 	local pictures = ReplicatedStorage:FindFirstChild("FighterPictures")
-	for index, id in { "MoonlitMaster", "NightOwl", "MossScout", "PaperFox", "RookieNinja", "GearGuardian" } do
+	for index, id in { "MoonlitMaster", "BeetleGuard", "NightOwl", "RookieNinja", "GearGuardian" } do
 		local hero = pictures and pictures:FindFirstChild(id)
 		if hero and hero:IsA("Model") then
 			local copy = hero:Clone()
@@ -251,18 +466,50 @@ function AncientScene.Early(box: Frame)
 			copy.Parent = view
 		end
 	end
-	for index, name in Models.Rocks do
-		local part = Instance.new("Part")
-		part.Anchored, part.Size, part.CFrame = true, V(3, 3, 3), C(index * 4 - 12, -6, 0)
-		Models.dress(part, name, WHITE)
-		part.Parent = view
-	end
 	local camera = Instance.new("Camera")
 	camera.CFrame = CFrame.lookAt(V(0, 0, -24), Vector3.zero)
 	camera.Parent = view
 	view.CurrentCamera = camera
 	view.Parent = box
 	early = view
+
+	task.spawn(function()
+		local items: { Instance } = { getSky() }
+		for _, picture in { FIRE, SMOKE, RING, KEEP.Picture } do
+			local label = Instance.new("ImageLabel")
+			label.Image = picture
+			table.insert(items, label)
+		end
+		local castle = Instance.new("SpecialMesh")
+		castle.MeshType, castle.MeshId = Enum.MeshType.FileMesh, KEEP.Mesh
+		table.insert(items, castle)
+		pcall(function()
+			ContentProvider:PreloadAsync(items)
+		end)
+	end)
+
+	if army then
+		clearArmy(army)
+	end
+	local mine = startArmy()
+	AncientCanyon.prepare()
+	task.spawn(function()
+		while army == mine and not mine.Used do
+			local start = os.clock()
+			local isBusy = true
+			while isBusy and os.clock() - start < 0.005 do
+				isBusy = work(mine)
+			end
+			if not isBusy then
+				break
+			end
+			task.wait()
+		end
+		task.wait(8)
+		if army == mine and not mine.Used then
+			clearArmy(mine) -- the scene never came
+		end
+	end)
 end
 
 AncientScene.Time = TIME
@@ -270,238 +517,210 @@ AncientScene.Shot = SHOT
 AncientScene.Title = "the Eye Above the Canyon"
 
 function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
-	local random = Random.new(11) -- the same canyon every time
+	local random = Random.new(11)
 	local isCalm: boolean = s.Calm
 	local isLow = Settings.get("LowGraphics")
 	local pictures = ReplicatedStorage:FindFirstChild("FighterPictures")
 
-	local function mesh(name: string, size: Vector3, at: CFrame, color: Color3): BasePart
-		local part = s:part(size, at, color, "Flat")
-		Models.dress(part, name, color)
-		return part
-	end
-	local function glow(size: Vector2, at: CFrame, color: Color3, clear: number, shape: { { number } }?): (Frame, BasePart)
-		local part, gui = s:picture(size, at, if size.X > 40 then 4 elseif size.X > 6 then 14 else 90)
+	local function glow(size: Vector2, at: CFrame, color: Color3, clear: number): (Frame, BasePart)
+		local part, gui = s:picture(size, at, if size.X > 6 then 14 else 90)
 		local item = fill(gui, color)
 		item.BackgroundTransparency = clear
-		soften(item, true, shape or GLOW)
+		soften(item, true, GLOW)
 		return item, part
 	end
-
-	----------------------------------------------------------------------
-	-- The canyon at dusk
-	----------------------------------------------------------------------
-	s:sky(DUSK)
-	-- The sun is low behind the army. Behind the cliff the sky is already dark.
-	for index, at in { C(0, 0, -157) * A(0, PI, 0), C(0, 0, 157), C(157, 0, 0) * A(0, PI / 2, 0), C(-157, 0, 0) * A(0, -PI / 2, 0) } do
-		local _, gui = s:picture(V2(316, 316), at, 2)
-		local colors = Instance.new("UIGradient")
-		colors.Rotation = 90
-		local low, middle = if index == 1 then rgb(255, 168, 92) else rgb(150, 58, 62), if index == 1 then rgb(196, 74, 66) else rgb(88, 34, 60)
-		colors.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, DUSK),
-			ColorSequenceKeypoint.new(0.22, DUSK),
-			ColorSequenceKeypoint.new(0.4, middle),
-			ColorSequenceKeypoint.new(0.52, low),
-			ColorSequenceKeypoint.new(0.6, HAZE),
-			ColorSequenceKeypoint.new(1, HAZE:Lerp(BLACK, 0.3)),
-		})
-		colors.Parent = fill(gui, WHITE)
-	end
-	glow(V2(170, 110), C(-20, -4, -148) * A(0, PI, 0), rgb(255, 206, 130), 0.25)
-	glow(V2(34, 34), C(-20, -4, -146) * A(0, PI, 0), rgb(255, 246, 214), 0, { { 0, 0 }, { 0.5, 0 }, { 0.62, 0.6 }, { 1, 1 } })
-	-- Long dark clouds, out of streaks that get thin at their ends
-	for index = 1, if isLow then 4 else 9 do
-		local side = if index % 2 == 0 then 1 else -1
-		local x, y = side * random:NextNumber(20, 100), 12 + index * 6
-		for piece = 1, 3 do
-			local _, gui = s:picture(V2(random:NextNumber(50, 130), 3.4 - piece * 0.7), C(x + random:NextNumber(-16, 16), y + piece * 1.7, -150 + index) * A(0, PI, 0), 4)
-			local item = fill(gui, DUSK:Lerp(EMBER, math.max(0.5 - index * 0.05, 0)))
-			item.BackgroundTransparency = 0.25
-			soften(item, false, { { 0, 1 }, { 0.35, 0.2 }, { 0.6, 0.1 }, { 1, 1 } }, 0)
-		end
-	end
-
-	local floor = s:part(V(318, 2, 158), C(0, DEEP - 1, -80), rgb(126, 82, 66), "Flat")
-	floor.Material = Enum.Material.Ground
-	-- The walls of the canyon: layers of rock, each a bit further back than the one below it. Far away they
-	-- melt into the haze.
-	local function addWall(x: number, z: number, wide: number, top: number)
-		local low, layer = DEEP - 5, 0
-		local far = math.clamp((-z - 30) / 170, 0, 0.72)
-		while low < top do
-			layer += 1
-			local high = math.min(random:NextNumber(17, 25), top - low + 6)
-			local size = wide * (1.15 - layer * 0.09)
-			local color = (if layer % 2 == 0 then rgb(150, 108, 92) else rgb(112, 80, 76)):Lerp(HAZE, far)
-			local at = C(x + (if x < 0 then -1 else 1) * layer * 2.2, low + high / 2, z + random:NextNumber(-3, 3))
-			mesh(if layer % 2 == 0 then "Rock5" else "Rock3", V(size, high * 1.25, size), at * A(0, layer * 1.3 + x + z, 0), color)
-			low += high * 0.86
-		end
-	end
-	for index = 0, 4 do
-		local z = -14 - index * 33
-		addWall(-(76 + index * 4), z, 46, 26 - index * 9 + random:NextNumber(-4, 8))
-		addWall(80 + index * 4, z - 8, 48, 20 - index * 8 + random:NextNumber(-4, 8))
-	end
-	addWall(-52, -149, 26, -22)
-	addWall(66, -150, 34, -8)
-	addWall(34, -153, 16, -30)
-	for index = 1, if isLow then 8 else 26 do
-		local size = random:NextNumber(2, 6)
-		local side = if index % 2 == 0 then 1 else -1
-		mesh(Models.Rocks[index % 5 + 1], V(size * 1.3, size, size), C(side * random:NextNumber(22, 66), DEEP + size * 0.25, random:NextNumber(-92, -66)) * A(0, index, 0), STONE)
-	end
-
-	-- The cliff. Its front is only seen in the last shot.
-	local top = s:part(V(318, 90, 158), C(0, -45, EDGE + 79), rgb(116, 92, 88), "Flat")
-	top.Material = Enum.Material.Rock
-	for index = -4, 4 do
-		if not isLow or index % 2 == 0 then
-			mesh("Cliff", V(random:NextNumber(20, 30), random:NextNumber(26, 38), 14), C(index * 15 + random:NextNumber(-3, 3), -20, EDGE + 2.5) * A(0, PI + random:NextNumber(-0.2, 0.2), 0), STONE)
-		end
-	end
-	for index = 1, if isLow then 9 else 24 do
-		-- Broken stones along the edge, but not where he stands
-		local x = (index - 12.5) * 2.1
-		if math.abs(x) > 1.6 and (x < 2 or x > 12 or index % 3 == 0) then
-			local size = random:NextNumber(0.5, 1.5) * (if math.abs(x) > 7 then 1.5 else 0.8)
-			mesh(Models.Rocks[index % 5 + 1], V(size * 1.5, size, size * 1.2), C(x, size * 0.12, EDGE + random:NextNumber(0, 0.9)) * A(0, index * 1.7, 0), STONE)
-		end
-	end
-	for index = 1, if isLow then 5 else 12 do
-		local side = if index % 2 == 0 then 1 else -1
-		local size = random:NextNumber(3, 11)
-		mesh(Models.Rocks[index % 5 + 1], V(size, size * 1.3, size), C(side * random:NextNumber(9, 44), size * 0.4, random:NextNumber(16, 60)) * A(0, index * 2, 0), STONE:Lerp(DUSK, 0.35))
+	local function hidden(size: Vector3, at: CFrame): BasePart
+		local part = s:part(size, at, WHITE)
+		part.Transparency = 1
+		return part
 	end
 
 	----------------------------------------------------------------------
-	-- The army
+	-- The canyon, its sky and its light
 	----------------------------------------------------------------------
-	local columns, rows = if isLow then 6 else 10, if isLow then 6 else 10
-	local stepX, stepZ = if isLow then 6.8 else 4.2, if isLow then 8 else 5.2
-	type Soldier = { Parts: { BasePart }, Ready: { CFrame }, Braced: { CFrame }, At: CFrame, Phase: number, Row: number }
-	local moving: { Soldier } = {} -- only the first rows move
-	local resting: { BasePart }, restingAt: { CFrame } = {}, {}
+	for _, wall in s.Walls do -- the closed room of the other scenes
+		wall.Transparency = 1
+	end
+	AncientCanyon.finish()
+	local troops = if army and not army.Used then army else startArmy()
+	troops.Used = true
+	while work(troops) do
+	end
 
-	local function getRecruit(id: string): (Rig?, Model?)
-		local picture = pictures and pictures:FindFirstChild(id)
-		if not picture or not picture:IsA("Model") then
-			return nil, nil
-		end
-		local model = picture:Clone()
-		usePlainPicture(model)
-		return readRig(model), model
-	end
-	local function addSoldier(rig: Rig, at: CFrame, row: number)
-		local soldier: Soldier = { Parts = {}, Ready = {}, Braced = {}, At = at, Phase = random:NextNumber(0, 6), Row = row }
-		for index, piece in rig.Pieces do
-			local part = piece.Part:Clone()
-			part.Anchored, part.CastShadow = true, false
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.Parent = s.Folder
-			soldier.Parts[index] = part
-			soldier.Ready[index], soldier.Braced[index] = getPlace(rig, piece, READY), getPlace(rig, piece, BRACED)
-			if row > 3 then
-				table.insert(resting, part)
-				table.insert(restingAt, at * soldier.Ready[index])
-			end
-		end
-		if row <= 3 then
-			table.insert(moving, soldier)
+	-- This sky and air take the place of the world's own, only until the scene is over.
+	local away: { Instance } = {}
+	for _, item in Lighting:GetChildren() do
+		if item:IsA("Sky") or item:IsA("Atmosphere") then
+			table.insert(away, item)
+			item.Parent = nil
 		end
 	end
-	local banners: { { Cloth: BasePart, At: CFrame, Phase: number } } = {}
-	for _, block in BLOCKS do
-		local rig, model = getRecruit(block.Id)
-		for row = 1, if rig then rows else 0 do
-			for column = 1, columns do
-				local x = block.X + (column - (columns + 1) / 2) * stepX + random:NextNumber(-0.35, 0.35)
-				local z = FRONT - (row - 1) * stepZ + random:NextNumber(-0.4, 0.4)
-				addSoldier(rig :: Rig, C(x, DEEP, z) * A(0, PI + random:NextNumber(-0.12, 0.12), 0), row)
-			end
-		end
-		if model then
-			model:Destroy()
-		end
-		for index = 1, if isLow then 2 else 5 do
-			local x, z = block.X + (index - 3) * 8.4, FRONT - 3 - index % 2 * 16 - stepZ / 2
-			s:part(V(0.4, 17, 0.4), C(x, DEEP + 8.5, z), rgb(40, 28, 30), "Flat")
-			local cloth = s:part(V(4.6, 7, 0.2), FAR, block.Color, "Flat")
-			cloth.Material = Enum.Material.Fabric
-			table.insert(banners, { Cloth = cloth, At = C(x, DEEP + 13.2, z + 0.4), Phase = index * 1.3 + block.X })
-		end
+	local sky = getSky()
+	sky.Parent = Lighting
+	local air = Instance.new("Atmosphere")
+	air.Name = "AncientAir"
+	air.Parent = Lighting
+	local tint = Instance.new("ColorCorrectionEffect")
+	tint.Name = "AncientTint"
+	tint.Parent = Lighting
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	local hadClouds = clouds ~= nil and clouds.Enabled
+	if clouds then
+		clouds.Enabled = false -- the clouds are on the picture of the sky
 	end
-	local chosen, chosenModel = getRecruit("RookieNinja")
-	if chosen and chosenModel then
-		addSoldier(chosen, C(LEADERS.Ninja) * A(0, PI, 0), 1)
-		chosenModel:Destroy()
-	end
-	s:moveAll(resting, restingAt)
+	s.Folder.Destroying:Connect(function()
+		for _, item in { sky, air, tint } :: { Instance } do
+			item:Destroy()
+		end
+		for _, item in away do
+			item.Parent = Lighting
+		end
+		if clouds then
+			clouds.Enabled = hadClouds
+		end
+		clearArmy(troops)
+	end)
 
+	----------------------------------------------------------------------
+	-- Particles
+	----------------------------------------------------------------------
+	-- Low graphics turns every emitter off. The ones with a Few still let out that many in a second, by hand.
+	type Source = { Emitter: ParticleEmitter, Few: number, Owed: number, On: boolean }
+	local sources: { Source } = {}
+	local function emit(from: BasePart, few: number, look: { [string]: any }): Source
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.LightInfluence, emitter.LightEmission = 0, 0
+		for key, value in look do
+			(emitter :: any)[key] = value
+		end
+		emitter.Enabled = false
+		emitter.Parent = from
+		local source = { Emitter = emitter, Few = few, Owed = 0, On = false }
+		table.insert(sources, source)
+		return source
+	end
+	local function turn(source: Source, isOn: boolean)
+		source.On = isOn
+		source.Emitter.Enabled = isOn and not isLow
+	end
+	local function burst(source: Source, count: number)
+		source.Emitter:Emit(if isLow then math.ceil(count * 0.35) else count)
+	end
+	-- Points of time and value, and how much the value may differ
+	local function curve(points: { { number } }): NumberSequence
+		local keys = {}
+		for index, point in points do
+			keys[index] = NumberSequenceKeypoint.new(point[1], point[2], point[3] or 0)
+		end
+		return NumberSequence.new(keys)
+	end
+	local function colors(...: Color3): ColorSequence
+		local list = { ... }
+		local keys = {}
+		for index, color in list do
+			keys[index] = ColorSequenceKeypoint.new((index - 1) / (#list - 1), color)
+		end
+		return ColorSequence.new(keys)
+	end
+	-- One of the four clouds, that turns slowly
+	local function cloud(look: { [string]: any }): { [string]: any }
+		look.Texture, look.FlipbookLayout, look.FlipbookMode = SMOKE, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.Random
+		look.FlipbookFramerate = NumberRange.new(0)
+		look.FlipbookStartRandom = true
+		look.Rotation, look.RotSpeed = NumberRange.new(0, 360), look.RotSpeed or NumberRange.new(-14, 14)
+		return look
+	end
+
+	local windy: { Source } = {}
+	local function addWind(from: BasePart, few: number, look: { [string]: any }, first: number?)
+		local source = emit(from, few, look)
+		turn(source, true)
+		burst(source, first or 0) -- as if it had been there for a while
+		table.insert(windy, source)
+	end
+	-- Dust hangs between the soldiers, and far away it hides the end of the canyon.
+	for index, bank in { { -118, 14, 0.9 }, { -190, 20, 0.86 }, { -280, 26, 0.82 }, { -390, 36, 0.76 }, { -440, 40, 0.7 } } do
+		addWind(hidden(V(170, 6, 26), C(0, AncientCanyon.Floor + bank[2] * 0.3, bank[1])), 1, cloud({
+			Color = colors(rgb(236, 164, 116), rgb(176, 104, 88)),
+			Size = curve({ { 0, bank[2] * 0.7, 4 }, { 1, bank[2] * 1.5, 6 } }),
+			Transparency = curve({ { 0, 1 }, { 0.06, bank[3], 0.04 }, { 0.7, bank[3], 0.04 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Rate = if index < 3 then 5 else 7,
+			Acceleration = V(1.2, 0.2, 0), LightEmission = 0.1, SpreadAngle = V2(180, 10),
+		}), 26)
+	end
+	-- Smoke rises from the fires behind the wall.
+	for _, x in { -96, -44, 62, 128 } do
+		addWind(hidden(V(9, 70, 9), C(x, AncientCanyon.Floor + 64, -500) * A(0, 0, -0.16)), 1, cloud({
+			Color = colors(rgb(58, 38, 42), rgb(120, 76, 72)),
+			Size = curve({ { 0, 14, 4 }, { 1, 40, 8 } }),
+			Transparency = curve({ { 0, 1 }, { 0.05, 0.5, 0.1 }, { 0.6, 0.7 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(9, 12), Speed = NumberRange.new(4, 7), Rate = 1.6,
+			Acceleration = V(1.6, 0, 0), SpreadAngle = V2(6, 6),
+		}), 14)
+	end
+	-- Sand blows over the edge of his cliff, with embers in it.
+	addWind(hidden(V(3, 2, 12), C(-15, 1, -1)), 4, cloud({
+		Color = colors(rgb(255, 190, 140), rgb(190, 116, 92)), EmissionDirection = Enum.NormalId.Right,
+		Size = curve({ { 0, 1.4, 0.5 }, { 1, 5, 1.5 } }),
+		Transparency = curve({ { 0, 1 }, { 0.2, 0.84, 0.05 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(1.2, 2.2), Speed = NumberRange.new(12, 20), Rate = 16, SpreadAngle = V2(12, 6), LightEmission = 0.15,
+	}))
+	addWind(hidden(V(10, 8, 18), C(-9, 3, -8)), 5, {
+		Texture = GLINT, Color = colors(rgb(255, 206, 130), rgb(255, 96, 40)), LightEmission = 1,
+		Size = curve({ { 0, 0 }, { 0.2, 0.13, 0.06 }, { 1, 0 } }), Lifetime = NumberRange.new(2, 3.4), Speed = NumberRange.new(3, 7), Rate = 20,
+		Acceleration = V(5, 1, 0), SpreadAngle = V2(50, 50), EmissionDirection = Enum.NormalId.Right,
+	})
+
+	-- Dust that the marching feet kick up, close to the camera
+	local stompPart = hidden(V(34, 0.6, 26), FAR)
+	addWind(stompPart, 5, cloud({
+		Color = colors(rgb(214, 156, 116), rgb(150, 98, 82)), Size = curve({ { 0, 0.8, 0.3 }, { 1, 3.6, 1 } }),
+		Transparency = curve({ { 0, 1 }, { 0.15, 0.72, 0.08 }, { 1, 1 } }), Lifetime = NumberRange.new(1, 1.8), Speed = NumberRange.new(1, 3), Rate = 34, SpreadAngle = V2(50, 50), Acceleration = V(1.5, 0.6, 0),
+	}))
+	-- Wind that can be seen: thin trails that race past in long curves.
+	type Streak = { First: Attachment, Second: Attachment, Trail: Trail, Y: number, Z: number, Speed: number, Start: number, Wide: number }
+	local streaks: { Streak } = {}
+	local holder = hidden(V(1, 1, 1), C())
+	local function addTrail(color: ColorSequence, clear: NumberSequence, life: number, light: number): (Attachment, Attachment, Trail)
+		local first, second, trail = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
+		first.Parent, second.Parent = holder, holder
+		trail.Attachment0, trail.Attachment1 = first, second
+		trail.Color, trail.Transparency, trail.Lifetime = color, clear, life
+		trail.LightEmission, trail.LightInfluence, trail.FaceCamera = light, 0, true
+		trail.WidthScale = NumberSequence.new(1, 0)
+		trail.Parent = holder
+		return first, second, trail
+	end
+	for index = 1, if isLow or isCalm then 0 else 9 do
+		local first, second, trail = addTrail(ColorSequence.new(rgb(255, 236, 214)), curve({ { 0, 0.72 }, { 1, 1 } }), 0.32, 0.4)
+		streaks[index] = { First = first, Second = second, Trail = trail, Y = random:NextNumber(-3, 8), Z = random:NextNumber(-30, -7), Speed = random:NextNumber(46, 74), Start = random:NextNumber(0, 1), Wide = random:NextNumber(0.02, 0.06) }
+	end
+
+	----------------------------------------------------------------------
+	-- The Raging Fox, as big as it really is, with a few embers around it
+	----------------------------------------------------------------------
 	local foxPicture = pictures and pictures:FindFirstChild("GearGuardian")
 	local beast: BeastIdles.Beast? = nil
+	local foxModel: Model = nil :: any
 	if foxPicture and foxPicture:IsA("Model") then
 		local model = foxPicture:Clone()
 		usePlainPicture(model)
-		model:ScaleTo(FOX_SIZE)
-		for _, part in model:GetChildren() do
-			part:RemoveTag(BeastIdles.Tag)
+		model:ScaleTo(model:GetScale() * FOX_SIZE)
+		for _, item in model:GetDescendants() do
+			item:RemoveTag(BeastIdles.Tag)
+			if item:IsA("Light") or item:IsA("ParticleEmitter") then
+				item:Destroy()
+			end
 		end
 		model.Parent = s.Folder
 		beast = BeastIdles.read(model)
-		model:PivotTo(C(0, 3000, 0) * C(LEADERS.Fox + V(0, BODY * FOX_SIZE, 0)) * A(0, PI, 0))
+		foxModel = model
+		model:PivotTo(ORIGIN * C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z) + V(0, BODY * FOX_SIZE, 0)) * A(0, PI, 0))
 	end
-	-- Its golden glow
-	local foxGlow = glow(V2(58, 48), C(LEADERS.Fox + V(0, 11, -9)) * A(0, PI, 0), rgb(255, 170, 60), 0.35)
-	local foxLight = s:part(V(0.2, 0.2, 0.2), C(LEADERS.Fox + V(0, 8, 9)), EMBER)
-	foxLight.Transparency = 1
-	if not isLow then
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = rgb(255, 176, 84), 30, 0.6
-		light.Parent = foxLight
-	end
-
-	-- Dust between the rows
-	for index, bank in { { -93, 22, 0.5 }, { -122, 34, 0.35 }, { -152, 60, 0.1 } } do
-		if not isLow or index > 1 then
-			local _, gui = s:picture(V2(290, bank[2]), C(0, DEEP + bank[2] * 0.3, bank[1]) * A(0, PI, 0), 3)
-			local item = fill(gui, HAZE:Lerp(EMBER, 0.3))
-			item.BackgroundTransparency = bank[3]
-			soften(item, false, { { 0, 1 }, { 0.35, 0.8 }, { 0.62, 0.35 }, { 0.8, 1 }, { 1, 1 } })
-		end
-	end
-
-	----------------------------------------------------------------------
-	-- Wind, dust and embers
-	----------------------------------------------------------------------
-	local air: { ParticleEmitter } = {}
-	local function addAir(at: Vector3, look: any): ParticleEmitter?
-		if isLow then
-			return nil
-		end
-		local emitter = s:sparks(at, look)
-		table.insert(air, emitter)
-		return emitter
-	end
-	local dust = addAir(V(-16, 1, 2), { Texture = "smoke_main.dds", A = rgb(214, 158, 122), B = rgb(120, 84, 76), Size = 3, Life = 2.6, Speed = 13, Rate = 26, Area = V(4, 3, 22), Spread = 14, Light = 0.1 })
-	if dust then
-		dust.EmissionDirection = Enum.NormalId.Right
-		dust.Size = NumberSequence.new(1.2, 5)
-		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.86), NumberSequenceKeypoint.new(1, 1) })
-	end
-	addAir(V(-10, 1, -4), { A = rgb(255, 190, 110), B = rgb(255, 84, 40), Size = 0.22, Life = 3, Speed = 9, Rate = 34, Area = V(8, 6, 20), Pull = V(5, 1.4, 0), Spread = 40, Light = 1 })
-	addAir(LEADERS.Fox + V(0, 6, 2), { A = rgb(255, 222, 130), B = rgb(255, 110, 30), Size = 1.1, Life = 1.8, Speed = 9, Rate = 26, Area = V(16, 10, 10), Pull = V(0, 7, 0), Light = 1 })
-	-- Motes in front of his face. They almost stop when everything goes quiet.
-	local motes = addAir(V(0, 4.9, -1.6), { Texture = "smoke_main.dds", A = rgb(255, 200, 180), B = rgb(200, 70, 70), Size = 0.011, Life = 4, Speed = 0.5, Rate = 80, Area = V(2.4, 1.6, 0.8), Pull = V(0, -0.25, 0), Light = 0.7 })
-	-- Streaks of wind sweep over the edge.
-	local streaks: { { Part: BasePart, Line: Frame, Y: number, Z: number, Speed: number, Start: number } } = {}
-	for index = 1, if isLow or isCalm then 0 else 16 do
-		local part, gui = s:picture(V2(random:NextNumber(5, 12), random:NextNumber(0.03, 0.09)), FAR, 40)
-		local line = fill(gui, rgb(255, 232, 214))
-		soften(line, false, { { 0, 1 }, { 0.6, 0.35 }, { 0.85, 0 }, { 1, 1 } }, 0)
-		streaks[index] = { Part = part, Line = line, Y = random:NextNumber(0.3, 8), Z = random:NextNumber(-24, -5), Speed = random:NextNumber(34, 58), Start = random:NextNumber(0, 1) }
-	end
+	addWind(hidden(V(7, 5, 6), C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z) + V(0, 4, 0))), 4, {
+		Texture = GLINT, Color = colors(rgb(255, 214, 120), rgb(255, 120, 30)), LightEmission = 1,
+		Size = curve({ { 0, 0 }, { 0.2, 0.4, 0.15 }, { 1, 0 } }), Lifetime = NumberRange.new(1, 1.8), Speed = NumberRange.new(1, 4), Rate = 14, Acceleration = V(2, 3, 0), SpreadAngle = V2(180, 180),
+	})
 
 	----------------------------------------------------------------------
 	-- Him
@@ -513,15 +732,15 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		rig = readRig(hero)
 	end
 	for part: BasePart, look: RevealStage.Look in s.Looks do
-		part.Material, part.Color = look.Material, look.Color
+		part.Material, part.Color, part.CastShadow = look.Material, look.Color, true
 	end
 	local headAt = C(0, 4.5, 0)
-	local function poseHero(limbs: Places)
+	local function poseHero(limbs: Places, shift: Vector3?)
 		local parts: { BasePart }, places: { CFrame } = {}, {}
 		if rig then
 			for _, piece in rig.Pieces do
 				table.insert(parts, piece.Part)
-				table.insert(places, getPlace(rig, piece, limbs))
+				table.insert(places, getPlace(rig, piece, limbs) + (shift or Vector3.zero))
 			end
 		end
 		s:moveAll(parts, places)
@@ -529,165 +748,79 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 	end
 	poseHero(getCalm(0))
 
-	-- The eye. Its lids take the light of the world like his face does, and what is behind them glows by itself.
-	local ballPart, ballGui = s:picture(EYE_SIZE * V2(0.84, 0.6), FAR, 1500)
-	ballGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	local ball = Instance.new("CanvasGroup")
-	ball.Size, ball.BackgroundColor3, ball.BorderSizePixel = UDim2.fromScale(1, 1), rgb(30, 3, 8), 0
-	ball.Parent = ballGui
-	round(ball)
-	local IRIS = 0.56 -- how wide it is, in shares of the eye
-	local function addHolder(order: number): Frame
-		local holder = fill(ball, WHITE)
-		holder.BackgroundTransparency = 1
-		holder.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		place(holder, 0, 0, IRIS, IRIS)
-		holder.ZIndex = order
-		return holder
-	end
-	local iris = addHolder(3)
-	for index, look in { { 1, rgb(24, 0, 4) }, { 0.93, WHITE } } do
-		local item = fill(iris, look[2] :: Color3)
-		place(item, 0, 0, look[1] :: number, look[1] :: number)
-		round(item)
-		item.ZIndex = index
-		if index == 2 then
-			local colors = Instance.new("UIGradient")
-			colors.Type = Enum.GradientType.Radial
-			colors.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, rgb(255, 150, 96)),
-				ColorSequenceKeypoint.new(0.4, rgb(255, 42, 40)),
-				ColorSequenceKeypoint.new(0.75, rgb(206, 8, 24)),
-				ColorSequenceKeypoint.new(1, rgb(110, 0, 14)),
-			})
-			colors.Parent = item
+	-- His own iris, cut out of the picture on his face and laid exactly over the painted one, so that it can
+	-- glow. What is around it in his eye is black, so nobody sees the cut.
+	local irisPart, irisGui = s:picture(IRIS.Size, FAR, 2400)
+	local iris = Instance.new("ImageLabel")
+	iris.BackgroundTransparency, iris.Size = 1, UDim2.fromScale(1, 1)
+	iris.ImageRectOffset = V2(IRIS.U - IRIS.Radius, IRIS.V - IRIS.Radius) * IRIS.Pixels
+	iris.ImageRectSize = V2(2, 2) * IRIS.Radius * IRIS.Pixels
+	round(iris)
+	for part in s.Looks do
+		if part.Name == "Head" and part:IsA("MeshPart") and part.Transparency < 1 then
+			iris.ImageContent = part.TextureContent
 		end
 	end
-	-- The pattern: a triangle and a square that turn against each other, in a ring with six marks.
-	local outer, inner = addHolder(4), addHolder(5)
-	addShape(outer, 3, 0.42, 0.04, rgb(20, 0, 4), 1)
-	for index = 1, 6 do
-		local turn = index / 6 * 2 * PI
-		local isDark = index % 2 == 0
-		local mark = fill(outer, if isDark then rgb(20, 0, 4) else rgb(255, 196, 168))
-		local size = if isDark then 0.08 else 0.05
-		place(mark, math.sin(turn) * 0.385, -math.cos(turn) * 0.385, size, size, math.deg(turn) + 45)
-		mark.ZIndex = 2
-	end
-	addShape(inner, 4, 0.27, 0.028, rgb(255, 206, 178), 1)
-	addShape(inner, 4, 0.205, 0.028, rgb(20, 0, 4), 2)
-	local pupil = fill(inner, rgb(12, 0, 3))
-	place(pupil, 0, 0, 0.19, 0.19)
-	round(pupil)
-	pupil.ZIndex = 3
-	local shine = fill(ball, rgb(255, 236, 228))
-	shine.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	place(shine, -0.13, -0.13, 0.045, 0.045)
-	round(shine)
-	shine.ZIndex = 8
-	-- For a moment the colours of the picture come apart: one edge of the iris in red, and one in blue.
-	local ghosts: { Frame } = {}
-	for index, color in { rgb(255, 0, 40), rgb(0, 220, 255) } do
-		local ghost = addHolder(6)
-		local item = fill(ghost, color)
-		place(item, 0, 0, 1, 1)
-		round(item)
-		item.BackgroundTransparency = 1
-		local line = Instance.new("UIStroke")
-		line.Color, line.Thickness, line.Transparency = color, 9, 0.25
-		line.Parent = item
-		ghost.Visible = false
-		ghosts[index] = ghost
-	end
+	soften(iris, true, { { 0, 0 }, { 0.9, 0 }, { 1, 1 } })
+	-- Nothing of it over his eyelids
+	local window = fill(irisGui, WHITE)
+	window.BackgroundTransparency, window.ClipsDescendants = 1, true
+	window.Position, window.Size = UDim2.fromScale(0, 0.12), UDim2.fromScale(1, 0.72)
+	iris.Position, iris.Size = UDim2.fromScale(0, -0.12 / 0.72), UDim2.fromScale(1, 1 / 0.72)
+	iris.Parent = window
+	-- The light in it: a hot ring around the pupil, which stays dark
+	local core = fill(irisGui, rgb(255, 96, 70))
+	place(core, 0, -0.114, 0.62, 0.62)
+	round(core)
+	soften(core, true, { { 0, 1 }, { 0.2, 1 }, { 0.36, 0.1 }, { 0.62, 0.6 }, { 1, 1 } })
+	-- and embers that drift up from his eye
+	local sparks = emit(hidden(V(0.1, 0.03, 0.02), C(EYE + V(0, BODY + 1.4, -0.03))), 8, {
+		Texture = GLINT, Color = colors(HOT, CRIMSON), LightEmission = 1, Size = curve({ { 0, 0 }, { 0.15, 0.004, 0.002 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(0.7, 1.5), Speed = NumberRange.new(0.05, 0.16), Rate = 26, SpreadAngle = V2(40, 40), Acceleration = V(0.03, 0.1, 0),
+	})
 
-	-- The lids are strips of skin that fade out at their ends. Their edges make the shape of the eye, and a
-	-- line of lashes runs along each. Returns a function that opens them: open goes from 0 to 1, and a little
-	-- further for a moment.
-	local STRIPS = 36
-	local MIDDLE, WIDTH = 0.55, 0.8
-	local function addLids(side: number): (BasePart, (open: number) -> ())
-		local part, gui = s:picture(EYE_SIZE, FAR, STRIPS * 16 / EYE_SIZE.X) -- whole pixels for every strip
+	-- The lid is a row of thin strips of skin that hang down from the upper edge of the painted eye, with a line
+	-- of lashes below. Lifting it shows the painted eye, and nothing else on his face changes. Returns a
+	-- function that lifts it: open goes from 0 to 1.
+	local STRIPS = 200
+	local function getEdge(x: number, which: number): number
+		for index = 2, #OUTLINE do
+			local a, b = OUTLINE[index - 1], OUTLINE[index]
+			if x <= b[1] then
+				return mix(a[which], b[which], (x - a[1]) / (b[1] - a[1]))
+			end
+		end
+		return OUTLINE[#OUTLINE][which]
+	end
+	local function addLid(isMirrored: boolean): BasePart
+		local part, gui = s:picture(LID.Size, FAR, STRIPS * 5 / LID.Size.X) -- whole pixels for every strip
 		gui.LightInfluence = 1
-		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		type Strip = { Top: Frame, Bottom: Frame, X: number }
-		local strips: { Strip } = {}
 		for index = 1, STRIPS do
 			local x = (index - 0.5) / STRIPS
-			local edge = math.clamp((math.abs(x * 2 - 1) - WIDTH) / (1 - WIDTH), 0, 1)
-			local top, bottom = fill(gui, SKIN), fill(gui, SKIN)
-			for _, item in { top, bottom } do
-				item.AnchorPoint, item.BackgroundTransparency = V2(0.5, 0), edge
-			end
-			top.Position = UDim2.fromScale(x, 0)
-			soften(top, false, { { 0, 1 }, { 0.38, 0 }, { 1, 0 } })
-			soften(bottom, false, { { 0, 0 }, { 0.5, 0 }, { 1, 1 } })
-			strips[index] = { Top = top, Bottom = bottom, X = x }
-		end
-		local upper: { Frame }, lower: { Frame } = {}, {}
-		for index = 1, STRIPS do
-			upper[index], lower[index] = fill(gui, LASH), fill(gui, LASH)
-			upper[index].ZIndex, lower[index].ZIndex = 3, 2
-			for _, item in { upper[index], lower[index] } do
-				item.AnchorPoint = V2(0.5, 0.5)
-			end
-		end
-		-- The lids cover a part of the painted eyebrow, so it is drawn again.
-		local brow = fill(gui, LASH)
-		place(brow, 0.06 * side, -0.4, 0.62, 0.09, 6 * side)
-		brow.ZIndex = 4
-		local crease = {}
-		for index = 1, STRIPS do
-			crease[index] = fill(gui, SKIN:Lerp(LASH, 0.6))
-			crease[index].AnchorPoint = V2(0.5, 0.5)
-			crease[index].ZIndex = 2
-		end
-
-		-- The edges of the lids at x, both from 0 to 1
-		local function getEdges(x: number, open: number): (number, number)
-			local side = math.min(math.abs(x * 2 - 1) / WIDTH, 1)
-			local curve = 1 - side ^ 2.3
-			local rest = MIDDLE + 0.09 * curve -- a closed eye hangs down in the middle
-			return mix(rest, MIDDLE - 0.25 * curve, open), mix(rest, MIDDLE + 0.2 * curve, open)
-		end
-		local ratio = EYE_SIZE.X / EYE_SIZE.Y
-		local function setLine(items: { Frame }, thick: number, getY: (x: number) -> number, reach: number)
-			for index, item in items do
-				local from, to = 0.5 + ((index - 1) / STRIPS - 0.5) * reach, 0.5 + (index / STRIPS - 0.5) * reach
-				local low, high = getY(from), getY(to)
-				local x, y = (to - from) * ratio, high - low
-				local middle = 1 - math.abs(from + to - 1) / reach
-				item.Position = UDim2.fromScale((from + to) / 2, (low + high) / 2)
-				item.Size = UDim2.fromScale(math.sqrt(x * x + y * y) / ratio * 1.25, thick * (0.35 + 0.65 * math.min(middle * 2.4, 1)))
-				item.Rotation = math.deg(math.atan2(y, x))
+			local along = (if isMirrored then STRIPS - index else index - 1) / STRIPS
+			local top, bottom = getEdge(x, 2), getEdge(x, 3)
+			local tall = bottom + 0.07 - top
+			local skin = fill(gui, if x < 0.45 then LID_COLORS[1]:Lerp(LID_COLORS[2], x / 0.45) else LID_COLORS[2]:Lerp(LID_COLORS[3], (x - 0.45) / 0.55))
+			skin.Position, skin.Size = UDim2.fromScale(along, top), UDim2.fromScale(1 / STRIPS, tall)
+			-- It fades out below and at both ends, and above as well where there is no eyebrow.
+			local side = 1 - math.min(x / 0.045, (1 - x) / 0.055, 1)
+			local gradient = Instance.new("UIGradient")
+			gradient.Rotation = 90
+			gradient.Transparency = curve({ { 0, if x < 0.22 then 1 else side }, { 0.1, side }, { 1 - 0.07 / tall, side }, { 1, 1 } })
+			gradient.Parent = skin
+			local share = (x - LINE.From.X) / (LINE.To.X - LINE.From.X)
+			if share > 0 and share < 1 then
+				local lash = fill(gui, LASH)
+				local bow = math.sin(share ^ 0.9 * PI)
+				local thick = LINE.Thick * (0.25 + 0.75 * bow ^ 0.7)
+				lash.ZIndex = 2
+				lash.Position = UDim2.fromScale(along, mix(LINE.From.Y, LINE.To.Y, share) + LINE.Hang * bow - thick / 2)
+				lash.Size = UDim2.fromScale(1 / STRIPS, thick)
 			end
 		end
-		local shown = -1
-		local function set(open: number)
-			if math.abs(open - shown) < 0.004 then
-				return
-			end
-			shown = open
-			for _, strip in strips do
-				local high, low = getEdges(strip.X, open)
-				strip.Top.Size = UDim2.fromScale(1 / STRIPS, high)
-				strip.Bottom.Position, strip.Bottom.Size = UDim2.fromScale(strip.X, low), UDim2.fromScale(1 / STRIPS, 1 - low)
-			end
-			setLine(upper, 0.07 + 0.02 * open, function(x)
-				return (getEdges(x, open))
-			end, WIDTH * 1.04)
-			setLine(lower, 0.028, function(x)
-				local _, low = getEdges(x, open)
-				return low
-			end, WIDTH)
-			setLine(crease, 0.016, function(x)
-				return getEdges(x, open) - 0.12 - 0.02 * open
-			end, WIDTH * 0.8)
-		end
-		set(0)
-		return part, set
+		return part
 	end
-	local lidPart, setLids = addLids(1)
-	local otherPart = addLids(-1) -- the other eye stays closed until the energy comes
+	local lidPart, otherPart = addLid(false), addLid(true)
 
 	-- The flare of the eye: a soft light, a long streak and two rings. All of it is in front of his face.
 	local flare, flarePart = glow(V2(1.5, 1.5), FAR, CRIMSON, 1)
@@ -711,18 +844,6 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 	end
 	local streak, streakPart = addStreak(V2(3.4, 0.07), CRIMSON)
 	local spark, sparkPart = addStreak(V2(2, 0.022), HOT)
-	local rings: { { Line: UIStroke, Frame: Frame } } = {}
-	local ringPart, ringGui = s:picture(V2(2.4, 2.4), FAR, 300)
-	for index = 1, 2 do
-		local item = fill(ringGui, WHITE)
-		item.BackgroundTransparency = 1
-		round(item)
-		local line = Instance.new("UIStroke")
-		line.Color = if index == 1 then HOT else CRIMSON
-		line.Transparency = 1
-		line.Parent = item
-		rings[index] = { Line = line, Frame = item }
-	end
 	local lamp = s:part(V(0.1, 0.1, 0.1), FAR, CRIMSON)
 	lamp.Transparency = 1
 	local red = Instance.new("PointLight")
@@ -734,223 +855,243 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 	local shadePart, shadeGui = s:picture(V2(8, 6), FAR, 60)
 	local shade = fill(shadeGui, rgb(10, 2, 8))
 	soften(shade, true, { { 0, 1 }, { 0.24, 0.96 }, { 0.42, 0.45 }, { 0.53, 0.08 }, { 1, 0 } })
+	local veil = fill(shadeGui, rgb(0, 0, 0))
+	veil.ZIndex = 5
 	local bleed = fill(shadeGui, rgb(190, 10, 24))
 	soften(bleed, false, { { 0, 0.3 }, { 0.24, 0.35 }, { 0.4, 0.86 }, { 0.55, 1 }, { 1, 1 } }, 0)
-
 	----------------------------------------------------------------------
 	-- The energy
 	----------------------------------------------------------------------
-	-- Jagged flames that stand behind him and at his sides. Each is a zigzag that gets thin at the top, in
-	-- layers: nearly black, then its colour, then hot. A few times in a second they jump to a new shape, like
-	-- the frames of a drawn film.
-	type Flame = { At: Vector3, Tall: number, Wide: number, Layers: { { Parts: { BasePart }, Size: number, High: number, Z: number } }, Next: number, Side: number }
-	local flames: { Flame } = {}
-	local LEVELS = 5
-	local FLAME_LOOKS = {
-		{ rgb(34, 0, 12), rgb(170, 6, 26), rgb(255, 74, 66) },
-		{ rgb(24, 0, 34), rgb(122, 8, 150), rgb(206, 84, 246) },
-	}
-	for index = 1, if isLow then 6 else 13 do
-		local x = (index - (if isLow then 3.5 else 7)) * (if isLow then 1.9 else 0.95)
-		local share = math.abs(x) / 6
-		local flame: Flame = {
-			At = V(x, 0, 2.6 - share * 2 + (index % 2) * 0.7),
-			Tall = (12.5 - 9.5 * share ^ 0.8) * (if index % 2 == 0 then 0.72 else 1.05),
-			Wide = 1.5 - 0.5 * share,
-			Layers = {},
-			Next = 0,
-			Side = if index % 2 == 0 then 1 else -1,
-		}
-		for layer, color in FLAME_LOOKS[if index % 3 == 0 then 2 else index % 2 + 1] do
-			if not isLow or layer > 1 then
-				local parts = {}
-				for piece = 1, (LEVELS * 2 - 1) * 2 do
-					parts[piece] = s:part(V(0.05, 1, 1), FAR, color, nil, Enum.PartType.Wedge)
-				end
-				table.insert(flame.Layers, { Parts = parts, Size = ({ 1.35, 0.95, 0.42 })[layer], High = ({ 1.08, 0.94, 0.62 })[layer], Z = layer * -0.12 })
-			end
-		end
-		flames[index] = flame
+	local surge: { Source } = {}
+	local blast: { { Source: Source, Count: number } } = {}
+	local function flame(look: { [string]: any }): { [string]: any }
+		look.Texture, look.FlipbookLayout, look.FlipbookMode = FIRE, Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.Loop
+		look.FlipbookFramerate, look.FlipbookStartRandom = NumberRange.new(16, 24), true
+		look.Rotation, look.RotSpeed = NumberRange.new(-40, 40), NumberRange.new(-60, 60)
+		return look
 	end
-	local function setFlame(flame: Flame, power: number, parts: { BasePart }, places: { CFrame })
-		flame.Side = -flame.Side
-		local tall = flame.Tall * power * random:NextNumber(0.82, 1.14)
-		local lean = flame.At.X * 0.1 + random:NextNumber(-0.3, 0.3)
-		local middles, halves, highs = {}, {}, {}
-		for level = 0, LEVELS do
-			local share = level / LEVELS
-			local side = if level % 2 == 0 then flame.Side else -flame.Side
-			middles[level] = lean * share * 2 + (if level == 0 then 0 else side * flame.Wide * random:NextNumber(0.16, 0.4) * (1.15 - share))
-			halves[level] = flame.Wide * (1 - share) ^ 0.75 * random:NextNumber(0.42, 0.62)
-			highs[level] = tall * (if level == 0 or level == LEVELS then share else share + random:NextNumber(-0.06, 0.06))
-		end
-		for _, layer in flame.Layers do
-			local used = 0
-			local function add(a: Vector3, b: Vector3, c: Vector3)
-				local first, second = layer.Parts[used + 1], layer.Parts[used + 2]
-				used += 2
-				local one, two = setTriangle(first, second, a, b, c)
-				table.insert(parts, first)
-				table.insert(places, one)
-				table.insert(parts, second)
-				table.insert(places, two)
-			end
-			local function get(level: number, side: number): Vector3
-				return flame.At + V(middles[level] + side * halves[level] * layer.Size, highs[level] * layer.High - 0.1, layer.Z)
-			end
-			for level = 0, LEVELS - 2 do
-				add(get(level, -1), get(level, 1), get(level + 1, 1))
-				add(get(level, -1), get(level + 1, 1), get(level + 1, -1))
-			end
-			add(get(LEVELS - 1, -1), get(LEVELS - 1, 1), get(LEVELS, 0))
-		end
+	-- Ribbons of energy circle around him, in front of him and behind him. Nothing comes out of
+	-- the ground (SenzTenBoi's request). Each is a thin glowing streak, a solid shape, that leaves fire and
+	-- smoke behind in the air all along its way.
+	type Ribbon = { Parts: { BasePart }, Fires: { { Part: BasePart, Link: number } }, Phase: number, Speed: number, Long: number, Radius: number, High: number, Climb: number, Tilt: number, Lean: number }
+	local ribbons: { Ribbon } = {}
+	local LINKS = if isLow then 26 else 44
+	local function drop(size: Vector3, color: Color3, style: string): BasePart
+		local part = s:part(size, FAR, color, style)
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType, shape.Parent = Enum.MeshType.Sphere, part
+		return part
 	end
-	-- Tall soft light behind the flames
-	local pillars: { { Item: Frame, Power: number, Phase: number } } = {}
-	for index, look in { { 0, 5.4, 15, 0.42, BLOOD }, { -2.6, 4.6, 6, 0.5, VIOLET }, { 2.7, 5, 6.5, 0.5, VIOLET }, { 0.4, 4.2, 5, 0.6, CRIMSON }, { -5.2, 6, 4, 0.35, BLOOD }, { 5.5, 6.4, 4, 0.35, BLOOD } } do
-		if not isLow or index <= 3 then
-			local _, gui = s:picture(V2(look[3] :: number, 60), C(look[1] :: number, 28, look[2] :: number), 6)
-			local item = fill(gui, look[5] :: Color3)
-			local count = 23
-			item.BackgroundTransparency = 1
-			for strip = 1, count do
-				local part = fill(gui, look[5] :: Color3)
-				part.Size, part.Position = UDim2.fromScale(1 / count, 1), UDim2.fromScale((strip - 1) / count, 0)
-				part.BackgroundTransparency = 1
-				soften(part, false, { { 0, 1 }, { 0.35, 0.8 }, { 0.75, 0.3 }, { 1, 0 } })
-				table.insert(pillars, { Item = part, Power = (look[4] :: number) * math.sin((strip - 0.5) / count * PI) ^ 1.4, Phase = index * 2 + strip })
-			end
+	for index, look in {
+		{ Phase = 0.3, Speed = 1.7, Long = 4, Radius = 2.8, High = 1.5, Climb = 1.4, Tilt = 0.9, Wide = 0.17, Lean = 0.3 },
+		{ Phase = 2.6, Speed = 1.35, Long = 4.3, Radius = 3.4, High = 2.3, Climb = 2.2, Tilt = 1.7, Wide = 0.21, Lean = 0.45 },
+		{ Phase = 4.7, Speed = 1.55, Long = 3.6, Radius = 3.1, High = 1.9, Climb = 2.8, Tilt = 1.3, Wide = 0.14, Lean = 0.4 },
+	} do
+		local ribbon: Ribbon = { Parts = {}, Fires = {}, Phase = look.Phase, Speed = look.Speed, Long = look.Long, Radius = look.Radius, High = look.High, Climb = look.Climb, Tilt = look.Tilt, Lean = look.Lean }
+		local long = look.Long * look.Radius / LINKS * 3.2
+		for link = 1, LINKS do
+			-- Thin at both ends, and thickest and hottest behind its head
+			local share = (link - 0.5) / LINKS
+			local wide = 0.03 + look.Wide * math.min((1 - share) * 5, 1) ^ 0.8 * share ^ 1.2
+			ribbon.Parts[link] = drop(V(wide * 0.5, wide, long), rgb(120, 6, 16):Lerp(rgb(255, 120, 84), share ^ 1.5), "Neon")
 		end
-	end
-	local back = glow(V2(26, 26), C(0, 5, 8), BLOOD, 1)
-	-- Particles: flames with a dark smoke in between, or everything would melt into one bright spot.
-	local surge: { ParticleEmitter } = {}
-	if not isLow then
-		for _, look in {
-			{ Texture = "fire_main.dds", A = rgb(255, 70, 80), B = rgb(96, 0, 40), Size = 3.6, Life = 0.9, Speed = 17, Rate = 55, Light = 0.75 },
-			{ Texture = "fire_main.dds", A = rgb(176, 84, 255), B = rgb(60, 0, 110), Size = 4.4, Life = 1.1, Speed = 14, Rate = 42, Light = 0.7 },
-			{ Texture = "smoke_main.dds", A = rgb(26, 6, 22), B = rgb(8, 2, 10), Size = 5, Life = 1.5, Speed = 11, Rate = 26, Light = 0 },
-		} do
-			local emitter = s:sparks(V(0, 0.4, 2.2), {
-				Texture = look.Texture, A = look.A, B = look.B, Size = look.Size, Life = look.Life, Speed = look.Speed, Rate = look.Rate,
-				Area = V(5.5, 0.4, 2.6), Spread = 7, Pull = V(0, 10, 0), Light = look.Light,
-			})
-			emitter.Squash = NumberSequence.new(0.9)
-			emitter.Rotation, emitter.RotSpeed = NumberRange.new(-12, 12), NumberRange.new(-20, 20)
-			emitter.Enabled = false
-			table.insert(surge, emitter)
+		for place = 1, if isLow then 5 else 14 do
+			local share = 0.12 + place * (if isLow then 0.165 else 0.06)
+			local part = hidden(V(0.3, 0.3, 0.3), FAR)
+			table.insert(surge, emit(part, 2, flame({
+				Color = colors(rgb(120, 12, 20), rgb(44, 3, 12), rgb(8, 0, 4)),
+				Size = curve({ { 0, 0.5 * share, 0.1 }, { 0.3, 1.5 * share, 0.3 }, { 1, 0.5 * share, 0.2 } }),
+				Transparency = curve({ { 0, 0.5 }, { 0.2, 0.25 }, { 0.6, 0.5 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.45, 0.8), Speed = NumberRange.new(0.2, 1), Rate = 11, SpreadAngle = V2(180, 180), Acceleration = V(0, 2.4, 0),
+			})))
+			table.insert(surge, emit(part, 2, flame({
+				Color = colors(rgb(255, 150, 96), rgb(240, 36, 34), rgb(90, 0, 14)), LightEmission = 0.7,
+				Size = curve({ { 0, 0.3 * share, 0.1 }, { 0.3, 0.75 * share, 0.2 }, { 1, 0.2 * share, 0.1 } }),
+				Transparency = curve({ { 0, 0.3 }, { 0.4, 0.35 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.3, 0.55), Speed = NumberRange.new(0.1, 0.6), Rate = 11, SpreadAngle = V2(180, 180), Acceleration = V(0, 2, 0), ZOffset = 0.05,
+			})))
+			ribbon.Fires[place] = { Part = part, Link = math.max(1, math.floor(share * LINKS)) }
 		end
-		local embers = s:sparks(V(0, 1, 0.5), { Texture = "fire_sparks_main.dds", A = rgb(255, 140, 120), B = VIOLET, Size = 1.1, Life = 1.6, Speed = 15, Rate = 60, Area = V(9, 0.5, 6), Spread = 26, Pull = V(0, 9, 0), Light = 1 })
-		embers.Enabled = false
-		table.insert(surge, embers)
-		s:sparks(V(0, 3, 0), { Texture = "fire_sparks_main.dds", A = WHITE, B = CRIMSON, Size = 1.6, Life = 1, Speed = 46, Burst = 60, Light = 1 })
-		-- Dust flies up behind him, never in front.
-		local debris = s:sparks(V(0, 0.4, 4.5), { Texture = "smoke_main.dds", A = rgb(120, 78, 84), B = rgb(50, 32, 44), Size = 4, Life = 1.1, Speed = 24, Burst = 18, Light = 0, Spread = 75, Area = V(8, 0.4, 2) })
-		debris.Transparency = NumberSequence.new(0.55, 1)
+		ribbons[index] = ribbon
 	end
+	local function getSpot(ribbon: Ribbon, share: number, r: number, size: number): Vector3
+		local around = ribbon.Phase + r * ribbon.Speed + share * ribbon.Long * math.sign(ribbon.Speed)
+		local radius = ribbon.Radius * size * (1 + 0.1 * math.sin(share * 5 + r * 1.7 + ribbon.Phase))
+		-- Low in front of him and high behind him, so his face stays free
+		local high = ribbon.High + ribbon.Climb * (1 - share) + ribbon.Tilt * math.cos(around) + 0.18 * math.sin(share * 9 - r * 2.6 + ribbon.Phase)
+		return V(math.sin(around) * radius, mix(3.2, high, size), math.cos(around) * radius)
+	end
+	table.insert(surge, emit(hidden(V(12, 7, 9), C(0, 4, 2)), 6, {
+		Texture = GLINT, Color = colors(rgb(255, 190, 130), rgb(255, 70, 40)), LightEmission = 1, Size = curve({ { 0, 0 }, { 0.15, 0.13, 0.06 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(1.6, 3), Speed = NumberRange.new(0.5, 2), Rate = 18, SpreadAngle = V2(180, 180), Acceleration = V(1.6, 1.4, 0),
+	}))
+	table.insert(surge, emit(hidden(V(18, 0.5, 4), C(0, 0.5, 5)), 2, cloud({
+		Color = colors(rgb(150, 96, 88), rgb(70, 44, 54)), Size = curve({ { 0, 2.5, 0.6 }, { 1, 7, 1.5 } }),
+		Transparency = curve({ { 0, 1 }, { 0.25, 0.78, 0.05 }, { 1, 1 } }), Lifetime = NumberRange.new(2.4, 3.6), Speed = NumberRange.new(1, 2.5), Rate = 7, Acceleration = V(2, 0.3, 0), ZOffset = -1,
+	})))
 
-	-- Lightning. Every bolt jumps to a new shape many times in a second, but stays small, so it doesn't flash.
-	type Bolt = { Parts: { BasePart }, Next: number, Turn: number }
-	local bolts: { Bolt } = {}
-	local BOLT_PARTS, BRANCH = 7, 3 -- the last three are a branch
-	for index = 1, if isLow then 2 else 6 do
-		local parts = {}
-		for piece = 1, BOLT_PARTS + BRANCH do
-			parts[piece] = s:part(V(0.1, 0.1, 1), FAR, if index % 2 == 0 then rgb(206, 130, 255) else rgb(255, 120, 120))
-		end
-		bolts[index] = { Parts = parts, Next = 0, Turn = index }
+	-- The first moment: a ring runs over the ground and one into the air, and dust rolls away from him.
+	local flat = hidden(V(0.2, 0.2, 0.2), C(0, 0.5, 0))
+	local function addWave(look: { [string]: any }, count: number)
+		look.Texture, look.LightEmission, look.Speed = RING, 0.9, look.Speed or NumberRange.new(0.01)
+		look.Rotation = NumberRange.new(0, 360)
+		table.insert(blast, { Source = emit(flat, 1, look), Count = count })
 	end
-	local function strike(bolt: Bolt)
-		local side = if random:NextNumber() < 0.5 then -1 else 1
-		local from = V(side * random:NextNumber(0.3, 1.2), random:NextNumber(1.5, 5), random:NextNumber(0, 0.6))
-		local to = from + V(side * random:NextNumber(1.6, 4.4), random:NextNumber(-3, 3.6), random:NextNumber(-0.6, 1.6))
-		to = V(to.X, math.max(to.Y, 0.1), to.Z)
-		local fork = from
-		local function run(first: number, count: number, a: Vector3, b: Vector3, thick: number)
-			local last = a
-			for piece = 1, count do
-				local share = piece / count
-				local loose = math.sin(share * PI) * 0.5 * (b - a).Magnitude / 4 + 0.08
-				local at = a:Lerp(b, share) + V(random:NextNumber(-loose, loose), random:NextNumber(-loose, loose), random:NextNumber(-loose, loose) * 0.5)
-				local part = bolt.Parts[first + piece]
-				local now = thick * (1 - share * 0.8)
-				part.Size = V(now, now, (at - last).Magnitude + now)
-				s:move(part, CFrame.lookAt((last + at) / 2, at))
-				last = at
-				if piece == 4 then
-					fork = at
-				end
-			end
-		end
-		run(0, BOLT_PARTS, from, to, 0.13)
-		run(BOLT_PARTS, BRANCH, fork, fork + V(side * random:NextNumber(0.5, 1.8), random:NextNumber(-1.6, 1.8), 0), 0.07)
+	addWave({ Color = ColorSequence.new(rgb(230, 120, 96)), Size = curve({ { 0, 1 }, { 0.4, 26 }, { 1, 44 } }), Transparency = curve({ { 0, 0.45 }, { 0.4, 0.7 }, { 1, 1 } }), Lifetime = NumberRange.new(0.9), Orientation = Enum.ParticleOrientation.VelocityPerpendicular, SpreadAngle = V2(0, 0) }, 1)
+	for side = -1, 1, 2 do
+		-- It rolls to both sides, and never over the camera.
+		local source = emit(hidden(V(1, 1, 5), C(side * 2, 0.8, 1)), 2, cloud({
+			Color = colors(rgb(190, 120, 110), rgb(78, 48, 60)), EmissionDirection = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left,
+			Size = curve({ { 0, 2, 0.6 }, { 1, 9, 2 } }), Transparency = curve({ { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(0.8, 1.5), Speed = NumberRange.new(16, 40), Drag = 2.4, SpreadAngle = V2(12, 24), Acceleration = V(0, 2, 0), RotSpeed = NumberRange.new(-60, 60),
+		}))
+		table.insert(blast, { Source = source, Count = 18 })
 	end
+	table.insert(blast, { Source = emit(hidden(V(1, 1, 1), C(0, 3, 0)), 1, {
+		Texture = EMBERS, Color = colors(WHITE, CRIMSON), LightEmission = 1, Size = curve({ { 0, 1.4, 0.5 }, { 1, 0 } }), Lifetime = NumberRange.new(0.5, 1.1), Speed = NumberRange.new(18, 48), SpreadAngle = V2(180, 180), Drag = 2, Orientation = Enum.ParticleOrientation.VelocityParallel,
+	}), Count = 14 })
 
-	-- Glowing cracks run away from his feet.
-	type Crack = { Part: BasePart, From: Vector3, To: Vector3, At: number }
-	local cracks: { Crack } = {}
-	for index = 1, if isLow then 6 else 11 do
-		local turn = index / (if isLow then 6 else 11) * 2 * PI + random:NextNumber(-0.2, 0.2)
-		local last, far = V(math.sin(turn) * 0.7, 0.03, math.cos(turn) * 0.7), 0.7
-		for piece = 1, 4 do
-			turn += random:NextNumber(-0.42, 0.42)
-			local long = random:NextNumber(0.9, 2)
-			local to = last + V(math.sin(turn) * long, 0, math.cos(turn) * long)
-			if to.Z < EDGE + 0.1 then
-				break
-			end
-			local part = s:part(V(0.2 - piece * 0.035, 0.05, long + 0.08), FAR, if piece < 3 then rgb(255, 70, 60) else rgb(150, 10, 40))
-			table.insert(cracks, { Part = part, From = last, To = to, At = far / 34 })
-			last, far = to, far + long
-		end
-	end
-
-	-- Stones lift off the cliff.
-	type Stone = { Part: BasePart, From: Vector3, High: number, Turn: Vector3, Phase: number }
+	-- Broken rock circles around him too, the same rock as the cliff.
+	type Stone = { Part: BasePart, Phase: number, Radius: number, Speed: number, High: number, Turn: Vector3 }
 	local stones: { Stone } = {}
-	for index = 1, if isCalm then 0 elseif isLow then 10 else 38 do
-		local size = random:NextNumber(0.12, 0.5) * (if index % 7 == 0 then 1.7 else 1)
-		local turn, far = random:NextNumber(0, 2 * PI), random:NextNumber(2, 8)
-		local from = V(math.sin(turn) * far, 0.1, math.max(math.cos(turn) * far, EDGE + 0.2))
-		-- The big ones stay away from his face.
+	for index = 1, if isCalm then 0 elseif isLow then 8 else 24 do
+		local size = random:NextNumber(0.1, 0.34) * (if index % 6 == 0 then 2 else 1)
+		local part = s:part(V(size * random:NextNumber(0.8, 1.6), size * random:NextNumber(0.6, 1), size * random:NextNumber(0.8, 1.4)), FAR, ROCK, nil, ({ Enum.PartType.Wedge, Enum.PartType.CornerWedge, Enum.PartType.Block })[index % 3 + 1])
+		part.Material = Enum.Material.Rock
 		stones[index] = {
-			Part = mesh(Models.Rocks[index % 5 + 1], V(size * 1.3, size, size), FAR, STONE:Lerp(BLOOD, 0.25)),
-			From = if size > 0.5 and math.abs(from.X) < 3 then V(if from.X < 0 then -4.4 else 4.4, from.Y, from.Z) else from,
-			High = random:NextNumber(1, 7.5),
-			Turn = V(random:NextNumber(-2, 2), random:NextNumber(-2, 2), random:NextNumber(-2, 2)),
-			Phase = random:NextNumber(0, 6),
+			Part = part, Phase = random:NextNumber(0, 2 * PI), Radius = random:NextNumber(3.6, 6.4), Speed = random:NextNumber(0.35, 0.8),
+			High = random:NextNumber(1.2, 4.6), Turn = V(random:NextNumber(-2, 2), random:NextNumber(-2, 2), random:NextNumber(-2, 2)),
 		}
 	end
-	local stoneParts: { BasePart } = {}
-	for index, stone in stones do
-		stoneParts[index] = stone.Part
+	-- The light of it all, on him and on the rock
+	local lights: { { Light: PointLight, Power: number, Phase: number } } = {}
+	for index, look in { { V(0, 3, 3.4), rgb(255, 60, 44), 0.45, 11 } } do
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = look[2] :: Color3, look[4] :: number, 0
+		light.Parent = hidden(V(0.2, 0.2, 0.2), C(look[1] :: Vector3))
+		lights[index] = { Light = light, Power = look[3] :: number, Phase = index * 2 }
 	end
-	-- Two rings of light run over the ground.
-	local wavePart, waveGui = s:picture(V2(56, 56), FAR, 18)
-	local waves: { UIStroke } = {}
-	for index, color in { rgb(255, 60, 64), rgb(190, 60, 255) } do
-		local item = fill(waveGui, WHITE)
-		item.BackgroundTransparency = 1
+
+	----------------------------------------------------------------------
+	-- What moves in the sky
+	----------------------------------------------------------------------
+	-- Banks of cloud drift past, far behind the fortress and behind him.
+	local function addClouds(at: Vector3, size: Vector3, tone: ColorSequence, wide: number, clear: number)
+		local source = emit(hidden(size, C(at)), 1, cloud({
+			Color = tone, Size = curve({ { 0, wide, wide * 0.3 }, { 1, wide * 1.25, wide * 0.3 } }), Squash = curve({ { 0, -0.45 }, { 1, -0.45 } }),
+			Transparency = curve({ { 0, 1 }, { 0.12, clear, 0.06 }, { 0.85, clear, 0.06 }, { 1, 1 } }), Rotation = NumberRange.new(-8, 8), RotSpeed = NumberRange.new(-1, 1),
+			Lifetime = NumberRange.new(14, 20), Speed = NumberRange.new(0.01), Rate = 1.2, Acceleration = V(0.7, 0, 0), LightEmission = 0.12,
+		}))
+		source.Emitter.Rotation, source.Emitter.RotSpeed = NumberRange.new(-8, 8), NumberRange.new(-1, 1)
+		turn(source, true)
+		burst(source, 18)
+	end
+	addClouds(V(-150, 104, -640), V(200, 26, 20), colors(rgb(255, 206, 158), rgb(206, 138, 120)), 74, 0.42)
+	addClouds(V(170, 118, -640), V(200, 30, 20), colors(rgb(255, 200, 150), rgb(196, 126, 116)), 80, 0.42)
+	addClouds(V(0, 58, -600), V(420, 12, 20), colors(rgb(255, 184, 136), rgb(214, 134, 112)), 56, 0.6)
+	addClouds(V(-150, 60, 300), V(230, 50, 20), colors(rgb(148, 62, 58), rgb(74, 30, 44)), 78, 0.4)
+	addClouds(V(170, 74, 300), V(230, 50, 20), colors(rgb(140, 56, 56), rgb(70, 28, 42)), 78, 0.4)
+	addClouds(V(0, 14, 310), V(420, 14, 20), colors(rgb(170, 74, 62), rgb(84, 34, 46)), 60, 0.4)
+	-- Rays of the low sun
+	for index = 1, if isLow then 0 else 6 do
+		local ray = Instance.new("Beam")
+		local first, second = Instance.new("Attachment"), Instance.new("Attachment")
+		first.Parent, second.Parent = holder, holder
+		first.WorldPosition = ORIGIN * V(137, 78, -620) -- where the sun is on the picture of the sky
+		second.WorldPosition = ORIGIN * V(-230 + index * 66, -40, -300 - (index % 3) * 40)
+		ray.Attachment0, ray.Attachment1, ray.FaceCamera, ray.Segments = first, second, true, 1
+		ray.Width0, ray.Width1 = 8, 40 + (index % 3) * 16
+		ray.Color, ray.LightEmission, ray.LightInfluence = ColorSequence.new(rgb(255, 208, 150)), 0.8, 0
+		ray.Transparency = curve({ { 0, 0.86 }, { 0.5, 0.93 }, { 1, 1 } })
+		ray.Parent = holder
+	end
+	-- The moon behind him, after SenzTenBoi's own drawing: hot in the middle, with three black rings and nine
+	-- commas on them. It is drawn from simple shapes, over the craters of Roblox's own moon.
+	local halo, haloPart = glow(V2(300, 300), FAR, rgb(255, 60, 48), 0.45)
+	halo.ZIndex = 1
+	local moonPart, moonGui = s:picture(V2(118, 118), FAR, 7)
+	moonGui.MaxDistance = 2000
+	local function addDisc(parent: Instance, color: Color3, x: number, y: number, size: number, layer: number): Frame
+		local item = Instance.new("Frame")
+		item.AnchorPoint, item.Position, item.Size = V2(0.5, 0.5), UDim2.fromScale(x, y), UDim2.fromScale(size, size)
+		item.BackgroundColor3, item.BorderSizePixel, item.ZIndex = color, 0, layer
 		round(item)
-		local line = Instance.new("UIStroke")
-		line.Color, line.Transparency = color, 1
-		line.Parent = item
-		waves[index] = line
+		item.Parent = parent
+		return item
 	end
-	-- The picture comes apart once more, in the first moment of the energy.
-	local copies: { { Parts: { BasePart }, Places: { CFrame }, Side: number } } = {}
-	for index, color in if rig and not isCalm then { rgb(255, 20, 50), rgb(20, 210, 255) } else {} do
-		local parts = {}
-		for number, piece in (rig :: Rig).Pieces do
-			local part = piece.Part:Clone()
-			if part:IsA("MeshPart") then
-				part.TextureContent = Content.none
+	local INK = rgb(34, 8, 12)
+	addDisc(moonGui, rgb(200, 34, 30), 0.5, 0.5, 1, 1)
+	local craters = Instance.new("ImageLabel")
+	craters.Size, craters.BackgroundTransparency, craters.Image = UDim2.fromScale(1, 1), 1, "rbxasset://sky/moon.jpg"
+	craters.ImageRectOffset, craters.ImageRectSize = V2(12, 10), V2(106, 107) -- without the black around it
+	craters.ImageColor3, craters.ImageTransparency, craters.ZIndex = rgb(255, 76, 58), 0, 2
+	round(craters)
+	craters.Parent = moonGui
+	local spots = craters:Clone() -- once more, turned and darker, for the deep red patches
+	spots.Rotation, spots.ImageColor3, spots.ImageTransparency = 140, rgb(178, 14, 18), 0.5
+	spots.Parent = moonGui
+	soften(addDisc(moonGui, rgb(255, 122, 104), 0.5, 0.5, 1, 3), true, { { 0, 1 }, { 0.72, 1 }, { 0.92, 0.62 }, { 1, 0.4 } }, 0)
+	soften(addDisc(moonGui, rgb(255, 176, 112), 0.53, 0.56, 0.86, 3), true, { { 0, 0.35 }, { 0.45, 0.62 }, { 1, 1 } }, 0)
+	soften(addDisc(moonGui, rgb(255, 250, 214), 0.515, 0.51, 0.42, 4), true, { { 0, 0 }, { 0.4, 0.12 }, { 0.72, 0.6 }, { 1, 1 } }, 0)
+	soften(addDisc(moonGui, rgb(255, 238, 214), 0.43, 0.835, 0.2, 4), true, { { 0, 0.05 }, { 0.2, 0.45 }, { 1, 1 } }, 0)
+	local signs = Instance.new("Frame") -- turns slowly
+	signs.AnchorPoint, signs.Position, signs.Size = V2(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+	signs.BackgroundTransparency, signs.ZIndex = 1, 5
+	signs.Parent = moonGui
+	addDisc(signs, INK, 0.5, 0.5, 0.086, 6)
+	-- How far from the middle, how thick, how big its commas are, and where the first one is
+	for _, ring in { { 0.122, 0.006, 0.066, 0 }, { 0.275, 0.011, 0.078, 60 }, { 0.403, 0.012, 0.1, 0 } } do
+		local circle = addDisc(signs, INK, 0.5, 0.5, ring[1] * 2, 6)
+		circle.BackgroundTransparency = 1
+		local line = Instance.new("UIStroke")
+		line.Color, line.Thickness = INK, ring[2] * 118 * 7
+		line.Parent = circle
+		for index = 0, 2 do
+			local angle = math.rad(ring[4] + index * 120)
+			local out, along = V2(math.sin(angle), -math.cos(angle)), V2(math.cos(angle), math.sin(angle)) -- clockwise
+			local at, half = V2(0.5, 0.5) + out * ring[1], ring[3] / 2
+			addDisc(signs, INK, at.X, at.Y, ring[3], 7)
+			for step = 1, 18 do -- the tail bends outwards, and gets thinner
+				local share = step / 18
+				local first, middle, last = out * 0.3 - along * 0.2, out * 1.2 - along * 0.1, out * 1.45 + along * 1.35
+				local spot = at + (first:Lerp(middle, share)):Lerp(middle:Lerp(last, share), share) * half
+				addDisc(signs, INK, spot.X, spot.Y, ring[3] * mix(0.8, 0.05, share ^ 0.8), 7)
 			end
-			part.Material, part.Color, part.Transparency = Enum.Material.Neon, color, 1
-			part.Parent = s.Folder
-			parts[number] = part
 		end
-		copies[index] = { Parts = parts, Places = {}, Side = if index == 1 then -1 else 1 }
+	end
+	local rim = Instance.new("UIStroke")
+	rim.Color, rim.Thickness, rim.Transparency = rgb(70, 10, 16), 3, 0.2
+	rim.Parent = craters
+	-- Crows. They circle over the army, and fly up behind him at the end.
+	type Crow = { Body: BasePart, Wings: { BasePart }, Phase: number, Spread: Vector3, Beat: number }
+	local crows: { Crow } = {}
+	for index = 1, if isLow then 10 else 30 do
+		local body = s:part(V(0.42, 0.4, 1.7), FAR, rgb(12, 9, 14), nil, Enum.PartType.Block)
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType = Enum.MeshType.Sphere
+		shape.Parent = body
+		local wings = {}
+		for side = 1, 2 do
+			wings[side] = s:part(V(0.09, 1, 2), FAR, rgb(12, 9, 14), nil, Enum.PartType.Wedge)
+		end
+		for _, part in { body, wings[1], wings[2] } do
+			part.Material, part.CastShadow = Enum.Material.Neon, false -- dark neon has no light side, so they stay silhouettes
+		end
+		crows[index] = { Body = body, Wings = wings, Phase = random:NextNumber(0, 1), Beat = random:NextNumber(2.2, 3.4), Spread = V(random:NextNumber(-1, 1), random:NextNumber(0, 1), random:NextNumber(0, 1)) }
+	end
+	-- Where a crow is, and how big
+	local function flyCrow(crow: Crow, index: number, now: number, at: CFrame, size: number, parts: { BasePart }, places: { CFrame })
+		local flap = math.sin((now * crow.Beat + crow.Phase) * 2 * PI) * 0.75 + 0.15
+		crow.Body.Size = V(0.42, 0.4, 1.7) * size
+		table.insert(parts, crow.Body)
+		table.insert(places, at)
+		for side, wing in crow.Wings do
+			local out = if side == 1 then 1 else -1
+			wing.Size = V(0.09, 1, 2) * size
+			table.insert(parts, wing)
+			-- The thin end of the wedge is the tip of the wing.
+			table.insert(places, at * A(0, 0, out * flap) * C(out * 1.1 * size, 0, 0) * A(0, -out * PI / 2, 0) * A(0, 0, PI / 2))
+		end
 	end
 
 	----------------------------------------------------------------------
@@ -962,132 +1103,187 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 			early = nil
 		end
 	end)
-	s:say(0.7, "Hundreds came to stop him.")
-	s:say(2.9, "He came alone.")
+	s:say(0.35, "Hundreds came to stop him.")
+	s:say(GROUND + 0.7, "He came alone.")
+	s:say(LEAD + 2.3, "")
 	s:say(CLOSE, "")
-	s:cue(2.2, "Brace")
+	s:cue(LEAD + 0.7, "Brace")
+	for index = 0, 4 do
+		s:cue(GROUND + 0.1 + index * 0.75, "Step")
+	end
 	s:cue(CLOSE, "Hush")
-	s:cue(CLOSE + 0.55, "Heart")
-	s:cue(CLOSE + 1.45, "Heart")
-	s:cue(OPENS, "EyeOpens")
-	s:at(CLOSE, function()
-		for _, emitter in air do
-			if emitter ~= motes then
-				emitter.Enabled = false
-			end
-			emitter.TimeScale = 0.12
-		end
+	s:cue(CLOSE + 0.35, "Heart")
+	s:cue(CLOSE + 1.05, "Heart")
+	s:cue(AWAKE, "EyeOpens")
+	-- Dust in front of his face. It almost stops when everything goes quiet.
+	local motes = emit(hidden(V(1.6, 1.4, 0.5), C(0, 4.9, -1.5)), 6, {
+		Texture = GLINT, Color = colors(rgb(255, 214, 190), rgb(220, 90, 80)), LightEmission = 0.8, Size = curve({ { 0, 0 }, { 0.2, 0.005, 0.003 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(0.05, 0.4), Rate = 50, SpreadAngle = V2(180, 180), Acceleration = V(0, -0.2, 0),
+	})
+	s:at(CLOSE - 1.5, function()
+		turn(motes, true)
 	end)
-	s:at(OPENS, function()
-		s:boom(0.05, 0.45, rgb(255, 150, 150))
-		if motes then
-			motes.TimeScale = 1
-			motes.Enabled = false
+	s:at(CLOSE, function()
+		for _, source in windy do
+			turn(source, false)
+			source.Emitter:Clear()
 		end
+		motes.Emitter.TimeScale = 0.12
+	end)
+	s:at(AWAKE, function()
+		motes.Emitter.TimeScale = 1
+		turn(motes, false)
+		turn(sparks, true)
 	end)
 	s:at(TIME, function()
-		for _, emitter in surge do
-			emitter.Enabled = true
+		turn(sparks, false)
+		for _, source in surge do
+			source.Emitter.TimeScale = 0.7 -- heavy and slow, like something very big
+			turn(source, true)
+		end
+		for _, item in blast do
+			burst(item.Source, item.Count)
 		end
 	end)
 
-	local isBraced = false
+	local turns = 0
+	local drawn = 0 -- frames of his face
+	local before = 0
 	return function(t, r)
 		local T = t + (r or 0)
 		local isWide = t < CLOSE
 		local isFace = not isWide and not r
-
-		s:setLight({
-			ClockTime = 17.5,
-			GeographicLatitude = 23.5,
-			Brightness = if isWide then 2.6 elseif r then 1.3 else 1.1,
-			ExposureCompensation = if isWide then 0.15 else 0,
-			Ambient = if isWide then rgb(120, 92, 96) elseif r then rgb(112, 62, 84) else rgb(96, 58, 66),
-			OutdoorAmbient = if isWide then rgb(120, 92, 96) elseif r then rgb(112, 62, 84) else rgb(96, 58, 66),
-			ColorShift_Top = rgb(70, 26, 4),
-			EnvironmentDiffuseScale = 0.15,
-			EnvironmentSpecularScale = 0.15,
-		})
-
-		-- The army. Nobody sees it after the first shot.
-		if isWide then
-			local parts: { BasePart }, places: { CFrame } = {}, {}
-			local doneAt = 2.2 + 1.1
-			if t < doneAt or not isBraced then
-				isBraced = t >= doneAt
-				for _, soldier in moving do
-					local share = if isCalm then 0 else ramp(t, 2.2 + soldier.Row * 0.09 + soldier.Phase * 0.03, 2.55 + soldier.Row * 0.09 + soldier.Phase * 0.03)
-					local bob = if isCalm then 0 else math.sin(t * 2.4 + soldier.Phase) * 0.07
-					for index, part in soldier.Parts do
-						table.insert(parts, part)
-						table.insert(places, soldier.At * C(0, bob, 0) * soldier.Ready[index]:Lerp(soldier.Braced[index], share))
+		local passed = math.clamp(T - before, 0, 0.1)
+		before = T
+		if isLow then
+			for _, source in sources do
+				if source.On then
+					source.Owed += source.Few * passed
+					if source.Owed >= 1 then
+						source.Emitter:Emit(math.floor(source.Owed))
+						source.Owed %= 1
 					end
 				end
 			end
-			for _, banner in banners do
-				local swing = if isCalm then 0 else math.sin(t * 3.4 + banner.Phase)
+		end
+
+		-- Sunset over the army, and a dark red storm once it breaks loose
+		s:setLight({
+			ClockTime = AncientCanyon.Sun.Clock,
+			GeographicLatitude = AncientCanyon.Sun.Latitude,
+			Brightness = if isWide then 4.2 elseif r then 1.5 else 0.5,
+			ExposureCompensation = if isWide then 0.3 else 0,
+			Ambient = if isWide then rgb(74, 66, 84) elseif r then rgb(66, 48, 62) else rgb(104, 62, 66),
+			OutdoorAmbient = if isWide then rgb(158, 140, 146) elseif r then rgb(92, 66, 80) else rgb(104, 62, 66),
+			ColorShift_Top = if isWide then rgb(70, 34, 4) elseif r then rgb(60, 24, 6) else rgb(80, 10, 10),
+			EnvironmentDiffuseScale = if isWide then 0.2 else 0.1,
+			EnvironmentSpecularScale = 0.15,
+		})
+		air.Density, air.Offset = if isWide then 0.26 elseif r then 0.2 else 0, 0.12
+		air.Haze, air.Glare = if isWide then 1.3 elseif r then 1 else 0, if isWide then 0.5 else 0
+		air.Color, air.Decay = if r then rgb(176, 74, 58) else rgb(255, 196, 140), if r then rgb(84, 26, 40) else rgb(172, 112, 92)
+		tint.Contrast = if isWide then 0.08 else 0.14
+		tint.Saturation = if isFace then -0.1 elseif isWide then 0.1 else 0.08
+		tint.TintColor = if r then rgb(255, 232, 222) elseif isWide then rgb(255, 246, 236) else WHITE
+
+		-- The whole army walks towards him until the camera is on his eye.
+		local isGround = isWide and t >= GROUND
+		local walked = if isCalm then 0 else math.max(t - MARCH, 0) * SPEED
+		if isWide then
+			local parts: { BasePart }, places: { CFrame } = {}, {}
+			local step = t * PACE
+			turns += 1
+			for number, soldier in troops.Moving do
+				-- Only those close to the camera move in every frame. Nobody can see that with the others.
+				local wait: number
+				if isGround then
+					if soldier.Depth > 1 then
+						continue -- behind the camera
+					end
+					wait = if math.abs(soldier.X - 19.4) < 13 then 1 else 3
+				else
+					wait = if soldier.Depth == 0 then 2 else 4
+				end
+				if (number + turns) % wait ~= 0 then
+					continue
+				end
+				local at = C(onGround(soldier.X, soldier.Z + walked)) * A(0, soldier.Turn, 0)
+				local body = soldier.Body
+				local pose = if isCalm then body.Ready else body.March[math.floor(((step + soldier.Phase * 0.07) % 1) * FRAMES) + 1]
+				local last = #body.Ready
+				for index, part in soldier.Parts do
+					table.insert(parts, part)
+					table.insert(places, at * pose[if part.Name == "Spear" then last else index])
+				end
+			end
+			for _, banner in troops.Banners do
+				local swing = if isCalm then 0 else math.sin(t * 2.4 + banner.Phase)
+				local at = C(onGround(banner.X, banner.Z + walked))
 				table.insert(parts, banner.Cloth)
-				table.insert(places, banner.At * A(0.12 + swing * 0.1, swing * 0.16, swing * 0.05) * C(0, -0.4, 0))
+				table.insert(places, at * C(1.7, 12, 0) * A(0.08 + swing * 0.07, swing * 0.2, swing * 0.05))
+				table.insert(parts, banner.Pole)
+				table.insert(places, at * C(0, 8.5, 0))
 			end
 			s:moveAll(parts, places)
 			if beast then
+				local hop = if walked > 0 and not isCalm then math.abs(math.sin(step * PI)) * 0.35 else 0
+				foxModel:PivotTo(ORIGIN * C(onGround(LEADERS.Fox.X, LEADERS.Fox.Z + walked) + V(0, BODY * FOX_SIZE + hop, 0)) * A(0, PI, 0))
 				BeastIdles.pose(beast, if isCalm then 0 else t, 1)
 			end
-			foxGlow.BackgroundTransparency = 0.35 + math.sin(t * 5) * 0.06 + math.sin(t * 8.3) * 0.04
-			for _, line in streaks do
-				local way = ((t * line.Speed / 60 + line.Start) % 1) * 60 - 26
-				line.Line.BackgroundTransparency = 0.55 + 0.45 * math.min(math.abs(way / 32) ^ 2, 1)
-				local at = V(way, line.Y + math.sin(way * 0.13 + line.Start * 9) * 0.5, line.Z)
-				s:move(line.Part, CFrame.lookAt(at, at + V(0, 0, 1)))
+			s:move(stompPart, if isGround then C(onGround(10, FRONT + walked)) else FAR)
+			for _, streak in streaks do
+				local share = (t * streak.Speed / 90 + streak.Start) % 1
+				local x = share * 90 - 42
+				streak.Trail.Enabled = share > 0.05 and share < 0.97
+				if share < 0.05 then
+					streak.Trail:Clear()
+				end
+				local at = ORIGIN * V(x, streak.Y + math.sin(x * 0.11 + streak.Start * 9) * 1.2, streak.Z + math.sin(x * 0.07 + streak.Start * 5) * 2)
+				streak.First.WorldPosition, streak.Second.WorldPosition = at + V(0, streak.Wide, 0), at - V(0, streak.Wide, 0)
 			end
-		elseif #streaks > 0 then
-			for _, line in streaks do
-				s:move(line.Part, FAR)
+		elseif troops.Folder.Parent then
+			for _, streak in streaks do
+				streak.Trail:Destroy()
 			end
 			table.clear(streaks)
+			troops.Folder.Parent = nil
 		end
 
 		-- Him
-		local power = if r then ramp(r, 0, 0.1) else 0
+		local power = if r then ramp(r, 0, 0.5) else 0
 		if r then
 			-- A short and pale flash, instead of the one in the colour of his rarity: that would hide the energy.
-			s.Flash, s.FlashColor = math.min(s.Flash, 0.7 * fade(r, 11)), rgb(255, 214, 218)
+			s.Flash, s.FlashColor = math.min(s.Flash, 0.4 * fade(r, 9)), rgb(255, 196, 176)
 		end
-		poseHero(HeroIdles.mix(getCalm(if isCalm then 0 else T), getFierce(if isCalm then 0 else T), power))
+		-- Seen from the ground he stands closer to the edge.
+		poseHero(if r then getCrossed(if isCalm then 0 else T * 0.7) else getCalm(if isCalm then 0 else T * 0.7), if isGround then V(0, -0.3, -2.2) else nil)
 
-		-- His eye. It opens in less than a tenth of a second, a bit too far, and settles.
+		-- His eyes are closed until the cut.
 		local since = T - OPENS
-		local open = if since < 0 then 0 elseif isCalm then ramp(since, 0, 0.3) else math.min(since / 0.075, 1) * (1 + 0.16 * fade(since - 0.075, 9))
-		setLids(open)
+		local open = if since > 0 then 1 else 0
+		local awake = T - AWAKE
 		local face = headAt * C(EYE)
-		s:move(ballPart, face * A(0, 0, TURN) * C(0, -0.05 * EYE_SIZE.Y, 0))
-		s:move(lidPart, face * A(0, 0, TURN) * C(0, 0, -0.006))
-		s:move(otherPart, if r then FAR else headAt * C(EYE * V(-1, 1, 1)) * A(0, 0, -TURN) * C(0, 0, -0.006))
-		if since > 0 then
-			local spin = if isCalm then 0 else since * 150 + 260 * (1 - math.exp(since * -3.2))
-			outer.Rotation, inner.Rotation = spin, spin * -1.35
-			local grown = IRIS * (1 - 0.42 * fade(since - 0.05, 7)) -- the iris widens
-			for _, holder in { iris, outer, inner } do
-				holder.Size = UDim2.fromScale(grown, grown)
-			end
-		end
-		local apart = if isCalm then 0 else 0.075 * fade(since, 10)
-		for index, ghost in ghosts do
-			ghost.Visible = apart > 0.012
-			ghost.Position = UDim2.fromScale(0.5 + apart * (if index == 1 then -1 else 1), 0.5)
-		end
+		s:move(lidPart, if isWide or since > 0 then FAR else headAt * C(LID.At + V(0, 0, -0.07)) * SLANT * C(0, 0, 0.1))
+		s:move(otherPart, if isWide or since > 0 then FAR else headAt * C(LID.At * V(-1, 1, 1) + V(0, 0, -0.07)) * SLANT:Inverse() * C(0, 0, 0.1))
+		-- The glow is in his iris as soon as the eye opens, and then breathes slowly. The iris is already
+		-- there behind the closed lids, because Roblox draws a new picture a moment late.
+		s:move(irisPart, if t >= CLOSE then headAt * C(EYE + V(0, 0, if r then -0.02 else -0.05)) * SLANT * C(0, 0, 0.1) else FAR)
+		local lit = ramp(since, OPENING * 0.2, OPENING * 1.15)
+		local breath = if isCalm then 0 else math.sin(T * 2.6) * 0.12
+		irisGui.Brightness = 1 + lit * (2.6 + breath * 4)
+		core.BackgroundTransparency = 1 - lit * (0.8 + breath)
 
 		-- The flare hangs in front of the eye, turned to the camera.
-		local burst = fade(since, 4.2)
-		local stay = if since > 0 then (if r then 0.5 else 0.22) else 0
+		local burst = ramp(since, 0, OPENING) * (if awake > 0 then 0.3 + 0.7 * fade(awake, 1.3) else 1)
+		local stay = lit * (if r then 0.4 else 0.3 + breath)
 		local eye: CFrame = s.Camera
 		local toEye = (eye.Position - face.Position).Unit
 		local facing = CFrame.lookAt(face.Position + toEye * (if r then 0.5 else 0.12), eye.Position)
-		flare.BackgroundTransparency = 1 - math.max(burst * 0.75, stay)
-		heart.BackgroundTransparency = 1 - burst * 0.8
-		setStreak(streak, math.max(burst, stay * 0.5))
-		setStreak(spark, burst)
-		local long = if r then 0.62 else math.min(math.max(since, 0) / 0.07, 1) * (0.4 + 0.6 * burst)
+		flare.BackgroundTransparency = 1 - math.max(burst * 0.2, stay * (if r then 0.6 else 0.35))
+		heart.BackgroundTransparency = 1 - burst * 0.22
+		setStreak(streak, burst * 0.22)
+		setStreak(spark, burst * 0.16)
+		local long = if r then 0 else ramp(since, OPENING * 0.4, OPENING * 1.1) * (0.4 + 0.6 * burst)
 		streakPart.Size, sparkPart.Size = V(math.max(3.4 * long, 0.05), if r then 0.14 else 0.07, 0.05), V(math.max(2 * long, 0.05), 0.022, 0.05)
 		flarePart.Size = if r then V(1, 1, 0.05) else V(1.5, 1.5, 0.05)
 		local isLit = since > 0
@@ -1095,96 +1291,136 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		s:move(heartPart, if isLit and burst > 0.02 then facing * C(0, 0, -0.01) else FAR)
 		s:move(streakPart, if isLit then facing * C(0, 0, -0.015) else FAR)
 		s:move(sparkPart, if isLit and burst > 0.02 then facing * C(0, 0, -0.02) else FAR)
-		s:move(ringPart, if isLit and not r then facing * C(0, 0, -0.025) else FAR)
-		for index, ring in rings do
-			local age = since - (index - 1) * 0.07
-			local wide = math.clamp(1 - math.exp(age * -5.5), 0.01, 1)
-			ring.Frame.AnchorPoint, ring.Frame.Position, ring.Frame.Size = V2(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(wide, wide)
-			ring.Line.Thickness = math.max(7 * fade(age, 3), 0.5)
-			ring.Line.Transparency = if age > 0 then math.clamp(age * 1.7, 0.1, 1) else 1
-		end
 		s:move(lamp, headAt * C(EYE + V(0.45, 0.05, -0.7)))
-		red.Brightness = if isLow or isWide then 0 elseif since > 0 then (if r then 0.7 else 1.6) + 5 * burst else 0.5 + 0.35 * ramp(t, CLOSE, OPENS)
-
+		red.Brightness = if isLow or isWide then 0 elseif since > 0 then mix(0.85, if r then 0.4 else 0.7, open) + 1.5 * burst else 0.5 + 0.35 * ramp(t, CLOSE, OPENS)
 		-- The energy
 		local parts: { BasePart }, places: { CFrame } = {}, {}
 		if r then
-			for _, flame in flames do
-				if T >= flame.Next then
-					setFlame(flame, power * (1 + 0.45 * fade(r, 2.2)), parts, places)
-					flame.Next = if isCalm and power == 1 then math.huge else T + random:NextNumber(0.055, 0.1)
-				end
-			end
-			for index, stone in stones do
-				local rise = stone.High * (1 - math.exp(r * -1.5)) + math.sin(r * 1.7 + stone.Phase) * 0.18
+			-- Everything swirls out from him in the first moment, and then keeps circling.
+			local size = 1 - math.exp(r * -3.2) * 0.85
+			local turned = r + (1 - math.exp(r * -2)) * 1.6
+			for _, stone in stones do
+				local around = stone.Phase + turned * stone.Speed
+				local radius = stone.Radius * size
 				table.insert(parts, stone.Part)
-				table.insert(places, C(stone.From + V(0, rise, 0)) * A(stone.Turn.X * r, stone.Turn.Y * r, stone.Turn.Z * r + index))
+				table.insert(places, C(math.sin(around) * radius, stone.High + 1.6 * math.cos(around), math.cos(around) * radius) * A(stone.Turn.X * r * 0.5 + stone.Phase, stone.Turn.Y * r * 0.5, stone.Turn.Z * r * 0.5))
 			end
-			for _, crack in cracks do
-				local share = ramp(r, crack.At, crack.At + 0.08)
-				if share > 0 then
-					local way = crack.To - crack.From
-					table.insert(parts, crack.Part)
-					table.insert(places, CFrame.lookAt(crack.From + way * share / 2, crack.To))
+			local now = if isCalm then 1.2 else turned
+			for _, ribbon in ribbons do
+				local line: { CFrame } = {}
+				local before = getSpot(ribbon, -1 / LINKS, now, size)
+				local spot = getSpot(ribbon, 0, now, size)
+				for link = 1, LINKS do
+					local after = getSpot(ribbon, link / LINKS, now, size)
+					local out = V(spot.X, 0, spot.Z).Unit
+					local at = CFrame.lookAt(spot, spot + (after - before), V(0, 1, 0) + out * ribbon.Lean)
+					table.insert(parts, ribbon.Parts[link])
+					table.insert(places, at)
+					line[link] = at
+					before, spot = spot, after
+				end
+				for _, fire in ribbon.Fires do
+					table.insert(parts, fire.Part)
+					table.insert(places, line[fire.Link])
 				end
 			end
 		end
 		s:moveAll(parts, places)
-		for _, pillar in pillars do
-			pillar.Item.BackgroundTransparency = 1 - pillar.Power * power * (1.1 + math.sin(T * 9 + pillar.Phase * 1.7) * 0.14) * (1 + 0.5 * fade(r or 0, 2.5))
-		end
-		back.BackgroundTransparency = 1 - power * (0.62 + math.sin(T * 6) * 0.05)
-		for _, bolt in if r and not isCalm then bolts else {} do
-			if T >= bolt.Next then
-				if random:NextNumber() < 0.68 then
-					strike(bolt)
-				else
-					for _, part in bolt.Parts do
-						s:move(part, FAR)
-					end
-				end
-				bolt.Next = T + random:NextNumber(0.05, 0.13)
-			end
-		end
-		s:move(wavePart, if r and r < 1 then C(0, 0.25, 0) * A(PI / 2, 0, 0) else FAR)
-		for index, line in waves do
-			local age = (r or 0) - (index - 1) * 0.1
-			local wide = math.clamp(1 - math.exp(age * -3.4), 0.01, 1)
-			place(line.Parent :: Frame, 0, 0, wide, wide)
-			line.Thickness = 3 + 14 * fade(age, 3.2)
-			line.Transparency = if age > 0 then math.clamp(age * 1.35, 0.05, 1) else 1
-		end
-		local split = if r then 0.42 * fade(r, 11) else 0
-		for _, copy in copies do
-			local isOn = split > 0.03
-			for index, piece in (rig :: Rig).Pieces do
-				copy.Parts[index].Transparency = if isOn then 0.45 else 1
-				if isOn then
-					copy.Parts[index].CFrame = piece.Part.CFrame + eye.RightVector * copy.Side * split - toEye * 0.35
-				end
-			end
+		for _, item in lights do
+			item.Light.Brightness = item.Power * power * (1 + math.sin(T * 5 + item.Phase) * 0.1) * (1 + 0.6 * fade(r or 0, 2))
 		end
 		if r and not isCalm then
-			s.Shake = math.max(s.Shake, 0.035 + 0.3 * fade(r, 3))
+			s.Shake = math.max(s.Shake, 0.22 * fade(r, 3.5))
 		end
+		-- The sky
+		local flying: { BasePart }, spots: { CFrame } = {}, {}
+		for index, crow in crows do
+			local spread = crow.Spread
+			if isWide then
+				-- Slow circles over the army
+				local around = T * 0.22 + crow.Phase * 2 * PI
+				local far = 34 + spread.Y * 60
+				local middle = if index % 2 == 0 then V(-34, 12, -190) else V(52, 26, -260)
+				local at = middle + V(math.sin(around) * far, spread.Z * 22 + math.sin(T + crow.Phase * 9) * 2, math.cos(around) * far * 0.6)
+				local ahead = at + V(math.cos(around), 0, -math.sin(around) * 0.6)
+				flyCrow(crow, index, T, CFrame.lookAt(at, ahead) * A(0, 0, -0.3), 1.7, flying, spots)
+			elseif r and not isCalm then
+				local age = r * 0.75 + crow.Phase * 0.35 + math.floor(index / 3) * -0.12
+				local start = V(spread.X * 13, -3 - spread.Y * 4, 9 + spread.Z * 14)
+				local speed = V(spread.X * 9 + 2, 7 + spread.Y * 7, -1 + spread.Z * 3)
+				local at = start + speed * math.max(age, 0) + V(math.sin(age * 3 + crow.Phase * 7) * 0.8, math.sin(age * 4) * 0.4, 0)
+				flyCrow(crow, index, T, if age > 0 then CFrame.lookAt(at, at + speed * V(1, 0.3, 1)) * A(0, 0, spread.X * -0.4) else FAR, 0.62, flying, spots)
+			else
+				flyCrow(crow, index, 0, FAR, 1, flying, spots)
+			end
+		end
+		s:moveAll(flying, spots)
 
 		-- The camera
-		if isWide then
-			local near = if isCalm then 0.5 else ramp(t, -1, CLOSE + 0.6)
-			local sway = if isCalm then 0 else math.sin(t * 1.3) * 0.06
-			s:look(V(mix(5.2, 3.4, near), mix(10.4, 8.2, near) + sway, mix(9.4, 6.8, near)), V(mix(5, 2, near), mix(-42, -36, near), -86), mix(60, 53, near))
+		if isGround then
+			-- Low between two companies, at the height of their knees. He is far above, in front of the moon.
+			local after = t - GROUND
+			local near = if isCalm then 0.5 else ramp(after, -1, CLOSE - GROUND + 1)
+			local z = FRONT + (if isCalm then 0 else (GROUND - MARCH) * SPEED + after * 2) - 14
+			local x = 19.4
+			local bump = if isCalm then 0 else math.abs(math.sin(t * PACE * 2 * PI)) * 0.09
+			s:look(onGround(x, z) + V(0, 1.5 + bump, 0), V(mix(9, 4, near), mix(-16, -8, near), -4), mix(62, 50, near))
+		elseif isWide then
+			-- Over his right shoulder. No blur: Roblox switches it on and off by itself in the middle of the shot.
+			local near = if isCalm then 0.5 else ramp(t, LEAD - 1.5, CLOSE + 0.6)
+			local sway = if isCalm then 0 else math.sin(t * 1.3) * 0.03
+			s:look(V(mix(2.5, 2.05, near), mix(5.5, 5.15, near) + sway, mix(3.5, 2.7, near)), V(mix(9, 6, near), mix(-13, -11, near), -110), mix(47, 42, near))
 		elseif isFace then
-			local near = if isCalm then 0.5 else ramp(t, CLOSE - 0.6, OPENS)
-			local snap = ramp(since, 0, 0.1)
-			local look = (headAt * C(FACE)).Position:Lerp(face.Position, 0.25 * near + (1 - 0.25 * near) * snap)
-			local away = mix(3, 2.5, near) - (if isCalm then 0 else 0.35 * snap + 0.12 * math.max(since, 0))
-			s:look(look + V(-0.16 + near * 0.1, -0.06 + near * 0.04, -away), look, mix(22, 18, near) - 6.5 * snap)
+			if since < 0 then
+				-- His whole face, closer and closer
+				local near = if isCalm then 0.5 else ramp(t, CLOSE - 0.6, OPENS + 0.4)
+				local look = (headAt * C(0, mix(0.1, 0.22, near), -0.6)).Position
+				s:look(look + V(-0.1 + near * 0.06, -0.12, -3.4), look, mix(25, 16.5, near))
+			else
+				-- So close that only his red eye is in the picture, whatever the shape of the screen.
+				local near = if isCalm then 1 else ramp(t, OPENS - 0.6, TIME)
+				local snap = if isCalm then 0 else ramp(since, 0, 0.3) * 0.02
+				local look = face.Position + V(-0.014, 0, 0)
+				local away = 2.6
+				local screen = Workspace.CurrentCamera.ViewportSize
+				local wide = mix(0.25, 0.215, near) - snap
+				local high = wide * math.max(screen.Y, 1) / math.max(screen.X, 1)
+				s:look(look + V(0.05, -0.05, -away), look, math.min(math.deg(math.atan(high / away)) * 2, 34))
+			end
+		end
+
+		-- The moon hangs behind him, and slides by a little when the camera goes round him.
+		if isGround or r then
+			local from: Vector3 = s.Camera.Position
+			local way = V(0, if r then 6.2 else 13, 0) - from
+			local yaw = math.atan2(-way.X, -way.Z)
+			local high = math.atan2(way.Y, V2(way.X, way.Z).Magnitude)
+			local moonAt = C(from) * A(0, if r then PI + (yaw - PI + (if yaw < 0 then 2 * PI else 0)) * 0.72 + 0.05 else yaw, 0) * A(high, 0, 0) * C(0, 0, if r then -275 else -400) * A(0, PI, 0)
+			moonGui.Brightness = if r then 1.7 else 1.3
+			signs.Rotation = if isCalm then 0 else T * 5
+			s:move(moonPart, moonAt)
+			s:move(haloPart, moonAt * C(0, 0, 4))
+		else
+			s:move(moonPart, FAR)
+			s:move(haloPart, FAR)
+		end
+
+		-- A blink of black at the cut to his face, until his closed eye has surely been drawn
+		if isFace then
+			drawn += 1
+		end
+		if not r and t > CLOSE - 0.06 and (drawn < 6 or t < CLOSE + 0.14) then
+			s.Flash, s.FlashColor = 1 / (if isCalm then 0.35 else 0.9), Color3.new() -- HeroReveal shows only that share of it
+		elseif isFace then
+			s.Flash = 0
 		end
 
 		-- The darkness hangs right in front of the camera of this frame.
-		local dark = if isFace then 0.85 * ramp(t, CLOSE - 0.2, CLOSE + 1.2) * (1 - 0.35 * burst) else 0
+		local dark = if isFace then 0.85 * ramp(t, CLOSE - 0.2, CLOSE + 1) * (1 - 0.35 * burst) else 0
 		shade.BackgroundTransparency, bleed.BackgroundTransparency = 1 - dark, 1 - dark * 0.7
-		if isFace then
+		local black = math.max(1 - ramp(t, LEAD, LEAD + 0.7), 1 - ramp(math.abs(t - GROUND), 0.06, 0.3)) -- and between the first two shots
+		veil.BackgroundTransparency = 1 - black
+		if isFace or black > 0 then
 			local screen = Workspace.CurrentCamera.ViewportSize
 			local high = 2 * 0.6 * math.tan(math.rad(s.View / 2)) * 1.9
 			shadePart.Size = V(high * screen.X / math.max(screen.Y, 1), high, 0.02)

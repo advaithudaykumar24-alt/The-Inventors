@@ -125,6 +125,7 @@ local ANCIENT: Moments = {
 	Shake = { { { Sound = "WindOne" } } },
 	Buildup = { { { Sound = "WarDrums" }, { Sound = "Army" }, { Sound = "WindTwo", After = 1.6 } } },
 	Brace = { { { Sound = "Thud" } } },
+	Step = { { { Sound = "SettleThud", Speed = 1.25 } } },
 	Heart = { { { Sound = "HeartOne" }, { Sound = "HeartTwo", After = 0.17, Speed = 0.85 } } },
 	EyeOpens = {
 		{
