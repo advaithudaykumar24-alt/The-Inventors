@@ -16,8 +16,7 @@ local VillageData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 local WORLD = 1
 local HOME_DISTANCE = 2000 -- studs. The town is much farther away.
 local BATCH = 25 -- pieces to place before waiting for the next frame
-local LANE = 58 -- half as wide as the strip that another player's island and course need
-local LANE_BACK, LANE_END = -110, 335 -- where that strip begins and ends, along the course
+local COURSE_END = 335 -- how far the course reaches
 local SHADOWS = 110 -- studs to the side of the course. Farther houses and trees have no shadow.
 -- In low graphics only some of these are drawn: one in so many.
 local LOW = { Tree = 3, House = 2 }
@@ -33,30 +32,26 @@ local village: Folder? = nil
 local builtFor = "" -- the island and the graphics it was built for
 local run = 0 -- goes up with every change, so an older one stops
 
--- The strips of the other islands, sideways from this one. Those players see their own village
--- around them, and here only their houses to run on are drawn.
-local function getLanes(mine: Instance): { number }
-	local lanes = {}
-	local middle = mine:GetAttribute("Middle") :: number
-	for _, island in map:GetChildren() do
-		local other = island:GetAttribute("Middle")
-		if island ~= mine and type(other) == "number" then
-			table.insert(lanes, other - middle)
-		end
-	end
-	return lanes
-end
+-- Everyone is alone in their own village: the islands and courses of the other players would stand
+-- in the middle of its houses, so on this device they are taken off the map while it is there.
+local away: { Instance } = {}
 
-local function isTaken(lanes: { number }, x: number, along: number, radius: number): boolean
-	if along < LANE_BACK or along > LANE_END then
-		return false
-	end
-	for _, lane in lanes do
-		if math.abs(x - lane) < LANE + radius then
-			return true
+local function hideOthers(mine: Instance?)
+	for index = #away, 1, -1 do
+		if not mine or away[index] == mine then
+			away[index].Parent = map
+			table.remove(away, index)
 		end
 	end
-	return false
+	if not mine then
+		return
+	end
+	for _, island in map:GetChildren() do
+		if island ~= mine and island:GetAttribute("Middle") then
+			table.insert(away, island)
+			island.Parent = nil
+		end
+	end
 end
 
 local function build(island: Instance, isLow: boolean)
@@ -71,7 +66,6 @@ local function build(island: Instance, isLow: boolean)
 	village = folder
 
 	local start = Vector3.new(island:GetAttribute("Middle") :: number, VillageData.Start.Y, VillageData.Start.Z)
-	local lanes = getLanes(island)
 	local count = 0
 	local skipped = { Tree = 0, House = 0 }
 	for line in string.gmatch(VillageData.Scenery, "[^\n]+") do
@@ -80,9 +74,6 @@ local function build(island: Instance, isLow: boolean)
 		local x, along, up = tonumber(piece[3]) :: number, tonumber(piece[4]) :: number, tonumber(piece[5]) :: number
 		local turn, scale = tonumber(piece[6]) :: number, tonumber(piece[7]) :: number
 		if kind == "House" or kind == "Tree" then
-			if isTaken(lanes, x, along, if kind == "House" then 9 else 5) then
-				continue
-			end
 			if isLow then
 				skipped[kind] += 1
 				if skipped[kind] % LOW[kind] ~= 0 then
@@ -102,7 +93,7 @@ local function build(island: Instance, isLow: boolean)
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.Size = info.Size * scale
 		part.CFrame = CFrame.new(start + Vector3.new(x, up, -along)) * CFrame.Angles(0, turn, 0) * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
-		local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < LANE_END)
+		local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < COURSE_END)
 		part.CastShadow = isNear and kind ~= "Flat" and not isLow
 		part.Parent = folder
 		count += 1
@@ -117,13 +108,20 @@ end
 
 local function update()
 	local camera = Workspace.CurrentCamera
-	local island = map:FindFirstChild(player:GetAttribute("Island") or "")
+	local name = player:GetAttribute("Island") or ""
+	local island = map:FindFirstChild(name)
+	for _, other in away do
+		if other.Name == name then
+			island = other -- they moved to an island that was put away
+		end
+	end
 	if not camera or not island or type(island:GetAttribute("Middle")) ~= "number" then
 		return
 	end
 	local isHome = (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < HOME_DISTANCE
 	local isThere = island:GetAttribute("Village") == true and player:GetAttribute("PlayLevel") == WORLD
 	local wanted = `{island.Name} {Settings.get("LowGraphics")}`
+	hideOthers(if isThere then island else nil)
 	if not isThere then
 		if village then
 			run += 1

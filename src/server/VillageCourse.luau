@@ -18,6 +18,8 @@ local WALL_X = 48 -- from the middle of the course to the middle of the wall
 local WALL_LOW, WALL_HIGH = -30, 90 -- from the height of the start
 local WALL_BACK = 4 -- how far they reach back beside the island
 
+local RAIL = 3.4 -- the height of the railing around the roof of the start house
+
 local VillageCourse = {}
 
 VillageCourse.World = 1
@@ -86,6 +88,37 @@ function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (
 	end
 	wall(folder, V(WALL_X * 2 + 2, WALL_HIGH - WALL_LOW, 2), middle + V(0, 0, -length / 2 - 1))
 	return finish.Along, finish.Up
+end
+
+-- The round house that the island becomes: players start on its roof, which is exactly as high as the
+-- island was. start is the same as above.
+function VillageCourse.buildHome(start: Vector3): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "StartHouse"
+	for _, name in { "HomeHouse", "HomeTower", "HomeRoof" } do
+		place(folder, name, name, start, Vector3.one, false)
+	end
+	place(folder, "Solid_Home", "Roof", start, Vector3.one, true)
+
+	local function block(size: Vector3, at: CFrame)
+		local part = Instance.new("Part")
+		part.Name = "Barrier"
+		part.Anchored = true
+		part.Transparency = 1
+		part.CastShadow = false
+		part.CanQuery, part.CanTouch = false, false
+		part.Size = size
+		part.CFrame = at
+		part.Parent = folder
+	end
+	for _, rail in VillageData.Home.Rails do
+		local from, to = start + V(rail[1], RAIL / 2, -rail[2]), start + V(rail[3], RAIL / 2, -rail[4])
+		block(V(1, RAIL, (to - from).Magnitude + 0.5), CFrame.lookAt(from:Lerp(to, 0.5), to))
+	end
+	for _, thing in VillageData.Home.Things do
+		block(V(thing[3], thing[5], thing[4]), CFrame.new(start + V(thing[1], thing[5] / 2, -thing[2])))
+	end
+	return folder
 end
 
 return VillageCourse
