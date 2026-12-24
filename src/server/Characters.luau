@@ -8,6 +8,9 @@ local Players = game:GetService("Players")
 
 local HEIGHT = 5.5 -- studs
 local COLLIDER = Vector3.new(2, 3.5, 1) -- the only part of a player that bumps into things
+-- Roblox aims the camera 5.55 studs above the floor because of that tall box. This makes it 4.4, which is about
+-- where it was with R6. Any higher, and the curtain on the house gate covers the whole screen at home.
+local CAMERA_OFFSET = Vector3.new(0, -1.15, 0)
 local NORMAL, NONE = NumberRange.new(1), NumberRange.new(0)
 local AVATAR_RULES = {
 	AvatarRules = {
@@ -57,11 +60,7 @@ end
 -- Roblox joins these bodies with AnimationConstraints, which scripts can't pose while a frame is drawn.
 -- The older Motor6D can, so every joint becomes one. Client/PlayerAnimator moves them. Without the
 -- BallSocketConstraints, players who die fall apart, as they always did in this game.
-local function useMotors(character: Model)
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
+local function useMotors(character: Model, humanoid: Humanoid)
 	humanoid.RequiresNeck = false -- or they would die while it is being replaced
 	for _, item in character:GetDescendants() do
 		if item:IsA("AnimationConstraint") then
@@ -108,8 +107,11 @@ local function run(player: Player)
 		if not isAlive(player) or not isR15(player) then
 			local ok, problem = pcall(function()
 				player:LoadCharacterWithAvatarRulesAsync(AVATAR_RULES)
-				if player.Character then
-					useMotors(player.Character)
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if character and humanoid then
+					humanoid.CameraOffset = CAMERA_OFFSET
+					useMotors(character, humanoid)
 				end
 			end)
 			if not ok then
