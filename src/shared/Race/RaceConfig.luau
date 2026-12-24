@@ -46,11 +46,9 @@ local RaceConfig = {}
 
 RaceConfig.Track = {
 	Length = 950, -- about. Each map in Server/Race/Maps has its own.
-	TargetTime = 90, -- of an average racer
 	TimeLimit = 150,
 	EndAfterFirst = 30, -- the others have this long after the winner
 	Racers = 6,
-	CheckpointEvery = 90,
 	FallDepth = 26, -- studs below the last roof they stood on
 }
 
