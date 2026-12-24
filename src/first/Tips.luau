@@ -1,6 +1,6 @@
 --!strict
 -- The tips at the bottom of the loading screen. Keep each one true, and short enough for one line
--- on a phone. The letters have no small versions, so they all look like capitals.
+-- on a phone.
 
 return {
 	"The faster you deliver, the better your chance of a modifier.",

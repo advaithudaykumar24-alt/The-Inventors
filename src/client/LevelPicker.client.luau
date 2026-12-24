@@ -1,6 +1,6 @@
 --!strict
--- The Worlds button and its menu: one world at a time with its ten stages, the hero chances of
--- the stage that is picked, and a button to play or unlock it. It only asks: IslandService and
+-- The Worlds button and its menu: a tab for each world with its ten stages, the hero chances of the
+-- stage that is picked, and a button to play or unlock it. It only asks: IslandService and
 -- PlayerData on the server check everything.
 
 local Players = game:GetService("Players")
@@ -10,6 +10,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Catalog = require(script.Parent:WaitForChild("Catalog"))
+local Column = require(script.Parent:WaitForChild("Column"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -19,16 +21,13 @@ local request = Shared:WaitForChild("Request") :: RemoteEvent
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
-local PER_WORLD = Economy.StagesPerWorld
-local COLUMNS = 5
-local GAP = 8 -- pixels
-local HEADER, DETAILS = 36, 90 -- heights in pixels. The stages get the rest.
+local ROW, ROW_GAP = 32, 5 -- pixels, of the chances
 
-local open = Dock.addTile("Worlds", 2, "globe-detailed", "界", UiStyle.Themes.Teal)
-local content = Menus.create("Levels", "Worlds", Vector2.new(500, 380))
+local open = Dock.addTile("Worlds", 3, "globe-detailed", "界", UiStyle.Themes.Teal)
+local catalog = Catalog.create(Menus.create("Levels", "Worlds", Menus.Wide, "Wide"), UiStyle.Themes.Teal, Colors.Blue)
+catalog.Search.PlaceholderText = "Search a stage..."
 
--- The world that is shown, and the stage that is picked, as a place in Economy.Stages.
-local shownWorld, picked = 1, 1
+local picked = 1 -- a place in Economy.Stages
 
 local function getNumber(name: string): number
 	local value = player:GetAttribute(name)
@@ -39,121 +38,102 @@ local function getPlaying(): number
 	return Economy.getProgress(getNumber("PlayLevel"), getNumber("PlayStage"))
 end
 
-local back = Widgets.createButton(content, "Back", UDim2.fromOffset(50, HEADER - 4), UDim2.fromOffset(4, 0), Colors.Purple)
-back.Text = "<"
-local forward = Widgets.createButton(content, "Forward", UDim2.fromOffset(50, HEADER - 4), UDim2.new(1, -54, 0, 0), Colors.Purple)
-forward.Text = ">"
-local worldName = Widgets.createLabel(content, "WorldName", UDim2.new(1, -124, 0, HEADER - 2), UDim2.fromOffset(62, 0))
+-- The player's Yen, below the worlds.
+local yen, yenText = Widgets.createPlate(catalog.Tabs, "Yen", UDim2.fromOffset(118, 29.5), UDim2.new(0, 13, 1, -39), 15)
+yen.BackgroundColor3 = Color3.fromRGB(26, 24, 28)
+Menus.showYen(yenText)
 
-local grid = Instance.new("Frame")
-grid.Name = "Stages"
-grid.Position = UDim2.fromOffset(4, HEADER + 4)
-grid.Size = UDim2.new(1, -8, 1, -(HEADER + DETAILS + 12))
-grid.BackgroundTransparency = 1
-grid.Parent = content
+-- The chance of each rarity, with the rarest at the bottom.
+local chances: { TextLabel } = {}
+for index, rarity in Config.Rarities do
+	local place = UDim2.fromOffset(Column.Side, 56 + (index - 1) * (ROW + ROW_GAP))
+	local box = Column.addBox(catalog.Column.Frame, rarity.Name, UDim2.new(1, -Column.Side * 2, 0, ROW), place, rarity.Color)
+	local name = Widgets.createText(box, "Rarity", UDim2.new(0.6, -12, 0, 18), UDim2.fromOffset(12, 7), 14)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextColor3 = rarity.Color
+	name.Text = rarity.Name
+	local chance = Widgets.createText(box, "Chance", UDim2.new(0.4, -12, 0, 18), UDim2.new(0.6, 0, 0, 7), 14)
+	chance.TextXAlignment = Enum.TextXAlignment.Right
+	chances[index] = chance
+end
 
-local details = Instance.new("Frame")
-details.Name = "Details"
-details.AnchorPoint = Vector2.new(0, 1)
-details.Position = UDim2.new(0, 4, 1, -2)
-details.Size = UDim2.new(1, -8, 0, DETAILS)
-UiStyle.box(details, Colors.Dark, 14, 3)
-details.Parent = content
-local stageName = Widgets.createLabel(details, "StageName", UDim2.new(1, -164, 0, 30), UDim2.fromOffset(6, 0))
-stageName.TextXAlignment = Enum.TextXAlignment.Left
-local odds = Widgets.createLabel(details, "Odds", UDim2.new(1, -164, 1, -29), UDim2.fromOffset(6, 27))
-odds.TextXAlignment = Enum.TextXAlignment.Left
-odds.TextYAlignment = Enum.TextYAlignment.Top
-odds.RichText = true
-local action = Widgets.createButton(details, "Action", UDim2.fromOffset(140, 60), UDim2.new(1, -150, 0.5, -31), Colors.Green)
+local action = Widgets.createButton(catalog.Strip, "Action", UDim2.new(1, -30, 0, Menus.Pill), UDim2.fromOffset(15, (Menus.Strip - Menus.Pill) / 2), Colors.Green, 15)
 
-type Tile = { Button: TextButton, Number: TextLabel, State: TextLabel, Border: UIStroke }
-local tiles: { Tile } = {}
+local function showStage(progress: number)
+	picked = progress
+	local stage, owned, playing = Economy.Stages[progress], getNumber("Progress"), getPlaying()
+	catalog.Column.setColor(Colors.Blue)
+	catalog.Column.Name.Text = `Stage {stage.Stage}`
+	catalog.Column.Kind.Text = stage.World
+	catalog.Column.Kind.TextColor3 = UiStyle.Themes.Teal.Bright
+	for index, chance in chances do
+		chance.Text = `{stage.Odds[index]}%`
+	end
+	if progress == playing then
+		catalog.About.Text = "You are playing this one."
+		action.Text, action.BackgroundColor3 = "Playing", Colors.Blue
+	elseif progress <= owned then
+		catalog.About.Text = "These are the chances of each hero on the stand."
+		action.Text, action.BackgroundColor3 = "Play", Colors.Green
+	elseif progress == owned + 1 then
+		catalog.About.Text = "Better chances than the stage before it!"
+		action.Text = `Unlock for ¥{Widgets.shortNumber(stage.Price)}`
+		action.BackgroundColor3 = if getNumber("Yen") >= stage.Price then Colors.Green else Colors.Grey
+	else
+		catalog.About.Text = "Unlock the stage before it first."
+		action.Text, action.BackgroundColor3 = `¥{Widgets.shortNumber(stage.Price)}`, Colors.Grey
+	end
+end
+
+local tiles: { [number]: Catalog.Card } = {}
+for level, world in Config.Levels do
+	local tab = `World{level}`
+	catalog.addTab(tab, world.World)
+	for number = 1, Economy.StagesPerWorld do
+		local progress = Economy.getProgress(level, number)
+		local card = catalog.addCard(tab, `Stage{number}`, number, "", function()
+			showStage(progress)
+		end)
+		card.Search = `Stage {number}`
+		local label = Widgets.createText(card.Button, "Number", UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0.5, -24), 32)
+		UiStyle.fadeLetters(label)
+		label.Text = tostring(number)
+		tiles[progress] = card
+	end
+end
 
 local function update()
 	local owned, playing = getNumber("Progress"), getPlaying()
-	worldName.Text = `{Config.Levels[shownWorld].World}  ({shownWorld}/{#Config.Levels})`
-	back.Visible = shownWorld > 1
-	forward.Visible = shownWorld < #Config.Levels
-
-	for number, tile in tiles do
-		local progress = Economy.getProgress(shownWorld, number)
-		local isOwned, isNext = progress <= owned, progress == owned + 1
-		tile.Button.BackgroundColor3 = if progress == playing then Colors.Blue elseif isOwned then Colors.Green elseif isNext then Colors.Orange else Colors.Grey
-		tile.State.Text = if progress == playing
+	for progress, card in tiles do
+		local isOwned = progress <= owned
+		card.Name.Text = if progress == playing
 			then "Playing"
 			elseif isOwned then "Open"
 			else `¥{Widgets.shortNumber(Economy.Stages[progress].Price)}`
-		tile.Border.Color = if progress == picked then Colors.White else UiStyle.getRim(tile.Button.BackgroundColor3)
-		tile.Border.Thickness = if progress == picked then 3 else 1.8
+		card.Button.BackgroundColor3 = if progress == playing
+			then Colors.Blue
+			elseif isOwned then Colors.Green
+			elseif progress == owned + 1 then Colors.Accent
+			else Colors.Grey
 	end
-
-	local stage = Economy.Stages[picked]
-	stageName.Text = `Stage {stage.Stage}`
-	local lines = {}
-	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name} {stage.Odds[index]}%</font>`)
-	end
-	odds.Text = `{lines[1]}   {lines[2]}\n{lines[3]}   {lines[4]}\n{lines[5]}`
-
-	local color = Colors.Grey
-	if picked == playing then
-		action.Text = "Playing"
-		color = Colors.Blue
-	elseif picked <= owned then
-		action.Text = "Play"
-		color = Colors.Green
-	elseif picked == owned + 1 then
-		action.Text = `Unlock\n¥{Widgets.shortNumber(stage.Price)}`
-		color = if getNumber("Yen") >= stage.Price then Colors.Green else Colors.Grey
-	else
-		action.Text = "Unlock the stage before it first"
-	end
-	action.BackgroundColor3 = color
+	catalog.refresh()
 end
 
-local function show(world: number)
-	shownWorld = math.clamp(world, 1, #Config.Levels)
-	-- The stage being played, or the next one to unlock, or the first.
+-- Picks the stage being played in each world, or the next one to unlock, or the first.
+local function pickStages()
 	local playing, following = getPlaying(), getNumber("Progress") + 1
-	picked = Economy.getProgress(shownWorld, 1)
-	for _, progress in { playing, following } do
-		local stage = Economy.Stages[progress]
-		if stage and stage.Level == shownWorld then
-			picked = progress
-			break
+	for level = 1, #Config.Levels do
+		local number = 1
+		for _, progress in { following, playing } do
+			local stage = Economy.Stages[progress]
+			if stage and stage.Level == level then
+				number = stage.Stage
+			end
 		end
+		catalog.choose(`World{level}`, `Stage{number}`)
 	end
-	update()
 end
 
-local rows = math.ceil(PER_WORLD / COLUMNS)
-for number = 1, PER_WORLD do
-	local column, row = (number - 1) % COLUMNS, (number - 1) // COLUMNS
-	local button = Widgets.createButton(
-		grid,
-		`Stage{number}`,
-		UDim2.new(1 / COLUMNS, -GAP, 1 / rows, -GAP),
-		UDim2.new(column / COLUMNS, GAP / 2, row / rows, GAP / 2),
-		Colors.Grey
-	)
-	button.Text = ""
-	local label = Widgets.createText(button, "Number", UDim2.new(1, 0, 0.6, 0), UDim2.new(), 34)
-	label.Text = tostring(number)
-	local state = Widgets.createText(button, "State", UDim2.new(1, 0, 0.36, 0), UDim2.fromScale(0, 0.62), 17)
-	tiles[number] = { Button = button, Number = label, State = state, Border = button:FindFirstChild("Border") :: UIStroke }
-	button.Activated:Connect(function()
-		picked = Economy.getProgress(shownWorld, number)
-		update()
-	end)
-end
-
-back.Activated:Connect(function()
-	show(shownWorld - 1)
-end)
-forward.Activated:Connect(function()
-	show(shownWorld + 1)
-end)
 action.Activated:Connect(function()
 	local owned = getNumber("Progress")
 	if picked == getPlaying() then
@@ -178,7 +158,11 @@ open.Activated:Connect(function()
 end)
 Menus.onChanged(function(name)
 	if name == "Levels" then
-		show(getNumber("PlayLevel")) -- always starts at the world being played
+		pickStages()
+		catalog.showTab(`World{getNumber("PlayLevel")}`) -- always starts at the world being played
+		update()
 	end
 end)
+pickStages()
+catalog.showTab("World1")
 update()

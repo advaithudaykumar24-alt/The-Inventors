@@ -18,7 +18,7 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local FIELD_OF_VIEW = 40
 -- What a square picture shows, in studs from the middle of the hero: from above the knees to the
--- top of the hair, with both arms.
+-- top of the hair, with both arms. A wide one shows less of the legs.
 local BOTTOM = -2
 local VIEW = 5.2
 local FEET = 1.2 -- how much lower a tall picture can look, to the feet
@@ -26,7 +26,16 @@ local FURTHEST = 1.35 -- how much further away the camera goes for big hats and 
 -- The same for big heroes with bones, and the lowest point: all nine tails and the paws of the fox.
 local BEAST_FIT, BEAST_BOTTOM = 2.7, -4
 local LONGEST_FRAME = 1 / 20 -- as in HeroIdle
-local PICTURE = 120 -- pixels, on a card. Bigger than the card, so the hero stands out of it.
+local SIZE = 76.5 -- pixels, of a card
+local PICTURE = Vector2.new(101, 84) -- on a card, and bigger than it, so the hero stands out of it a little
+
+-- The icon and colour of each kind of hero. Sign replaces the icon if there are none.
+local CLASSES: { [string]: { Icon: string, Sign: string, Color: Color3 } } = {
+	Ninja = { Icon = "ninja", Sign = "忍", Color = Color3.fromRGB(190, 130, 255) },
+	Swordsman = { Icon = "sword", Sign = "剣", Color = Color3.fromRGB(255, 120, 90) },
+	Sorcerer = { Icon = "moon-with-stars", Sign = "魔", Color = Color3.fromRGB(110, 200, 255) },
+	Robot = { Icon = "gear", Sign = "機", Color = Color3.fromRGB(170, 230, 110) },
+}
 
 type Picture = {
 	Camera: Camera,
@@ -44,7 +53,8 @@ local pictures: { [ViewportFrame]: Picture } = {}
 
 local HeroCards = {}
 
-HeroCards.Above = 34
+HeroCards.Size = SIZE
+HeroCards.Classes = CLASSES
 
 -- The camera stands still in front of the hero.
 local function aim(frame: ViewportFrame, picture: Picture)
@@ -54,7 +64,7 @@ local function aim(frame: ViewportFrame, picture: Picture)
 	end
 	-- A narrow picture needs more distance, or it cuts off the arms.
 	local square = VIEW * picture.Fit
-	local height = square * math.max(1, size.Y / size.X)
+	local height = square * size.Y / size.X
 	local middle = picture.Bottom - math.min(height - square, FEET) + height / 2
 	local distance = height / 2 / math.tan(math.rad(FIELD_OF_VIEW / 2))
 	picture.Camera.CFrame = CFrame.lookAt(Vector3.new(0, middle + 0.4, -distance), Vector3.new(0, middle, 0))
@@ -171,51 +181,72 @@ task.spawn(function()
 end)
 
 export type Card = {
+	Cell: Frame, -- the place of the card in its grid
 	Button: TextButton,
 	setCount: (count: number) -> (),
 	setSelected: (selected: boolean) -> (),
 	setPicked: (picked: boolean) -> (), -- to sell: red instead of neon
 }
 
--- A neon box in the colour of the fighter's rarity, with the fighter standing out of it, a short name
--- and Yen per second. The full name with its modifier belongs in the details, because the picture
--- already shows the look. Leave HeroCards.Above pixels free above a card for the hero's head.
-function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned, size: UDim2): Card
-	local button = Widgets.createButton(parent, name, size, UDim2.new(), UiStyle.Colors.Dark)
-	button.Text = ""
+-- A neon box in the colour of the fighter's rarity, with the fighter standing out of it, for a grid
+-- with cells of HeroCards.Size. On top are its Yen per second, an icon for its class, and small marks
+-- if it is in the house, follows the player or is in the hotbar. The full name with its modifier
+-- belongs in the details.
+function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned, isPlaced: boolean): Card
+	local cell, button = Widgets.createCard(parent, name)
 	local neon = HeroCards.light(button, fighter.Id)
-	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
+	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromOffset(PICTURE.X, PICTURE.Y), UDim2.new(0.5, -PICTURE.X / 2, 1, -PICTURE.Y - 2))
 
 	local design = Fighters[fighter.Id]
-	local title = Widgets.createText(button, "FighterName", UDim2.new(1, 8, 0, 14), UDim2.new(0, -4, 1, -27), 12)
-	title.Text = if design then design.Name else fighter.Id
-	local money = Widgets.createText(button, "Money", UDim2.new(1, 8, 0, 15), UDim2.new(0, -4, 1, -13), 14)
+	Widgets.addName(button, if design then design.Name else fighter.Id)
+	local money = Widgets.createText(button, "Money", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(6, 4), 14)
+	money.TextXAlignment = Enum.TextXAlignment.Left
 	money.TextColor3 = UiStyle.Colors.Yellow
+	UiStyle.fadeLetters(money)
 	money.Text = `¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
+	money.ZIndex = 4
 
-	local badge = Widgets.createText(button, "Count", UDim2.fromOffset(34, 16), UDim2.new(1, -30, 0, -2), 15)
-	badge.TextXAlignment = Enum.TextXAlignment.Right
-	badge.Visible = false
+	local class = if design then CLASSES[design.Class] else nil
+	if class then
+		local icon = UiStyle.icon(button, class.Icon, class.Sign, 18, class.Color)
+		icon.Name = "Class"
+		icon.Position = UDim2.new(1, -23, 0, 5)
+		icon.ZIndex = 4
+	end
+	local marks = 0
+	local function addMark(icon: string, sign: string, color: Color3)
+		local mark = UiStyle.icon(button, icon, sign, 15, color)
+		mark.Name = "Mark"
+		mark.Position = UDim2.fromOffset(6 + marks * 16, 24)
+		mark.ZIndex = 4
+		marks += 1
+	end
+	if isPlaced then
+		addMark("house", "家", UiStyle.Colors.Green)
+	end
 	if fighter.Pet then
-		local pet = Widgets.createText(button, "Pet", UDim2.fromOffset(30, 14), UDim2.new(0, -4, 0, -2), 13)
-		pet.TextXAlignment = Enum.TextXAlignment.Left
-		pet.TextColor3 = UiStyle.Colors.Yellow
-		pet.Text = "PET"
+		addMark("heart", "友", Color3.fromRGB(255, 110, 150))
 	end
 	if fighter.Ability then
-		-- The number of its hotbar slot.
-		local slot = Widgets.createText(button, "Slot", UDim2.fromOffset(20, 20), UDim2.new(1, -17, 0, -4), 17)
-		slot.Text = tostring(fighter.Ability)
-		UiStyle.box(slot, UiStyle.Colors.Accent, 7, 2.5)
+		addMark("lightning-bolt", "力", UiStyle.Colors.Accent)
 	end
+	local badge = Widgets.createText(button, "Count", UDim2.fromOffset(34, 16), UDim2.new(1, -39, 0, 25), 13)
+	badge.TextXAlignment = Enum.TextXAlignment.Right
+	UiStyle.fadeLetters(badge)
+	badge.ZIndex = 4
+	badge.Visible = false
 
 	return {
+		Cell = cell,
 		Button = button,
 		setCount = function(count: number)
 			badge.Visible = count > 1
 			badge.Text = `x{count}`
 		end,
-		setSelected = neon.setSelected,
+		setSelected = function(selected: boolean)
+			neon.setSelected(selected)
+			Widgets.chooseCard(cell, button, selected)
+		end,
 		setPicked = function(picked: boolean)
 			if picked then
 				neon.setPicked()

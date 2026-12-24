@@ -1,7 +1,8 @@
 --!strict
--- Makes a box from UiStyle glow like a neon sign, for heroes and relics: two colours that blend, a
--- bright edge, light around it, and comic dots. The dots are thickest in the top left corner, and
--- those thick parts sweep across the box one after the other, like waves, without a pause.
+-- Makes a box from UiStyle glow like a neon sign, for heroes and relics: a bright edge of two colours
+-- that blend, the same colours half as bright inside it, light around it, and comic dots. The dots are
+-- thickest in the top left corner, and those thick parts sweep across the box one after the other,
+-- like waves, without a pause.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,13 +19,17 @@ local GAP = 1.45 -- from one thick part to the next. Less than REACH * 2, so the
 local DELAY = 0.0011 -- seconds for each pixel to the right and down, so the shine crosses a whole list
 -- The same dots three times, each layer with a thicker line around them, and how strong the pattern
 -- has to be there before the layer shows. Together they look like dots that grow and shrink.
-local LAYERS = { { Line = 0, From = 0.04, To = 0.3 }, { Line = 0.55, From = 0.35, To = 0.6 }, { Line = 1.1, From = 0.66, To = 0.92 } }
--- The dots are letters: a dot and a space, and the other way round on every second line.
-local TEXT_SIZE, LINE_HEIGHT = 6, 0.62
-local LETTER, LINE = 3.285, TEXT_SIZE * LINE_HEIGHT -- pixels from one to the next, measured
-local START = Vector2.new(-3, -4) -- where the letters begin, from the corner of the box
-local FIRST = START + Vector2.new(LETTER / 2, 3.5) -- the middle of the first letter
+local LAYERS = { { Line = 0, From = 0.04, To = 0.3 }, { Line = 0.25, From = 0.35, To = 0.6 }, { Line = 0.5, From = 0.66, To = 0.92 } }
+-- The dots are letters: a dot and a space, and the other way round on every second line. Letters only
+-- come in whole sizes, so this one is measured, and bigger ones are for boxes that are scaled up.
+local TEXT_SIZE, LINE_HEIGHT = 5, 0.5475
+local LETTER, LINE = 2.757, 2.717 -- pixels from one to the next
+local START = Vector2.new(-2, -4) -- where the letters begin, from the corner of the box
+local FIRST = START + Vector2.new(LETTER / 2, 3.1) -- the middle of the first letter
 local KEEP_IN = 1.6 -- pixels between the middle of a dot and the edge of a round corner
+local INSIDE = 0.5 -- how bright the box is next to its edge, and the dots next to the box
+local OFF = 0.4 -- how bright everything is with the light off
+local HERO_EDGE, RELIC_EDGE, CHOSEN_EDGE = 2.5, 2.1, 0.5 -- pixels, and how much thicker a chosen one gets
 
 -- The two colours of each rarity. Config has the soft ones, for text.
 local HEROES: { [string]: { Color3 } } = {
@@ -41,16 +46,17 @@ local RELICS: { [string]: { Color3 } } = {
 	Fabled = HEROES.Epic,
 	Divine = HEROES.Legendary,
 }
+local PICKED = { Color3.fromRGB(255, 70, 60), Color3.fromRGB(214, 24, 34) } -- to sell
 
 export type Neon = {
 	setLit: (lit: boolean) -> (), -- off is a dark version of the same colours, without glow or shine
 	setPicked: () -> (), -- plain red, until setLit
-	setSelected: (selected: boolean) -> (), -- a white edge
+	setSelected: (selected: boolean) -> (), -- a thicker edge
 	destroy: () -> (), -- back to a plain box
 }
 
 -- As many dots as fit, because drawing more costs speed. Roblox can't cut them off along a round
--- corner, so the ones outside of it are left out.
+-- corner, so the ones outside of it are left out. The size is for letters of TEXT_SIZE.
 local patterns: { [string]: string } = {}
 local function getPattern(size: Vector2, radius: number): string
 	local key = `{size.X} {size.Y} {radius}`
@@ -76,6 +82,23 @@ local function getPattern(size: Vector2, radius: number): string
 end
 
 type Dots = { Box: GuiObject, Parents: { GuiBase2d }, Fades: { UIGradient }, Step: number, Lit: boolean }
+
+-- A colour from the first to the last one, with less light.
+local function blend(first: Color3, last: Color3, light: number): ColorSequence
+	return ColorSequence.new(Color3.new():Lerp(first, light), Color3.new():Lerp(last, light))
+end
+
+-- Covers the whole box, also under its padding. Grow is for something inside with its own scale.
+local function cover(item: Frame, box: GuiObject, grow: number)
+	local padding = box:FindFirstChildOfClass("UIPadding")
+	local start, both = Vector2.zero, Vector2.zero
+	if padding then -- buttons have some
+		start = Vector2.new(padding.PaddingLeft.Offset, padding.PaddingTop.Offset)
+		both = start + Vector2.new(padding.PaddingRight.Offset, padding.PaddingBottom.Offset)
+	end
+	item.Position = UDim2.fromOffset(-start.X, -start.Y)
+	item.Size = UDim2.new(grow, both.X * grow, grow, both.Y * grow)
+end
 
 local NeonBox = {}
 
@@ -147,16 +170,9 @@ local function setStep(dots: Dots, step: number)
 	end
 end
 
-local function addDots(box: GuiObject, color: Color3): (Frame, Dots)
+local function addDots(box: GuiObject): (Frame, Dots)
 	local frame = Instance.new("Frame")
 	frame.Name = "Dots"
-	local padding = box:FindFirstChildOfClass("UIPadding")
-	local left, top, right, bottom = UDim.new(), UDim.new(), UDim.new(), UDim.new()
-	if padding then -- buttons have some, and the dots go under it
-		left, top, right, bottom = padding.PaddingLeft, padding.PaddingTop, padding.PaddingRight, padding.PaddingBottom
-	end
-	frame.Position = UDim2.fromOffset(-left.Offset, -top.Offset)
-	frame.Size = UDim2.new(1, left.Offset + right.Offset, 1, top.Offset + bottom.Offset)
 	frame.BackgroundTransparency = 1
 	frame.ClipsDescendants = true
 
@@ -165,23 +181,19 @@ local function addDots(box: GuiObject, color: Color3): (Frame, Dots)
 	for _, layer in LAYERS do
 		local label = Instance.new("TextLabel")
 		label.Name = "Layer"
-		label.Position = UDim2.fromOffset(START.X, START.Y)
-		label.Size = UDim2.new(1, -2 * START.X, 1, -2 * START.Y)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.Code
-		label.TextSize = TEXT_SIZE
 		label.LineHeight = LINE_HEIGHT
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextYAlignment = Enum.TextYAlignment.Top
-		label.TextColor3 = color
+		label.TextColor3 = UiStyle.Colors.White -- the gradient has the colour
 		table.insert(labels, label)
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = ANGLE
 		if layer.Line > 0 then
 			label.TextTransparency = 1 -- only the line, around the dots of the first layer
 			local line = Instance.new("UIStroke")
-			line.Color = color
-			line.Thickness = layer.Line
+			line.Color = UiStyle.Colors.White
 			line.Parent = label
 			fade.Parent = line
 		else
@@ -193,22 +205,48 @@ local function addDots(box: GuiObject, color: Color3): (Frame, Dots)
 	frame.Parent = box
 	local parents = NeonBox.getParents(frame)
 	local corner = box:FindFirstChildOfClass("UICorner")
+	-- Undoes the scale of a menu for the letters, which would be rounded down to a smaller size.
+	local undo = Instance.new("UIScale")
+	undo.Parent = frame
 	local function fit()
-		-- The letters grow and shrink with the box when it is pressed or pops, so that doesn't count.
-		local scale = 1
+		-- The letters do grow and shrink with a box that is pressed or pops, so that part doesn't count.
+		local lasting, passing = 1, 1
 		for _, parent in parents do
 			local resize = parent:FindFirstChildOfClass("UIScale")
-			scale *= if resize then resize.Scale else 1
+			if resize and resize.Name == "PopScale" then
+				local rest = parent:GetAttribute("RestSize")
+				local size = if type(rest) == "number" then rest else 1
+				lasting *= size
+				passing *= resize.Scale / size
+			elseif resize then
+				lasting *= resize.Scale
+			end
 		end
-		local size = box.AbsoluteSize / math.max(scale, 0.01)
+		if lasting < 0.01 or passing < 0.01 then
+			return
+		end
+		local letters = math.max(math.floor(TEXT_SIZE * lasting + 0.01), TEXT_SIZE)
+		local zoom = letters / TEXT_SIZE
+		local size = box.AbsoluteSize / passing / zoom
 		size = Vector2.new(math.round(size.X), math.round(size.Y))
 		if size.X < 1 or size.Y < 1 or size.X > 500 or size.Y > 500 then
 			return
 		end
-		local radius = if corner then corner.CornerRadius.Offset + corner.CornerRadius.Scale * math.min(size.X, size.Y) else 0
+		undo.Scale = 1 / lasting
+		cover(frame, box, lasting)
+		local radius = if corner
+			then corner.CornerRadius.Offset * lasting / zoom + corner.CornerRadius.Scale * math.min(size.X, size.Y)
+			else 0
 		local pattern = getPattern(size, radius)
-		for _, label in labels do
+		for index, label in labels do
+			label.Position = UDim2.fromOffset(START.X * zoom, START.Y * zoom)
+			label.Size = UDim2.new(1, -2 * START.X * zoom, 1, -2 * START.Y * zoom)
+			label.TextSize = letters + 0.05 -- or a tiny bit too little becomes a whole size less
 			label.Text = pattern
+			local line = label:FindFirstChildOfClass("UIStroke")
+			if line then
+				line.Thickness = LAYERS[index].Line * zoom
+			end
 		end
 	end
 	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -241,82 +279,99 @@ end)
 
 -- Call this once the box is on screen, and before adding pictures or text to it, because the light
 -- has to be behind them. Text on it is easiest to read in white.
-local function light(box: GuiObject, colors: { Color3 }): Neon
+local function light(box: GuiObject, colors: { Color3 }, thickness: number): Neon
 	local first, last = colors[1], colors[2]
-	local White, Ink = UiStyle.Colors.White, UiStyle.Colors.Outline
+	local White = UiStyle.Colors.White
 	local added: { Instance } = {}
 
 	local shine = box:FindFirstChild("Shine") :: UIGradient
 	local border = box:FindFirstChild("Border") :: UIStroke
-	local before = { Color = shine.Color, Rotation = shine.Rotation, Thickness = border.Thickness, Edge = border.Color }
-	local metal = border:FindFirstChildOfClass("UIGradient")
-	if metal then
-		metal.Enabled = false
-	end
+	local before = { Color = shine.Color, Rotation = shine.Rotation }
 	box:SetAttribute("OwnRim", true)
+	box.BackgroundColor3 = White
+	box.BackgroundTransparency = 0
 	shine.Rotation = ANGLE
-	border.Thickness = 2.5
-	border.Color = White
-	local tube = Instance.new("UIGradient") -- the edge is the brightest, like the tube of a neon sign
-	tube.Rotation = ANGLE
-	tube.Parent = border
-	table.insert(added, tube)
 
 	local halo = Instance.new("UIShadow") -- the light that shines out of the box
 	halo.Name = "Glow"
 	halo.Color = first:Lerp(last, 0.5)
-	halo.BlurRadius = UDim.new(0, 18)
-	halo.Spread = UDim2.fromOffset(6, 6)
-	halo.ZIndex = -1
+	halo.Transparency = 0.35
+	halo.BlurRadius = UDim.new(0, 16)
+	halo.Spread = UDim2.fromOffset(4, 4)
+	halo.ZIndex = -2 -- behind the thin line of ink around the box
 	table.insert(added, halo)
 
-	local frame, dots = addDots(box, last:Lerp(Ink, 0.72))
+	local frame, dots = addDots(box)
 	table.insert(added, frame)
 
-	local function setLit(lit: boolean)
-		local dark = if lit then 0.2 else 0.7
-		box.BackgroundColor3 = White
-		box.BackgroundTransparency = 0
-		shine.Color = ColorSequence.new(first:Lerp(Ink, dark), last:Lerp(Ink, dark))
-		local bright, edge = if lit then White else Ink, if lit then 0.15 else 0.45
-		tube.Color = ColorSequence.new(first:Lerp(bright, edge), last:Lerp(bright, edge))
-		halo.Parent = if lit then box else nil
-		dots.Lit = lit
+	-- The edge is the brightest, like the tube of a neon sign. It is on top of the dots, so it cuts them
+	-- off, and the box's own border is hidden.
+	local rim = Instance.new("Frame")
+	rim.Name = "Rim"
+	rim.BackgroundTransparency = 1
+	cover(rim, box, 1)
+	local corner = box:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Clone().Parent = rim
+	end
+	local line = border:Clone()
+	line:ClearAllChildren()
+	line.Color = White
+	line.Thickness = thickness
+	line.Parent = rim
+	local tube = Instance.new("UIGradient")
+	tube.Rotation = ANGLE
+	tube.Parent = line
+	rim.Parent = box
+	table.insert(added, rim)
+	border.Enabled = false
+
+	local function paint(from: Color3, to: Color3, light: number)
+		tube.Color = blend(from, to, light)
+		shine.Color = blend(from, to, light * INSIDE)
+		for _, fade in dots.Fades do
+			fade.Color = blend(from, to, light * INSIDE * INSIDE)
+		end
+	end
+	local function setLit(on: boolean)
+		paint(first, last, if on then 1 else OFF)
+		halo.Parent = if on then box else nil
+		dots.Lit = on
 	end
 	setLit(true)
 	return {
 		setLit = setLit,
 		setPicked = function()
 			setLit(false)
-			shine.Color = ColorSequence.new(White)
-			box.BackgroundColor3 = UiStyle.Colors.Red
+			paint(PICKED[1], PICKED[2], 1)
 		end,
-		setSelected = function(selected: boolean)
-			tube.Enabled = not selected
-			border.Thickness = if selected then 3.5 else 2.5
+		setSelected = function(on: boolean)
+			line.Thickness = if on then thickness + CHOSEN_EDGE else thickness
 		end,
 		destroy = function()
 			for _, item in added do
 				item:Destroy()
 			end
 			shine.Color, shine.Rotation = before.Color, before.Rotation
-			border.Color, border.Thickness = before.Edge, before.Thickness
+			border.Enabled = true
 			box:SetAttribute("OwnRim", nil)
-			if metal then
-				metal.Enabled = true
-			end
 		end,
 	}
 end
 
+-- The deeper one of the two colours of a rarity, for a hero or a relic.
+function NeonBox.getColor(rarity: string, isRelic: boolean): Color3
+	return ((if isRelic then RELICS else HEROES)[rarity] or HEROES.Rare)[2]
+end
+
 -- In the colours of a hero's rarity, such as "Epic".
 function NeonBox.hero(box: GuiObject, rarity: string): Neon
-	return light(box, HEROES[rarity] or HEROES.Rare)
+	return light(box, HEROES[rarity] or HEROES.Rare, HERO_EDGE)
 end
 
 -- In the colours of a relic's rarity, such as "Fabled".
 function NeonBox.relic(box: GuiObject, rarity: string): Neon
-	return light(box, RELICS[rarity] or RELICS.Common)
+	return light(box, RELICS[rarity] or RELICS.Common, RELIC_EDGE)
 end
 
 return NeonBox
