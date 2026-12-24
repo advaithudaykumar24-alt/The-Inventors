@@ -119,11 +119,11 @@ local function refresh(player: Player)
 		player:SetAttribute(`Pet{index}`, pets[index])
 		player:SetAttribute(`PetIncome{index}`, petIncomes[index])
 	end
-	-- Simulation/PlayerMovement and CarryService use these too.
+	-- Simulation/HeroPowers uses these.
 	for slot = 1, Config.MaxAbilitySlots do
 		local hero = abilities[slot]
 		player:SetAttribute(`AbilityPower{slot}`, if hero then Economy.getAbilityPower(hero) else nil)
-		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then Fighters[hero.Id].Class else nil)
+		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then hero.Id else nil)
 	end
 	player:SetAttribute("CanEquip", #owned > 0 and next(abilities) == nil)
 	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))

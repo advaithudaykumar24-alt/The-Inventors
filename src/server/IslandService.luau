@@ -124,6 +124,9 @@ local function onPlayerAdded(player: Player, townSpawn: SpawnLocation)
 		if player.Character ~= character then
 			return
 		end
+		if player:GetAttribute("Racing") then
+			return -- Server/Race puts them back on the track
+		end
 		if hasJoined then
 			IslandService.sendHome(player)
 			return

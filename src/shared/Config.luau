@@ -40,13 +40,14 @@ return {
 	-- Prices has one for each stage. Odds are the percent chance of each rarity on the first
 	-- stage, in the same order as Rarities. Every stage gets a tenth closer to the next world's
 	-- odds (see Economy.Stages), and the last world gets closer to BestOdds.
-	BestOdds = { 32, 34, 21.3, 10, 2.7 },
+	-- The chance of a rarity without heroes in that world goes to Rare.
+	BestOdds = { 31.85, 34, 21.3, 10, 2.7, 0.15 },
 	Levels = {
-		{ World = "Ninja Village", RunTime = 50, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
-		{ World = "Bellfall Dunes", RunTime = 55, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
-		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
-		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },
-		{ World = "Tidewall", RunTime = 75, Income = 81, Odds = { 40, 32, 18, 8, 2 }, Prices = { 6500000, 8000000, 9500000, 11500000, 14000000, 16500000, 20000000, 24000000, 29000000, 35000000 } },
+		{ World = "Ninja Village", RunTime = 50, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1, 0 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
+		{ World = "Spirit Realm", RunTime = 55, Income = 3, Odds = { 62.98, 25, 9, 2.6, 0.4, 0.02 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
+		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 55.96, 28, 11.5, 3.8, 0.7, 0.04 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
+		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 47.93, 30, 14.7, 6, 1.3, 0.07 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },
+		{ World = "Tidewall", RunTime = 75, Income = 81, Odds = { 39.9, 32, 18, 8, 2, 0.1 }, Prices = { 6500000, 8000000, 9500000, 11500000, 14000000, 16500000, 20000000, 24000000, 29000000, 35000000 } },
 	},
 
 	-- Chance that a hero on the stand is one made for its level's world, once its rarity is picked.
@@ -59,6 +60,7 @@ return {
 		{ Name = "Legendary", Income = 6, Color = Color3.fromRGB(255, 200, 60) },
 		{ Name = "Ascendant", Income = 15, Color = Color3.fromRGB(255, 100, 110) },
 		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
+		{ Name = "Secret", Income = 100, Color = Color3.fromRGB(255, 240, 245) },
 	},
 
 	-- What every player can do, without any hero. Simulation/BasicMoves uses these.
@@ -67,18 +69,10 @@ return {
 		Dash = { Speed = 38, Time = 0.2, Cooldown = 2.5 }, -- studs per second, and seconds
 	},
 
-	-- One for each Class in Fighters. Only heroes the player owns give them: each of the AbilitySlots
-	-- holds one owned hero, and two heroes of the same class can't be equipped together.
-	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
+	-- The hotbar. Each slot holds one owned hero, and its ability. What the abilities do is in
+	-- Shared/Race/RaceConfig.
 	AbilitySlots = 3,
-	MaxAbilitySlots = 5, -- with the gamepass in Shared/Passes
-	Abilities = {
-		Ninja = { Name = "High Jump", Sign = "跳", Hint = "Jump much higher for 5 seconds", Strength = 0.5, Time = 5, Cooldown = 12 }, -- how much higher
-		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster
-		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
-		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed
-	},
-	AbilityPower = { Rare = 1, Epic = 1.1, Legendary = 1.2, Ascendant = 1.35, Arcane = 1.5 },
+	MaxAbilitySlots = 5, -- with the gamepass in Shared/Passes. Races only use the first AbilitySlots.
 
 	-- One event at a time, the same for everyone on the server. EventService runs them.
 	-- Times are in seconds. Reward multiplies deliveries.
@@ -137,7 +131,6 @@ return {
 	-- counts for heroes of the relic's own world. Each has one to three stars, and Stars has one
 	-- entry for each. 0.1 means +10%.
 	RelicsPerFighter = 3,
-	MaxAbilityPower = 2, -- rarity and relics together, or players would fly over the parkour
 	RelicRarities = {
 		{ Name = "Common", Color = Color3.fromRGB(190, 196, 208), Stars = { { Yen = 0.1, Power = 0.03 }, { Yen = 0.2, Power = 0.06 }, { Yen = 0.3, Power = 0.09 } } },
 		{ Name = "Uncommon", Color = Color3.fromRGB(104, 222, 122), Stars = { { Yen = 0.4, Power = 0.13 }, { Yen = 0.5, Power = 0.16 }, { Yen = 0.6, Power = 0.19 } } },

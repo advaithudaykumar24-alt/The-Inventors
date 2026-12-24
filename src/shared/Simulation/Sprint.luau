@@ -30,7 +30,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	if not context then
 		return
 	end
-	local inTown = (root.Position * Vector3.new(1, 0, 1)).Magnitude >= Config.Sprint.TownDistance
+	local inTown = (root.Position * Vector3.new(1, 0, 1)).Magnitude >= Config.Sprint.TownDistance and not player:GetAttribute("Racing")
 	local tapped = isPressed(context, "SprintToggleAction")
 	local isOn = root:GetAttribute("SprintOn") == true
 	if tapped and root:GetAttribute("SprintTapped") ~= true then

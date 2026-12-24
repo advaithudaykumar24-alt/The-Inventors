@@ -8,7 +8,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
@@ -351,8 +350,8 @@ local MOVES: { [string]: Move } = {
 
 	-- Stands on the air: hands open and low, one knee up, and a slow drift from side to side. The hands and
 	-- feet drift later than the body.
-	Sorcerer = {
-		Time = Config.Abilities.Sorcerer.Time + 0.3,
+	Float = {
+		Time = 6, -- or until the ability ends
 		FadeIn = 0.24,
 		FadeOut = 0.3,
 		Look = function(now)
@@ -379,7 +378,8 @@ local MOVES: { [string]: Move } = {
 		end,
 	},
 
-	Ninja = {
+	-- Gathers strength, and lets it go upwards.
+	Gather = {
 		Time = 0.52,
 		FadeIn = 0.07,
 		FadeOut = 0.2,
@@ -388,7 +388,8 @@ local MOVES: { [string]: Move } = {
 			return { Pose = getPose(HIGH_JUMP, now), Sink = 0.66 * sink }
 		end,
 	},
-	Swordsman = {
+	-- Winds up, and throws the arms back to run.
+	Charge = {
 		Time = 0.5,
 		FadeIn = 0.07,
 		FadeOut = 0.2,
@@ -397,7 +398,8 @@ local MOVES: { [string]: Move } = {
 			return { Pose = getPose(RUSH, now), Sink = 0.4 * sink }
 		end,
 	},
-	Robot = {
+	-- Dips low, and heaves up.
+	Stomp = {
 		Time = 0.9,
 		FadeIn = 0.12,
 		FadeOut = 0.3,

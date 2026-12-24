@@ -11,6 +11,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local BuffService = require(script.Parent.BuffService)
 local CafeService = require(script.Parent.CafeService)
 local PlayerData = require(script.Parent.PlayerData)
+local Race = require(script.Parent.Race)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -77,6 +78,31 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
 		end
 	end,
+	-- key is the hero who wears it, or false for a spare one.
+	UpgradeRelic = function(player, relicId, key)
+		if type(relicId) == "string" and (type(key) == "string" or key == false) then
+			local better = PlayerData.upgradeRelic(player, relicId, if type(key) == "string" then key else nil)
+			local relic = if better then Economy.getRelic(better) else nil
+			if relic then
+				notify:FireClient(player, "Success", `{relic.Title}!`)
+			end
+		end
+	end,
+	-- The winner of a race picks one of three chests.
+	RaceChest = function(player, choice)
+		if type(choice) == "number" and choice % 1 == 0 then
+			local crate, relicId = PlayerData.pickRacePrize(player, choice)
+			if crate and relicId then
+				notify:FireClient(player, "Crate", crate, relicId)
+			end
+		end
+	end,
+	RaceReady = function(player)
+		Race.setReady(player)
+	end,
+	RaceLeave = function(player)
+		Race.leave(player)
+	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
 	Music = function(player, settings)
 		if type(settings) == "table" then
@@ -115,6 +141,9 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	end,
 }
 
+-- What stays the same until a race is over, so nobody changes their heroes on the way.
+local NOT_IN_RACE = { EquipAbility = true, EquipRelic = true, RemoveRelic = true, UpgradeRelic = true, Sell = true }
+
 function Requests.start()
 	requestEvent.OnServerEvent:Connect(function(player: Player, action: unknown, first: unknown, second: unknown)
 		local now = os.clock()
@@ -124,7 +153,9 @@ function Requests.start()
 		lastRequest[player] = now
 
 		local handler = if type(action) == "string" then handlers[action] else nil
-		if handler then
+		if handler and player:GetAttribute("Racing") and NOT_IN_RACE[action :: string] then
+			notify:FireClient(player, "Fail", "You can't change that during a race.")
+		elseif handler then
 			handler(player, first, second)
 		end
 	end)

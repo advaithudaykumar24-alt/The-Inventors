@@ -6,11 +6,12 @@
 -- Both are in time(). InAir is true while the player doesn't stand on anything.
 --
 -- MovesHeld is what this script remembers from the last step, in one number, because space is tight: see
--- the top of PlayerMovement.
+-- the top of HeroPowers.
 
 local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config)
+local HeroPowers = require(script.Parent.HeroPowers)
 
 local group = {}
 
@@ -36,13 +37,13 @@ local function simulateDoubleJump(player: Player, humanoid: Humanoid, root: Base
 	local contexts = player:FindFirstChild("InputContexts")
 	local held = isHeld(contexts and contexts:FindFirstChild("CharacterContext"), "JumpAction")
 	local pressed = held and not bit32.btest(before, JUMP_HELD)
-	local isUsed = inAir and bit32.btest(before, JUMP_USED) -- until they stand on something
-	if pressed and inAir and not isUsed and humanoid.Health > 0 then
+	-- Until they stand on something, or on an ink ribbon.
+	local isUsed = inAir and bit32.btest(before, JUMP_USED) and not HeroPowers.findActive(player, root, "Hover")
+	if pressed and inAir and not isUsed and humanoid.Health > 0 and not HeroPowers.isHeld(player, root) then
 		isUsed = true
 		local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight) * Config.Moves.DoubleJump.Strength
 		root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) + Vector3.new(0, jump, 0)
 		root:SetAttribute("AirJumpAt", time())
-		root:SetAttribute("GlideEnds", 0)
 	end
 	return (if held then JUMP_HELD else 0) + (if isUsed then JUMP_USED else 0)
 end
@@ -51,7 +52,7 @@ local function simulateDash(player: Player, humanoid: Humanoid, root: BasePart, 
 	local now, dash = time(), Config.Moves.Dash
 	local ready = getNumber(root, "DashReady")
 	local held = isHeld(player:FindFirstChild("GameplayContext"), "DashAction")
-	if held and not bit32.btest(before, DASH_HELD) and now >= ready and humanoid.Health > 0 then
+	if held and not bit32.btest(before, DASH_HELD) and now >= ready and humanoid.Health > 0 and not HeroPowers.isHeld(player, root) then
 		ready = now + dash.Cooldown
 	end
 	if now < ready - dash.Cooldown + dash.Time then

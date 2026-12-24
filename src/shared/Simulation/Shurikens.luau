@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local HeroPowers = require(script.Parent.HeroPowers)
 
 local group = {}
 
@@ -45,7 +46,7 @@ end
 
 -- The middle of the player's own course, while they play World 1.
 function group.getMiddle(player: Player): number?
-	if player:GetAttribute("PlayLevel") ~= WORLD then
+	if player:GetAttribute("PlayLevel") ~= WORLD or player:GetAttribute("Racing") then
 		return nil
 	end
 	local map = Workspace:FindFirstChild("Map")
@@ -132,6 +133,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		local offset = root.Position - from
 		local passed = offset.X * way
 		if passed > flown - step - HIT.X and passed < flown + HIT.X and math.abs(offset.Y) < HIT.Y and math.abs(offset.Z) < HIT.Z then
+			if HeroPowers.takeBlock(player, root) then
+				root:SetAttribute("ShurikenWay", 0) -- it bounces off a shield, or never saw them
+				return
+			end
 			root:SetAttribute("ShurikenHit", count)
 			root:SetAttribute("ShurikenPush", now + PUSH_TIME)
 			local velocity = root.AssemblyLinearVelocity

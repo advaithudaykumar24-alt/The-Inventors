@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local GROUPS: { any } = {
 	require(script.CourseMotion),
 	require(script.PlayerMovement),
+	require(script.HeroPowers),
 	require(script.BasicMoves),
 	require(script.Shurikens),
 	require(script.Trips),

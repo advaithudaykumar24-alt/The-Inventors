@@ -130,6 +130,13 @@ local function run(player: Player)
 	running[player] = nil
 end
 
+-- Gives a body that wasn't spawned here the same joints and collisions, for the computer racers. Their
+-- height is 5.5 studs too.
+function Characters.prepare(character: Model, humanoid: Humanoid)
+	useMotors(character, humanoid)
+	passThroughOthers(character)
+end
+
 function Characters.start()
 	Players.PlayerAdded:Connect(run)
 	for _, player in Players:GetPlayers() do

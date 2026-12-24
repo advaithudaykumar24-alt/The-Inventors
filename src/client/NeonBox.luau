@@ -39,6 +39,7 @@ local HEROES: { [string]: { Color3 } } = {
 	Legendary = { Color3.fromRGB(255, 236, 60), Color3.fromRGB(255, 125, 15) },
 	Ascendant = { Color3.fromRGB(255, 125, 45), Color3.fromRGB(255, 15, 65) },
 	Arcane = { Color3.fromRGB(150, 255, 100), Color3.fromRGB(0, 225, 215) },
+	Secret = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 120, 170) },
 }
 local RELICS: { [string]: { Color3 } } = {
 	Common = { Color3.fromRGB(226, 234, 248), Color3.fromRGB(112, 126, 160) },

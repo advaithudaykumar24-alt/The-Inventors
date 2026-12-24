@@ -31,6 +31,7 @@ local LOOKS: { [string]: Look } = {
 	Legendary = { Light = rgb(255, 252, 210), Main = rgb(255, 206, 44), Deep = rgb(246, 112, 12), Shade = rgb(102, 34, 2), Sparkles = 2, Shine = true },
 	Ascendant = { Light = rgb(255, 226, 178), Main = rgb(255, 104, 52), Deep = rgb(216, 12, 62), Shade = rgb(84, 2, 26), Sparkles = 3, Shine = true },
 	Arcane = { Light = rgb(240, 255, 210), Main = rgb(88, 242, 148), Deep = rgb(0, 152, 172), Shade = rgb(0, 50, 66), Sparkles = 3, Shine = true },
+	Secret = { Light = rgb(255, 255, 255), Main = rgb(255, 190, 215), Deep = rgb(120, 60, 110), Shade = rgb(24, 8, 26), Sparkles = 3, Shine = true },
 }
 -- For a hero that nobody knows yet. None of the colours above, so it gives nothing away.
 LOOKS.Mystery = { Light = rgb(198, 196, 255), Main = rgb(92, 88, 206), Deep = rgb(34, 28, 104), Shade = rgb(12, 9, 42), Sparkles = 2, Shine = true }

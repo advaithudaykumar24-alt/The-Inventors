@@ -23,6 +23,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local HeroPowers = require(script.Parent.HeroPowers)
 local Shurikens = require(script.Parent.Shurikens)
 
 local group = {}
@@ -138,7 +139,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		return
 	end
 
-	if humanoid.FloorMaterial == Enum.Material.Air then
+	if humanoid.FloorMaterial == Enum.Material.Air or HeroPowers.findActive(player, root, "TrapProof") then
 		return
 	end
 	local done = group.getCount(root)
