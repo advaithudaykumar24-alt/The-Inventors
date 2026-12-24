@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Trips = require(Shared:WaitForChild("Simulation"):WaitForChild("Trips"))
 local notify = Shared:WaitForChild("Notify") :: RemoteEvent
 local reveal = Shared:WaitForChild("Reveal") :: RemoteEvent
 
@@ -141,6 +142,7 @@ local function fall()
 	end)
 end
 
+local lastTrap: any = nil
 RunService.Heartbeat:Connect(function()
 	-- The server sends players home from below FallHeight.
 	local character = player.Character
@@ -152,6 +154,15 @@ RunService.Heartbeat:Connect(function()
 		fadeLanding:Play() -- they are back on the start house
 	end
 	lastHeight = height
+
+	-- In a trap door of Level 1 they crash once they are completely inside.
+	local caught = if root then (Trips.getTrap(root)) else nil
+	if caught ~= lastTrap and (type(caught) ~= "number" or time() >= caught + Trips.TRAP_INSIDE) then
+		lastTrap = caught
+		if type(caught) == "number" and caught > 0 then
+			fall()
+		end
+	end
 
 	local endsAt = player:GetAttribute("RunEndsAt")
 	local second = if type(endsAt) == "number" then math.ceil(endsAt - Workspace:GetServerTimeNow()) else nil
