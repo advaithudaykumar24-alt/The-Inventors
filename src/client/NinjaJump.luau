@@ -183,8 +183,20 @@ local HIP = -0.92 -- below the middle of his body
 local KNEE = 1.3 -- how much higher the top of a leg is when its knee is up
 local FIST_UP = RISES + 0.16 -- when his fist leaves the ground
 
--- fist is another angle for his right arm.
-local function getBody(t: number, fist: number?): Places
+-- An arm that never comes off his body: the further up it points, the further in and the higher its shoulder
+-- is. While he leans on that arm (free is 0) the shoulder stays low.
+local function getArm(look: Vector3, side: number, free: number): HeroIdles.Arm
+	local way = -CFrame.fromOrientation(math.rad(look.X), math.rad(look.Z * side), math.rad(look.Y * side)).UpVector
+	return {
+		Forward = look.X,
+		Out = look.Y,
+		In = look.Z,
+		Shoulder = 0.35 - 0.05 * (1 - way.Y) ^ 2,
+		Raise = 0.3 * (1 + way.Y) * free,
+	}
+end
+-- fist is another angle for his right arm while he leans on it, until it is free again.
+local function getBody(t: number, fist: number?, free: number?): Places
 	local body, head = read("Body", t), read("Head", t - 0.035)
 	local right, left = read("Right", t), read("Left", t - 0.05)
 	-- The landing keeps ringing in his free arm for a moment, and he is out of breath.
@@ -199,8 +211,8 @@ local function getBody(t: number, fist: number?): Places
 		Twist = body.Y,
 		Sway = body.Z,
 		Head = head,
-		Right = { Forward = fist or right.X, Out = right.Y, In = right.Z },
-		Left = { Forward = left.X, Out = left.Y, In = left.Z },
+		Right = getArm(V(fist or right.X, right.Y, right.Z), 1, free or 1),
+		Left = getArm(left, -1, 1),
 		RightFoot = Vector2.zero,
 		LeftFoot = Vector2.zero,
 	})
@@ -228,7 +240,7 @@ local function reachDown(t: number, floor: number): number
 	local high = low + 90
 	for _ = 1, 9 do
 		local middle = (low + high) / 2
-		local arm = getBody(t, middle)["Right Arm"]
+		local arm = getBody(t, middle, 0)["Right Arm"]
 		if arm.Y - getDepth(arm) < floor then
 			low = middle
 		else
@@ -260,7 +272,7 @@ local function stay(t: number, index: number): (Places, number, Vector3, Vector3
 	if index == #TOUCHES and t < FIST_UP + 0.16 then
 		local share = smooth((t - FIST_UP) / 0.16)
 		local fist = reachDown(t, floor)
-		limbs["Right Arm"] = getBody(t, fist + (read("Right", t).X - fist) * share)["Right Arm"]
+		limbs["Right Arm"] = getBody(t, fist + (read("Right", t).X - fist) * share, share)["Right Arm"]
 	end
 	-- On the ground his left foot never moves. On a trunk it is the middle between both feet.
 	local foot = if index == #TOUCHES then soles[2] else (soles[1] + soles[2]) / 2

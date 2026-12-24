@@ -27,6 +27,7 @@ local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local RevealScenes = require(script.Parent:WaitForChild("RevealScenes"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
@@ -627,6 +628,11 @@ remote.OnClientEvent:Connect(function(delivered: { Delivered })
 	end
 	playing = true
 	while #waiting > 0 do
+		-- The loading screen would cover it. If that closes during a scene, the end of the scene brings it
+		-- back: nobody sees it then, but it catches every click.
+		while TravelScreen.isUp() do
+			task.wait()
+		end
 		local ok, problem = pcall(show, table.remove(waiting, 1) :: { Delivered })
 		cardsGui:ClearAllChildren()
 		table.clear(staying)

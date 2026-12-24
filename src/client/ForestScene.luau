@@ -745,10 +745,11 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			addStone(V(size, size * (if isLeaf then 0.1 else 0.45), size * 1.6), pick(if isLeaf then GREENS else BARK), touch.Place, way, touch.At)
 		end
 	end
-	for index = 1, if isCalm then 0 elseif isLow then 6 else 20 do
-		local way = around(index * 2.4, random:NextNumber(3, 9), random:NextNumber(7, 15))
+	local flying = if isCalm then 0 elseif isLow then 6 else 20
+	for index = 1, flying do
+		local turn = ((index - 0.5) / flying - 0.5) * 1.2 * PI -- to his sides and behind him
 		local size = random:NextNumber(0.16, 0.42)
-		addStone(V(size, size * 0.7, size * 1.2), if index % 3 == 0 then rgb(110, 84, 58) else rgb(150, 146, 128), around(index * 2.4, random:NextNumber(0.4, 2.2), 0), V(way.X, way.Y, if way.Z < 0 then way.Z * 0.3 else way.Z), LANDS + random:NextNumber(0, 0.07))
+		addStone(V(size, size * 0.7, size * 1.2), if index % 3 == 0 then rgb(110, 84, 58) else rgb(150, 146, 128), around(turn, random:NextNumber(1.7, 2.7), 0), around(turn, random:NextNumber(3, 9), random:NextNumber(7, 15)), LANDS + random:NextNumber(0, 0.07))
 	end
 	local broken: { { Part: BasePart, Up: CFrame, Down: CFrame, Wait: number, Long: number } } = {}
 	for index = 1, 10 do
@@ -960,7 +961,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 		local ringAt = T - PULSE
 		wave(if ringAt > 0 and ringAt < 1 then C(0, GROUND + 0.15, 0) else FAR, math.max(ringAt, 0.02) * SPEED, math.clamp(ringAt * 1.1, 0.1, 1))
 		local gustAt = T - LANDS
-		gustRing(if gustAt > 0 and gustAt < 0.4 and not isCalm then C(FIST * 0.5 + V(0, 0.2, 0)) else FAR, 1 + 5.4 * (1 - math.exp(math.max(gustAt, 0) * -7)), math.clamp(0.45 + gustAt * 1.6, 0, 1))
+		gustRing(if gustAt > 0 and gustAt < 0.4 and not isCalm then C(FIST * 0.5 + V(0, 0.2, 0)) else FAR, 1 + 5.4 * (1 - math.exp(math.max(gustAt, 0) * -7)), math.clamp(0.6 + gustAt * 1.15, 0, 1))
 
 		local pulse = if ringAt > 0 then math.exp(ringAt * -2.4) else 0
 		s:setLight({
