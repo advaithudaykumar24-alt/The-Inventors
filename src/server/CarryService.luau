@@ -1,6 +1,7 @@
 --!strict
 -- Picking up, stacking, delivering and dropping fighters. All decided by the server.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -14,6 +15,9 @@ local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
+local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
+local Trips = require(ReplicatedStorage.Shared.Simulation.Trips)
+local VillageData = require(ReplicatedStorage.Shared.VillageData)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
 local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent -- Client/HeroReveal shows it
@@ -21,14 +25,20 @@ local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent --
 type Delivery = {
 	Stack: { Fighters.Fighter },
 	Models: { Model },
+	Dropped: { { Fighter: Fighters.Fighter, Model: Model, At: Vector3 } }, -- after tripping on a wet spot
+	LastTrip: number, -- the last trip, from Simulation/Trips
 	Character: Model,
 	EarliestFinish: number,
+	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
 	RunTime: number, -- seconds this run lasts, from its level
+	TrippedAt: number?, -- in os.clock()
 	EndsAt: number, -- when the run times out, in server time
 }
 
 local CHECK_INTERVAL = 0.1
 local DASH_ROOM = 6 -- studs per second that dashes can add, on average
+local TRIP_TIME = 1.1 -- seconds after a trip before heroes can be picked up again
+local REACH = 3.6 -- studs to a dropped hero to pick it up
 local FASTEST = 1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPower -- with the strongest Speed Rush
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
@@ -71,6 +81,9 @@ end
 
 local function getReward(player: Player, delivery: Delivery): number
 	local total = 0
+	if #delivery.Stack == 0 then
+		return 0 -- they are all on the floor
+	end
 	for _, fighter in delivery.Stack do
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
@@ -124,6 +137,9 @@ local function stopCarrying(player: Player): Delivery?
 	for _, model in delivery.Models do
 		model:Destroy()
 	end
+	for _, dropped in delivery.Dropped do
+		dropped.Model:Destroy()
+	end
 	showStack(player, nil)
 
 	local humanoid = delivery.Character:FindFirstChildOfClass("Humanoid")
@@ -134,7 +150,7 @@ local function stopCarrying(player: Player): Delivery?
 end
 
 local function describe(delivery: Delivery): string
-	local count = #delivery.Stack
+	local count = #delivery.Stack + #delivery.Dropped
 	return if count == 1 then "a mystery hero" else `{count} mystery heroes`
 end
 
@@ -142,6 +158,133 @@ local function fail(player: Player)
 	local delivery = stopCarrying(player)
 	if delivery then
 		notify:FireClient(player, "Fail", `You dropped {describe(delivery)}! Try again.`)
+	end
+end
+
+local function getHit(root: BasePart): number
+	local hit = root:GetAttribute("ShurikenHit")
+	return if type(hit) == "number" then hit else 0
+end
+
+-- A shuriken knocks one hero away, the last one that was picked up. The run ends with the last hero.
+local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
+	if #delivery.Stack == 0 then
+		return
+	end
+	table.remove(delivery.Stack)
+	local model = table.remove(delivery.Models)
+	local body = model and model.PrimaryPart
+	local joint = body and body:FindFirstChild("StackJoint")
+	if model and body and joint then
+		local way = root:GetAttribute("ShurikenWay")
+		joint:Destroy()
+		model.Name = "KnockedFighter"
+		model.Parent = Workspace
+		-- It tumbles along beside the player for a moment, so they see it go.
+		body.AssemblyLinearVelocity = Vector3.new((if type(way) == "number" then way else 1) * 9, 34, root.AssemblyLinearVelocity.Z)
+		body.AssemblyAngularVelocity = Vector3.new(4, 3, 9)
+		Debris:AddItem(model, 2)
+	end
+
+	local left = #delivery.Stack
+	if left == 0 and #delivery.Dropped == 0 then
+		stopCarrying(player)
+		notify:FireClient(player, "Fail", "A shuriken knocked your hero away! Try again.")
+		task.delay(1.2, function()
+			if not deliveries[player] and player.Character == delivery.Character then
+				IslandService.sendHome(player)
+			end
+		end)
+		return
+	end
+	local speed = getCarrySpeed(player, delivery)
+	humanoid.WalkSpeed = speed
+	-- They are faster now, so they can honestly arrive sooner.
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
+	showStack(player, delivery)
+	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
+end
+
+-- Adds a hero to the top of the stack.
+local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.Fighter)
+	local below = delivery.Models[#delivery.Models]
+	local support = if below then below.PrimaryPart :: BasePart else root
+	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
+
+	local model = FighterModels.createMystery(false) -- a secret until the safe zone
+	model.Name = `CarriedFighter{#delivery.Stack + 1}`
+	local body = model.PrimaryPart :: BasePart
+	model:PivotTo(support.CFrame * offset)
+
+	local joint = Instance.new("Weld")
+	joint.Name = "StackJoint"
+	joint.Part0 = support
+	joint.Part1 = body
+	joint.C0 = offset
+	joint.Parent = body
+	model.Parent = delivery.Character
+
+	table.insert(delivery.Stack, fighter)
+	table.insert(delivery.Models, model)
+end
+
+-- They slipped on a wet spot: every hero falls down around it, and stays there until the player walks
+-- to it, or until the run ends.
+local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
+	local _, index = Trips.getTrip(root)
+	local spot = Trips.getSpots(player)[index]
+	local middle = Shurikens.getMiddle(player)
+	if #delivery.Stack == 0 or not spot or not middle then
+		return
+	end
+	local start = VillageData.Start
+	local at = Vector3.new(middle + spot[1], start.Y + spot[3], start.Z - spot[2])
+	local edge = spot[5] - 1.6 -- never too close to the edge of the roof
+	for index, fighter in delivery.Stack do
+		local turn = math.rad(90 + (#delivery.Dropped + index - 1) * 72)
+		local place = at + Vector3.new(math.clamp(math.cos(turn) * edge * 1.3, -edge, edge), 0.9, math.clamp(math.sin(turn) * edge * 1.3, -edge, edge))
+		local model = FighterModels.createMystery(true)
+		model.Name = "DroppedFighter"
+		model:SetAttribute("Owner", player.UserId)
+		model:PivotTo(CFrame.new(place) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(90), 0, 0))
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			end
+		end
+		model.Parent = Workspace
+		table.insert(delivery.Dropped, { Fighter = fighter, Model = model, At = place })
+	end
+	for _, model in delivery.Models do
+		model:Destroy()
+	end
+	table.clear(delivery.Stack)
+	table.clear(delivery.Models)
+	delivery.TrippedAt = os.clock()
+	local speed = getCarrySpeed(player, delivery)
+	humanoid.WalkSpeed = speed
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM))
+	showStack(player, delivery)
+	notify:FireClient(player, "Fail", "You slipped! Walk to your heroes to pick them up.")
+end
+
+-- One at a time, so each gets its own sound.
+local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
+	if os.clock() - (delivery.TrippedAt or 0) < TRIP_TIME then
+		return
+	end
+	for index, dropped in delivery.Dropped do
+		local offset = root.Position - dropped.At
+		if math.abs(offset.Y) < 6 and (offset * Vector3.new(1, 0, 1)).Magnitude < REACH then
+			dropped.Model:Destroy()
+			table.remove(delivery.Dropped, index)
+			addToStack(delivery, root, dropped.Fighter)
+			local speed = getCarrySpeed(player, delivery)
+			humanoid.WalkSpeed = speed
+			delivery.EarliestFinish = os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
+			showStack(player, delivery)
+			return
+		end
 	end
 end
 
@@ -163,7 +306,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	end
 
 	local delivery = deliveries[player]
-	if delivery and (delivery.Character ~= character or #delivery.Stack >= Config.MaxStack) then
+	if delivery and (delivery.Character ~= character or #delivery.Stack + #delivery.Dropped >= Config.MaxStack) then
 		return
 	end
 
@@ -172,7 +315,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		notify:FireClient(player, "Fail", "Your save is still loading. Try again in a moment.")
 		return
 	end
-	if not PlayerData.canHold(player, (if delivery then #delivery.Stack else 0) + 1) then
+	if not PlayerData.canHold(player, (if delivery then #delivery.Stack + #delivery.Dropped else 0) + 1) then
 		notify:FireClient(player, "Fail", "Your inventory is full.")
 		return
 	end
@@ -188,32 +331,16 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		or {
 			Stack = {},
 			Models = {},
+			Dropped = {},
+			LastTrip = Trips.getCount(root),
 			Character = character,
 			EarliestFinish = 0,
+			LastHit = getHit(root),
 			RunTime = runTime,
 			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
 		}
 
-	local below = current.Models[#current.Models]
-	local support = if below then below.PrimaryPart :: BasePart else root
-	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
-
-	local fighter = plot.Fighter
-	local model = FighterModels.createMystery(false) -- a secret until the safe zone
-	model.Name = `CarriedFighter{#current.Stack + 1}`
-	local body = model.PrimaryPart :: BasePart
-	model:PivotTo(support.CFrame * offset)
-
-	local joint = Instance.new("Weld")
-	joint.Name = "StackJoint"
-	joint.Part0 = support
-	joint.Part1 = body
-	joint.C0 = offset
-	joint.Parent = body
-	model.Parent = character
-
-	table.insert(current.Stack, fighter)
-	table.insert(current.Models, model)
+	addToStack(current, root, plot.Fighter)
 	deliveries[player] = current
 
 	local speed = getCarrySpeed(player, current)
@@ -235,7 +362,7 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	if root.Position.Y < Config.FallHeight or MapBuilder.isBesideCourse(root.Position) then
+	if root.Position.Y < Config.FallHeight or Trips.isGone(root) or MapBuilder.isBesideCourse(root.Position) then
 		fail(player)
 		IslandService.sendHome(player)
 		return
@@ -246,7 +373,26 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	if os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
+	local hit = getHit(root)
+	if hit ~= delivery.LastHit then
+		delivery.LastHit = hit
+		if hit > 0 then
+			knockAway(player, delivery, humanoid, root, plot)
+			return
+		end
+	end
+
+	local trip = Trips.getCount(root)
+	if trip ~= delivery.LastTrip then
+		delivery.LastTrip = trip
+		if trip > 0 then
+			dropAll(player, delivery, humanoid, root, plot)
+			return
+		end
+	end
+	pickUpDropped(player, delivery, humanoid, root, plot)
+
+	if #delivery.Stack > 0 and os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}

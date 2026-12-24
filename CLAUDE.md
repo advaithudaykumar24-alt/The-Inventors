@@ -282,6 +282,18 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the tutorial arrow works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 2026-12-23. Not published yet.**
+
+- `Client/TutorialArrow` draws a big cartoon arrow on the player's own device: `pointAt(target)` shows it above a part, a model or a position, and `hide()` takes it away. It bounces, grows when it is far away, and holds still with reduced motion.
+- `Client/TutorialGuide` decides where it points: the big portal in town. Everyone sees it when they join, until they leave town for the first time. New players see it in town until they own their first hero. To point at more steps, change only this script.
+- It is above the gem while the gem fits on the screen. From close by, such as where players join, it is low in front of the portal instead, so it is always in view and clear of the message at the top of a phone screen.
+- If the gem moves, change `GEM_TOP` in `TutorialGuide`. `IN_FRONT` and `UP_CLOSE` are the places in front of the portal.
+- **Tested by Claude in the live place, with one player and a real Studio save:** in view where players join on a computer and on a simulated iPhone 7, moving to the portal when walking up to it, above the gem from far away, staying put when looking away, and gone after leaving town. The new player's case was tested by changing the player's attributes on their own device.
+- **Tested with two players, before it could come down in front of the portal:** both new players saw it, and it went away only for the one who got heroes.
+- **Not tested:** the newest version with two or more players, a real phone, and reduced motion.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.
@@ -353,6 +365,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - **Music button:** `Client/MusicMenu` lets each player change the volume, turn lobby music and run music on or off separately, and choose Shuffle or one lobby song to repeat, on their device only. 50% plays songs as loud as `Shared/Sounds` says.
 - **Saved music settings** (Crisp1237's request, built by SenzTenBoi's Claude): the choice, the volume, and whether lobby and run music are on come back when a player rejoins. `Client/MusicSave` sends changes through `Shared.Request`, `Requests` checks that the song is in `Sounds.Lobby`, and `PlayerData.setMusic` saves them. They come back as the attributes `MusicChoice`, `MusicVolume`, `MusicLobby` and `MusicRun`, which are empty for players who never changed anything. Music stays quiet until the save has loaded, so players who turned it off never hear it. A saved song that has left the game becomes Shuffle. Tested by Claude with one player: the menu buttons, wrong values refused, a slow save, and a run with saved run music off in a test place with made-up saves, and leaving and rejoining in the live place with a real Studio save. Not tested: two or more players, and a real phone.
 - **Grass and water** (Crisp1237's request, `Client/FootSounds`): rustling while the player walks through grass, small splashes in water, and a big one when they jump in. Only for the player's own character. It listens to the ground being `Grass` or `LeafyGrass`, so grass made of another material is silent. The volumes are in `Shared/Sounds`; Crisp1237 asked for the rustling at half its first volume. In the live place. Tested by Claude with one player, by measuring. Not tested: Crisp1237 hearing the final volume, small splashes while wading, two or more players, and a real phone.
+- **Falling in Level 1** (Crisp1237's request, `Client/SoundEffects`): one short crash instead of a splash, with a thud, breaking wood and two bone cracks. It fades as soon as the player is back on the start house, and doesn't play for a reset. The other levels and the town keep the splash. In the live place since version 185. Tested by Claude there with one player, by measuring: three falls in Level 1 and one in World 2. Not tested: falling off the town, two or more players, and a real phone.
 - **Patches of 3D grass** (Crisp1237's idea, `Client/GrassPatches`): short tufts that sway in the wind and bend away from anyone who walks through them, in town and on the islands. They only grow on `Grass` and `LeafyGrass`, and never in, under or against anything that can be seen, so new scenery pushes them away by itself. Off in low graphics, and still with reduced motion. The numbers are at the top of the script. The tufts were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.GrassModels`, only in the live place and not in this repo. **Don't delete or rename them.** In the live place. Tested by Claude with one player: 23 patches around the arrival spot at about 41 frames per second, 13 on an island at 54, none in or under anything, bending and springing back, the Low graphics button on and off, and no script errors. Not tested: golden grass up close, the levels, reduced motion, two or more players, a real phone, and the published game.
 - **Listen to signals the game already sends**, instead of editing other people's scripts:
 
@@ -520,6 +533,54 @@ SenzTenBoi chose new names on 2026-12-23 (#58). **In the live place, not publish
 - The renamed world heroes have no title any more. They pass `true` to `add` in `Shared/Fighters` instead, so they stay as common as before.
 - The code and older notes still say Iwagao, such as `CourseWorlds/Iwagao`. That is the same place.
 - The designs stay our own originals. Don't make them look like characters from a real anime.
+
+### The rooftop village of World 1
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). AsianPo agreed to the changes in the map scripts. **In the live place since 2026-12-23, not published yet.**
+
+- **World 1 is a run over the roofs of a ninja village.** Three routes (left, middle, right) meet on a big market roof halfway, and players can change routes there or over four water towers. Every stage has the same roofs in its own places: the average gap grows from about 4 studs in Stage 1 to about 6.3 in Stage 10, and the roofs get smaller.
+- `Server/VillageCourse` builds the roofs, the simple invisible shapes that players stand on, and invisible walls 48 studs to each side and behind the finish. `MapBuilder.buildCourse` uses it for World 1 when `isReady()`. The old parkour in `CourseLayouts` and its look in `CourseWorlds/Iwagao` are still there, but only used without the models.
+- **Players start on the roof of a round house** (`ninja-village-start`), not on the floating island. `VillageCourse.buildHome` builds it with its railings. `MapBuilder.setFloating` puts the island's land and decorations away in World 1, and brings them back exactly as they were in the other worlds. The roof is as high as the island was, so everything on it stays in the same place. The player's own house stands behind it, and the tower leaves room for its biggest size.
+- **Everyone only sees their own lane.** `Client/NinjaVillage` takes the other islands off the map on that device while the player is in the village, because houses stand there now. The server still has all six. Other players who run their own course can therefore be seen between the houses.
+- `Client/NinjaVillage` draws the streets, houses (22 kinds), trees and the cliff with five faces, only on the device of a player who plays World 1. It is put away in town and in other worlds. Low graphics shows fewer houses and trees.
+- `Shared/VillageData` says where everything stands. It is written by a script from Crisp1237's Blender file: don't edit it by hand.
+- **The 149 models and their picture were made in Blender** and uploaded with Crisp1237's account. They are in `ReplicatedStorage.NinjaVillageModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, World 1 goes back to the old parkour by itself. Roblox turned them half around when they were uploaded, so both scripts turn them back.
+- The faces are our own designs, not copies of characters from an anime.
+- **Tested by Claude in a separate copy of the game with one player:** all three routes on all ten stages with robots (23 to 26 seconds, the time limit is 50), three deliveries on Stage 10, falling, the walls, changing stage and world, town and back, low graphics, and about 60 frames per second.
+- **Tested by Claude in the live place with one player:** robots on all three routes of Stage 1, 5 and 10, falling, the walls, town and back, about 50 frames per second, and no script errors.
+- **The start house and the single lane** are in the live place since 2026-12-24 (version 180). Tested there by Claude with one player: robots on all three routes of Stage 1, 5 and 10, the railings, falling, dying, and no script errors. Switching to World 2 and back was only tested in the separate copy, because the save in the live place hasn't unlocked it.
+- **Good to know:** a jump is about 7 studs with one hero and about 4 with five, so big stacks can't make the later jumps. Stage 10 has bigger gaps than the first stages of Bellfall Dunes.
+- **Not tested:** two or more players, a real phone, and the published game.
+
+### Shurikens in the Ninja Village
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). In the live place since version 183. AsianPo agreed to the line in `Shared/Simulation` and the change in `CarryService` (told to us by Crisp1237).
+
+- On the course of World 1 a puff of smoke appears beside the player, and 0.9 seconds later a shuriken flies out of it across where they are heading. The first smoke comes 1.5 seconds after they step onto the course, then one every 4 seconds.
+- **Nothing is random**, so players can learn a run. Crisp1237 decided on 2026-12-25 that runs no longer have to be macroable, so this may change.
+- A hit knocks the player aside and one hero away, the last one picked up. The run ends with the last hero.
+- `Shared/Simulation/Shurikens` decides everything and holds the numbers. `Client/ShurikenEffects` draws the smoke and the shuriken. There is no sound yet.
+- **Tested in a separate copy with one player:** a bot with the real controls and one hero dodged everything on the left and right routes of Stage 1 and the left and middle routes of Stage 10. Three heroes were lost one by one. World 2 has no shurikens.
+- **Tested in the live place with one player:** all three routes of Stage 1, and losing three heroes.
+- **Not tested:** two or more players, a real phone, and a slow connection.
+
+### The higher stages of the Ninja Village
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages`, on top of `r15-moves`). **In the live place since 2026-12-24 (version 238), not published yet.** AsianPo agreed to the changes in `Simulation`, `CarryService` and `WorldSky` (told to us by Crisp1237).
+
+- **Stages 2 to 10 have their own roofs:** more of them, smaller, and with wider gaps in every stage. Shurikens also come faster, from every 4 seconds in Stage 1 to every 2.4 in Stage 10.
+- **From Stage 3: trap doors and wet spots.** A trap door drops the player into the house, which counts as a fall. On a wet spot they slip and drop every hero, and pick them up again by walking to them. `Shared/Simulation/Trips` decides both.
+- **From Stage 5: night,** with ruined and burning houses, worse in every stage. In Stages 5 to 7 a red-haired ninja floats high above the finish.
+- **From Stage 8: a red moon,** ten shadows on the stone wall, and the village turned around, so players run away from them.
+- `Client/VillageDrama` draws the ninja, shadows, moon and fires. `Client/VillageHazards` draws the doors, puddles, the slip and the fall. It adds its pose on top of `PlayerAnimator`'s, right after it, and never moves the real character.
+- **`Trips` keeps only two numbers on the `HumanoidRootPart`** (`TripAt` and `TripInfo`, 42 bytes together), because of the limit of 1,024 bytes. It never changes `WalkSpeed`: it takes back the steps of a player who is down.
+- **Changed in AsianPo's scripts:** `Simulation` loads `Trips`. `CarryService` drops the heroes after a slip, lets players pick them up again without resetting the run timer, and counts a trap door as a fall. `WorldSky` has a night (`1 night`) and a red sky (`1 red`). The live `Simulation` and `CarryService` also have changes from other open pull requests, so don't copy them from this branch into the live place.
+- **The 63 new models** are in `ReplicatedStorage.NinjaVillageModels` too, only in the live place. **Don't delete or rename them.** They get their colours from a `SurfaceAppearance`, which hides the glow of `Neon`: take it off a model that has to glow, as `light` in `VillageDrama` does.
+- **The live place is darker than a new test place** at night, because `Land` takes half of the light from the sky. So look at a night there, not only in a copy.
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, made every jump of Stages 4 to 10 without shurikens. It then finished all three routes of Stages 4 to 10, and the right one of Stage 3, with shurikens and no hits, in 33 to 46 seconds. The time limit is 50.
+- **Tested in a copy with the R15 players:** falling through a trap door with one, two and five heroes, slipping with two, delivering on Stage 8, World 2 and back, to town and back by dying, and low graphics. No script errors.
+- **Tested by Claude in the live place with one player:** a slip, picking a hero up again, a trap door, a shuriken hit and a delivery on Stage 9, where the test moved the player to those places. Stages 3, 6 and 9 by eye or by measuring, World 2 and back, 56 to 60 frames per second, and no script errors.
+- **Not tested:** a whole run in the live place, the way home through the town portal, reduced motion, two or more players, a real phone, the published game, and how easy dash and double jump make it. Crisp1237 hasn't approved the crash of the trap door by ear yet.
 
 ### Iwagao Village (Level 1), second design
 

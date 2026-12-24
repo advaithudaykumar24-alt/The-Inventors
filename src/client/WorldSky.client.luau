@@ -51,6 +51,22 @@ local LOOKS: { [number | string]: Look } = {
 		Grade = { Saturation = 0.07, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 241) },
 		Clouds = { Cover = 0.62, Density = 0.5 },
 	},
+	-- Ninja Village from Stage 5: a dark, smoky night.
+	["1 night"] = {
+		Lighting = { ClockTime = 0, GeographicLatitude = 46, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(30, 38, 74), OutdoorAmbient = Color3.fromRGB(205, 210, 255), Ambient = Color3.fromRGB(150, 150, 205) },
+		Atmosphere = { Color = Color3.fromRGB(58, 60, 104), Decay = Color3.fromRGB(120, 62, 50), Density = 0.27, Haze = 1.3 },
+		Grade = { Saturation = 0.04, Contrast = 0.1, TintColor = Color3.fromRGB(236, 238, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 3000 },
+		Clouds = { Cover = 0.55, Density = 0.3, Color = Color3.fromRGB(70, 66, 100) },
+	},
+	-- And from Stage 8: the red moon.
+	["1 red"] = {
+		Lighting = { ClockTime = 0, GeographicLatitude = 46, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(110, 26, 26), OutdoorAmbient = Color3.fromRGB(255, 190, 215), Ambient = Color3.fromRGB(190, 130, 150) },
+		Atmosphere = { Color = Color3.fromRGB(92, 26, 40), Decay = Color3.fromRGB(150, 30, 30), Density = 0.27, Haze = 1.5 },
+		Grade = { Saturation = 0.06, Contrast = 0.12, TintColor = Color3.fromRGB(255, 226, 222) },
+		Sky = { MoonAngularSize = 0, StarCount = 1200 },
+		Clouds = { Cover = 0.6, Density = 0.35, Color = Color3.fromRGB(92, 40, 52) },
+	},
 	[2] = {
 		Sea = Color3.fromRGB(30, 118, 134),
 		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(110, 83, 114), Ambient = Color3.fromRGB(77, 58, 83) },
@@ -239,6 +255,10 @@ local function updateSky()
 		wanted = "Town"
 	elseif type(level) == "number" and LOOKS[level] then
 		wanted = level
+		local stage = player:GetAttribute("PlayStage")
+		if level == 1 and type(stage) == "number" and stage >= 5 then
+			wanted = if stage >= 8 then "1 red" else "1 night"
+		end
 	end
 	if wanted == current then
 		return

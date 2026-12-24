@@ -13,13 +13,25 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Trips = require(Shared:WaitForChild("Simulation"):WaitForChild("Trips"))
 local notify = Shared:WaitForChild("Notify") :: RemoteEvent
 local reveal = Shared:WaitForChild("Reveal") :: RemoteEvent
 
 local HURRY_SECONDS = 10 -- the same as the time bar in StackClient
 local LAST_SECONDS, LAST_SPEED = 3, 1.3 -- the ticks are higher at the very end
 local SPLASH_START = 0.13 -- seconds to skip, because the recording starts with silence
-local SPLASH_GAP = 1 -- seconds, so one fall never splashes twice
+local FALL_GAP = 1 -- seconds, so one fall is never heard twice
+-- A fall in Level 1 is one short crash on debris. After is the seconds from the thud, and From skips
+-- the silence at the start of a recording. It fades as soon as the player is back on the start house.
+local LANDING = {
+	{ Sound = "FallThud", After = 0, From = 0.18 },
+	{ Sound = "FallWood", After = 0, From = 0.15 },
+	{ Sound = "BoneCrack1", After = 0, From = 0.1 },
+	{ Sound = "BoneCrack2", After = 0.06, From = 0.1 },
+}
+local LANDING_LONGEST = 0.4 -- seconds until it fades anyway, if the server is slow to send them home
+local LANDING_FADE = 0.2
+local TOWN_FROM = 1000 -- studs. The town is farther away than this, and has the sea below it.
 local SELL_START = 0.35 -- seconds to skip, because the recording starts quietly
 local ARRIVE_TIME, SHAKE_TIME = 0.45, 2 -- seconds, the same as in CrateOpening
 local SPLINTER_START = 0.6 -- seconds to skip, because the recording starts quietly
@@ -60,6 +72,18 @@ end
 
 local deliver = createSound("Deliver")
 local splash = createSound("Splash")
+local landingFader = Instance.new("AudioFader")
+landingFader.Name = "LandingFader"
+local landingWire = Instance.new("Wire")
+landingWire.SourceInstance = landingFader
+landingWire.TargetInstance = output
+landingWire.Parent = landingFader
+landingFader.Parent = output
+local landing: { AudioPlayer } = {}
+for index, layer in LANDING do
+	landing[index] = createSound(layer.Sound, landingFader)
+end
+local fadeLanding = TweenService:Create(landingFader, TweenInfo.new(LANDING_FADE), { Volume = 0 })
 local hurryTick = createSound("HurryTick")
 local timeUp = createSound("TimeUp")
 local buy = createSound("Buy")
@@ -89,17 +113,36 @@ for _, names in Sounds.Relics do
 end
 
 local lastHeight = -math.huge
-local lastSplash = -math.huge
+local lastFall = -math.huge
 local lastSecond: number? = nil
 
--- Every fall off an island makes a splash, with or without fighters.
-local function fall()
-	if os.clock() - lastSplash > SPLASH_GAP then
-		lastSplash = os.clock()
-		play(splash, SPLASH_START)
-	end
+local function isInLevel1(): boolean
+	local character = player.Character
+	return player:GetAttribute("PlayLevel") == 1 and character ~= nil and math.abs(character:GetPivot().Position.Z) < TOWN_FROM
 end
 
+-- Every fall off an island is heard, with or without fighters: a crash on debris in Level 1, and a
+-- splash everywhere else.
+local function fall()
+	if os.clock() - lastFall <= FALL_GAP then
+		return
+	end
+	lastFall = os.clock()
+	if not isInLevel1() then
+		play(splash, SPLASH_START)
+		return
+	end
+	fadeLanding:Cancel()
+	landingFader.Volume = 1
+	for index, layer in LANDING do
+		task.delay(layer.After, play, landing[index], layer.From)
+	end
+	task.delay(LANDING_LONGEST, function()
+		fadeLanding:Play()
+	end)
+end
+
+local lastTrap: any = nil
 RunService.Heartbeat:Connect(function()
 	-- The server sends players home from below FallHeight.
 	local character = player.Character
@@ -107,8 +150,19 @@ RunService.Heartbeat:Connect(function()
 	local height = if root then root.Position.Y else -math.huge
 	if root and height < Config.FallHeight and lastHeight >= Config.FallHeight then
 		fall()
+	elseif height >= Config.FallHeight and lastHeight < Config.FallHeight then
+		fadeLanding:Play() -- they are back on the start house
 	end
 	lastHeight = height
+
+	-- In a trap door of Level 1 they crash once they are completely inside.
+	local caught = if root then (Trips.getTrap(root)) else nil
+	if caught ~= lastTrap and (type(caught) ~= "number" or time() >= caught + Trips.TRAP_INSIDE) then
+		lastTrap = caught
+		if type(caught) == "number" and caught > 0 then
+			fall()
+		end
+	end
 
 	local endsAt = player:GetAttribute("RunEndsAt")
 	local second = if type(endsAt) == "number" then math.ceil(endsAt - Workspace:GetServerTimeNow()) else nil
@@ -132,7 +186,9 @@ notify.OnClientEvent:Connect(function(kind: string, text: string)
 		if string.find(text, "^Time's up") then -- CarryService writes these two messages
 			play(timeUp)
 		elseif string.find(text, "^You dropped") then
-			fall() -- usually heard already, but a slow device can miss the moment
+			if not isInLevel1() then -- there it is only for landing, not for a reset
+				fall() -- usually heard already, but a slow device can miss the moment
+			end
 		else
 			play(refused)
 		end
