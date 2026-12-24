@@ -202,19 +202,36 @@ function Widgets.createIcon(parent: Instance, name: string, size: UDim2, positio
 	frame.Parent = parent
 end
 
--- Keeps every relic on the screen in a small corner, almost invisible, so their textures are ready
--- before a menu or a chest shows them.
-function Widgets.keepRelics()
+-- Keeps every relic and chest on the screen in a small corner, almost invisible, so their textures are
+-- ready before a menu or a chest shows them. getMore gives other pieces that need the same.
+function Widgets.keepRelics(getMore: () -> { Instance })
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RelicKeeper"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -10
-	local frame = createPicture(UDim2.fromOffset(60, 36), UDim2.fromScale(0, 0), CFrame.lookAt(Vector3.new(0, 0, -20), Vector3.zero))
+	local frame = createPicture(UDim2.fromOffset(60, 36), UDim2.fromScale(0, 0), CFrame.lookAt(Vector3.new(0, 0, -30), Vector3.zero))
 	frame.ImageTransparency = 0.99
-	for index, relic in Config.Relics do
-		local model = RelicModels.create(relic.Name)
-		model:PivotTo(CFrame.new(((index - 1) % 5 - 2) * 4, (math.floor((index - 1) / 5) - 1) * 4, 0))
-		model.Parent = frame
+	local place = 0
+	local function getPlace(): CFrame
+		place += 1
+		return CFrame.new(((place - 1) % 6 - 2.5) * 4, (math.floor((place - 1) / 6) - 1.5) * 4, 0)
+	end
+	for _, list in { Config.Relics, Config.Crates } :: { { { Name: string } } } do
+		for _, item in list do
+			local model = RelicModels.create(item.Name)
+			model:PivotTo(getPlace())
+			model.Parent = frame
+		end
+	end
+	for _, item in getMore() do
+		if item:IsA("BasePart") then
+			item.CFrame = getPlace()
+			item.Parent = frame
+		elseif item:IsA("ImageLabel") then
+			item.Size = UDim2.fromOffset(8, 8)
+			item.ImageTransparency = 0.99
+			item.Parent = gui
+		end
 	end
 	frame.Parent = gui
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
