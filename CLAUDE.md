@@ -12,7 +12,7 @@ Players pick up original anime-inspired fighters, carry them through a parkour c
 |---|---|---|
 | AsianPo (Js6kthesecond in Studio) | Carrying and movement: `CarryService` | Fighter stack and run timer |
 | SenzTenBoi | Player data and UI: `PlayerData`, `Client`, `Hud` | Saving, upgrades, then the Anime Index |
-| ninjaeshan | Map and fighters: `MapBuilder`, `FighterModels` | Parkour levels, fighter designs |
+| Aarizz67 (@ninjaeshan on Roblox) | Models and making animation for models: the hero models in `Workspace.HeroModels`, and their animations (see **To confirm** in **Work split** for the scripts and the map) | New hero models |
 | Crisp1237 (@JuiceYT20 on Roblox) | Sound and effects (SFX and VFX): `Shared/Sounds`, `Client/Music`, `Client/MusicMenu`, `Client/SoundEffects`, `Client/Portals` and his own effect scripts | Lobby music, then portal effects |
 
 Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify`, `Shared/UiStyle`.
@@ -538,7 +538,7 @@ The final mix of all these was run once in a separate test place, with one playe
 
 **New teammate:** Crisp1237 is in charge of sound and effects. His jobs are in **Work split** below, and he can add more.
 
-**Owners:** SenzTenBoi has confirmed player data and UI. ninjaeshan has not confirmed the map and fighters yet.
+**Owners:** SenzTenBoi has confirmed player data and UI. Aarizz67 (ninjaeshan in older notes) has confirmed hero models and their animations. Who takes over the map is still open.
 
 ### Now: is it fun?
 
@@ -621,11 +621,11 @@ The game is multiplayer, so the server alone decides Yen, income, run times, luc
 - Block pickups and purchases until the player's save has loaded.
 - Clients only display values the server sends.
 
-### Work split: three Claudes
+### Work split: four Claudes
 
-AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. SenzTenBoi added Crisp1237's Claude for sound and effects. ninjaeshan has not confirmed yet, so AsianPo's Claude covers the map and fighter tasks for now. ninjaeshan can take any of them back at any time.
+AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's Claude. SenzTenBoi added Crisp1237's Claude for sound and effects. Aarizz67 (ninjaeshan in older notes) is in charge of models and making animation for models. AsianPo's Claude still covers the map.
 
-**The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen. Crisp1237's Claude builds what players hear, and effects that are only for show.
+**The rule:** AsianPo's Claude builds what happens in the world. SenzTenBoi's Claude builds what is saved, bought or shown on screen. Crisp1237's Claude builds what players hear, and effects that are only for show. Aarizz67's Claude makes the hero models and their animations.
 
 **AsianPo's Claude** (`CarryService`, `StackClient`, `MapBuilder`, `FighterModels`)
 
@@ -676,7 +676,16 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 8. [x] **Patches of 3D grass** (`Client/GrassPatches`), Crisp1237's idea. In the live place. See **How sound and effects work** for the tests.
 9. [ ] **More jobs:** Crisp1237 can add his own here.
 
+#### Models and making animation for models
+
+**Aarizz67's Claude.** One branch and one pull request for each job. New models are made in Blender as R6, and tried in a separate test place first. See **How to edit hero models** and **How hero idles work**.
+
+1. [ ] **Hero models:** new models for heroes that are still made of blocks. **Done when:** Aarizz67 approves how it looks, and it works in the house, menus and as a follower.
+2. [ ] **Animations for models:** an idle for each new model.
+
 **To confirm:**
+- **AsianPo:** your Claude made `FighterModels`, `Shared/HeroIdles`, `Shared/BeastIdles` and `Client/HeroIdle`. Which of them should Aarizz67's Claude take over, and which stay with you? Until you answer, it asks before changing any of them.
+- **Everyone:** the map was listed under ninjaeshan, who now does models. Who takes it? Mokeesan has asked for map-making in #53.
 - **Crisp1237:** the blocks that push in and out of each portal are gone for good on `realistic-style`, and so is `HIDE_BLOCKS`. `Client/Portals` uses your own earlier smooth swirl again instead of the pixels, because the world isn't blocky any more. Is that all right?
 - **AsianPo:** hero effects (`FighterModels/Effects`, `HeroEffects`) and world effects (`WorldVfx`, `WorldEffects`) stay with AsianPo's Claude while `anime-heroes` is unfinished. Should Crisp1237 take them over after that?
 - **AsianPo:** "Silhouette" is a real *Naruto Shippuden* opening. DistroKid lists it free on the Creator Store, but we can't confirm the uploader has the rights to the song. Crisp1237 asked for it. Are you happy to publish with it? To remove it, take its name out of `Sounds.Run`.
