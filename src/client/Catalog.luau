@@ -58,7 +58,7 @@ function Catalog.create(content: Frame, theme: UiStyle.Theme, color: Color3): Ca
 	local nothing = Widgets.createLabel(content, "Nothing", UDim2.fromOffset(300, 50), UDim2.fromOffset(196, 190))
 	nothing.Text = "Nothing found"
 
-	local column = Column.create(content, MIDDLE, Menus.Wide.X - Menus.Edge - MIDDLE, Menus.Strip, 0)
+	local column = Column.create(content, MIDDLE, Menus.Wide.X - Menus.Edge - MIDDLE, Menus.Strip)
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
 	stage.Size = UDim2.fromScale(1, 1)

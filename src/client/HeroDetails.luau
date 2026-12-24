@@ -26,14 +26,12 @@ local Colors = UiStyle.Colors
 local SIDE = Column.Side
 local PINK = Color3.fromRGB(255, 96, 146) -- of heroes that follow the player
 
-local FLOOR = 74 -- pixels, the height of the brighter part with the ability slots
+local FLOOR = 74 -- pixels, the height of the part with the ability slots
 local RELIC, RELIC_GAP = 34, 5
 local GAP = 6
 local WIDEST, NARROWEST = 250, 190 -- pixels, of the big picture
 
 local HeroDetails = {}
-
-HeroDetails.Floor = FLOOR
 
 local function getClass(id: string): string
 	local design = Fighters[id]
@@ -62,7 +60,8 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	info.BackgroundTransparency = 1
 	info.Parent = column.Frame
 
-	-- The hero stands behind all the words. Below it gets darker, so they can be read.
+	-- The hero stands behind all the words. A soft shade in front of its legs makes them easier to
+	-- read. It fades out on both sides, so there is no edge to see.
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
 	stage.Position = UDim2.fromOffset(0, 62)
@@ -71,13 +70,19 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	stage.Parent = info
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
-	shade.Position = UDim2.new(0, 0, 1, -FLOOR - 74)
-	shade.Size = UDim2.new(1, 0, 0, 74)
+	shade.Position = UDim2.new(0, 0, 1, -FLOOR - 100)
+	shade.Size = UDim2.new(1, 0, 0, 150)
 	shade.BackgroundColor3 = Color3.new()
 	shade.BorderSizePixel = 0
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new(1, 0.45)
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.92),
+		NumberSequenceKeypoint.new(0.5, 0.8),
+		NumberSequenceKeypoint.new(0.75, 0.92),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	fade.Parent = shade
 	shade.Parent = info
 

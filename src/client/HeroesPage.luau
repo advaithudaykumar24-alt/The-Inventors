@@ -116,7 +116,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		sellButton.Visible = hasSell
 	end
 
-	local column = Column.create(content, DETAILS, WIDTH - Menus.Edge - DETAILS, Menus.Strip, HeroDetails.Floor)
+	local column = Column.create(content, DETAILS, WIDTH - Menus.Edge - DETAILS, Menus.Strip)
 
 	local fighters: { OwnedFighter } = {}
 	local spare: { [string]: number } = {}
@@ -376,7 +376,6 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		local fighter = getSelected()
 		local isHero = fighter ~= nil and not selling
 		info.Visible = isHero and not choosing
-		column.showFloor(info.Visible)
 		relicList.Visible, noRelics.Visible = isHero and choosing, false
 		pickList.Visible, noPicks.Visible = selling, false
 		tapHint.Visible = not isHero and not selling
@@ -396,7 +395,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 
 		local rarity = Economy.getRarity(fighter.Id)
 		local rarityName = if rarity then rarity.Name else "Rare"
-		column.setColor(NeonBox.getColor(rarityName, false))
+		column.setColor(NeonBox.getColor(rarityName, false), if choosing then nil else Column.Vibrant)
 		column.Kind.TextColor3 = Widgets.getColor(fighter)
 		if choosing then
 			column.Name.Text = "Choose a relic"

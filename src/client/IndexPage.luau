@@ -86,7 +86,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
 			local ability = (Config.Abilities :: any)[fighter.Class]
-			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false))
+			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false), if isFound then Column.Vibrant else nil)
 			catalog.Column.Name.Text = if isFound then Widgets.getFullName(fighter.Id) else "???"
 			catalog.Column.Kind.Text = rarity.Name
 			catalog.Column.Kind.TextColor3 = rarity.Color
