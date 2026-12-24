@@ -219,7 +219,7 @@ Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTe
 - **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
 - **Measured in Roblox:** half of a `UIShadow`'s `Spread` goes to each side, and a `UIScale` doesn't scale a `Path2D`.
 - **The Sprint button** (`SprintButton`, #78, Mokeesan's) gets the same look (SenzTenBoi's request): blue, and green while sprinting. `Dock.createFace` draws it. Its script isn't on this branch: the new one is only in the live place, and still has to go into #78. Tested by Claude in the test copy with one player: holding Shift, tapping on and off, and an iPhone 7 size.
-- **The arrow in town** (`TutorialGuide`, Mokeesan's) always stays above the gem on top of the big portal (SenzTenBoi's request), also when that is off the screen, such as where players join. The new script is only in the live place, and still has to go into Mokeesan's branch. Tested by Claude with one player.
+- **The arrow in town** (`TutorialGuide`, Mokeesan's) always stays above the gem on top of the big portal (SenzTenBoi's request), also when that is off the screen, such as where players join. **It is switched off since `town-vfx`** (see **How the town effects work**). The new script is only in the live place, and still has to go into Mokeesan's branch. Tested by Claude with one player.
 - **Mokeesan's food timers** (`CafeMenu`, #75) were on the left too. In the live place they are at x 156 now, beside the buttons. That still has to go into #75.
 - **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:**
   - With real clicks: the six buttons on the left and the X of every menu. In Heroes: placing, taking out, following, a hotbar slot, the filter, the search, putting a relic on and off, Place Best, and sell mode (two heroes for exactly 1,050 Yen after a second tap, Pick All, Cancel).
@@ -337,6 +337,21 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 - **Only use audio we are allowed to use:** free audio from Roblox's Creator Store, CC0 sounds (such as SFX Mint's library) that Crisp1237 uploads, or audio Crisp1237 made. Never upload songs from anime, games or artists. Uploaded audio is private at first, so give this game permission to use it.
 - **Keep it light for phones:** few particles, no fast flashing, and check `GuiService.ReducedMotionEnabled` before big movements.
 - **Claude can't hear.** A person has to listen to every sound before it is marked as done.
+
+## How the town effects work
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`town-vfx`, on top of `ui-reference`). **In the live place since 2026-12-24, not published yet.** For show only, on each player's own device. Crisp1237 owns effects, and can change anything here.
+
+- **`Client/TownEffects`** does it all, with solid 3D models instead of flat ribbons (SenzTenBoi's request). All the time, gold flames and ribbons wind round the hero statue, and rune rings and crystals circle the gem on the great portal. Every 32 seconds, three comets hit the gem and a storm grows above it. Then lightning strikes, a pillar of light tears the storm apart, a wave rolls over the plaza and crystals break out of the ground.
+- **The 17 models** were made with a script in Blender's Python and uploaded with SenzTenBoi's account, with 12 pictures. They are in `ReplicatedStorage.TownEffectModels`, only in the live place and not in this repo. **Don't delete or rename them.** Without them, as in a new test place, the script waits and the town has no effects. The table `MODELS` in the script has their sizes, so change it when a model changes. SenzTenBoi has the files and the script that makes them.
+- Everyone sees the same moment, because it follows the server's clock. Times and sizes are at the top of the script.
+- **Keep it clear:** the storm is the only thing that grows, there is never more than one flash in about two seconds, the wave stays below the camera, and no crystals stand on the way to the portal.
+- It is off in low graphics and outside the town. With reduced motion only the calm part is there, slower.
+- **The arrow in town is switched off** (SenzTenBoi's request): Mokeesan's `TutorialGuide` is disabled in the live place, not deleted. It showed new players the way to the portal. Now only the goal at the top does.
+- There are no sounds yet.
+- **Tested by Claude in a separate copy of the live scripts, with one player:** the whole round on video from four places, low graphics on and off, leaving and entering the town (by setting the attribute), and reduced motion (by changing the script for the test). About 60 frames per second.
+- **In the live place**, with one player and the real Studio save, without script errors: the whole round on video with Crisp1237's sky, and home by portal and back. The effects are gone at home and return in town. 60 frames per second.
+- **Not tested:** whether the pictures show for someone other than SenzTenBoi, two or more players, and a real phone.
 
 ## How the sky over the town works
 
