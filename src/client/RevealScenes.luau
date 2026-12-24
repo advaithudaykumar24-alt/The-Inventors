@@ -1,15 +1,31 @@
 --!strict
--- The cutscenes. Every Arcane hero has its own, and Ascendant heroes share a short one in their
--- own colours. Build makes the set and returns a function that moves it:
+-- The cutscenes. Every Arcane hero has its own. Ascendant heroes share a short one in their own
+-- colours, except the Raging Fox, which has FoxScene. Build makes the set and returns a function that moves it:
 --   t is the time in the scene, which stops at Time, when the hero is revealed
 --   r is the time since the reveal, or nil before it
 -- Everything is worked out from t and r, so a scene can be skipped at any moment.
--- To add one, use the hero's id. Without one, an Arcane hero gets the Ascendant scene.
+-- To add one, use the hero's id. Without one, a hero gets the shared scene.
 
+local FoxScene = require(script.Parent:WaitForChild("FoxScene"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 
 type Stage = any -- a RevealStage
-export type Scene = { Time: number, Build: (s: Stage) -> (t: number, r: number?) -> () }
+-- A card with its own frame, which stays until the player clicks it. Light is for the shaking: how hot the
+-- card gets, from 0 to 1. Show gets the text when the card has flipped over, puts it in its place, and
+-- draws what is on the card. Hover says when the pointer comes and goes.
+export type CardLook = {
+	Light: (power: number) -> (),
+	Show: (name: TextLabel, rarity: TextLabel, new: TextLabel?) -> (),
+	Hover: (isHovering: boolean) -> (),
+}
+export type Scene = {
+	Time: number,
+	Build: (s: Stage) -> (t: number, r: number?) -> (),
+	Dress: ((box: Frame) -> CardLook)?, -- puts a frame around the card, just before it shakes
+	Title: string?, -- for heroes without a title in Shared/Fighters
+	-- The last shot: how much further away the camera is, how high it is, and how high it looks.
+	Shot: { Far: number, From: number, At: number }?,
+}
 
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -23,6 +39,8 @@ local function mix(a: number, b: number, share: number): number
 end
 
 local scenes: { [string]: Scene } = {}
+
+scenes.GearGuardian = FoxScene
 
 -- The moon rises over still water, and is cut in two.
 scenes.MoonlitMaster = {
@@ -672,7 +690,6 @@ scenes.StormTyrant = {
 
 -- What someone whispers before each Ascendant hero appears.
 local WHISPERS: { [string]: string } = {
-	GearGuardian = "Old gears start to turn...",
 	VioletViper = "Something hisses in the dark...",
 	HorizonKnight = "The horizon draws a line...",
 	CinderOracle = "The ashes remember a name...",
@@ -732,8 +749,8 @@ end
 
 local RevealScenes = {}
 
-function RevealScenes.get(id: string, isRarest: boolean): Scene
-	return if isRarest and scenes[id] then scenes[id] else createAscendant(id)
+function RevealScenes.get(id: string): Scene
+	return scenes[id] or createAscendant(id)
 end
 
 return RevealScenes

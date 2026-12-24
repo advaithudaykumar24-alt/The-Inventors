@@ -4,6 +4,7 @@
 -- Places are measured from the hero's feet. The hero faces -Z, where the camera is.
 
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -47,7 +48,17 @@ function RevealStage.new(id: string, modifier: string?, main: Color3, accent: Co
 		Flash = 0, -- from 0 to 1, dies away by itself
 		FlashColor = Color3.new(1, 1, 1),
 		Text = "", -- the line at the bottom
+		Voice = "", -- what the hero itself says: a bigger line, which HeroReveal types out
+		VoiceColor = Color3.new(1, 1, 1),
+		Cues = {} :: { string }, -- for sounds: HeroReveal passes them on, one in each frame
+		NoGlow = Instance.new("BloomEffect"),
+		Paused = {} :: { PostEffect }, -- what setInk turned off
 	}, RevealStage)
+	-- Neon parts glow by themselves. Only a bloom effect without any strength takes that away.
+	self.NoGlow.Name = "NoGlow"
+	self.NoGlow.Intensity, self.NoGlow.Size, self.NoGlow.Threshold = 0, 0, 4
+	self.NoGlow.Enabled = false
+	self.NoGlow.Parent = Lighting
 
 	for _, side in Enum.NormalId:GetEnumItems() do
 		local normal = Vector3.fromNormalId(side)
@@ -114,6 +125,20 @@ function RevealStage.moveDisc(_: any, part: BasePart, at: CFrame)
 	part.CFrame = ORIGIN * at * CFrame.Angles(0, math.pi / 2, 0)
 end
 
+-- A see-through screen that faces the camera, for big round things and colours that fade into each
+-- other. Put Frames in the SurfaceGui. pixels is how many of them fit in a stud.
+function RevealStage.picture(self: any, size: Vector2, at: CFrame, pixels: number?): (BasePart, SurfaceGui)
+	local part = self:part(Vector3.new(size.X, size.Y, 0.2), at, Color3.new())
+	part.Transparency = 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = size * (pixels or 10)
+	gui.Parent = part
+	return part, gui
+end
+
 -- A ring of blocks. Move it with set, which also changes its size.
 function RevealStage.ring(self: any, count: number, width: number, thickness: number, color: Color3): (at: CFrame, radius: number, clear: number) -> ()
 	local parts = {}
@@ -169,7 +194,9 @@ end
 function RevealStage.reveal(self: any)
 	self:placeHero(CFrame.new())
 	self:hide(false)
-	self.Text = ""
+	-- A skipped scene has just run everything that was still to come.
+	self.Text, self.Voice, self.Shake = "", "", 0
+	table.clear(self.Cues)
 	if not Settings.get("LowGraphics") then
 		for emitter, count in self.Bursts do
 			emitter:Emit(count)
@@ -237,6 +264,38 @@ function RevealStage.say(self: any, time: number, text: string)
 	end)
 end
 
+-- The same for a line that the hero says.
+function RevealStage.speak(self: any, time: number, text: string, color: Color3?)
+	self:at(time, function()
+		self.Voice, self.VoiceColor = text, color or self.VoiceColor
+	end)
+end
+
+-- Something to hear at this moment. HeroReveal puts the name in its Moment attribute.
+function RevealStage.cue(self: any, time: number, name: string)
+	self:at(time, function()
+		table.insert(self.Cues, name)
+	end)
+end
+
+-- Flat ink, as in the impact frames of anime: colours without any glow or tint.
+function RevealStage.setInk(self: any, isInk: boolean)
+	if isInk == self.NoGlow.Enabled then
+		return
+	end
+	self.NoGlow.Enabled = isInk
+	for _, effect in self.Paused do
+		effect.Enabled = true
+	end
+	table.clear(self.Paused)
+	for _, effect in if isInk then Lighting:GetChildren() else {} do
+		if effect ~= self.NoGlow and (effect:IsA("BloomEffect") or effect:IsA("ColorCorrectionEffect")) and effect.Enabled then
+			effect.Enabled = false
+			table.insert(self.Paused, effect)
+		end
+	end
+end
+
 function RevealStage.boom(self: any, shake: number, flash: number, color: Color3?)
 	self.Shake = math.max(self.Shake, shake)
 	self.Flash = math.max(self.Flash, flash)
@@ -258,6 +317,8 @@ function RevealStage.getCamera(self: any, step: number): CFrame
 end
 
 function RevealStage.destroy(self: any)
+	self:setInk(false)
+	self.NoGlow:Destroy()
 	self.Folder:Destroy()
 end
 

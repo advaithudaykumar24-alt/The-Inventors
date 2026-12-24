@@ -57,9 +57,26 @@ function FighterModels.addCoat(part: BasePart, material: Enum.Material, color: C
 		return
 	end
 	local coat = part:Clone() -- with its tags and attributes, so it moves along in HeroIdle
-	coat:ClearAllChildren()
+	local bones = 0
+	for _, item in coat:GetDescendants() do
+		if item:IsA("Bone") then
+			bones += 1
+		else
+			item:Destroy() -- also the effects in the bones, which the hero already has
+		end
+	end
 	coat.TextureID = ""
-	coat.Size = part.Size * 1.03
+	if bones > 0 then
+		-- The bones have to grow with the mesh, and only a model does that.
+		local model = Instance.new("Model")
+		coat.Parent = model
+		model:ScaleTo(1.03)
+		if part.Parent then
+			part.Parent:SetAttribute("Bones", (part.Parent:GetAttribute("Bones") :: number? or 0) + bones)
+		end
+	else
+		coat.Size = part.Size * 1.03
+	end
 	coat.Material = material
 	coat.Color = color
 	coat.Transparency = transparency
