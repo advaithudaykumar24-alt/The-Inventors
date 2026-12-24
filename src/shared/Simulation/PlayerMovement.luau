@@ -4,8 +4,13 @@
 -- Shared/Config. What everyone can do, dashing and jumping twice, is in BasicMoves.
 --
 -- Attributes on the HumanoidRootPart, for the hotbar, effects and sounds: NinjaReady,
--- SwordsmanReady and SorcererReady say when that ability can be used again. HighJumpEnds,
--- RushEnds and GlideEnds say when those stop. All are in time().
+-- SwordsmanReady and SorcererReady say when that ability can be used again, so they go up when it
+-- is used. GlideEnds says when a glide stops, and is 0 without one. All are in time().
+--
+-- Keep the attributes on the HumanoidRootPart few, small and with short names. All groups together
+-- have 1,024 bytes for them. Over that, Roblox gives an error in every step, and the groups after
+-- it stop working. So don't store what can be worked out, and put yes and no values in one number,
+-- like SlotsHeld.
 
 local Workspace = game:GetService("Workspace")
 
@@ -71,6 +76,7 @@ end
 
 -- Multiplies the walking speed or the jump height while a boost is on. CarryService sets their normal
 -- value: if it isn't the one that was set here in the last step, CarryService has just changed it.
+-- HighJump and Rush hold both: the normal value, and the one that was set.
 local function boost(humanoid: Humanoid, root: BasePart, property: string, name: string, factor: number)
 	local value: number = (humanoid :: any)[property]
 	if property == "WalkSpeed" then
@@ -80,14 +86,20 @@ local function boost(humanoid: Humanoid, root: BasePart, property: string, name:
 			value = getNumber(root, "SprintBase", value)
 		end
 	end
-	local set = getNumber(root, `{name}Set`, 0)
-	local base = if set > 0 and math.abs(value - set) < 0.01 then getNumber(root, `{name}Base`, value) else value
+	local last = root:GetAttribute(name)
+	local base = if typeof(last) == "Vector2" and last.Y > 0 and math.abs(value - last.Y) < 0.01 then last.X else value
 	local wanted = base * factor
 	if math.abs(value - wanted) >= 0.01 then
 		(humanoid :: any)[property] = wanted
 	end
-	root:SetAttribute(`{name}Base`, base)
-	root:SetAttribute(`{name}Set`, if factor > 1 then wanted else 0)
+	root:SetAttribute(name, Vector2.new(base, if factor > 1 then wanted else 0))
+end
+
+-- How much stronger a boost makes the player right now. It lasts from when the button was pressed.
+local function getFactor(root: BasePart, class: string, power: number): number
+	local ability = (Config.Abilities :: any)[class]
+	local isOn = time() < getNumber(root, `{class}Ready`, 0) - ability.Cooldown + ability.Time
+	return if isOn then 1 + ability.Strength * power else 1
 end
 
 local function simulateAbilities(player: Player, humanoid: Humanoid, root: BasePart, inAir: boolean)
@@ -96,30 +108,30 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 		return
 	end
 	local now = time()
-	local highEnds, highPower = getNumber(root, "HighJumpEnds", 0), getNumber(root, "HighJumpPower", 1)
-	local rushEnds, rushPower = getNumber(root, "RushEnds", 0), getNumber(root, "RushPower", 1)
-	local glideEnds, glidePower = getNumber(root, "GlideEnds", 0), getNumber(root, "GlidePower", 1)
+	local before, holds = getNumber(root, "SlotsHeld", 0), 0
+	local glideEnds = getNumber(root, "GlideEnds", 0)
+	local powers = { Ninja = 1, Swordsman = 1, Sorcerer = 1 }
 
 	for slot, wanted in group.Actions do
 		local action = context:FindFirstChild(wanted.Name) :: InputAction?
 		local held = action ~= nil and action:GetState() == true
-		local pressed = held and root:GetAttribute(`Slot{slot}Held`) ~= true
-		root:SetAttribute(`Slot{slot}Held`, held)
+		local flag = bit32.lshift(1, slot - 1)
+		local pressed = held and not bit32.btest(before, flag)
+		holds += if held then flag else 0
 
 		local class = player:GetAttribute(`Ability{slot}`)
-		local power = getNumber(player, `AbilityPower{slot}`, 1)
 		local ability = if type(class) == "string" then (Config.Abilities :: any)[class] else nil
+		if ability then
+			powers[class] = getNumber(player, `AbilityPower{slot}`, 1)
+		end
 		if not pressed or not ability or ability.Cooldown <= 0 or now < getNumber(root, `{class}Ready`, 0) then
 			continue
 		end
-		if class == "Ninja" then
-			highEnds, highPower = now + ability.Time, power
-		elseif class == "Swordsman" then
-			rushEnds, rushPower = now + ability.Time, power
-		elseif class == "Sorcerer" and inAir then
-			glideEnds, glidePower = now + ability.Time, power
-		else
-			continue -- a glide only works in the air, so a press on the ground costs nothing
+		if class == "Sorcerer" then
+			if not inAir then
+				continue -- a glide only works in the air, so a press on the ground costs nothing
+			end
+			glideEnds = now + ability.Time
 		end
 		root:SetAttribute(`{class}Ready`, now + ability.Cooldown)
 	end
@@ -129,21 +141,16 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 	end
 	local velocity = root.AssemblyLinearVelocity
 	if now < glideEnds then
-		local fall = -Config.Abilities.Sorcerer.Strength / glidePower
+		local fall = -Config.Abilities.Sorcerer.Strength / powers.Sorcerer
 		if velocity.Y < fall then
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, fall, velocity.Z)
 		end
 	end
-	local abilities = Config.Abilities
-	boost(humanoid, root, "JumpHeight", "HighJump", if now < highEnds then 1 + abilities.Ninja.Strength * highPower else 1)
-	boost(humanoid, root, "WalkSpeed", "Rush", if now < rushEnds then 1 + abilities.Swordsman.Strength * rushPower else 1)
+	boost(humanoid, root, "JumpHeight", "HighJump", getFactor(root, "Ninja", powers.Ninja))
+	boost(humanoid, root, "WalkSpeed", "Rush", getFactor(root, "Swordsman", powers.Swordsman))
 
-	root:SetAttribute("HighJumpEnds", highEnds)
-	root:SetAttribute("HighJumpPower", highPower)
-	root:SetAttribute("RushEnds", rushEnds)
-	root:SetAttribute("RushPower", rushPower)
+	root:SetAttribute("SlotsHeld", holds)
 	root:SetAttribute("GlideEnds", glideEnds)
-	root:SetAttribute("GlidePower", glidePower)
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
