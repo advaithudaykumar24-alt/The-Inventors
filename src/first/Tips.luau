@@ -17,7 +17,7 @@ return {
 	"Buy a bigger house in town to make room for more heroes.",
 	"An event starts every three minutes. Watch the top of the screen!",
 	"During Gravity Surge you jump higher and farther.",
-	"Ninjas jump twice, swordsmen dash and sorcerers glide.",
+	"Some heroes help you jump twice, dash or glide. Pick up to three!",
 	"Up to five of your heroes can follow you around.",
 	"Is the game slow? Try low graphics in the settings.",
 }

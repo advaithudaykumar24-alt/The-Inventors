@@ -214,7 +214,7 @@ local function playScene(hero: Delivered)
 		name.TextColor3 = rarity.Color
 		name.Text = if hero.Modifier then `[{hero.Modifier}] {fighter.Name}` else fighter.Name
 		local title = createLine("Title", 0.795, 0.055, 30)
-		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Class}`
+		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Role} hero`
 		local chance = createLine("Chance", 0.855, 0.05, 24)
 		chance.TextColor3 = Colors.Yellow
 		chance.Text = `{rarity.Name}  •  {Economy.getStage(hero.Level, hero.Stage).Odds[place]}% chance{if hero.New then "  •  New!" else ""}`

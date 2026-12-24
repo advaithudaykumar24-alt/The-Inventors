@@ -238,7 +238,7 @@ Asked for by AsianPo: brighter, and not so empty, for every hero and everywhere.
 - **`Client/CardArt` fills every hero card:** in the Heroes menu, the Index, the hotbar and after a delivery. Behind the hero is a bright picture in the colours of its rarity, with rays that turn slowly. In front of it are a shade for its name, sparkles (Epic and rarer), and a shine that sweeps across (Legendary and rarer). `LOOKS` has the colours. The mystery side of a delivery card has its own.
 - **`HeroCards.light` adds all of that by itself,** under the neon edge and the moving dots of `NeonBox`, which SenzTenBoi asked for and which haven't changed. Only the dots are lighter now, because almost black ones looked dirty on a bright card. In such a box, `HeroCards.createPicture` fills the card, whatever size and position it gets.
 - **Heroes are shown from the shoulders up,** and all faces are equally big and in the same place (`CARD` in `HeroCards`). This works because everyone's eyes are 1.6 studs above their middle, so keep that for new heroes. Hair and hats still stand out at the top. The fox has its own numbers.
-- **The big pictures** in the Heroes menu and the Index are closer too (`BIG`), with a soft glow, rays and a faint sign of the hero's class behind them. **For SenzTenBoi to check,** who wanted one smooth colour there: without the call of `CardArt.addBackdrop` in `createPicture`, it is as before.
+- **The big pictures** in the Heroes menu and the Index are closer too (`BIG`), with a soft glow, rays and a faint sign of the hero's role behind them. **For SenzTenBoi to check,** who wanted one smooth colour there: without the call of `CardArt.addBackdrop` in `createPicture`, it is as before.
 - **The light in a hero picture comes from the front now.** Roblox's own light comes from behind the heroes, so their faces were in the shade.
 - **Painted heroes only use their plain picture on cards,** without the picture of the bumps. When that one doesn't load, Roblox draws the whole hero grey. In the world they can still be grey. Until the plain picture has loaded, the hero is a dark shape. A delivery card loads its hero behind the mystery side, so it is there when the card turns.
 - The small marks (in the house, follows you, in the hotbar) are below each other now, because they covered faces. Long names on delivery cards get two lines.
@@ -249,6 +249,16 @@ Asked for by AsianPo: brighter, and not so empty, for every hero and everywhere.
   - All 55 heroes on cards, only in a preview in Edit mode.
 - **The Heroes menu is slow on AsianPo's computer, because of the moving dots.** With 20 heroes in the list it ran at 14 to 15 frames per second, and just as slow without the new pictures. Without the dots of `NeonBox` it was 25 to 38, and with the menu hidden 43. SenzTenBoi's Claude knows.
 - **Not tested:** a real delivery, the Raging Fox's cutscene and card after this change, reduced motion, a controller, two or more players, and a real phone.
+
+## Offensive and defensive heroes
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`hero-roles`). **In the live place since 2026-12-24, not published yet.** Every hero is Offensive or Defensive, and players no longer see a class such as Ninja or Swordsman. SenzTenBoi wants to theme the heroes' powers around this later.
+
+- `Role` in `Shared/Fighters` says which one a hero is. Claude picked them: 30 offensive and 25 defensive. To change one, change that word.
+- **It is only a label for now.** What a hero can do didn't change: `Class` in `Fighters` still picks its ability, and nothing about saving, the hotbar or balance is different.
+- The icon and colour of each role are in `ROLES` in `Client/HeroCards`: a red sword and a blue shield. They are on the hero cards, in the Heroes menu and in the Index. Searching for "defensive" there finds them.
+- **Tested by Claude** in a separate copy with 30 made-up heroes, and in the live place with the real Studio save, one player each time: the Heroes menu and the Index by eye. No class name is left in them.
+- **Not tested:** the new title of a hero's reveal, the search, the loading tip, two or more players, and a real phone.
 
 ## How the loading screen works
 
@@ -382,7 +392,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## How heroes work
 
-- `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
+- `Shared/Fighters` lists every fighter with its role, class, rarity, level and colours. Players only see the role: the class is just the ability it has (see "Offensive and defensive heroes"). `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
 - **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.

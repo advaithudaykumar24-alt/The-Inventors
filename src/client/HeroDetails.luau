@@ -38,6 +38,11 @@ local function getClass(id: string): string
 	return if design then design.Class else "Ninja"
 end
 
+local function getRole(id: string): string
+	local design = Fighters[id]
+	return if design then design.Role else "Offensive"
+end
+
 -- A small red box with a white cross, on the corner of a slot that a tap will empty.
 local function addCross(slot: GuiObject)
 	local badge = Instance.new("Frame")
@@ -91,8 +96,8 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		actions.follow()
 	end)
 
-	-- What kind of hero it is, and its modifier.
-	local showClass = Column.addChip(info, "Class", UDim2.fromOffset(SIDE, 56))
+	-- Its role, and its modifier.
+	local showRole = Column.addChip(info, "Role", UDim2.fromOffset(SIDE, 56))
 	local showModifier = Column.addChip(info, "Modifier", UDim2.fromOffset(SIDE, 87))
 
 	local relics = Instance.new("Frame")
@@ -210,8 +215,9 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		follow.BackgroundColor3 = if fighter.Pet then PINK else Colors.Grey
 
 		local class = getClass(fighter.Id)
-		local look = HeroCards.Classes[class]
-		showClass(class, look.Icon, look.Sign, look.Color)
+		local role = getRole(fighter.Id)
+		local look = HeroCards.Roles[role]
+		showRole(role, look.Icon, look.Sign, look.Color)
 		showModifier(fighter.Modifier, "star", "星", Colors.Accent)
 		local design = (Config.Abilities :: any)[class]
 		local power = Economy.getAbilityPower(fighter)
@@ -224,14 +230,14 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		hint.Text = if class == "Robot" then `{design.Hint}, in any slot` else `{design.Hint}, from the hotbar`
 
 		for slot, entry in slots do
-			-- A slot shows whose ability is in it now.
+			-- A slot shows the role of the hero whose ability is in it now.
 			local used: string? = nil
 			for _, other in all do
 				if other.Ability == slot then
-					used = getClass(other.Id)
+					used = getRole(other.Id)
 				end
 			end
-			local usedLook = if used then HeroCards.Classes[used] else nil
+			local usedLook = if used then HeroCards.Roles[used] else nil
 			entry.Icon.Visible = usedLook ~= nil
 			if usedLook then
 				UiStyle.setIcon(entry.Icon, usedLook.Icon, usedLook.Sign)

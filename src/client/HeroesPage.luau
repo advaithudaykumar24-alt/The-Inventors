@@ -424,7 +424,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 			return false
 		end
 		local rarity, design = Economy.getRarity(fighter.Id), Fighters[fighter.Id]
-		local text = `{Widgets.getFullName(fighter.Id)} {if rarity then rarity.Name else ""} {if design then design.Class else ""} {fighter.Modifier or ""}`
+		local text = `{Widgets.getFullName(fighter.Id)} {if rarity then rarity.Name else ""} {if design then design.Role else ""} {fighter.Modifier or ""}`
 		return string.find(string.lower(text), string.lower(search.Text), 1, true) ~= nil
 	end
 

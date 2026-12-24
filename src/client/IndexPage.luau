@@ -38,7 +38,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 	-- The words are over the legs of the hero.
 	catalog.About.ZIndex = 3
 
-	local showClass = Column.addChip(catalog.Column.Frame, "Class", UDim2.fromOffset(Column.Side, 50))
+	local showRole = Column.addChip(catalog.Column.Frame, "Role", UDim2.fromOffset(Column.Side, 50))
 
 	-- How many heroes of the world are found, in the black strip.
 	local count = Widgets.createText(catalog.Strip, "Count", UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 13), 15)
@@ -64,7 +64,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 
 	local function addCard(world: string, order: number, fighter: Fighters.Fighter)
 		local rarity = Config.Rarities[rank[fighter.Rarity]]
-		local look = HeroCards.Classes[fighter.Class]
+		local look = HeroCards.Roles[fighter.Role]
 		local card: Catalog.Card
 		card = catalog.addCard(world, fighter.Id, order, "???", function()
 			local isFound = found[fighter.Id] == true
@@ -75,7 +75,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			catalog.Column.Kind.Text = rarity.Name
 			catalog.Column.Kind.TextColor3 = rarity.Color
 			showPicture(if isSecret then nil else fighter.Id, isFound)
-			showClass(if isSecret then nil else fighter.Class, look.Icon, look.Sign, look.Color)
+			showRole(if isSecret then nil else fighter.Role, look.Icon, look.Sign, look.Color)
 			local worldName = Config.Levels[fighter.Level].World
 			catalog.About.Text = if isFound
 				then `<font color="#{Colors.Yellow:ToHex()}">{ability.Name}</font>\n{ability.Hint}.\n\nLives in {worldName}.`
@@ -88,7 +88,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			local isFound = found[fighter.Id] == true
 			neon.setLit(isFound)
 			card.Name.Text = if isFound then fighter.Name else "???"
-			card.Search = if isFound then `{fighter.Name} {fighter.Rarity} {fighter.Class}` else `??? {fighter.Rarity} {fighter.Class}`
+			card.Search = if isFound then `{fighter.Name} {fighter.Rarity} {fighter.Role}` else `??? {fighter.Rarity} {fighter.Role}`
 			small.Visible = isFound or rarity.Name ~= SECRET
 			small.ImageColor3 = if isFound then Colors.White else UNKNOWN
 		end

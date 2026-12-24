@@ -300,7 +300,7 @@ function CardArt.getShade(rarity: string): Color3
 	return (LOOKS[rarity] or LOOKS.Rare).Shade
 end
 
--- Light behind a big hero that has no card, with the sign of its class. Icon and sign are as in UiStyle.icon.
+-- Light behind a big hero that has no card, with the sign of its role. Icon and sign are as in UiStyle.icon.
 -- Call it before the hero is put in the same place.
 function CardArt.addBackdrop(parent: GuiObject, rarity: string, icon: string, sign: string): Backdrop
 	local look = LOOKS[rarity] or LOOKS.Rare

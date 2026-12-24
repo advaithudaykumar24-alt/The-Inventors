@@ -57,7 +57,7 @@ return {
 		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
 	},
 
-	-- One per fighter class. Only heroes the player owns give them: each of the AbilitySlots
+	-- One for each Class in Fighters. Only heroes the player owns give them: each of the AbilitySlots
 	-- holds one owned hero, and two heroes of the same class can't be equipped together.
 	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
 	AbilitySlots = 3,

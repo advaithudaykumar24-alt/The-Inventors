@@ -47,12 +47,10 @@ local MANY = 6 -- with more pictures than this on screen, only half of them move
 local REDRAW_TIME = 0.5 -- seconds
 local SIZE = 76.5 -- pixels, of a card
 
--- The icon and colour of each kind of hero. Sign replaces the icon if there are none.
-local CLASSES: { [string]: { Icon: string, Sign: string, Color: Color3 } } = {
-	Ninja = { Icon = "ninja", Sign = "忍", Color = Color3.fromRGB(190, 130, 255) },
-	Swordsman = { Icon = "sword", Sign = "剣", Color = Color3.fromRGB(255, 120, 90) },
-	Sorcerer = { Icon = "moon-with-stars", Sign = "魔", Color = Color3.fromRGB(110, 200, 255) },
-	Robot = { Icon = "gear", Sign = "機", Color = Color3.fromRGB(170, 230, 110) },
+-- The icon and colour of each Role in Fighters. Sign replaces the icon if there are none.
+local ROLES: { [string]: { Icon: string, Sign: string, Color: Color3 } } = {
+	Offensive = { Icon = "sword", Sign = "攻", Color = Color3.fromRGB(255, 120, 90) },
+	Defensive = { Icon = "shield-check", Sign = "守", Color = Color3.fromRGB(110, 200, 255) },
 }
 
 type Picture = {
@@ -80,7 +78,7 @@ local cards: { [GuiObject]: CardArt.Art } = {} -- the boxes that HeroCards.light
 local HeroCards = {}
 
 HeroCards.Size = SIZE
-HeroCards.Classes = CLASSES
+HeroCards.Roles = ROLES
 
 local function getRarity(id: string): string
 	local rarity = Economy.getRarity(id)
@@ -192,8 +190,8 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 		card.place(frame, STAND_OUT)
 	else
 		local design = Fighters[id]
-		local class = CLASSES[if design then design.Class else "Ninja"]
-		local backdrop = CardArt.addBackdrop(parent, rarity, class.Icon, class.Sign)
+		local role = ROLES[if design then design.Role else "Offensive"]
+		local backdrop = CardArt.addBackdrop(parent, rarity, role.Icon, role.Sign)
 		frame:GetPropertyChangedSignal("ImageColor3"):Connect(function()
 			backdrop.setFound(frame.ImageColor3 ~= UNKNOWN)
 		end)
@@ -335,10 +333,10 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 	money.Text = `¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
 	money.ZIndex = 4
 
-	local class = if design then CLASSES[design.Class] else nil
-	if class then
-		local icon = UiStyle.icon(button, class.Icon, class.Sign, 18, class.Color)
-		icon.Name = "Class"
+	local role = if design then ROLES[design.Role] else nil
+	if role then
+		local icon = UiStyle.icon(button, role.Icon, role.Sign, 18, role.Color)
+		icon.Name = "Role"
 		icon.Position = UDim2.new(1, -23, 0, 5)
 		icon.ZIndex = 4
 	end
