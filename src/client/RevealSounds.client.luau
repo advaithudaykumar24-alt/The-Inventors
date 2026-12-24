@@ -6,7 +6,7 @@
 -- back after it. The ominous music belongs to the scene, just like its sound effects. So players who
 -- turned the songs of the game off hear it too.
 --
--- Two sounds of the Wood Ninja can be changed in Studio without any code: HandSign and Summon in
+-- Two sounds of the Wood Ninja can be changed in Studio without any code: Landing and Summon in
 -- SoundService.WoodNinjaSounds. Change the SoundId, Volume or PlaybackSpeed there, or put another Sound
 -- with the same name in its place. Without that folder, the ones below play.
 --
@@ -23,9 +23,6 @@ local STUDIO = "WoodNinjaSounds" -- the folder with the sounds that can be chang
 
 -- Studio is the name of the Sound in that folder that is used instead.
 type Sound = { Title: string, Asset: string, Volume: number, Creator: string, Studio: string? }
-local function createSign(): Sound
-	return { Title = "Fist Hit Palm 5 (SFX)", Asset = "rbxassetid://9114456898", Volume = 0.7, Creator = "ProSoundEffects", Studio = "HandSign" }
-end
 local SOUNDS = {
 	-- Music: one until the reveal, and one from there
 	Dread = { Title = "Mark Of The Beast", Asset = "rbxassetid://1845126750", Volume = 0.55, Creator = "APMOfficial" },
@@ -56,15 +53,17 @@ local SOUNDS = {
 	Flare = { Title = "Fire Whoosh 1 (SFX)", Asset = "rbxassetid://9114439212", Volume = 0.7, Creator = "ProSoundEffects" },
 	-- The Wood Ninja. Some recordings are in here more than once, because they overlap.
 	CardCreak = { Title = "Wood Creak Intense Cracking Splintering 2 (SFX)", Asset = "rbxassetid://9120831677", Volume = 0.45, Creator = "ProSoundEffects" },
-	Rumble = { Title = "Rumble Earth Rumble Slow Build Heavy 1 (SFX)", Asset = "rbxassetid://9118749929", Volume = 0.8, Creator = "ProSoundEffects" },
+	Birds = { Title = "Birds Park 2 (SFX)", Asset = "rbxassetid://9113444360", Volume = 0.6, Creator = "ProSoundEffects" },
 	LeavesOne = { Title = "Foliage Movement 1 (SFX)", Asset = "rbxassetid://9114518077", Volume = 0.7, Creator = "ProSoundEffects" },
 	LeavesTwo = { Title = "Foliage Movement 2 (SFX)", Asset = "rbxassetid://9114518070", Volume = 0.35, Creator = "ProSoundEffects" },
 	RootsGrow = { Title = "Wood Crack Thick Splintering Bursts Creaking (SFX)", Asset = "rbxassetid://9126239755", Volume = 0.6, Creator = "ProSoundEffects" },
-	RootsBend = { Title = "Wood Creak Intense Cracking Splintering 2 (SFX)", Asset = "rbxassetid://9120831677", Volume = 0.6, Creator = "ProSoundEffects" },
-	SignOne = createSign(), -- four, because the signs are faster than a sound
-	SignTwo = createSign(),
-	SignThree = createSign(),
-	SignFour = createSign(),
+	Leap = { Title = "Whooshes Fast Wipes Quick Airy Slices 3 (SFX)", Asset = "rbxassetid://9120704978", Volume = 0.7, Creator = "ProSoundEffects" },
+	Spin = { Title = "Whoosh Heavy Punches 3 (SFX)", Asset = "rbxassetid://9120729007", Volume = 0.8, Creator = "ProSoundEffects" },
+	Kick = { Title = "Fist Hit Palm 5 (SFX)", Asset = "rbxassetid://9114456898", Volume = 0.8, Creator = "ProSoundEffects" },
+	Landing = { Title = "Body Fall 1 (SFX)", Asset = "rbxassetid://9113469292", Volume = 1, Creator = "ProSoundEffects", Studio = "Landing" },
+	LandingBoom = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125403433", Volume = 0.9, Creator = "ProSoundEffects" },
+	LandingRocks = { Title = "Deep Impacts 7 (SFX)", Asset = "rbxassetid://9114036511", Volume = 0.8, Creator = "ProSoundEffects" },
+	Rustle = { Title = "Foliage Movement 1 (SFX)", Asset = "rbxassetid://9114518077", Volume = 0.7, Creator = "ProSoundEffects" }, -- its card
 	Summon = { Title = "Deep Gaia Rolling Impact 3", Asset = "rbxassetid://1841354543", Volume = 1, Creator = "APMOfficial", Studio = "Summon" },
 	GuardianWood = { Title = "Wood Crack Thick Splintering Bursts Creaking (SFX)", Asset = "rbxassetid://9126239755", Volume = 0.8, Creator = "ProSoundEffects" },
 	SettleThud = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125403433", Volume = 0.9, Creator = "ProSoundEffects" },
@@ -97,14 +96,15 @@ local FOX: Moments = {
 }
 local FOREST: Moments = {
 	Shake = { { { Sound = "CardCreak", Speed = 0.8 } } },
-	Stir = { { { Sound = "Rumble", From = 6 }, { Sound = "LeavesOne" } } },
-	Roots = { { { Sound = "RootsGrow" } } },
-	Leaves = { { { Sound = "LeavesTwo" } } },
-	Doors = { { { Sound = "RootsBend", Speed = 0.6 } } },
-	Sign = { { { Sound = "SignOne" } }, { { Sound = "SignTwo", Speed = 1.08 } }, { { Sound = "SignThree", Speed = 0.94 } }, { { Sound = "SignFour", Speed = 1.04 } } },
-	Pulse = { { { Sound = "Summon", From = 0.36 } } },
+	Stir = { { { Sound = "Birds", From = 2 }, { Sound = "LeavesOne" } } },
+	Leap = { { { Sound = "Leap" }, { Sound = "LeavesTwo" } } },
+	Kick = { { { Sound = "Kick", Speed = 0.8 } } },
+	Spin = { { { Sound = "Spin" } } },
+	Land = { { { Sound = "Landing" }, { Sound = "LandingBoom" }, { Sound = "LandingRocks" } } },
+	Pulse = { { { Sound = "Summon", From = 0.36 }, { Sound = "RootsGrow" } } },
 	Guardian = { { { Sound = "GuardianWood", Speed = 0.7 } } },
 	Reveal = { { { Sound = "SettleThud" }, { Sound = "Gong", After = 0.4, Speed = 0.8 } } },
+	Flip = { { { Sound = "Rustle" } } }, -- the leaves of its card
 }
 -- By the id of the hero
 local SCENES: { [string]: Moments } = { GearGuardian = FOX, RootQueen = FOREST }
@@ -169,9 +169,11 @@ local function readPicks()
 	end
 end
 readPicks() -- already here, so they have time to load
+local cardSounds: { [string]: boolean } = {} -- these go on after the scene
 for _, moments in SCENES do
 	for fader, moment in { [after] = "Reveal", [card] = "Flip" } do
 		for _, item in if moments[moment] then moments[moment][1] else {} do
+			cardSounds[item.Sound] = cardSounds[item.Sound] or moment == "Flip"
 			local wire = sounds[item.Sound]:FindFirstChildWhichIsA("Wire")
 			if wire then
 				wire.TargetInstance = fader
@@ -254,7 +256,7 @@ local function stop()
 	task.delay(1.6, function()
 		if part == current then
 			for name, sound in sounds do
-				if name ~= "Flare" then
+				if not cardSounds[name] then
 					sound:Stop()
 				end
 			end

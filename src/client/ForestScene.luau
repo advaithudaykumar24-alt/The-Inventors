@@ -1,14 +1,17 @@
 --!strict
--- The cutscene of the Wood Ninja, the Forest Sovereign: 8.5 seconds in a dark, misty forest. Emerald light
--- cracks the ground, roots grow around the platform and open like doors, and he raises his head. He makes a
--- lot of fast hand signs, a pulse runs through the roots, and a wooden guardian rises behind him.
+-- The cutscene of the Wood Ninja, the Forest Sovereign: 9 seconds in a sunny forest. A shadow bounces from
+-- tree to tree, spinning, and leaps across the sun. Cut: he slams into the ground on one fist, so hard that
+-- the screen shakes and the ground breaks. He looks up, gets back on his feet, and the forest answers:
+-- flowers open, roots curl out of the ground, and a wooden guardian rises behind him.
+-- NinjaJump has how he moves until then, and the camera of the first shot.
 --
 -- RevealScenes explains t and r, and Client/RevealSounds plays something at every cue. He is in view long
--- before the reveal at Time, so there is no flash there: it is the moment he lowers his hands. Both times
--- together are T, for everything that just goes on.
+-- before the reveal at Time, so there is no flash there: it is the moment his hands go to his waist. Both
+-- times together are T, for everything that just goes on.
 --
--- With reduced motion the camera cuts between three still shots, and the leaves only drift. In low graphics
--- there are fewer roots, trees and leaves, the guardian is simpler, and there are no particles.
+-- With reduced motion there is no jump: the camera cuts between three still shots, and he is already in
+-- his crouch in the second one. In low graphics there are fewer roots, trees and leaves, the guardian is
+-- simpler, and there are no particles.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -16,60 +19,44 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
 local Models = require(Shared:WaitForChild("Models"))
+local ForestCard = require(script.Parent:WaitForChild("ForestCard"))
+local NinjaJump = require(script.Parent:WaitForChild("NinjaJump"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 type Stage = any -- a RevealStage
+type Places = HeroIdles.Places
 
 local V, V2, C, A = Vector3.new, Vector2.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local ramp = RevealStage.ramp
 local PI = math.pi
-local UP = Vector3.yAxis
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 local CYLINDER = Enum.PartType.Cylinder
-local LYING = A(0, 0, PI / 2) -- turns the flat side of a cylinder up
 local FAR = C(0, -140, 0) -- out of sight
 
 local ID = "RootQueen"
 
--- The hand signs, in this order. Forward, In and Out are the same as in Shared/HeroIdles, and Roll turns a
--- fist around its own arm. To add a sign, add a line: everything after it waits a little longer.
-type Arm = HeroIdles.Arm
-type Sign = { Right: Arm, Left: Arm, Twist: number }
-local HANG: Arm = { Forward = 3, Out = 9 }
-local SIGNS: { Sign } = {
-	{ Right = { Forward = 102, In = 46 }, Left = { Forward = 102, In = 46 }, Twist = 0 }, -- together, high
-	{ Right = { Forward = 98, In = 62, Roll = 90 }, Left = { Forward = 58, In = 66 }, Twist = 7 }, -- one fist on the other
-	{ Right = { Forward = 66, In = 60 }, Left = { Forward = 128, In = 34, Roll = 45 }, Twist = -9 }, -- one hand up
-	{ Right = { Forward = 58, In = 60, Roll = 45 }, Left = { Forward = 58, In = 60, Roll = 45 }, Twist = 0 }, -- together, low
-	{ Right = { Forward = 92, In = 64, Shoulder = 0.3 }, Left = { Forward = 64, In = 64, Shoulder = 0.3 }, Twist = 8 }, -- crossed
-	{ Right = { Forward = 58, In = 66 }, Left = { Forward = 98, In = 62, Roll = 90 }, Twist = -7 },
-	{ Right = { Forward = 128, In = 34, Roll = 45 }, Left = { Forward = 66, In = 60 }, Twist = 9 },
-	{ Right = { Forward = 84, In = 56, Roll = 90 }, Left = { Forward = 84, In = 56, Roll = 90 }, Twist = 0 },
-	{ Right = { Forward = 64, In = 64, Shoulder = 0.3 }, Left = { Forward = 92, In = 64, Shoulder = 0.3 }, Twist = -8 },
-	{ Right = { Forward = 112, In = 52, Roll = 45 }, Left = { Forward = 112, In = 52, Roll = 45 }, Twist = 0 },
-	{ Right = { Forward = 98, In = 62, Roll = 90 }, Left = { Forward = 58, In = 66 }, Twist = 7 },
-	{ Right = { Forward = 72, In = 4, Out = 12 }, Left = { Forward = 72, In = 4, Out = 12 }, Twist = 0 }, -- wide, for the last one
-}
-local SEAL: Arm = { Forward = 78, In = 47, Shoulder = 0.1 } -- the one that he holds
-local BEAT = 0.105 -- seconds for each sign
-
-local OPENS, LIFTS, STARTS = 2.5, 3.25, 3.85 -- roots, head, hand signs
-local JOINS = STARTS + #SIGNS * BEAT -- the last sign
-local PULSE = JOINS + 0.09 -- light
+local LEAPS, LANDS = NinjaJump.Leaps, NinjaJump.Lands
+local TOUCHES = NinjaJump.Touches -- the trees he kicks
+local CUTS = NinjaJump.Cuts -- from the trees to the ground, where he is about to land
+local FIST = NinjaJump.Fist -- where he hits it
+local PULSE = 5.7 -- the forest answers
 local RISES = PULSE + 0.05 -- the guardian
-local TIME, STAY = PULSE + 1.3, 2 -- seconds until he lowers his hands, and after that
+local TIME, STAY = 7, 2.4 -- seconds until his hands go to his waist, and after that
 local SPEED = 24 -- studs per second that the pulse travels
 local SHOT = { Far = 1.08, From = 1.5, At = 3.3 } -- low, so the guardian towers over him
 
-local GROUND = -0.5 -- he stands on a platform, half a stud higher
+local HIDES = V(1, 6, 6) -- where he waits, too see-through to notice
+
+local GROUND = 0
 local SEED = 7 -- the same forest every time, so nothing ever ends up in front of his face
 local NEAR = 3.5 -- studs that leaves stay away from the camera
-local EMERALD, DIM, HOT = rgb(40, 200, 136), rgb(6, 36, 30), rgb(190, 255, 224)
-local GOLD = rgb(255, 222, 168)
-local BARK = { rgb(92, 66, 48), rgb(78, 56, 42), rgb(104, 76, 56) }
-local OLD_BARK = { rgb(50, 44, 36), rgb(42, 39, 33), rgb(58, 50, 40) } -- the guardian, darker than the mist
+local EMERALD, DIM, HOT = rgb(96, 220, 96), rgb(60, 104, 48), rgb(236, 255, 176)
+local GOLD, SKY, HAZE = rgb(255, 232, 160), rgb(96, 190, 255), rgb(255, 250, 200)
+local BARK = { rgb(122, 88, 60), rgb(106, 76, 52), rgb(138, 100, 68) }
+local OLD_BARK = { rgb(112, 86, 60), rgb(98, 74, 52), rgb(126, 96, 66) } -- the guardian
+local GREENS = { rgb(86, 152, 52), rgb(112, 172, 60), rgb(70, 134, 54), rgb(140, 188, 74) }
 
 local function mix(a: number, b: number, share: number): number
 	return a + (b - a) * share
@@ -189,12 +176,61 @@ end
 local CLOUD = { { 0, 0 }, { 0.35, 0.3 }, { 0.75, 0.85 }, { 1, 1 } }
 local BANK = { { 0, 1 }, { 0.35, 0.8 }, { 0.7, 0.2 }, { 0.88, 0.5 }, { 1, 1 } }
 
+-- If the picture of his bumps doesn't load, Roblox draws all of him grey. That happens in Studio. He looks
+-- almost the same without it.
+local function usePlainPicture(hero: Instance)
+	for _, item in hero:GetDescendants() do
+		local part = item.Parent
+		if item:IsA("SurfaceAppearance") and part and part:IsA("MeshPart") then
+			part.TextureContent = item.ColorMapContent
+			item:Destroy()
+		end
+	end
+end
+
 local ForestScene = {}
 
 ForestScene.Time = TIME
 ForestScene.Stay = STAY
 ForestScene.Headline = "FOREST SOVEREIGN"
 ForestScene.Shot = SHOT
+-- A card of living branches. Behind it, where nobody sees them, he and a tree are already drawn while the
+-- card shakes. Roblox only loads pictures and meshes completely once it draws them, and without this he
+-- stays grey for the first three seconds of the scene, between trees without trunks.
+function ForestScene.Dress(box: Frame)
+	local early = Instance.new("ViewportFrame")
+	early.Name = "Early"
+	early.AnchorPoint, early.Position, early.Size = V2(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.9, 0.9)
+	early.BackgroundTransparency = 1
+	early.ZIndex = -20
+	local pictures = ReplicatedStorage:FindFirstChild("FighterPictures")
+	local hero = pictures and pictures:FindFirstChild(ID)
+	if hero then
+		local copy = hero:Clone()
+		usePlainPicture(copy)
+		copy.Parent = early
+	end
+	local at = if hero and hero:IsA("Model") then hero:GetPivot() else CFrame.identity
+	for index, name in { "TwistedTrunk", "Leaves", "Rock1", "Rock2", "Rock3", "Rock4" } do
+		local part = Instance.new("Part")
+		part.Anchored, part.Size = true, V(3, 3, 3)
+		part.CFrame = at * C(index * 2 - 7, 0, 6)
+		Models.dress(part, name, WHITE)
+		part.Parent = early
+	end
+	local camera = Instance.new("Camera")
+	camera.CFrame = at * CFrame.lookAt(V(0, 1, -9), Vector3.zero)
+	camera.Parent = early
+	early.CurrentCamera = camera
+	early.Parent = box
+	local look = ForestCard.dress(box)
+	local show = look.Show
+	look.Show = function(...)
+		early:Destroy()
+		show(...)
+	end
+	return look
+end
 
 function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 	local random = Random.new(SEED)
@@ -226,134 +262,160 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 		return part
 	end
 
+	local function pick(list: { Color3 }): Color3
+		return list[random:NextInteger(1, #list)]
+	end
+
 	----------------------------------------------------------------------
 	-- The forest
 	----------------------------------------------------------------------
-	s:sky(rgb(5, 13, 11))
-	local floor = s:part(V(318, 1, 318), C(0, GROUND - 0.5, 0), rgb(58, 68, 54), "Flat")
-	floor.Material = Enum.Material.Ground
-	-- The platform has two steps.
-	local TOP, STEP, STEP_HIGH = 4, 4.7, 0.34
-	for index, ring in { { STEP, STEP_HIGH, rgb(74, 80, 72) }, { TOP, 0.5, rgb(96, 102, 92) } } do
-		local stone = s:part(V(ring[2], ring[1] * 2, ring[1] * 2), C(0, GROUND + ring[2] / 2, 0) * A(0, index, 0) * LYING, ring[3], "Flat", CYLINDER)
-		stone.Material = Enum.Material.Slate
-	end
-	local shade, shadeGui = s:picture(V2(4.6, 4.6), C(0, 0.04, 0) * A(PI / 2, 0, 0), 20)
+	s:sky(SKY)
+	local floor = s:part(V(318, 1, 318), C(0, GROUND - 0.5, 0), rgb(150, 206, 78), "Flat")
+	floor.Material = Enum.Material.Grass
+	local shade, shadeGui = s:picture(V2(4.6, 4.6), FAR, 20)
 	shade.Name = "Shade"
-	soften(fill(shadeGui, BLACK), true, { { 0, 0.25 }, { 0.5, 0.5 }, { 1, 1 } })
+	local dark = fill(shadeGui, BLACK)
+	soften(dark, true, { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } })
 
-	-- The further away a tree is, the more of it is mist.
-	local MIST = rgb(44, 96, 76)
+	-- The further away a tree is, the more of it is haze. He kicks the first two: NinjaJump knows where their
+	-- bark is.
 	local trees = {
-		{ -19, 16, 50 }, { 21, 20, 54 }, { -33, 34, 58 }, { 35, 30, 52 }, { -26, 56, 62 }, { 29, 60, 60 }, { -50, 52, 60 },
-		{ 52, 48, 62 }, { -11, 78, 58 }, { 14, 82, 60 }, { -42, 80, 64 }, { 44, 84, 60 }, { -66, 70, 62 }, { 68, 74, 60 },
+		{ 17, 14, 50 }, { -15.2, 8, 46 }, { -23, 22, 54 }, { 27, 26, 54 }, { -34, 36, 58 }, { 37, 34, 52 }, { -24, 58, 62 }, { 27, 62, 60 },
+		{ -50, 52, 60 }, { 52, 48, 62 }, { -11, 80, 58 }, { 12, 84, 60 }, { -42, 82, 64 }, { 44, 86, 60 }, { -66, 70, 62 }, { 68, 74, 60 },
 	}
 	for index, tree in trees do
-		if not isLow or index % 2 == 1 or index < 3 then
-			local tall = tree[3]
-			mesh("TwistedTrunk", V(0.62, 1, 0.67) * tall, C(tree[1], tall / 2 - 2, tree[2]) * A(0, index * 1.7, 0), rgb(8, 18, 15):Lerp(MIST, tree[2] / 100), "Neon")
+		if not isLow or index < 5 or index % 2 == 1 then
+			local x, z, tall = tree[1], tree[2], tree[3]
+			local hazy = math.clamp((z - 12) / 80, 0, 0.9)
+			local trunk = mesh("TwistedTrunk", V(0.62, 1, 0.67) * tall, C(x, tall / 2 - 1, z) * A(0, index * 1.7, 0), pick(BARK):Lerp(HAZE, hazy), if z > 40 then "Neon" else nil)
+			if z <= 40 then
+				trunk.Material = Enum.Material.Wood
+			end
+			-- Leaves at the top, and a bush at the foot
+			for clump = 1, if isLow then 1 else 3 do
+				local size = tall * random:NextNumber(0.3, 0.42)
+				local turn = clump * 2.1 + index
+				mesh("Leaves", V(1.25, 0.72, 1.1) * size, C(x + math.sin(turn) * tall * 0.16, tall * random:NextNumber(0.68, 0.84), z + math.cos(turn) * tall * 0.12) * A(0, turn, 0), pick(GREENS):Lerp(HAZE, hazy * 0.8))
+			end
+			if z > 18 then
+				mesh("Leaves", V(1.5, 0.8, 1.2) * random:NextNumber(6, 9), C(x + random:NextNumber(-4, 4), 1.4, z - 3) * A(0, index, 0), pick(GREENS):Lerp(HAZE, hazy * 0.8))
+			end
 		end
 	end
-	for index, clump in { { -25, 27, 18, 19 }, { 27, 29, 22, 20 }, { -14, 37, 26, 18 }, { 16, 38, 28, 18 } } do
-		mesh("Leaves", V(1.3, 0.7, 1) * clump[4], C(clump[1], clump[2], clump[3]) * A(0, index * 2, 0), rgb(16, 38, 28))
+	-- Branches with leaves hang into the picture from above. The sun shines through between them.
+	for index, clump in { { -15, 24, 6, 15 }, { 17, 25, 4, 15 }, { -25, 19, 14, 14 }, { 26, 21, 12, 15 } } do
+		if not isLow or index <= 2 then
+			mesh("Leaves", V(1.4, 0.6, 1.1) * clump[4], C(clump[1], clump[2], clump[3]) * A(0, index * 2, 0), pick(GREENS))
+		end
 	end
-	for index, spot in { V(-8.8, 0, 1.4), V(9.2, 0, 1.8), V(-6.2, 0, 7), V(6.6, 0, 7.4), V(-10.6, 0, -7.4), V(11.4, 0, -8.6), V(-5, 0, -16.4), V(6, 0, -14.6) } do
-		if not isLow or index <= 4 then
+	for index, spot in { V(-8.6, 0, 3), V(9.4, 0, 2.6), V(12.4, 0, 6), V(-11.4, 0, -6.6), V(11.8, 0, -7.6), V(6.2, 0, 8.4) } do
+		if not isLow or index <= 3 then
 			local wide = random:NextNumber(1.6, 2.8)
-			mesh(Models.Rocks[(index - 1) % 4 + 1], V(1.25, 0.8, 1) * wide, C(spot + V(0, GROUND + wide * 0.22, 0)) * A(0, index * 1.3, 0), rgb(84, 98, 86))
+			mesh(Models.Rocks[(index - 1) % 4 + 1], V(1.25, 0.8, 1) * wide, C(spot + V(0, wide * 0.22, 0)) * A(0, index * 1.3, 0), rgb(168, 172, 150))
 		end
 	end
 	local TUFTS = { "TuftSmall", "TuftRound", "TuftTall" }
-	for index = 1, if isLow then 0 else 44 do
+	for index = 1, if isLow then 0 else 110 do
 		local turn = random:NextNumber(0, 2 * PI)
-		local spot = around(turn, 5.6 + 16 * math.sqrt(random:NextNumber()), GROUND)
-		-- Not where the camera comes in
-		local free = if spot.Z > 0 then 0 elseif spot.Z > -11 then 2.8 else 5.5
+		local spot = around(turn, 3.4 + 19 * math.sqrt(random:NextNumber()), GROUND)
+		-- Not where the camera is
+		local free = if spot.Z > 0 then 0 elseif spot.Z > -3 then 2.4 else 4.4
 		local tuft = if math.abs(spot.X) >= free then borrow("GrassModels", TUFTS[index % #TUFTS + 1]) else nil
 		if tuft then
-			tuft.Size *= random:NextNumber(0.9, 1.6)
-			tuft.Color = rgb(62, 128, 72):Lerp(rgb(96, 150, 70), random:NextNumber())
+			tuft.Size *= random:NextNumber(0.8, 1.5)
+			tuft.Color = rgb(104, 168, 62):Lerp(rgb(150, 196, 78), random:NextNumber())
 			s:move(tuft, C(spot + V(0, tuft.Size.Y * 0.45, 0)) * A(0, turn * 5, 0))
 		end
 	end
 
-	-- Behind everything is a glow in the mist. It follows the camera, so its edges never show.
-	local back, backGui = s:picture(V2(330, 150), FAR, 4)
-	local haze = fill(backGui, WHITE)
+	-- Behind everything is the sky: a box of pictures that turns with the camera, so its edges never show.
+	-- They only touch each other. Roblox would draw overlapping ones in the wrong order.
+	local sky: { { Part: BasePart, At: CFrame } } = {}
+	local function addSky(size: Vector2, at: CFrame): Frame
+		local part, gui = s:picture(size, FAR, 2)
+		table.insert(sky, { Part = part, At = at })
+		return fill(gui, WHITE)
+	end
 	local colors = Instance.new("UIGradient")
 	colors.Rotation = 90
 	colors.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, rgb(4, 12, 10)),
-		ColorSequenceKeypoint.new(0.45, rgb(14, 40, 32)),
-		ColorSequenceKeypoint.new(0.8, rgb(58, 122, 96)),
-		ColorSequenceKeypoint.new(1, rgb(38, 86, 68)),
+		ColorSequenceKeypoint.new(0, SKY),
+		ColorSequenceKeypoint.new(0.4, rgb(158, 214, 240)),
+		ColorSequenceKeypoint.new(0.68, rgb(226, 242, 214)),
+		ColorSequenceKeypoint.new(0.8, HAZE),
+		ColorSequenceKeypoint.new(1, rgb(186, 214, 136)),
 	})
-	colors.Parent = haze
-	local function addGlow(name: string, size: Vector2, at: CFrame, color: Color3): Frame
+	colors.Parent = addSky(V2(250, 150), C(0, 46, -100) * A(0, PI, 0))
+	for _, side in { -1, 1 } do
+		colors:Clone().Parent = addSky(V2(140, 150), C(side * 125, 46, -30) * A(0, side * PI / 2, 0))
+	end
+	addSky(V2(250, 140), C(0, 121, -30) * A(-PI / 2, 0, 0)).BackgroundColor3 = SKY
+	local function addGlow(name: string, size: Vector2, at: CFrame, color: Color3, clear: number, shape: { { number } }?): (Frame, BasePart)
 		local part, gui = s:picture(size, at, if size.X > 60 then 5 else 12)
 		part.Name = name
 		local item = fill(gui, color)
-		item.BackgroundTransparency = 1
-		soften(item, true, CLOUD)
-		return item
+		item.BackgroundTransparency = clear
+		soften(item, true, shape or CLOUD)
+		return item, part
 	end
-	local halo = addGlow("Halo", V2(100, 100), C(0, 14, 70), rgb(150, 236, 178))
-	local doorway = addGlow("Doorway", V2(16, 16), C(0, 3.8, 2.6), rgb(180, 255, 216))
-	local pool = addGlow("Pool", V2(44, 44), C(0, GROUND + 0.02, 0) * A(PI / 2, 0, 0), EMERALD)
+	local sun, sunPart = addGlow("Sun", V2(120, 120), FAR, rgb(255, 246, 196), 0.1)
+	local _, sunHeart = addGlow("SunHeart", V2(34, 34), FAR, WHITE, 0, { { 0, 0 }, { 0.48, 0.05 }, { 0.62, 0.55 }, { 1, 1 } })
+	-- In the first shot the sun is right behind him when he is high in the air.
+	local TOP = LANDS - 0.43
+	local below, high = NinjaJump.look(TOP), NinjaJump.get(TOP).Position + V(0, 3, 0)
+	local toSun = (high - below).Unit
+	local function placeSun(isHigh: boolean)
+		local share = if isHigh then 0.62 else 1
+		sunPart.Size, sunHeart.Size = V(120 * share, 120 * share, 0.2), V(34 * share, 34 * share, 0.2)
+		s:move(sunPart, if isHigh then CFrame.lookAt(below + toSun * 82, below) else C(24, 44, 92))
+		s:move(sunHeart, if isHigh then CFrame.lookAt(below + toSun * 81, below) else C(23.5, 43, 90))
+	end
+	placeSun(false)
+	local pool = addGlow("Pool", V2(44, 44), C(0, GROUND + 0.02, 0) * A(PI / 2, 0, 0), HOT, 1)
 
-	-- Far away the ground disappears in the mist, and there are banks of it one behind the other.
+	-- Far away the ground disappears in the haze.
 	local _, distance = s:picture(V2(316, 316), C(0, GROUND + 0.05, 0) * A(PI / 2, 0, 0), 2)
-	soften(fill(distance, rgb(58, 122, 96)), true, { { 0, 1 }, { 0.1, 1 }, { 0.26, 0.45 }, { 0.5, 0 }, { 1, 0 } })
-	for index, bank in { { 13, 110, 10, 0.6 }, { 25, 150, 17, 0.55 }, { 46, 230, 26, 0.45 } } do
+	soften(fill(distance, HAZE), true, { { 0, 1 }, { 0.16, 1 }, { 0.36, 0.55 }, { 0.6, 0.1 }, { 1, 0 } })
+	for index, bank in { { 29, 170, 18, 0.72 }, { 50, 230, 28, 0.6 } } do
 		if not isLow or index == 2 then
 			local _, gui = s:picture(V2(bank[2], bank[3]), C(0, GROUND + bank[3] / 2, bank[1]), 4)
-			local item = fill(gui, rgb(126, 206, 172))
+			local item = fill(gui, rgb(246, 252, 214))
 			item.BackgroundTransparency = bank[4]
 			soften(item, false, BANK)
 		end
 	end
 
-	local shafts: { Frame } = {}
-	for index, place in if isLow then { V(-7, 15, 11) } else { V(-13, 16, 12), V(-3.5, 17, 9), V(9, 16, 14) } do
-		local _, gui = s:picture(V2(4 + index, 46), C(place) * A(0, 0, 0.32), 5)
-		local item = fill(gui, GOLD)
-		item.BackgroundTransparency = 1
-		soften(item, false, { { 0, 0.2 }, { 0.6, 0.65 }, { 1, 1 } })
-		shafts[index] = item
+	-- Sunbeams. They are made of strips, so their sides are soft too.
+	local strips: { { Item: Frame, Beam: number, Power: number } } = {}
+	for index, place in if isLow then { V(6, 16, 11) } else { V(15, 17, 12), V(5, 18, 9.5), V(-5, 18, 14), V(-14, 17, 11) } do
+		local _, gui = s:picture(V2(4 + index, 50), C(place) * A(0, 0, -0.4), 5)
+		local count = if isLow then 5 else 9
+		for strip = 1, count do
+			local item = fill(gui, GOLD)
+			item.Size, item.Position = UDim2.fromScale(1 / count, 1), UDim2.fromScale((strip - 1) / count, 0)
+			soften(item, false, { { 0, 0.2 }, { 0.6, 0.6 }, { 1, 1 } })
+			table.insert(strips, { Item = item, Beam = index, Power = math.sin((strip - 0.5) / count * PI) ^ 1.5 })
+		end
 	end
 
-	-- Gold on him, and emerald on the roots behind him. The emerald light has to stay far from him, because
-	-- in some lighting styles it would colour his face too. Low graphics has no lights, so the sun is gold.
-	local function addLight(kind: string, at: CFrame, color: Color3, range: number): any
-		local holder = s:part(V(0.2, 0.2, 0.2), at, color)
-		holder.Transparency = 1
-		local light = Instance.new(kind) :: any
-		light.Color, light.Range, light.Brightness = color, range, 0
-		light.Parent = holder
-		return light
-	end
-	local sunny = addLight("SpotLight", CFrame.lookAt(V(-7, 9, -9), V(0, 3, 0)), GOLD, 26)
-	sunny.Angle = 50
-	local rims = { addLight("PointLight", C(-6.5, 6, 9), EMERALD, 12), addLight("PointLight", C(6.5, 6, 9), EMERALD, 12) }
-	local early = addLight("PointLight", C(0, 1.5, -9.5), EMERALD, 16) -- until the roots open
+	-- Low graphics has no lights, so the sun of the world is warm too.
+	local holder = s:part(V(0.2, 0.2, 0.2), CFrame.lookAt(V(-7, 9, -9), V(0, 3, 0)), GOLD)
+	holder.Transparency = 1
+	local sunny = Instance.new("SpotLight")
+	sunny.Color, sunny.Range, sunny.Angle, sunny.Brightness = GOLD, 26, 50, 0.9
+	sunny.Parent = holder
 
 	----------------------------------------------------------------------
-	-- Everything that glows. The pulse starts at his hands.
+	-- Roots. They slide out of the ground along their curve, thin end first. Each root is a few strands
+	-- that wind around each other, with a vein of light in between.
 	----------------------------------------------------------------------
 	type Vein = { Part: BasePart, Far: number, Power: number }
 	local veins: { Vein } = {}
-	local function addVein(size: Vector3, far: number, shape: Enum.PartType?): BasePart
-		local part = s:part(size, FAR, DIM, nil, shape)
-		table.insert(veins, { Part = part, Far = far, Power = 0 })
-		return part
-	end
 	local function light(T: number)
-		-- It gets dimmer when he appears, and stronger with every sign.
-		local start = 0.72 * ramp(T, 0.05, 0.7) - 0.34 * ramp(T, 1.7, 2.9) + 0.4 * ramp(T, STARTS, PULSE) * (1 - ramp(T, PULSE + 0.1, PULSE + 0.9))
 		local front = (T - PULSE) * SPEED
 		for _, vein in veins do
 			local since = front - vein.Far
-			local power = math.min(start + (if since > 0 then 1.1 * math.exp(since * -0.16) + 0.34 else 0), 1.2)
+			local power = if since > 0 then math.min(1.1 * math.exp(since * -0.12) + 0.6, 1.2) else 0
 			if math.abs(power - vein.Power) > 0.012 then
 				vein.Power = power
 				vein.Part.Color = if power < 0.75 then DIM:Lerp(EMERALD, power / 0.75) else EMERALD:Lerp(HOT, (power - 0.75) / 0.45)
@@ -361,79 +423,14 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 		end
 	end
 
-	-- Cracks in the shape of roots. Each piece grows when the light gets there.
-	type Crack = { Part: BasePart, From: Vector3, Way: Vector3, Out: Vector3, Wide: number, Starts: number, Shown: number }
-	local cracks: { Crack } = {}
-	local function addCrack(from: Vector3, to: Vector3, out: Vector3, wide: number, gone: number)
-		local part = addVein(V(0.05, 0.05, 0.05), V(from.X, 0, from.Z).Magnitude)
-		table.insert(cracks, { Part = part, From = from, Way = to - from, Out = out, Wide = wide, Starts = 0.05 + gone * 0.048, Shown = -1 })
-	end
-	-- Over the forest floor. It bends, gets thinner and splits.
-	local STRIDE = if isLow then 2.6 else 1.3
-	local function wander(from: Vector3, heading: number, wide: number, gone: number, long: number, splits: number)
-		local place, bend, left = from, 0, long
-		while left > 0 do
-			bend = bend * 0.35 + random:NextNumber(-0.6, 0.6)
-			local to = place + around(heading + bend, STRIDE, 0)
-			local thin = wide * (0.25 + 0.75 * left / long)
-			addCrack(place, to, UP, thin, gone)
-			place, left, gone = to, left - STRIDE, gone + STRIDE
-			if splits > 0 and left > STRIDE and random:NextNumber() < 0.35 then
-				splits -= 1
-				local side = if random:NextNumber() < 0.5 then -1 else 1
-				wander(place, heading + side * random:NextNumber(0.5, 0.9), thin * 0.75, gone, random:NextNumber(2.5, 5.5), 0)
-			end
-		end
-	end
-	local ways = if isLow then 6 else 9
-	for index = 1, ways do
-		local turn = (index + random:NextNumber(-0.25, 0.25)) / ways * 2 * PI
-		local last = around(turn, 0.7, 0.02)
-		for _, far in if isLow then { TOP + 0.03 } else { 1.8, 2.9, TOP + 0.03 } do
-			turn += random:NextNumber(-0.14, 0.14)
-			local to = around(turn, far, 0.02)
-			addCrack(last, to, UP, 0.06, far)
-			last = to
-		end
-		-- Down the two steps
-		local middle = GROUND + STEP_HIGH + 0.02
-		for _, step in { { TOP + 0.03, middle }, { STEP + 0.03, middle }, { STEP + 0.03, GROUND + 0.03 } } do
-			turn += random:NextNumber(-0.05, 0.05)
-			local to = around(turn, step[1], step[2])
-			addCrack(last, to, if to.Y < last.Y then around(turn, 1, 0) else UP, 0.06, step[1])
-			last = to
-		end
-		wander(last, turn, 0.08, STEP, 15, if isLow then 0 else 2)
-	end
-	local function growCracks(T: number)
-		for _, crack in cracks do
-			local share = ramp(T, crack.Starts, crack.Starts + 0.16)
-			if share ~= crack.Shown then
-				crack.Shown = share
-				if share > 0 then
-					local way = crack.Way * share
-					crack.Part.Size = V(way.Magnitude + crack.Wide * 0.5, 0.05, crack.Wide)
-					s:move(crack.Part, lay(crack.From, way, crack.Out))
-				end
-			end
-		end
-	end
-	local wave = s:ring(if isLow then 20 else 34, 0.5, 0.12, HOT)
-
-	----------------------------------------------------------------------
-	-- Roots. They slide out of the ground along their curve, thin end first, and can bend to another one.
-	-- Each root is a few strands that wind around each other, with a vein of light in between.
-	----------------------------------------------------------------------
 	type Strand = { Parts: { [number]: BasePart }, Turn: number, Out: { number } }
-	type Root = { Shut: Curve, Open: Curve?, Count: number, Twist: number, Strands: { Strand }, Starts: number, Leaves: number?, Shown: number }
-	type Growth = { Starts: number, Strands: number, Piece: number?, Vein: boolean?, Open: { Vector3 }?, Leaves: number? }
+	type Root = { Curve: Curve, Count: number, Twist: number, Strands: { Strand }, Starts: number, Shown: number }
 	local roots: { Root } = {}
-	local GROW, BEND, TWIST = 1.05, 0.9, 0.3 -- seconds, seconds, and radians in a stud
-	local function addRoot(shut: { Vector3 }, thick: number, how: Growth): Curve
-		local curve = trace(shut)
-		local open = if how.Open then trace(how.Open) else nil
-		local count = math.ceil(curve.Long / (if isLow then 1.5 else how.Piece or 0.95))
-		local strands = if isLow then 1 else how.Strands
+	local GROW, TWIST = 0.95, 0.3 -- seconds, and radians in a stud
+	local function addRoot(points: { Vector3 }, thick: number, starts: number, strands: number, hasVein: boolean): Curve
+		local curve = trace(points)
+		local count = math.ceil(curve.Long / (if isLow then 1.5 else 0.8))
+		strands = if isLow then 1 else strands
 		local twist = TWIST * curve.Long / count
 		local front = -PI / 2 - twist * count * 0.45 -- so the vein faces the camera halfway up
 		local function getWide(index: number): number
@@ -458,76 +455,76 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			out, across = 0.3, 0.66
 		end
 		for strand = 1, strands do
-			local color, own = BARK[random:NextInteger(1, #BARK)], random:NextNumber(0.88, 1.08)
+			local color, own = pick(BARK), random:NextNumber(0.88, 1.08)
 			table.insert(made, addStrand(front + (strand - 0.5) / strands * 2 * PI, out, function(index)
 				local wide = getWide(index + 0.5) * across * own
 				return wood(V(long * 1.16, wide, wide), color, CYLINDER)
 			end))
 		end
-		if how.Vein then
+		if hasVein then
 			local deep = if strands == 1 then 0.48 elseif strands == 2 then 0.3 else 0.36
 			table.insert(made, addStrand(front, deep, function(index)
 				if index > count * 0.85 then
 					return nil
 				end
 				local wide = 0.035 + getWide(index) * 0.055
-				local place = follow(open or curve, index / count)
-				return addVein(V(long * 1.1, wide, wide), (place - V(0, 4, -1)).Magnitude, CYLINDER)
+				local part = s:part(V(long * 1.1, wide, wide), FAR, DIM, nil, CYLINDER)
+				table.insert(veins, { Part = part, Far = follow(curve, index / count).Magnitude, Power = 0 })
+				return part
 			end))
 		end
-		table.insert(roots, { Shut = curve, Open = open, Count = count, Twist = twist, Strands = made, Starts = how.Starts, Leaves = how.Leaves, Shown = -1 })
+		table.insert(roots, { Curve = curve, Count = count, Twist = twist, Strands = made, Starts = starts, Shown = -1 })
 		return curve
 	end
 
+	-- What grows once the pulse gets there: leaves on the roots, and flowers in the grass.
 	type Sprout = { Mesh: SpecialMesh, Full: Vector3, At: number, Shown: number }
 	local sprouts: { Sprout } = {}
-	-- A clump of leaves on a root, which grows once the pulse has passed.
-	local function addSprout(curve: Curve, share: number, size: number)
+	local function sprout(clump: BasePart, place: Vector3, wait: number)
+		local shape = clump:FindFirstChildWhichIsA("SpecialMesh") :: SpecialMesh
+		table.insert(sprouts, { Mesh = shape, Full = shape.Scale, At = PULSE + place.Magnitude / SPEED + wait, Shown = -1 })
+	end
+	local function addLeaves(curve: Curve, share: number, size: number)
 		local place, along = follow(curve, share), follow(curve, share + 0.03) - follow(curve, share - 0.03)
 		local at = lay(place, along, V(place.X, place.Y - 4, 0)) * C(0, size * 0.2, size * -0.1) * A(random:NextNumber(-0.4, 0.4), random:NextNumber(-0.3, 0.3), random:NextNumber(-0.2, 0.2))
-		local clump = mesh("Leaves", V(1.9, 0.85, 1.3) * size, at, rgb(36, 92, 54):Lerp(rgb(74, 122, 56), random:NextNumber()))
-		local shape = clump:FindFirstChildWhichIsA("SpecialMesh") :: SpecialMesh
-		table.insert(sprouts, { Mesh = shape, Full = shape.Scale, At = PULSE + (place - V(0, 4, -1)).Magnitude / SPEED + 0.1, Shown = -1 })
+		sprout(mesh("Leaves", V(1.9, 0.85, 1.3) * size, at, pick(GREENS)), place, 0.65)
 	end
-
 	for _, side in { -1, 1 } do
-		local late = if side > 0 then 0.12 else 0
-		-- The arch behind him
-		local inner = addRoot({ V(side * 6.6, GROUND, 3.4), V(side * 7.6, 4, 3.6), V(side * 6, 8.6, 4), V(side * 2, 11, 4.4), V(side * -2.4, 10.6, 4.8) }, 1.75, { Starts = 1 + late, Strands = 3, Vein = true })
-		local outer = addRoot({ V(side * 9.4, GROUND, 5.2), V(side * 10.8, 6, 5.6), V(side * 8, 11.6, 6), V(side * 2.6, 14.2, 6.4), V(side * -2.6, 13.2, 6.8) }, 1.5, { Starts = 1.15 + late, Strands = 2 })
-		addSprout(outer, 0.52, 2.1)
-		addSprout(outer, 0.78, 1.9)
+		local late = PULSE + (if side > 0 then 0.1 else 0)
+		-- Two arches beside him that dive back into the ground, a tall one behind them, and a low one in front
+		local near = addRoot({ V(side * 2.9, GROUND, 2.6), V(side * 4.2, 2.5, 3), V(side * 6.6, 3.4, 3.4), V(side * 9, 1.8, 3.8), V(side * 10, -1, 4) }, 1.1, late, 3, true)
+		local tall = addRoot({ V(side * 5.6, GROUND, 6), V(side * 6.4, 4.4, 6.4), V(side * 9, 7.6, 6.8), V(side * 12.4, 7, 7), V(side * 14, 4.6, 7) }, 1.5, late + 0.12, 3, true)
+		addLeaves(near, 0.42, 1.2)
+		addLeaves(tall, 0.5, 1.9)
+		addLeaves(tall, 0.76, 1.6)
 		if not isLow then
-			for _, sprout in { { 0.27, 1.5 }, { 0.34, 1 }, { 0.6, 1.4 }, { 0.86, 1.2 } } do
-				addSprout(outer, sprout[1], sprout[2])
-			end
-			addSprout(inner, 0.44, 1.2)
-			addSprout(inner, 0.51, 0.8)
+			addRoot({ V(side * 4.6, GROUND, -4.4), V(side * 5.8, 1.5, -4.6), V(side * 7.6, 1.7, -4.9), V(side * 9.4, -0.6, -5.2) }, 0.95, late + 0.05, 2, true)
+			addRoot({ V(side * 3.6, GROUND, 4.4), V(side * 3.6, 2.6, 4.9), V(side * 4.8, 4.6, 5), V(side * 6, 4.6, 5), V(side * 6.2, 3.6, 4.8) }, 0.6, late + 0.2, 2, false)
+			addLeaves(near, 0.62, 0.9)
+			addLeaves(tall, 0.3, 1.2)
+			addLeaves(tall, 0.95, 1.3)
 		end
-		-- The way in. The camera passes below these, and then they go back into the ground.
-		addRoot({ V(side * 3.1, GROUND, -13), V(side * 3.6, 2, -13.2), V(side * 2.7, 4.3, -13), V(side * 0.4, 5.2, -12.8) }, 0.95, { Starts = 0.85 + late, Strands = 2, Leaves = 3.1 })
-		addRoot({ V(side * 3.9, GROUND, -8.9), V(side * 4.4, 2.6, -9.1), V(side * 3.4, 5.4, -8.9), V(side * 0.7, 6.6, -8.7) }, 1.1, { Starts = 0.95 + late, Strands = 2, Leaves = 3.4 })
-		-- The doors, in front of the platform. They close above his head.
-		for index, x in { 0.5, 1.45, 2.4, 3.3 } do
-			if not isLow or index < 4 then
-				local lean = random:NextNumber(-0.2, 0.2)
-				addRoot({
-					V(side * x, GROUND, -5.3 + x * 0.12),
-					V(side * (x + 0.35) + lean, 2.3, -5.5 + x * 0.25),
-					V(side * x * 0.92 - lean, 4.9, -4.6 + x * 0.25),
-					V(side * x * 0.35, 7.5 - index * 0.25, -2.8),
-				}, 1.2, {
-					Starts = 1.15 + index * 0.1 + late,
-					Strands = 2,
-					Piece = 0.55,
-					Vein = index % 2 == 1,
-					Open = {
-						V(side * (4.3 + x * 0.95), GROUND, -5),
-						V(side * (5.8 + x * 0.85), 1.1 + index * 0.2, -5.4),
-						V(side * (7.4 + x * 0.7), 1.3 + index * 0.42, -5.9),
-						V(side * (9 + x * 0.5), 0.3 + index * 0.6, -6.6),
-					},
-				})
+	end
+	local PETALS = { rgb(255, 170, 196), rgb(255, 224, 96), rgb(255, 250, 240), rgb(196, 160, 255) }
+	for index = 1, if isLow then 8 else 34 do
+		local turn = index * 2.4
+		local spot = around(turn, 2.6 + 9.5 * math.sqrt(index / 34), GROUND)
+		if math.abs(spot.X) > 1.7 or spot.Z > 2 then
+			local high = random:NextNumber(0.35, 0.8)
+			local stem = s:part(V(0.09, high, 0.09), C(spot + V(0, high / 2, 0)), rgb(84, 150, 58), "Flat")
+			local color, size = PETALS[index % #PETALS + 1], random:NextNumber(0.24, 0.36)
+			local tilt = C(spot + V(0, high, 0)) * A(random:NextNumber(-0.9, -0.4), random:NextNumber(-0.5, 0.5), 0)
+			local heart = s:part(V(size, size * 0.5, size), tilt, rgb(255, 196, 60), "Flat")
+			local parts = { stem, heart }
+			for petal = 1, 5 do
+				local way = petal / 5 * 2 * PI
+				table.insert(parts, s:part(V(size * 0.95, size * 0.28, size * 1.3), tilt * A(0, way, 0) * C(0, -0.02, size * 0.85), color, "Flat"))
+			end
+			for number, part in parts do
+				local shape = Instance.new("SpecialMesh")
+				shape.MeshType = if number == 1 then Enum.MeshType.Brick else Enum.MeshType.Sphere
+				shape.Parent = part
+				sprout(part, spot, if number == 1 then 0 else 0.12)
 			end
 		end
 	end
@@ -535,25 +532,13 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 	local function growRoots(T: number, parts: { BasePart }, places: { CFrame })
 		for _, root in roots do
 			local grown = 1 - (1 - math.clamp((T - root.Starts) / GROW, 0, 1)) ^ 2.4
-			if root.Leaves then
-				grown *= 1 - ramp(T, root.Leaves, root.Leaves + 0.8)
-			end
-			local open = root.Open
-			local shown = grown + (if open then ramp(T, OPENS, OPENS + BEND + 0.35) else 0)
-			if shown == root.Shown then
+			if grown == root.Shown then
 				continue
 			end
-			root.Shown = shown
+			root.Shown = grown
 			local line: { Vector3 }, count = {}, root.Count + 1
 			for index = 1, count do
-				local share = grown - 1 + (index - 1) / root.Count
-				local place = follow(root.Shut, share)
-				if open and T > OPENS then
-					-- They open from the ground up.
-					local wait = OPENS + math.max(share, 0) * 0.35
-					place = place:Lerp(follow(open, share), ramp(T, wait, wait + BEND))
-				end
-				line[index] = place
+				line[index] = follow(root.Curve, grown - 1 + (index - 1) / root.Count) - V(0, if grown == 0 then 3 else 0, 0)
 			end
 			local sides: { Vector3 }, ups: { Vector3 } = {}, {}
 			for index = 1, count do
@@ -575,11 +560,11 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 				end
 			end
 		end
-		for _, sprout in sprouts do
-			local share = ramp(T, sprout.At, sprout.At + 0.5)
-			if share ~= sprout.Shown then
-				sprout.Shown = share
-				sprout.Mesh.Scale = sprout.Full * (share + math.sin(share * PI) * 0.2)
+		for _, item in sprouts do
+			local share = ramp(T, item.At, item.At + 0.5)
+			if share ~= item.Shown then
+				item.Shown = share
+				item.Mesh.Scale = item.Full * (share + math.sin(share * PI) * 0.25)
 			end
 		end
 	end
@@ -624,7 +609,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 	for _, side in { -1, 1 } do
 		local arm = if side < 0 then "Right" else "Left"
 		addBit("Body", timber(V(6.4, 6.4, 6.4), Enum.PartType.Ball), C(side * 6, 16, 0))
-		addBit("Body", mesh("Leaves", V(8, 4.4, 7), FAR, rgb(24, 58, 40)), C(side * 6.4, 18.6, 0) * A(0, side, 0))
+		addBit("Body", mesh("Leaves", V(8, 4.4, 7), FAR, pick(GREENS)), C(side * 6.4, 18.6, 0) * A(0, side, 0))
 		addLimb(arm, { V(side * 6, 16, 0), V(side * 12, 13, -2), V(side * 17.5, 14.5, -5), V(side * 20.5, 20, -7), V(side * 20, 25, -8) }, 3.2, 1.9)
 		-- Its hands are branches.
 		for _, finger in { { 13, 29.5, 1.1 }, { 16.5, 32, 1.2 }, { 21, 32.5, 1.2 }, { 25.5, 29.5, 1.1 } } do
@@ -632,7 +617,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			addLimb(arm, { V(side * 20, 24.5, -8), V(mix(side * 20, x, 0.7), mix(24.5, y, 0.45), -8.6), V(x, y, -9.4) }, finger[3], 0.35)
 		end
 		if not isLow then
-			addBit(arm, mesh("Leaves", V(5, 3.4, 4.6), FAR, rgb(28, 66, 44)), C(side * 21, 24.5, -7.6))
+			addBit(arm, mesh("Leaves", V(5, 3.4, 4.6), FAR, pick(GREENS)), C(side * 21, 24.5, -7.6))
 			addLimb(arm, { V(side * 12, 13, -2), V(side * 12.4, 9.6, -2.6), V(side * 11.4, 6.4, -2.6) }, 0.8, 0.2)
 			addLimb(arm, { V(side * 16, 13.8, -4), V(side * 17, 10.4, -4.4), V(side * 16.2, 8, -4.4) }, 0.7, 0.2)
 		end
@@ -663,7 +648,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 		if T < RISES then
 			return -- still out of sight
 		end
-		-- It comes up a little too high, and sinks down when he lowers his hands.
+		-- It comes up a little too high, and sinks down when his hands go to his waist.
 		local up = 1 - (1 - math.min((T - RISES) / 1.35, 1)) ^ 3
 		local breath = if isCalm then 0 else math.sin(T * 1.3) * 0.12
 		local settled = ramp(T, TIME, TIME + 1.2)
@@ -693,7 +678,7 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 	----------------------------------------------------------------------
 	type Leaf = { Part: BasePart, Turn: number, Far: number, High: number, Late: number, Spin: Vector3 }
 	local leaves: { Leaf } = {}
-	local LEAF = { rgb(74, 146, 66), rgb(50, 118, 62), rgb(116, 172, 74), rgb(196, 146, 62) }
+	local LEAF = { rgb(104, 176, 62), rgb(78, 148, 58), rgb(156, 200, 78), rgb(240, 190, 84) }
 	for index = 1, if isLow then 14 else 48 do
 		local size, color = random:NextNumber(0.42, 0.72), LEAF[random:NextInteger(1, #LEAF)]
 		local part = borrow("SkyModels", "Petal") -- just the right shape
@@ -711,22 +696,23 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			Turn = random:NextNumber(0, 2 * PI),
 			Far = random:NextNumber(3.4, 13),
 			High = random:NextNumber(1.2, 11),
-			Late = if index <= 9 then random:NextNumber(0.15, 0.6) else random:NextNumber(0.9, 2.4),
+			Late = if index <= 16 then random:NextNumber(-3, 0) else random:NextNumber(0, 0.4) + LANDS,
 			Spin = V(random:NextNumber(-2, 2), random:NextNumber(-2, 2), random:NextNumber(-2, 2)),
 		}
 	end
 	local function moveLeaves(T: number, parts: { BasePart }, places: { CFrame })
-		-- They swirl with the pulse, and slow down when he lowers his hands.
-		local rush = if isCalm then 0 else ramp(T, PULSE - 0.35, PULSE + 2.75)
+		-- His landing blows them away. They swirl with the pulse, and then slow down.
+		local rush = if isCalm then 0 else ramp(T, PULSE - 0.2, PULSE + 2.75)
 		local swirl = 0.14 * T + 2.6 * rush
 		local spin = 0.6 * T + 4 * rush
 		local eye: Vector3 = s.Camera.Position
+		local landed = if isCalm then -1 else T - LANDS
+		local gust = if landed > 0 then (1 - math.exp(landed * -6)) * math.exp(landed * -0.8) else 0
 		for _, leaf in leaves do
 			local up = 1 - math.exp(-math.max(T - leaf.Late, 0) * 0.42)
 			local turn = leaf.Turn + swirl * 7 / (leaf.Far + 3)
-			local ground = if leaf.Far < TOP then 0 else GROUND + (if leaf.Far < STEP then STEP_HIGH else 0)
-			local high = ground + 0.06 + up * leaf.High + math.sin(T * 1.4 + leaf.Turn * 3) * 0.2 * math.min(up * 4, 1)
-			local place = around(turn, leaf.Far, high)
+			local high = GROUND + 0.06 + up * leaf.High + math.sin(T * 1.4 + leaf.Turn * 3) * 0.2 * math.min(up * 4, 1)
+			local place = around(turn, leaf.Far + gust * 7, high + gust * 3)
 			-- Over his head, not between him and the camera
 			place += V(0, 5 * math.min(up * 1.6, 1) * ramp(-place.Z, 0.5, 4) * math.exp(-(place.X / 2.4) ^ 2), 0)
 			local away = place - eye
@@ -737,63 +723,146 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			table.insert(places, C(place) * A(leaf.Spin.X * spin * up, leaf.Turn + leaf.Spin.Y * spin * up, leaf.Spin.Z * spin * up) * A(PI / 2, 0, 0))
 		end
 	end
-
 	type Stone = { Part: BasePart, From: Vector3, Way: Vector3, At: number }
 	local stones: { Stone } = {}
 	for index = 1, if isLow or isCalm then 0 else 22 do
 		local root = roots[(index - 1) % #roots + 1]
-		local part = s:part(V(0.42, 0.32, 0.36) * random:NextNumber(0.5, 1.2), FAR, rgb(74, 66, 54), "Flat")
+		local part = s:part(V(0.42, 0.32, 0.36) * random:NextNumber(0.5, 1.2), FAR, rgb(110, 84, 58), "Flat")
 		part.Material = Enum.Material.Slate
-		stones[index] = { Part = part, From = root.Shut.Places[1], Way = V(random:NextNumber(-4, 4), random:NextNumber(6, 11), random:NextNumber(-2, 4)), At = root.Starts + random:NextNumber(0.02, 0.2) }
+		stones[index] = { Part = part, From = root.Curve.Places[1], Way = V(random:NextNumber(-4, 4), random:NextNumber(6, 11), random:NextNumber(-2, 4)), At = root.Starts + random:NextNumber(0.02, 0.2) }
 	end
+	-- Bits of bark and leaves fly off the trees that he kicks. The landing breaks the ground: stones fly up,
+	-- cracks run away from his fist, and pieces of it stay tipped over. None of it hides him.
+	local function addStone(size: Vector3, color: Color3, from: Vector3, way: Vector3, time: number)
+		stones[#stones + 1] = { Part = s:part(size, FAR, color, "Flat"), From = from, Way = way, At = time }
+	end
+	for index = 2, if isCalm then 0 else #TOUCHES - 1 do
+		local touch = TOUCHES[index]
+		local out = A(0, 0, touch.Roll).UpVector -- away from the trunk
+		for number = 1, if isLow then 4 else 11 do
+			local isLeaf, size = number % 3 == 0, random:NextNumber(0.22, 0.5)
+			local way = out * random:NextNumber(4, 11) + V(0, random:NextNumber(-2, 7), random:NextNumber(-7, 3))
+			addStone(V(size, size * (if isLeaf then 0.1 else 0.45), size * 1.6), pick(if isLeaf then GREENS else BARK), touch.Place, way, touch.At)
+		end
+	end
+	for index = 1, if isCalm then 0 elseif isLow then 6 else 20 do
+		local way = around(index * 2.4, random:NextNumber(3, 9), random:NextNumber(7, 15))
+		local size = random:NextNumber(0.16, 0.42)
+		addStone(V(size, size * 0.7, size * 1.2), if index % 3 == 0 then rgb(110, 84, 58) else rgb(150, 146, 128), around(index * 2.4, random:NextNumber(0.4, 2.2), 0), V(way.X, way.Y, if way.Z < 0 then way.Z * 0.3 else way.Z), LANDS + random:NextNumber(0, 0.07))
+	end
+	local broken: { { Part: BasePart, Up: CFrame, Down: CFrame, Wait: number, Long: number } } = {}
+	for index = 1, 10 do
+		-- Everywhere but in front of him
+		local turn = (index - 5.5) / 10 * 1.44 * PI + random:NextNumber(-0.12, 0.12)
+		local part = s:part(V(random:NextNumber(1.1, 1.7), 0.6, random:NextNumber(0.8, 1.2)), FAR, if index % 2 == 0 then rgb(128, 98, 66) else rgb(112, 86, 60), "Flat")
+		local at = C(FIST * 0.4 + around(turn, random:NextNumber(2.9, 3.6), GROUND)) * A(0, turn, 0)
+		local tip = A(random:NextNumber(-0.75, -0.45), 0, random:NextNumber(-0.15, 0.15))
+		broken[index] = { Part = part, Up = at * C(0, 0.02, 0) * tip, Down = at * C(0, -1.4, 0), Wait = random:NextNumber(0, 0.05), Long = 0.16 }
+	end
+	for index = 1, if isLow then 5 else 9 do
+		local turn, from = index / (if isLow then 5 else 9) * 2 * PI + random:NextNumber(-0.2, 0.2), FIST
+		for step = 1, 3 do
+			local to = from + around(turn + random:NextNumber(-0.36, 0.36), random:NextNumber(0.9, 1.7), 0)
+			local part = s:part(V(0.8 * 0.55 ^ step, 0.02, (to - from).Magnitude + 0.12), FAR, rgb(76, 58, 38), "Flat")
+			local at = CFrame.lookAt(from:Lerp(to, 0.5), to) + V(0, 0.02 + step * 0.003, 0)
+			table.insert(broken, { Part = part, Up = at, Down = at - V(0, 0.1, 0), Wait = step * 0.03 - 0.03, Long = 0.02 })
+			from = to
+		end
+	end
+	local brokenShown = -1
+
 	local function moveStones(T: number, parts: { BasePart }, places: { CFrame })
+		if T ~= brokenShown and (T < LANDS + 0.4 or brokenShown < LANDS + 0.4) then
+			brokenShown = T
+			for _, piece in broken do
+				local share = if isCalm and T >= LANDS then 1 else math.clamp((T - LANDS - piece.Wait) / piece.Long, 0, 1)
+				table.insert(parts, piece.Part)
+				table.insert(places, if share == 0 then FAR else piece.Down:Lerp(piece.Up, share + math.sin(share * PI) * 0.35))
+			end
+		end
 		for _, stone in stones do
-			local since = math.clamp(T - stone.At, 0, stone.Way.Y * 2 / 26) -- until it is back on the ground
+			local up, from = stone.Way.Y, math.max(stone.From.Y, 0)
+			local since = math.clamp(T - stone.At, 0, (up + math.sqrt(up * up + 52 * from)) / 26) -- until it is on the ground
 			table.insert(parts, stone.Part)
 			table.insert(places, if since <= 0 then FAR else C(stone.From + stone.Way * since - V(0, 13 * since * since, 0)) * A(since * 6, since * 4, 0))
 		end
 	end
 
-	local function addDust(at: Vector3, area: Vector3, size: number, life: number, clear: number): ParticleEmitter
-		local dust = s:sparks(at, { Texture = "smoke_main.dds", A = rgb(128, 134, 112), B = rgb(70, 104, 88), Size = size, Life = life, Speed = 4, Area = area, Pull = V(0, 0.6, 0), Light = 0 })
+	local function addDust(at: Vector3, area: Vector3, size: number, life: number, clear: number, speed: number): ParticleEmitter
+		local dust = s:sparks(at, { Texture = "smoke_main.dds", A = rgb(236, 226, 184), B = rgb(206, 214, 156), Size = size, Life = life, Speed = speed, Area = area, Pull = V(0, 0.6, 0), Light = 0 })
 		dust.Size = NumberSequence.new(size * 0.4, size * 1.5)
-		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, clear), NumberSequenceKeypoint.new(1, 1) })
+		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, clear), NumberSequenceKeypoint.new(1, 1) })
 		dust.LightInfluence = 0.4
+		dust.Drag = 3
 		return dust
 	end
-	local dust = addDust(V(0, GROUND, 1), V(17, 0.2, 9), 2.6, 1.8, 0.66)
-	local deepDust = addDust(V(0, 1, 33), V(26, 1, 8), 8, 2.4, 0.6)
-	local motes = s:sparks(V(0, 3, 7), { A = rgb(150, 255, 190), B = EMERALD, Size = 0.2, Life = 3.4, Speed = 0.8, Rate = 16, Area = V(20, 7, 12), Pull = V(0, 0.4, 0) })
-	motes.Name = "Motes"
-	local burst = s:sparks(V(0, 3.2, -1.9), { A = rgb(190, 255, 210), B = EMERALD, Size = 0.42, Life = 1, Speed = 17 })
-	local flick = s:sparks(V(0, 3.5, -1.8), { A = HOT, B = EMERALD, Size = 0.34, Life = 0.34, Speed = 9 }) -- with every sign
+	local dust = addDust(V(0, GROUND, 1), V(17, 0.2, 9), 2.6, 1.8, 0.7, 4)
+	local deepDust = addDust(V(0, 1, 33), V(26, 1, 8), 8, 2.4, 0.6, 4)
+	-- The landing blows dust to the sides and behind him, so it never covers him.
+	local landing: { [ParticleEmitter]: number } = { [addDust(V(0, 0.6, 4), V(9, 0.3, 3), 3, 2, 0.75, 3)] = 7 }
+	for _, side in { Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Back } do
+		local gust = addDust(V(FIST.X * 0.4, 0.5, 0.6), V(2.5, 0.4, 2), 1.9, 1, 0.5, 20)
+		gust.EmissionDirection, gust.SpreadAngle = side, V2(24, 24)
+		landing[gust] = 10
+	end
+	local kicks: { ParticleEmitter } = {}
+	for index = 2, #TOUCHES - 1 do
+		local touch = TOUCHES[index]
+		kicks[index] = s:sparks(touch.Place, { Texture = "smoke_main.dds", A = rgb(214, 190, 140), B = rgb(170, 150, 110), Size = 1.6, Life = 0.55, Speed = 12, Spread = 60, Light = 0 })
+		kicks[index].EmissionDirection = if touch.Roll > 0 then Enum.NormalId.Left else Enum.NormalId.Right
+	end
+	local pollen = s:sparks(V(0, 4, 3), { A = rgb(255, 250, 200), B = GOLD, Size = 0.16, Life = 3.6, Speed = 0.8, Rate = 22, Area = V(22, 8, 14), Pull = V(0, 0.3, 0) })
+	pollen.Name = "Pollen"
+	local burst = s:sparks(V(0, 0.4, 0), { A = HOT, B = EMERALD, Size = 0.42, Life = 1.1, Speed = 17 })
+	local wave = s:ring(if isLow then 20 else 34, 0.5, 0.12, HOT)
+	local gustRing = s:ring(if isLow then 16 else 28, 0.22, 0.08, rgb(255, 252, 226))
+
+	-- A streak behind him while he is in the air
+	local carrier = s:part(V(0.2, 0.2, 0.2), FAR, WHITE)
+	carrier.Transparency = 1
+	local ends = {}
+	for index, high in { 1.3, -1.6 } do
+		local attachment = Instance.new("Attachment")
+		attachment.Position = V(0, high, 0)
+		attachment.Parent = carrier
+		ends[index] = attachment
+	end
+	local streak = Instance.new("Trail")
+	streak.Attachment0, streak.Attachment1 = ends[1], ends[2]
+	streak.Color = ColorSequence.new(rgb(255, 255, 235), rgb(168, 226, 120))
+	streak.Transparency = NumberSequence.new(0.45, 1)
+	streak.WidthScale = NumberSequence.new(1, 0.2)
+	streak.Lifetime, streak.LightEmission, streak.LightInfluence, streak.FaceCamera = 0.2, 0.3, 0, true
+	streak.Enabled = false
+	streak.Parent = carrier
 
 	----------------------------------------------------------------------
 	-- What happens when
 	----------------------------------------------------------------------
 	local seen = 0 -- T of the last frame
-	local function at(time: number, cue: string, emitter: ParticleEmitter?, count: number?, shake: number?)
+	local function at(time: number, cue: string, shake: number?, emitters: { [ParticleEmitter]: number }?)
 		s:cue(time, cue)
 		s:at(time, function()
 			-- Skipping runs everything that was still to come.
 			if time - seen < 0.3 then
-				if emitter and not isLow then
-					emitter:Emit(count or 10)
+				for emitter, count in if isLow then {} else emitters or {} do
+					emitter:Emit(count)
 				end
 				s:boom(shake or 0, 0)
 			end
 		end)
 	end
-	at(0.1, "Stir")
-	at(0.95, "Roots", dust, 14, 0.1)
-	at(1.5, "Leaves", dust, 12, 0.08)
-	at(OPENS, "Doors", dust, 10, 0.09)
-	-- With reduced motion he only makes the last sign.
-	for index = 1, if isCalm then 0 else #SIGNS do
-		at(STARTS + (index - 1) * BEAT, "Sign", flick, 3, 0.03)
+	at(0.05, "Stir")
+	if not isCalm then
+		at(LEAPS, "Leap")
+		for index = 2, #TOUCHES - 1 do
+			at(TOUCHES[index].At, "Kick", 0.35, { [kicks[index]] = 14 })
+			at(TOUCHES[index].Go, "Spin")
+		end
 	end
-	at(PULSE, "Pulse", burst, 26, 0.22)
-	at(RISES + 0.15, "Guardian", deepDust, 16, 0.12)
+	at(LANDS, "Land", 0.6, landing)
+	at(PULSE, "Pulse", 0.2, { [burst] = 26, [dust] = 14 })
+	at(RISES + 0.15, "Guardian", 0.12, { [deepDust] = 16 })
 
 	----------------------------------------------------------------------
 	-- The hero. This scene moves him itself, so Client/HeroIdle has to let go of him.
@@ -805,178 +874,154 @@ function ForestScene.Build(s: Stage): (t: number, r: number?) -> ()
 			if item:IsA("BasePart") and item:HasTag("HeroLimb") then
 				HeroIdles.addPiece(pieces, item)
 				item:RemoveTag("HeroLimb")
-			elseif item:IsA("SurfaceAppearance") then
-				-- If the picture of his bumps doesn't load, Roblox draws all of him grey. That happens in Studio.
-				-- He looks almost the same without it.
-				local part = item.Parent
-				if part and part:IsA("MeshPart") then
-					part.TextureContent = item.ColorMapContent
-					item:Destroy()
-				end
 			end
 		end
+		usePlainPicture(hero)
 	end
 	for part: BasePart, look: RevealStage.Look in s.Looks do
 		part.Material, part.Color = look.Material, look.Color
 	end
 	local ink = Instance.new("Highlight") -- makes him black, whatever he is made of
 	ink.Name = "Ink"
-	ink.FillColor, ink.OutlineTransparency = rgb(3, 7, 6), 1
+	ink.FillColor, ink.OutlineColor = rgb(3, 7, 6), rgb(255, 238, 176)
 	ink.DepthMode = Enum.HighlightDepthMode.Occluded
 	ink.Parent = hero
-	-- 0 is a black outline, and 1 how he really looks. clear hides him until the roots are shut, but never
+	-- A shadow with the sun on its edges, or how he really looks. He hides until he leaps, but never
 	-- completely: Roblox only starts to load his pictures once it draws him.
-	local function shadeHero(share: number, clear: number)
-		ink.FillTransparency = math.max(share, clear)
-		ink.Enabled = ink.FillTransparency < 1
+	local function shadeHero(isShadow: boolean, isHidden: boolean)
+		ink.Enabled = isShadow and not isHidden
+		ink.FillTransparency, ink.OutlineTransparency = 0.22, 0.35
 		for part: BasePart in s.Looks do
-			part.LocalTransparencyModifier = clear * 0.98
+			part.LocalTransparencyModifier = if isHidden then 0.98 else 0
 		end
 	end
 
-	-- His arms at this time. Every sign snaps into place and then holds for a moment, so it can be seen.
-	local function mixArms(from: Arm, to: Arm, share: number): Arm
-		local mixed = {}
-		for _, name in { "Forward", "In", "Out", "Shoulder", "Roll" } do
-			mixed[name] = mix((from :: any)[name] or 0, (to :: any)[name] or 0, share)
-		end
-		return mixed :: any
-	end
-	local rest: Sign = { Right = HANG, Left = HANG, Twist = 0 }
-	local seal: Sign = { Right = SEAL, Left = SEAL, Twist = 0 }
-	local function getArms(t: number): Sign
-		local from, to, share = rest, seal, ramp(t, JOINS - 0.5, PULSE)
-		if not isCalm then
-			local index = math.clamp(math.floor((t - STARTS) / BEAT) + 1, 1, #SIGNS + 1)
-			from, to = SIGNS[index - 1] or rest, SIGNS[index] or seal
-			if index == 1 then
-				share = ramp(t, STARTS - 0.24, STARTS + BEAT * 0.5) -- his arms come up from his sides
-			else
-				share = 1 - (1 - math.clamp((t - STARTS - (index - 1) * BEAT) / (BEAT * 0.65), 0, 1)) ^ 3
-			end
-		end
-		return {
-			Right = mixArms(from.Right, to.Right, share),
-			Left = mixArms(from.Left, to.Left, share),
-			Twist = mix(from.Twist, to.Twist, share),
-		}
-	end
-
-	-- He stands still, raises his head, and then makes his signs.
-	local function getPose(t: number): HeroIdles.Pose
-		local lifted = ramp(t, LIFTS, LIFTS + 0.65)
-		local busy = ramp(t, STARTS - 0.24, STARTS + 0.2)
-		local power = ramp(t, PULSE - 0.05, PULSE + 0.25)
-		local arms = getArms(t)
-		return {
-			Up = -0.12 - 0.05 * busy - 0.05 * power,
-			Lean = mix(-3, 1, lifted) - 5 * busy + 4 * power,
-			Twist = arms.Twist,
-			Head = V(mix(-27, 3, lifted) - 3 * busy + 4 * power, arms.Twist * -0.8, 0), -- his eyes stay on us
-			Right = arms.Right,
-			Left = arms.Left,
-			RightFoot = V2(0.72, 0.05),
-			LeftFoot = V2(-0.72, 0.05),
-		}
-	end
 	local function poseHero(t: number, r: number?)
 		local body = hero and hero.PrimaryPart
 		if not hero or not body or not next(pieces) then
 			return
 		end
-		local limbs = HeroIdles.place(getPose(t))
+		local at, limbs = NinjaJump.get(if not isCalm then t elseif t < PULSE then NinjaJump.Looks + 0.4 else TIME)
+		if t < LEAPS and not isCalm then
+			at = C(HIDES)
+		end
 		if r then
-			limbs = HeroIdles.mix(limbs, HeroIdles.getPlaces(ID, if isCalm then 0 else r), ramp(r, 0, 0.95))
+			local share = ramp(r, 0, 0.95)
+			at = at:Lerp(CFrame.identity, share)
+			limbs = HeroIdles.mix(limbs, HeroIdles.getPlaces(ID, if isCalm then 0 else r), share)
+		end
+		local placed: Places = {}
+		for name, limb in limbs do
+			placed[name] = at * limb
 		end
 		local parts: { BasePart }, places: { CFrame } = {}, {}
-		HeroIdles.addLimbs(hero, body, pieces, limbs, parts, places)
+		HeroIdles.addLimbs(hero, body, pieces, placed, parts, places)
 		Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+
+		s:move(carrier, at + V(0, 3, 0))
+		streak.Enabled = not isLow and not isCalm and t > LEAPS + 0.04 and t < LANDS
+		s:move(shade, C(at.X, 0.04, at.Z) * A(PI / 2, 0, 0))
+		dark.BackgroundTransparency = if t < LEAPS and not isCalm then 1 else math.clamp(at.Y / 14, 0, 1)
 	end
 
 	local last = getLast(0, isCalm)
 	local speed = (getLast(0.02, isCalm) - last) / 0.02
+	-- Low on the ground: it is there before him. Then it creeps closer until he looks up.
 	local keys: { Key } = {
-		{ At = 0, From = V(2.2, 0, -21.5), To = V(0, 1.6, 0), View = 46 },
-		{ At = 1, From = V(1.6, 0.25, -19), To = V(0, 2, 0), View = 47 },
-		{ At = 1.9, From = V(0.5, 1.5, -13.8), To = V(0, 3.4, 0), View = 54 },
-		{ At = 2.55, From = V(0.3, 1.3, -10), To = V(0, 2.2, -1), View = 50 },
-		{ At = 2.95, From = V(0.8, 0.6, -6.9), To = V(0, 0.75, 0), View = 36 },
-		{ At = 3.35, From = V(0.5, 2.5, -6.7), To = V(0, 2.9, 0), View = 37 },
-		{ At = STARTS, From = V(-0.35, 3.9, -6.8), To = V(0, 4.2, 0), View = 37 },
-		{ At = JOINS - 0.4, From = V(0.9, 3.4, -6.6), To = V(0, 3.8, 0), View = 41 },
-		{ At = PULSE, From = V(0.7, 3.2, -7.2), To = V(0, 3.75, 0), View = 42 },
+		{ At = CUTS, From = V(1.5, 1.6, -9.2), To = V(0.6, 3.3, 0.4), View = 54 },
+		{ At = LANDS, From = V(1.4, 1.6, -9), To = V(0.5, 1.9, 0.3), View = 54 },
+		{ At = LANDS + 0.35, From = V(1.3, 1.5, -8.2), To = V(0.45, 1.8, 0.3), View = 50 },
+		{ At = NinjaJump.Looks + 0.3, From = V(1, 1.3, -6.8), To = V(0.4, 2, 0.3), View = 46 },
+		{ At = PULSE, From = V(0.6, 1.5, -7.8), To = V(0, 3.1, 0), View = 48 },
 		{ At = TIME, From = last, To = V(0, SHOT.At, 0), View = 50 },
 	}
 	local stills: { Key } = {
-		{ At = 0, From = V(0, 2, -18), To = V(0, 3.2, 0), View = 50 },
-		{ At = OPENS, From = V(0, 3.4, -10.5), To = V(0, 3.2, 0), View = 48 },
+		{ At = 0, From = V(3, 1.4, -17), To = V(1, 6, 8), View = 58 },
+		{ At = LANDS, From = V(1.9, 0.9, -8), To = V(0, 1.9, 0), View = 48 },
 		{ At = PULSE, From = last, To = V(0, SHOT.At, 0), View = 50 },
 	}
 
+	local isHigh = false
 	return function(t, r)
 		local T = t + (r or 0)
 		seen = T
+		if isHigh ~= (t < CUTS and not isCalm) then
+			isHigh = not isHigh
+			placeSun(isHigh)
+		end
 		local parts: { BasePart }, places: { CFrame } = {}, {}
 		growRoots(T, parts, places)
 		moveGuardian(T, parts, places)
 		moveLeaves(T, parts, places)
 		moveStones(T, parts, places)
 		s:moveAll(parts, places)
-		growCracks(T)
 		light(T)
 
 		local ringAt = T - PULSE
 		wave(if ringAt > 0 and ringAt < 1 then C(0, GROUND + 0.15, 0) else FAR, math.max(ringAt, 0.02) * SPEED, math.clamp(ringAt * 1.1, 0.1, 1))
+		local gustAt = T - LANDS
+		gustRing(if gustAt > 0 and gustAt < 0.4 and not isCalm then C(FIST * 0.5 + V(0, 0.2, 0)) else FAR, 1 + 5.4 * (1 - math.exp(math.max(gustAt, 0) * -7)), math.clamp(0.45 + gustAt * 1.6, 0, 1))
 
-		-- From a dark forest to gold on his armour
-		local gold = ramp(T, OPENS + 0.4, 4)
 		local pulse = if ringAt > 0 then math.exp(ringAt * -2.4) else 0
-		local air = rgb(74, 102, 92):Lerp(rgb(92, 90, 80), gold)
 		s:setLight({
-			ClockTime = 15.6,
+			ClockTime = 14.6,
 			GeographicLatitude = 23.5,
-			Brightness = 0.8 + 1.3 * gold,
-			Ambient = air,
-			OutdoorAmbient = air,
-			ColorShift_Top = BLACK:Lerp(rgb(56, 34, 8), gold),
-			EnvironmentDiffuseScale = 0.15,
-			EnvironmentSpecularScale = 0.15,
+			Brightness = 3,
+			ExposureCompensation = 0.3,
+			Ambient = rgb(140, 146, 124),
+			OutdoorAmbient = rgb(140, 146, 124),
+			ColorShift_Top = rgb(56, 42, 12),
+			EnvironmentDiffuseScale = 0.2,
+			EnvironmentSpecularScale = 0.2,
 		})
-		sunny.Brightness = 2 * gold
-		early.Brightness = 1.6 * ramp(T, 0.4, 1.4) * (1 - ramp(T, OPENS, OPENS + 0.6))
-		for _, rim in rims do
-			rim.Brightness = 1.2 * ramp(T, 0.9, 2) + 6 * pulse
+		if isCalm then
+			shadeHero(false, t < LANDS)
+		else
+			shadeHero(t < CUTS, t < LEAPS)
 		end
-		shadeHero(if r then 1 else ramp(t, OPENS + 0.35, 3.5), 1 - ramp(T, 2.1, 2.45))
 		poseHero(t, r)
-		pool.BackgroundTransparency = 1 - 0.34 * ramp(T, 0.1, 1.1) + 0.16 * ramp(T, 2, 3.4) - 0.4 * pulse
-		doorway.BackgroundTransparency = 1 - 0.85 * ramp(T, 1.7, 2.5) + 0.65 * ramp(T, 3.4, 4.6)
-		halo.BackgroundTransparency = 0.8 - 0.5 * ramp(T, RISES, RISES + 1.2)
-		for _, shaft in shafts do
-			shaft.BackgroundTransparency = 1 - 0.26 * gold
+		pool.BackgroundTransparency = 1 - 0.5 * pulse
+		sun.BackgroundTransparency = 0.12 + math.sin(T * 1.7) * 0.05
+		for _, strip in strips do
+			strip.Item.BackgroundTransparency = 1 - strip.Power * (0.42 - math.sin(T * 0.9 + strip.Beam * 2) * 0.08) * (if isHigh then 0.5 else 1)
 		end
-		local lit = DIM:Lerp(rgb(150, 255, 196), ramp(T, RISES + 0.75, RISES + 1.1))
+		local lit = rgb(40, 56, 28):Lerp(rgb(214, 255, 150), ramp(T, RISES + 0.75, RISES + 1.1))
 		for _, eye in eyes do
 			eye.Color = lit
 		end
 
 		if not r then
-			if T > 1 and T < 2.3 then
-				s.Shake = math.max(s.Shake, 0.035)
-			elseif T > RISES and T < RISES + 1.1 then
+			if T > RISES and T < RISES + 1.1 then
 				s.Shake = math.max(s.Shake, 0.05)
 			end
 			if isCalm then
-				local still = stills[if t >= PULSE then 3 elseif t >= OPENS then 2 else 1]
+				local still = stills[if t >= PULSE then 3 elseif t >= LANDS then 2 else 1]
 				s:look(still.From, still.To, still.View)
 			else
-				s:look(glide(keys, t, speed))
+				local from: Vector3, to: Vector3, view: number
+				if t < CUTS then
+					from, to, view = NinjaJump.look(t)
+				else
+					from, to, view = glide(keys, t, speed)
+				end
+				-- The landing throws the whole camera down. It swings back, and trembles for half a second.
+				local since = t - LANDS
+				if since > 0 then
+					local kick, power = math.exp(since * -5.5) * math.cos(since * 24), math.exp(since * -4.5)
+					from += V(kick * 0.25, kick * -0.35, 0)
+					to += V(math.sin(since * 63) * 0.35 * power, kick * 0.8 + math.cos(since * 77) * 0.25 * power, 0)
+					view += math.abs(kick) * 7
+					s.Shake = math.max(s.Shake, 0.42 * (1 - since / 0.6))
+				end
+				s:look(from, to, view)
 			end
 		end
-		-- HeroReveal moves the camera after this at the end, so the glow is one frame behind.
+		-- HeroReveal moves the camera after this at the end, so the sky is one frame behind.
 		local eye: CFrame = s.Camera
-		local ahead = V(eye.LookVector.X, 0, eye.LookVector.Z).Unit
-		s:move(back, CFrame.lookAt(ahead * 100 + V(0, 46, 0), V(0, 46, 0)))
+		local heading = CFrame.lookAt(Vector3.zero, V(eye.LookVector.X, 0, eye.LookVector.Z))
+		for _, picture in sky do
+			s:move(picture.Part, heading * picture.At)
+		end
 	end
 end
 
