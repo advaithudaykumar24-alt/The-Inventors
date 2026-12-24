@@ -15,9 +15,36 @@ export type ShopItem = {
 }
 
 -- A fighter someone owns. Relics is a list of names from Config.Relics.
-export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean? }
+export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number? }
+
+-- One stage of a world. Level is the number of the world.
+export type Stage = { Level: number, Stage: number, World: string, Price: number, Odds: { number } }
 
 local Economy = {}
+
+-- Every stage of every world in one row, in the order they are unlocked. A player's progress is
+-- the number of the last one they own.
+Economy.Stages = {} :: { Stage }
+Economy.StagesPerWorld = #Config.Levels[1].Prices
+for level, world in Config.Levels do
+	local goal = if Config.Levels[level + 1] then Config.Levels[level + 1].Odds else Config.BestOdds
+	for number, price in world.Prices do
+		local odds: { number } = {}
+		for index, chance in world.Odds do
+			local exact = chance + (goal[index] - chance) * (number - 1) / #world.Prices
+			odds[index] = math.round(exact * 100) / 100
+		end
+		table.insert(Economy.Stages, { Level = level, Stage = number, World = world.World, Price = price, Odds = odds })
+	end
+end
+
+function Economy.getProgress(level: number, stage: number): number
+	return (level - 1) * Economy.StagesPerWorld + stage
+end
+
+function Economy.getStage(level: number, stage: number): Stage
+	return Economy.Stages[Economy.getProgress(level, stage)]
+end
 
 -- In the order the shop shows them.
 Economy.Shop = {
@@ -33,12 +60,12 @@ Economy.Shop = {
 	},
 	{
 		Id = "Level",
-		Name = "New level",
-		OwnedName = "Highest level",
-		Attribute = "HighestLevel",
-		Levels = Config.Levels :: any,
-		Describe = function(_, number: number)
-			return `Unlocks Level {number}`
+		Name = "Next stage",
+		OwnedName = "Highest stage",
+		Attribute = "Progress",
+		Levels = Economy.Stages :: any,
+		Describe = function(stage: { [string]: any })
+			return `{stage.World}, Stage {stage.Stage}`
 		end,
 	},
 	{

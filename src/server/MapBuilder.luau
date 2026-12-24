@@ -7,8 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
-local Models = require(ReplicatedStorage.Shared.Models)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
@@ -37,10 +37,9 @@ export type Plot = {
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
 
-	-- Replaced whenever the level changes, so always read them from the plot.
-	Level: number,
-	Layout: number, -- which of the level's parkours
-	Mirrored: boolean,
+	-- Replaced whenever the stage changes, so always read them from the plot.
+	Level: number, -- the number of the world
+	Stage: number,
 	Course: Folder,
 	SafeZone: BasePart,
 
@@ -53,7 +52,6 @@ export type Map = {
 }
 
 type Step = CourseLayouts.Step
-type Course = CourseLayouts.Course
 
 local GROUND = 60 -- height of the island's surface. Keep it a multiple of 4, for the terrain's cells.
 local SEA_REACH = 1024 -- how far the sea goes on each side
@@ -88,7 +86,7 @@ local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-MapBuilder.LevelCount = CourseLayouts.LevelCount
+MapBuilder.LevelCount = CourseLayouts.WorldCount
 
 local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?)
 	part.Name = name
@@ -131,66 +129,6 @@ local function addMotion(part: BasePart, motion: string, step: Step)
 	part:SetAttribute("Phase", step.Phase or 0)
 	part:SetAttribute("Distance", step.Slide or 0)
 	CollectionService:AddTag(part, "MovingPart")
-end
-
-local PAD_LENGTH = 6
-local ENTRY_GAP = 3.5 -- the jump sideways from the first step
-
--- finish is the Z of the end platform's front edge, and finalTop is its height.
-local function buildShortcut(folder: Folder, x: number, course: Course, color: Color3, finish: number, finalTop: number)
-	local shortcut, first = course.Shortcut, course.Steps[1]
-	local count = 0
-	local function addPad(padX: number, z: number, top: number, width: number, length: number)
-		count += 1
-		local pad = Instance.new("Part")
-		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), Color3.fromRGB(70, 66, 80), Enum.Material.Slate)
-		-- For show: a glowing rim below, and two arrows that point the way.
-		local function show(size: Vector3, place: CFrame, material: Enum.Material)
-			local part = Instance.new("Part")
-			part.Name = "ShortcutLook"
-			part.Anchored = true
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.CastShadow = false
-			part.Material = material
-			part.Color = color
-			part.Size = size
-			part.CFrame = place
-			part.Parent = folder
-		end
-		local middle = CFrame.new(padX, top, z)
-		show(Vector3.new(width + 0.5, 0.35, length + 0.5), middle * CFrame.new(0, -1, 0), Enum.Material.Neon)
-		-- A stone that hangs below, so the pad looks broken off from something bigger.
-		local rock = Instance.new("Part")
-		rock.Name = "ShortcutLook"
-		rock.Anchored = true
-		rock.CanCollide, rock.CanTouch, rock.CanQuery = false, false, false
-		rock.Size = Vector3.new(width * 0.8, 3.2, length * 0.75)
-		rock.CFrame = middle * CFrame.new(0, -2.6, 0) * CFrame.Angles(math.pi, count, 0)
-		Models.dress(rock, if count % 2 == 0 then "Rock4" else "Rock1", Color3.fromRGB(104, 98, 114))
-		rock.Parent = folder
-		for _, along in { -0.9, 0.9 } do
-			for _, side in { -1, 1 } do
-				show(Vector3.new(0.5, 0.16, 2), middle * CFrame.new(side * 0.6, 0.02, along) * CFrame.Angles(0, side * math.pi / 4, 0), Enum.Material.Neon)
-			end
-		end
-	end
-
-	-- The first pad is beside the first step, and reaches out to the others.
-	local firstTop = GROUND + first.Rise
-	local firstZ = START_EDGE - first.Gap - first.Length / 2
-	local inner = first.X - first.Width / 2 - ENTRY_GAP
-	local outer = shortcut.X - shortcut.Width / 2
-	local length = math.min(first.Length, 8)
-	addPad(x + (inner + outer) / 2, firstZ, firstTop, inner - outer, length)
-
-	local start = firstZ - length / 2
-	local distance = start - finish
-	local pads = math.max(math.round((distance - shortcut.Gap) / (PAD_LENGTH + shortcut.Gap)), 1)
-	local gap = (distance - pads * PAD_LENGTH) / (pads + 1)
-	for index = 1, pads do
-		local z = start - index * gap - (index - 0.5) * PAD_LENGTH
-		addPad(x + shortcut.X, z, firstTop + (finalTop - firstTop) * index / (pads + 1), shortcut.Width, PAD_LENGTH)
-	end
 end
 
 -- What the end platform stands on, and its worn edge. at is the middle of its front edge.
@@ -254,8 +192,8 @@ local function dressBar(folder: Folder, bar: BasePart)
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
-local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
-	local course = CourseLayouts.get(level, layout, mirrored)
+local function buildCourse(parent: Instance, x: number, level: number, stage: number): (Folder, BasePart)
+	local course = CourseLayouts.get(level, stage)
 	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
@@ -290,7 +228,6 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 		edge -= step.Length
 	end
 	edge -= course.LastGap
-	buildShortcut(folder, x, course, world.Glow, edge, top)
 
 	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
 
@@ -300,7 +237,7 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
 	dressEnd(folder, CFrame.new(x, top, edge))
-	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
+	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
 
 	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
 	folder.Parent = parent
@@ -456,7 +393,7 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextSize = 46
+	label.TextSize = 44
 	label.RichText = true
 	UiStyle.text(label, 4)
 	label.Parent = gui
@@ -464,10 +401,11 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	return label
 end
 
-local function showOdds(label: TextLabel, level: number)
-	local lines = { `LEVEL {level} HEROES` }
+local function showOdds(label: TextLabel, level: number, stage: number)
+	local info = Economy.getStage(level, stage)
+	local lines = { info.World, `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>` }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {info.Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end
@@ -537,7 +475,7 @@ local function buildIsland(
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
 	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
-	showOdds(odds, 1)
+	showOdds(odds, 1, 1)
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -559,7 +497,7 @@ local function buildIsland(
 	local sign = addSign(beam)
 	local spots: { BasePart } = {}
 	placeSpots(folder, spots, places)
-	local course, safeZone = buildCourse(folder, x, 1, 1, false)
+	local course, safeZone = buildCourse(folder, x, 1, 1)
 	folder.Parent = parent
 
 	local plot: Plot = {
@@ -575,8 +513,7 @@ local function buildIsland(
 		HouseSize = 1,
 		House = house,
 		Level = 1,
-		Layout = 1,
-		Mirrored = false,
+		Stage = 1,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
@@ -601,19 +538,18 @@ function MapBuilder.setHouse(plot: Plot, size: number)
 	plot.HouseSize = size
 end
 
--- Swaps one island's course for another level's, or for another parkour of the same level.
--- Every other island stays as it is.
-function MapBuilder.setCourse(plot: Plot, level: number, layout: number, mirrored: boolean)
+-- Swaps one island's course for another stage's. Every other island stays as it is.
+function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	level = math.clamp(level, 1, MapBuilder.LevelCount)
-	layout = math.clamp(layout, 1, CourseLayouts.getCount(level))
-	if plot.Level == level and plot.Layout == layout and plot.Mirrored == mirrored then
+	stage = math.clamp(stage, 1, Economy.StagesPerWorld)
+	if plot.Level == level and plot.Stage == stage then
 		return
 	end
 	plot.Course:Destroy()
-	plot.Level, plot.Layout, plot.Mirrored = level, layout, mirrored
+	plot.Level, plot.Stage = level, stage
 	plot.Folder:SetAttribute("Level", level)
-	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, layout, mirrored)
-	showOdds(plot.Odds, level)
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, stage)
+	showOdds(plot.Odds, level, stage)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map

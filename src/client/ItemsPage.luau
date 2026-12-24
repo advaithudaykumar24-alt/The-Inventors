@@ -67,7 +67,6 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 			local level = if type(owned) == "number" then item.Levels[owned] else nil
 			value.Text = if type(owned) ~= "number"
 				then "..."
-				elseif item.Id == "Level" then `{owned} of {#item.Levels}`
 				elseif level then item.Describe(level, owned)
 				else "None yet"
 		end

@@ -14,8 +14,6 @@ return {
 	-- Anyone below this height has fallen off and is returned to the start.
 	FallHeight = 35,
 
-	RunTime = 30, -- seconds to reach the safe zone, counted from the first pickup
-
 	-- Stacking
 	MaxStack = 5,
 	StackMultipliers = { 1, 1.2, 1.5, 2, 3 }, -- payout for delivering 1 to 5 fighters at once
@@ -31,15 +29,20 @@ return {
 	-- Islands on the map, one per player. Must match the server size in the place's settings.
 	ServerSize = 6,
 
-	-- Parkour levels, unlocked with Yen. MapBuilder holds the courses.
-	-- Income multiplies what the level's fighters earn and pay on delivery. Odds are the
-	-- percent chance of each rarity, in the same order as Rarities.
+	-- The worlds. The code calls a world a level. Each has ten stages, unlocked one by one with
+	-- Yen, and the last stage leads to the next world. CourseLayouts has their parkours.
+	-- RunTime is the seconds to reach the safe zone, counted from the first pickup.
+	-- Income multiplies what the world's fighters earn and pay on delivery.
+	-- Prices has one for each stage. Odds are the percent chance of each rarity on the first
+	-- stage, in the same order as Rarities. Every stage gets a tenth closer to the next world's
+	-- odds (see Economy.Stages), and the last world gets closer to BestOdds.
+	BestOdds = { 32, 34, 21.3, 10, 2.7 },
 	Levels = {
-		{ World = "Ninja Village", Price = 0, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 } },
-		{ World = "Bellfall Dunes", Price = 6000, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 } },
-		{ World = "Shardmoon", Price = 50000, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 } },
-		{ World = "Oddwick", Price = 400000, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 } },
-		{ World = "Tidewall", Price = 3000000, Income = 81, Odds = { 40, 32, 18, 8, 2 } },
+		{ World = "Ninja Village", RunTime = 50, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
+		{ World = "Bellfall Dunes", RunTime = 55, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
+		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
+		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },
+		{ World = "Tidewall", RunTime = 75, Income = 81, Odds = { 40, 32, 18, 8, 2 }, Prices = { 6500000, 8000000, 9500000, 11500000, 14000000, 16500000, 20000000, 24000000, 29000000, 35000000 } },
 	},
 
 	-- Chance that a hero on the stand is one made for its level's world, once its rarity is picked.
@@ -54,13 +57,15 @@ return {
 		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
 	},
 
-	-- One per fighter class, active while the first fighter in the stack is that class.
-	-- All but the robot's use the jump button in the air.
+	-- One per fighter class. Only heroes the player owns give them: each of the AbilitySlots
+	-- holds one owned hero, and two heroes of the same class can't be equipped together.
+	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
+	AbilitySlots = 3,
 	Abilities = {
-		Ninja = { Name = "Double Jump", Hint = "Jump again in the air!", Strength = 0.85 }, -- share of a normal jump
-		Swordsman = { Name = "Air Dash", Hint = "Jump again in the air!", Strength = 38, Time = 0.2 }, -- studs per second, seconds
-		Sorcerer = { Name = "Glide", Hint = "Hold jump in the air!", Strength = 14 }, -- fastest fall, studs per second
-		Robot = { Name = "Heavy Lifter", Hint = "The stack slows you less!", Strength = 0.4 }, -- share of the slowdown removed
+		Ninja = { Name = "Double Jump", Sign = "跳", Hint = "Jump again in the air", Strength = 0.85, Time = 0, Cooldown = 4 }, -- share of a normal jump
+		Swordsman = { Name = "Dash", Sign = "斬", Hint = "Burst forward", Strength = 38, Time = 0.2, Cooldown = 5 }, -- studs per second
+		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
+		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed
 	},
 	AbilityPower = { Rare = 1, Epic = 1.1, Legendary = 1.2, Ascendant = 1.35, Arcane = 1.5 },
 
@@ -85,9 +90,6 @@ return {
 			{ Name = "Slippery Course", About = "Icy platforms, x1.5 Yen!", Color = Color3.fromRGB(60, 165, 245), Reward = 1.5, Luck = 1, Slide = 0.16 }, -- seconds to change direction
 		},
 	},
-
-	-- The pads of the risky shortcut beside each course make players this much faster.
-	Shortcut = { Speed = 1.5, Time = 0.7 }, -- Time is seconds after leaving a pad
 
 	-- Which modifier it is. A Weight of 40 is twice as likely as 20.
 	Modifiers = {

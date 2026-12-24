@@ -56,14 +56,17 @@ function Menus.create(name: string, title: string, maxSize: Vector2): (Frame, Te
 	panel.Size = UDim2.fromScale(0.9, 0.94)
 	panel.Active = true -- taps on the panel don't reach the game behind it
 	panel.Visible = false
-	UiStyle.box(panel, UiStyle.Colors.Purple, 20)
+	UiStyle.box(panel, UiStyle.Colors.Panel, 20)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = maxSize
 	limit.Parent = panel
 
-	local label = Widgets.createLabel(panel, "Title", UDim2.new(1, -72, 0, 40), UDim2.fromOffset(10, 6))
+	local label = Widgets.createLabel(panel, "Title", UDim2.new(1, -92, 0, 40), UDim2.fromOffset(28, 6))
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = title
+	if title ~= "" then
+		UiStyle.slash(panel, UDim2.fromOffset(7, 30), UDim2.fromOffset(19, 26), UiStyle.Colors.Accent)
+	end
 	local close = Widgets.createButton(panel, "Close", UDim2.fromOffset(44, 40), UDim2.new(1, -52, 0, 7), UiStyle.Colors.Red)
 	close.Text = "X"
 	close.Activated:Connect(function()
