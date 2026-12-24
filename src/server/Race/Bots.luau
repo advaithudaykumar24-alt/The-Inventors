@@ -16,8 +16,9 @@ local Maps = require(script.Parent.Maps)
 export type Bot = {
 	Model: Model,
 	Name: string,
+	Color: Color3,
 	step: (deltaTime: number, track: Maps.Track, along: number, isRivalClose: boolean) -> (),
-	reset: (along: number) -> (), -- after a fall
+	reset: (track: Maps.Track, along: number) -> (), -- after a fall
 	destroy: () -> (),
 }
 
@@ -34,6 +35,7 @@ local SKILL = NumberRange.new(0.9, 1) -- share of a player's speed. People aren'
 local THINK = NumberRange.new(1.5, 7) -- seconds until they use an ability that is ready
 local REACHED = 4.5 -- studs from the middle of a roof that count as there
 local EDGE = 2.2 -- studs ahead that must have a floor, or they jump
+local STUCK_TIME, STUCK = 1.6, 4 -- after so many seconds less than this many studs further, they take another route
 local FLOOR = 6.5 -- studs down from their middle that still count as a floor
 local JUMP_SPEED = math.sqrt(2 * Workspace.Gravity * Config.BaseJumpHeight)
 
@@ -99,13 +101,13 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model:PivotTo(place)
 	model.Parent = parent
-	root:SetNetworkOwner(nil)
 
 	local skill = random:NextNumber(SKILL.Min, SKILL.Max)
 	humanoid.WalkSpeed = Config.BaseWalkSpeed * skill
 	local path: { Maps.Stop } = {}
 	local leg, goal = 0, 1
 	local thinkAt: { number } = { 0, 0, 0 }
+	local checkedAt, checkedPlace = 0, place.Position
 	local dashAt, dashUntil, jumpedTwice, pressed = 0, 0, false, 0
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -135,6 +137,24 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 		return path[goal]
 	end
 
+	-- Takes the route with the stop closest to where they are, or another one than now.
+	local function changeRoute(track: Maps.Track, along: number, isOther: boolean)
+		local routes = track.Routes[leg]
+		if not routes then
+			return
+		end
+		local old, best, closest = path, path, math.huge
+		for _, route in routes do
+			for _, stop in route do
+				local far = ((stop.Place - root.Position) * flat).Magnitude
+				if stop.Along > along + 1 and far < closest and not (isOther and route == old) then
+					best, closest = route, far
+				end
+			end
+		end
+		path, goal = best, 1
+	end
+
 	local function step(_: number, track: Maps.Track, along: number, isRivalClose: boolean)
 		local now = time()
 		-- Abilities, a while after they are ready. Attacks wait for a rival.
@@ -154,7 +174,15 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 		local stop = getGoal(track, along)
 		if not stop or HeroPowers.isHeld(model, root) then
 			humanoid:Move(Vector3.zero)
+			checkedAt, checkedPlace = now, root.Position
 			return
+		end
+		if now - checkedAt > STUCK_TIME then
+			if (root.Position - checkedPlace).Magnitude < STUCK then
+				changeRoute(track, along, true)
+				humanoid.Jump = true
+			end
+			checkedAt, checkedPlace = now, root.Position
 		end
 		local inAir = humanoid.FloorMaterial == Enum.Material.Air
 		local offset = (stop.Place - root.Position) * flat
@@ -190,9 +218,15 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 	return {
 		Model = model,
 		Name = NAMES[index],
+		Color = COLORS[index],
 		step = step,
-		reset = function()
-			goal = 1 -- getGoal skips what lies behind
+		reset = function(track: Maps.Track, along: number)
+			leg = math.max(leg, 1)
+			-- The part of the track where they stand now: a fall can lead back to the one before.
+			while leg > 1 and track.Routes[leg - 1][1][#track.Routes[leg - 1][1]].Along > along do
+				leg -= 1
+			end
+			changeRoute(track, along, false)
 			dashUntil = 0
 		end,
 		destroy = function()

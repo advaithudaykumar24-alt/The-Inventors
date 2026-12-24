@@ -73,7 +73,7 @@ function Hud.start(notify: RemoteEvent)
 	end
 	local function updateGoal()
 		yen.Visible = Menus.getOpen() == nil -- menus have their own
-		if player:GetAttribute("Carrying") or Menus.getOpen() then
+		if player:GetAttribute("Carrying") or Menus.getOpen() or player:GetAttribute("Racing") or player:GetAttribute("RaceQueued") then
 			goal.Visible = false
 			return
 		end
@@ -83,7 +83,7 @@ function Hud.start(notify: RemoteEvent)
 		elseif player:GetAttribute("CanPlace") then
 			goal.Text = "Open Heroes to put one in your house!"
 		elseif player:GetAttribute("InTown") then
-			goal.Text = "Use the big portal to go to your island!"
+			goal.Text = "Go home through the big portal, or join a race!"
 		else
 			goal.Text = "Pick up the fighter"
 		end
@@ -93,6 +93,8 @@ function Hud.start(notify: RemoteEvent)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("CanEquip"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("Racing"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("RaceQueued"):Connect(updateGoal) -- RaceHud is there then
 	Menus.onChanged(updateGoal)
 	updateYen()
 	updateGoal()

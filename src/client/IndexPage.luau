@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local RaceMath = require(Shared:WaitForChild("Race"):WaitForChild("RaceMath"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Catalog = require(script.Parent:WaitForChild("Catalog"))
 local Column = require(script.Parent:WaitForChild("Column"))
@@ -69,7 +70,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 		card = catalog.addCard(world, fighter.Id, order, "???", function()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
-			local ability = (Config.Abilities :: any)[fighter.Class]
+			local ability = RaceMath.getDesign(fighter.Id)
 			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false), if isFound then Column.Vibrant else nil)
 			catalog.Column.Name.Text = if isFound then Widgets.getFullName(fighter.Id) else "???"
 			catalog.Column.Kind.Text = rarity.Name
@@ -78,7 +79,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			showRole(if isSecret then nil else fighter.Role, look.Icon, look.Sign, look.Color)
 			local worldName = Config.Levels[fighter.Level].World
 			catalog.About.Text = if isFound
-				then `<font color="#{Colors.Yellow:ToHex()}">{ability.Name}</font>\n{ability.Hint}.\n\nLives in {worldName}.`
+				then `<font color="#{Colors.Yellow:ToHex()}">{ability.Name}</font>\n{ability.Text}\n\nLives in {worldName}.`
 				elseif isSecret then `A secret hero is hiding in {worldName}...`
 				else `Deliver one from {worldName} to find it!`
 		end)

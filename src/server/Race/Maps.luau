@@ -73,6 +73,7 @@ local function buildVillage(folder: Folder, start: Vector3, racers: number, rand
 		local before = (leg - 1) * LEG
 		local edge = start - V(0, 0, before)
 		folder:SetAttribute(`Stage{leg}`, stage) -- Client/RaceScenes draws the village around it
+		folder:SetAttribute(`Sky{leg}`, if stage >= 5 then "1 night" else 1) -- one of the LOOKS in Client/WorldSky
 		VillageCourse.build(folder, edge, stage, leg < #VILLAGE_LEGS)
 		local finish = VillageData.Finish
 		local court = Instance.new("Part")

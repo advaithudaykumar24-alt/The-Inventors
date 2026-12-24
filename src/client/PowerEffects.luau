@@ -593,20 +593,24 @@ LOOKS.MoonlitMaster = {
 		Kit.lines(root.Position, V(0, 1, 0), if isOwn then 14 else 7, AGES, 2.6, 7)
 	end,
 	Strike = function(root: BasePart, time: number)
-		local slab = piece("Block", V(4.6, 1.7, 3.4), C(0, -500, 0), RGB(74, 70, 82), M.Slate)
-		local top = piece("Block", V(3.6, 0.8, 2.6), C(0, -500, 0), RGB(92, 88, 100), M.Slate)
+		local slab = piece("Block", V(3.8, 1.3, 2.8), C(0, -500, 0), RGB(74, 70, 82), M.Slate)
+		local top = piece("Block", V(3, 0.6, 2.1), C(0, -500, 0), RGB(92, 88, 100), M.Slate)
 		local lines = {}
 		for index = 1, 3 do
-			lines[index] = piece("Block", V(4.7, 0.13, 0.13), C(0, -500, 0), AGES, M.Neon)
+			lines[index] = piece("Block", V(3.9, 0.12, 0.12), C(0, -500, 0), AGES, M.Neon)
 		end
 		local rim, stop = halo(2.8, 0.2, AGES)
 		every(root, Kit.during(time), function(passed)
 			-- Drops, and bobs on the shoulders.
 			local high = 9 * math.max(1 - passed / 0.22, 0) + math.abs(math.sin(passed * 6)) * 0.22
 			local place = C(root.Position + V(0, 4.2 + high, 0)) * root.CFrame.Rotation * A(0, 0, math.sin(passed * 3) * 0.06)
-			slab.CFrame, top.CFrame = place, place * C(0, 1.2, 0)
+			slab.CFrame, top.CFrame = place, place * C(0, 0.92, 0)
+			-- See-through close to the camera, or it hides the next roof.
+			local camera = workspace.CurrentCamera
+			local isClose = camera ~= nil and (camera.CFrame.Position - place.Position).Magnitude < 22
+			slab.Transparency, top.Transparency = if isClose then 0.55 else 0, if isClose then 0.55 else 0
 			for index, line in lines do
-				line.CFrame = place * C(0, (index - 2) * 0.45, -1.68)
+				line.CFrame = place * C(0, (index - 2) * 0.36, -1.38)
 			end
 			rim.CFrame = Kit.getFeet(root) * C(0, 0.2, 0) * A(0, passed * 2, 0)
 		end)

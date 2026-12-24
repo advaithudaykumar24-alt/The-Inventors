@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local TOWN_DISTANCE = 2000 -- studs. The town has its own sky, and is this far from the islands.
+local TRACK_Z = -3000 -- race tracks (Server/Race) are farther than this on the other side
 local TAG = "OwnLandmark"
 
 local player = Players.LocalPlayer
@@ -251,7 +252,18 @@ local function updateSky()
 	local isHome = (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < TOWN_DISTANCE
 	local level = player:GetAttribute("PlayLevel")
 	local wanted: (number | string)? = nil
-	if not isHome then
+	local isRacing = camera.CFrame.Position.Z < TRACK_Z
+	if isRacing then
+		-- Each part of a track says which look it has.
+		local races = Workspace:FindFirstChild("Race")
+		local track = races and races:FindFirstChild("Track")
+		local start, long = track and track:GetAttribute("Start"), track and track:GetAttribute("LegLength")
+		wanted = current
+		if track and typeof(start) == "Vector3" and type(long) == "number" then
+			local leg = math.max(math.floor((start.Z - camera.CFrame.Position.Z) / long) + 1, 1)
+			wanted = (track:GetAttribute(`Sky{leg}`) :: any) or wanted
+		end
+	elseif not isHome then
 		wanted = "Town"
 	elseif type(level) == "number" and LOOKS[level] then
 		wanted = level
@@ -264,7 +276,7 @@ local function updateSky()
 		return
 	end
 	current = wanted
-	farSea.Position = Vector3.new(0, -7, if wanted == "Town" then 6000 else 0)
+	farSea.Position = Vector3.new(0, -7, if wanted == "Town" then 6000 elseif isRacing then -5500 else 0)
 	local look = if wanted then LOOKS[wanted] else nil
 	setSky(look)
 	setAurora(look ~= nil and look.HasAurora == true)

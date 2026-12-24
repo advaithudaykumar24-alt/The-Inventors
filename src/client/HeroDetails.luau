@@ -9,7 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
-local RaceConfig = require(Shared:WaitForChild("Race"):WaitForChild("RaceConfig"))
+local RaceMath = require(Shared:WaitForChild("Race"):WaitForChild("RaceMath"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Column = require(script.Parent:WaitForChild("Column"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
@@ -20,7 +20,7 @@ export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: n
 
 export type Actions = {
 	follow: () -> (),
-	tapRelic: (relic: Economy.Relic?) -> (), -- nil is an empty slot
+	tapRelic: (relic: Economy.Relic?) -> (), -- one that the hero wears, or nil for an empty slot
 	tapSlot: (slot: number) -> (), -- of the hotbar
 }
 
@@ -35,27 +35,22 @@ local WIDEST, NARROWEST = 250, 190 -- pixels, of the big picture
 
 local HeroDetails = {}
 
-local function getClass(id: string): string
-	local design = Fighters[id]
-	return if design then design.Class else "Ninja"
-end
-
 local function getRole(id: string): string
 	local design = Fighters[id]
 	return if design then design.Role else "Offensive"
 end
 
--- A small red box with a white cross, on the corner of a slot that a tap will empty.
-local function addCross(slot: GuiObject)
+-- A small green box with an arrow, on the corner of a relic that can be upgraded or taken off with a tap.
+local function addArrow(slot: GuiObject)
 	local badge = Instance.new("Frame")
-	badge.Name = "TakeOff"
+	badge.Name = "Upgrade"
 	badge.AnchorPoint = Vector2.new(0.5, 0.5)
 	badge.Size = UDim2.fromOffset(15, 15)
 	badge.Position = UDim2.new(1, -1, 0, 1)
 	badge.ZIndex = 5 -- above the relic
-	UiStyle.box(badge, Colors.Red, 5, 2)
-	local cross = UiStyle.icon(badge, "x-small", "✕", 15)
-	cross.Size = UDim2.fromScale(1, 1)
+	UiStyle.box(badge, Colors.Green, 5, 2)
+	local arrow = UiStyle.icon(badge, "arrow-up", "▲", 12)
+	arrow.Size = UDim2.fromScale(1, 1)
 	badge.Parent = slot
 end
 
@@ -77,17 +72,17 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	stage.Parent = info
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
-	shade.Position = UDim2.new(0, 0, 1, -FLOOR - 100)
-	shade.Size = UDim2.new(1, 0, 0, 150)
+	shade.Position = UDim2.new(0, 0, 1, -FLOOR - 140)
+	shade.Size = UDim2.new(1, 0, 0, 190)
 	shade.BackgroundColor3 = Color3.new()
 	shade.BorderSizePixel = 0
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.25, 0.92),
-		NumberSequenceKeypoint.new(0.5, 0.8),
-		NumberSequenceKeypoint.new(0.75, 0.92),
+		NumberSequenceKeypoint.new(0.25, 0.7),
+		NumberSequenceKeypoint.new(0.5, 0.5),
+		NumberSequenceKeypoint.new(0.75, 0.8),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	fade.Parent = shade
@@ -111,10 +106,15 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	relics.ZIndex = 3
 	relics.Parent = info
 
-	-- Its ability, and how close that is to the strongest.
-	local ability = Widgets.createText(info, "AbilityName", UDim2.new(1, -SIDE * 2, 0, 17), UDim2.new(0, SIDE + 1, 1, -FLOOR - 68), 13)
+	-- Its ability, and how much of what relics can ever give it has. Endless upgrades get closer and closer.
+	local ability = Widgets.createText(info, "AbilityName", UDim2.new(1, -SIDE * 2, 0, 17), UDim2.new(0, SIDE + 1, 1, -FLOOR - 104), 14)
 	ability.TextXAlignment = Enum.TextXAlignment.Left
 	UiStyle.fadeLetters(ability)
+	local about = Widgets.createText(info, "AbilityText", UDim2.new(1, -SIDE * 2, 0, 32), UDim2.new(0, SIDE + 1, 1, -FLOOR - 86), 12)
+	about.TextXAlignment = Enum.TextXAlignment.Left
+	about.TextYAlignment = Enum.TextYAlignment.Top
+	about.TextWrapped = true
+	about.TextColor3 = Colors.Soft
 	local setBar = Column.addBar(info, "Power", UDim2.new(1, -SIDE * 2, 0, 11), UDim2.new(0, SIDE, 1, -FLOOR - 50), Colors.Accent)
 	local pills: { TextLabel } = {}
 	for index = 1, 3 do -- Yen per second, power and cooldown
@@ -214,10 +214,10 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 				NeonBox.relic(slot, relic.Rarity.Name)
 				Widgets.createIcon(slot, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
 				local stars = Widgets.createText(slot, "Stars", UDim2.new(1, 8, 0, 11), UDim2.new(0, -4, 1, -8), 11)
-				stars.Text = string.rep("★", relic.Star)
+				stars.Text = if relic.Upgrades > 0 then `★{relic.Star} +{Widgets.shortNumber(relic.Upgrades)}` else string.rep("★", relic.Star)
 				stars.TextColor3 = Colors.Yellow
 				stars.ZIndex = 4 -- above the relic
-				addCross(slot)
+				addArrow(slot)
 			else
 				local plus = UiStyle.icon(slot, "plus-large", "+", 17)
 				plus.Size = UDim2.fromScale(1, 1)
@@ -233,20 +233,20 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		showRelics(fighter)
 		follow.BackgroundColor3 = if fighter.Pet then PINK else Colors.Grey
 
-		local class = getClass(fighter.Id)
 		local role = getRole(fighter.Id)
 		local look = HeroCards.Roles[role]
 		showRole(role, look.Icon, look.Sign, look.Color)
 		showModifier(fighter.Modifier, "star", "星", Colors.Accent)
-		local design = (Config.Abilities :: any)[class]
 		local power = Economy.getAbilityPower(fighter)
-		local most = if power >= Config.MaxAbilityPower then " max" else ""
-		ability.Text = `{design.Name} x{math.floor(power * 100 + 0.5) / 100}{most}`
-		setBar((power - 1) / (Config.MaxAbilityPower - 1))
+		local scaled = RaceMath.getAbility(fighter.Id, power)
+		ability.Text = scaled.Name
+		about.Text = scaled.Text
+		setBar(RaceMath.getShare(power))
 		pills[1].Text = `{Widgets.shortNumber(Widgets.getIncome(fighter))}/s`
-		pills[2].Text = `x{math.floor(power * 100 + 0.5) / 100}`
-		pills[3].Text = if design.Cooldown > 0 then `{design.Cooldown}s` else "None"
-		hint.Text = if class == "Robot" then `{design.Hint}, in any slot` else `{design.Hint}, from the hotbar`
+		local rarity = Economy.getRarity(fighter.Id)
+		pills[2].Text = Widgets.shortNumber(RaceMath.getScore(if rarity then rarity.Name else "Rare", power))
+		pills[3].Text = `{math.floor(scaled.Cooldown * 10 + 0.5) / 10}s`
+		hint.Text = "Use it on every course and in races"
 
 		for slot, entry in slots do
 			-- A slot shows the role of the hero whose ability is in it now.

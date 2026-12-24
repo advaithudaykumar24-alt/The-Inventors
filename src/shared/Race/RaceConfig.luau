@@ -1,6 +1,6 @@
 --!strict
 -- Every number of the race mode, and the one ability of every hero. RaceMath has the formulas.
--- Server/RaceService runs the races, and Shared/Simulation/HeroPowers does what an ability does to the
+-- Server/Race runs the races, and Shared/Simulation/HeroPowers does what an ability does to the
 -- hero's own player, in races and on the parkours. Distances are in studs, times in seconds, and 0.2
 -- means 20%.
 

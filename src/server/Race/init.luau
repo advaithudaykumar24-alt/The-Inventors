@@ -148,6 +148,7 @@ local function createRacer(index: number, owner: Instance, name: string, grid: V
 	entry:SetAttribute("Name", name)
 	entry:SetAttribute("UserId", if owner:IsA("Player") then owner.UserId else 0)
 	entry:SetAttribute("Along", 0)
+	entry:SetAttribute("Color", if bot then bot.Color else nil)
 	entry:SetAttribute("Place", index)
 	entry.Parent = parent
 	return {
@@ -185,7 +186,7 @@ local function chooseResting(owner: Instance)
 end
 
 -- Fell off the track. The All-Seeing's undo puts them back at once, on the last roof they stood on.
-local function fall(racer: Racer, root: BasePart, now: number)
+local function fall(racer: Racer, root: BasePart, track: Maps.Track, now: number)
 	if HeroPowers.findActive(racer.Owner, root, "Undo") then
 		root:SetAttribute("Spent", now)
 		send("Miss", racer.Index, "Undo")
@@ -193,17 +194,18 @@ local function fall(racer: Racer, root: BasePart, now: number)
 	else
 		racer.BackAt = now + RaceConfig.Hits.RespawnTime
 		racer.IsOut = true
-		HeroPowers.hold(root, nil, nil, now + RaceConfig.Hits.RespawnTime)
 		send("Fall", racer.Index)
+		putAt(racer, racer.Checkpoint) -- at once, so nobody sees the empty space under the map
+		racer.Along = math.max(track.Start.Z - racer.Checkpoint.Z, 0)
+		HeroPowers.hold(root, nil, nil, now + RaceConfig.Hits.RespawnTime)
 	end
 	racer.Target.ShieldUntil = now + RaceConfig.Hits.RespawnTime + RaceConfig.Hits.ShieldAfterFall
 end
 
-local function comeBack(racer: Racer)
+local function comeBack(racer: Racer, track: Maps.Track)
 	racer.BackAt, racer.IsOut = nil, false
-	putAt(racer, racer.Checkpoint)
 	if racer.Bot then
-		racer.Bot.reset(racer.Along)
+		racer.Bot.reset(track, racer.Along)
 	end
 end
 
@@ -241,7 +243,7 @@ local function follow(racer: Racer, track: Maps.Track, startedAt: number, now: n
 	end
 	if racer.BackAt then
 		if now >= racer.BackAt then
-			comeBack(racer)
+			comeBack(racer, track)
 		end
 		return
 	end
@@ -249,7 +251,7 @@ local function follow(racer: Racer, track: Maps.Track, startedAt: number, now: n
 	local ground = root:GetAttribute("GroundY")
 	local level = if type(ground) == "number" then ground else track.Start.Y
 	if root.Position.Y < math.min(level, track.Start.Y + 14) - RaceConfig.Track.FallDepth then
-		fall(racer, root, now)
+		fall(racer, root, track, now)
 		return
 	end
 	if humanoid.FloorMaterial == Enum.Material.Air or root.Position.Y < track.Start.Y - 4 then
@@ -528,11 +530,11 @@ function Race.start()
 			elseif not countsUntil then
 				countsUntil = now + RaceConfig.Gate.Countdown
 			elseif #queue >= RaceConfig.Track.Racers then
-				countsUntil = math.min(countsUntil, now + FULL_COUNTDOWN)
+				countsUntil = math.min(countsUntil :: number, now + FULL_COUNTDOWN)
 			end
 			folder:SetAttribute("Waiting", #queue)
 			folder:SetAttribute("CountsUntil", countsUntil)
-			if countsUntil and now >= countsUntil then
+			if countsUntil and now >= (countsUntil :: number) then
 				local entrants = table.clone(queue)
 				for _, player in entrants do
 					Race.leave(player)

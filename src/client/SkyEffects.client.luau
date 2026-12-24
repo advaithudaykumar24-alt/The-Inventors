@@ -291,7 +291,7 @@ RunService.PreRender:Connect(function()
 	end
 	local from = camera.CFrame.Position
 	local toSun = Lighting:GetSunDirection()
-	local isInTown = (from * Vector3.new(1, 0, 1)).Magnitude >= TOWN_DISTANCE
+	local isInTown = (from * Vector3.new(1, 0, 1)).Magnitude >= TOWN_DISTANCE and from.Z > 0 -- race tracks are on the other side
 	local wasPainted, wasLow = isPainted, isLow
 	isLow = Settings.get("LowGraphics")
 	if isPainted ~= (isInTown and isLoaded) then

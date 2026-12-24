@@ -383,4 +383,11 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Nobody opens menus in the middle of a race, and a phone needs the room.
+local function updateRacing()
+	gui.Enabled = not Players.LocalPlayer:GetAttribute("Racing")
+end
+Players.LocalPlayer:GetAttributeChangedSignal("Racing"):Connect(updateRacing)
+updateRacing()
+
 return Dock
