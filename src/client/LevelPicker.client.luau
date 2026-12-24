@@ -24,7 +24,7 @@ local COLUMNS = 5
 local GAP = 8 -- pixels
 local HEADER, DETAILS = 36, 90 -- heights in pixels. The stages get the rest.
 
-local open = Dock.addTile("Worlds", 2, "界", Colors.Orange)
+local open = Dock.addTile("Worlds", 2, "globe-detailed", "界", UiStyle.Themes.Teal)
 local content = Menus.create("Levels", "Worlds", Vector2.new(500, 380))
 
 -- The world that is shown, and the stage that is picked, as a place in Economy.Stages.

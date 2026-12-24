@@ -1,7 +1,7 @@
 --!strict
 -- Makes a box from UiStyle glow like a neon sign, for heroes and relics: two colours that blend, a
 -- bright edge, light around it, and comic dots. The dots are thickest in the top left corner, and
--- every few seconds that thick part sweeps across the box like a shine.
+-- those thick parts sweep across the box one after the other, like waves, without a pause.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,10 +11,10 @@ local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("U
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local ANGLE = 55 -- degrees, of the blend and the sweep
-local SWEEP_TIME, REST_TIME = 1.5, 1.6 -- seconds
-local STEPS = 45 -- pictures in one sweep
+local SWEEP_TIME = 3 -- seconds from one wave to the next
+local STEPS = 100 -- pictures in that time
 local REACH = 0.8 -- how far the thick part fades out, as a share of the box
-local GAP = 1.7 -- from one thick part to the next. More than 1 + REACH / 2, or two show at rest.
+local GAP = 1.45 -- from one thick part to the next. Less than REACH * 2, so there are always some dots.
 local DELAY = 0.0011 -- seconds for each pixel to the right and down, so the shine crosses a whole list
 -- The same dots three times, each layer with a thicker line around them, and how strong the pattern
 -- has to be there before the layer shows. Together they look like dots that grow and shrink.
@@ -119,16 +119,15 @@ end
 
 -- How see-through each layer is, at every step of the sweep. Step 0 is the pattern at rest.
 local sweep: { [number]: { NumberSequence } } = {}
-for step = 0, STEPS do
-	local moved = step / STEPS
-	moved = moved * moved * (3 - 2 * moved) * GAP -- starts and ends gently
+for step = 0, STEPS - 1 do
+	local moved = step / STEPS * GAP -- the last step looks the same as the first
 	sweep[step] = {}
 	for index, layer in LAYERS do
 		local points: { NumberSequenceKeypoint } = {}
 		for point = 0, 16 do
 			local place = point / 16
 			-- The thick part that leaves, and the next one that comes in behind it.
-			local far = math.min(math.abs(place - moved), math.abs(place - moved + GAP))
+			local far = math.min(math.abs(place - moved), math.abs(place - moved + GAP), math.abs(place - moved - GAP))
 			local strength = math.max(1 - far / REACH, 0)
 			local shown = math.clamp((strength - layer.From) / (layer.To - layer.From), 0, 1)
 			table.insert(points, NumberSequenceKeypoint.new(place, 1 - shown * 0.9))
@@ -231,8 +230,8 @@ RunService.RenderStepped:Connect(function()
 		local step = 0
 		if not still and dots.Lit then
 			local place = dots.Box.AbsolutePosition
-			local time = (now - (place.X + place.Y) * DELAY) % (REST_TIME + SWEEP_TIME) - REST_TIME
-			step = math.floor(math.max(time, 0) / SWEEP_TIME * STEPS)
+			local time = (now - (place.X + place.Y) * DELAY) % SWEEP_TIME
+			step = math.floor(time / SWEEP_TIME * STEPS) % STEPS
 		end
 		if dots.Step ~= step and NeonBox.isShown(dots.Box, dots.Parents) then
 			setStep(dots, step)

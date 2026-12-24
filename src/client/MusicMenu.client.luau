@@ -18,7 +18,7 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 local Colors = UiStyle.Colors
 local VOLUME_STEP = 10 -- percent for each press
 
-local open = Dock.addTile("Music", 3, "音", Colors.Green)
+local open = Dock.addTile("Music", 3, "music-note", "音", UiStyle.Themes.Pink)
 local openSign = open:WaitForChild("Sign") :: TextLabel
 
 local content = Menus.create("Music", "Music", Vector2.new(460, 430))
@@ -80,7 +80,7 @@ end
 local function updateControls()
 	local lobbyOn, runOn, volume = Music.isOn("Lobby"), Music.isOn("Run"), Music.getVolume()
 	local isOn = lobbyOn or runOn
-	openSign.TextColor3 = if isOn then Colors.Green:Lerp(Colors.White, 0.35) else Colors.Grey
+	openSign.TextColor3 = if isOn then Colors.White else Colors.Grey
 	lobbySwitch.Text = if lobbyOn then "Lobby music: on" else "Lobby music: off"
 	lobbySwitch.BackgroundColor3 = if lobbyOn then Colors.Green else Colors.Grey
 	runSwitch.Text = if runOn then "Run music: on" else "Run music: off"

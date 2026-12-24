@@ -319,7 +319,7 @@ end
 -- flips, so its colour doesn't give away what is inside. Then it fills with the neon colour of its rarity.
 local FILL = Colors.Outline
 local PICTURE = 1.24 -- how much bigger than its box a hero is
-local BUTTONS = 138 -- pixels on the right that the menu buttons need
+local BUTTONS = 152 -- pixels on the left that the menu buttons need
 
 -- Look is for a card with its own frame, such as the burning one in Client/FoxCard. That kind stays until
 -- the player clicks it.
@@ -341,7 +341,7 @@ local function createCard(hero: Delivered, index: number, count: number): Card
 	local free = screen.X - BUTTONS
 	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3)
 	local step = width * PICTURE
-	local middle = math.min(screen.X / 2, free - count * step / 2)
+	local middle = math.max(screen.X / 2, BUTTONS + count * step / 2)
 	local holder = Instance.new("Frame")
 	holder.Name = `Card{index}`
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)

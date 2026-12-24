@@ -1,9 +1,10 @@
 --!strict
--- The game's anime look: almost black panels with a glowing gold rim, buttons that are lit from
--- above with a bright rim in their own colour, comic dots, and round letters. Buttons squash when
--- they are pressed.
+-- The game's anime look: almost black panels with a thin glowing rim, a ribbon with a star for the
+-- title, buttons that are lit from above with a bright rim in their own colour, and round letters.
+-- Every menu has its own colours, from Themes. Buttons squash when they are pressed.
 -- Use this for every screen and sign, so the whole game matches.
 
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local UiStyle = {}
@@ -13,23 +14,37 @@ UiStyle.Font = Enum.Font.FredokaOne -- TravelLook has it too
 UiStyle.Colors = {
 	Outline = Color3.fromRGB(14, 10, 12), -- ink
 	White = Color3.fromRGB(255, 255, 255),
-	Soft = Color3.fromRGB(208, 198, 184), -- less important text
-	Panel = Color3.fromRGB(26, 20, 20), -- menus and bars
-	Dark = Color3.fromRGB(52, 42, 40), -- rows, empty slots and bar tracks
+	Soft = Color3.fromRGB(196, 198, 210), -- less important text
+	Panel = Color3.fromRGB(17, 16, 20), -- menus and bars
+	Dark = Color3.fromRGB(33, 32, 39), -- rows, empty slots and bar tracks
 	Accent = Color3.fromRGB(255, 160, 48), -- gold: rims, titles, and what is chosen
 	Purple = Color3.fromRGB(126, 82, 240),
-	Blue = Color3.fromRGB(46, 140, 255), -- buttons
-	Green = Color3.fromRGB(40, 196, 108), -- good, ready, affordable
+	Blue = Color3.fromRGB(56, 108, 240), -- buttons
+	Green = Color3.fromRGB(112, 200, 48), -- good, ready, affordable
 	Yellow = Color3.fromRGB(255, 208, 64), -- Yen
 	Orange = Color3.fromRGB(255, 134, 46),
-	Red = Color3.fromRGB(240, 60, 82), -- failure and running out of time
-	Grey = Color3.fromRGB(112, 104, 104), -- can't be used right now
+	Red = Color3.fromRGB(226, 54, 52), -- failure and running out of time
+	Grey = Color3.fromRGB(110, 114, 142), -- can't be used right now
 }
+
+-- Two colours that blend, for a menu and the button that opens it.
+UiStyle.Themes = {
+	Gold = { Color3.fromRGB(255, 150, 45), Color3.fromRGB(255, 208, 70) },
+	Yellow = { Color3.fromRGB(255, 236, 110), Color3.fromRGB(255, 214, 60) },
+	Green = { Color3.fromRGB(120, 235, 70), Color3.fromRGB(90, 225, 110) },
+	Teal = { Color3.fromRGB(110, 245, 180), Color3.fromRGB(80, 150, 245) },
+	Blue = { Color3.fromRGB(60, 90, 250), Color3.fromRGB(80, 180, 255) },
+	Violet = { Color3.fromRGB(80, 110, 255), Color3.fromRGB(180, 80, 255) },
+	Pink = { Color3.fromRGB(255, 90, 130), Color3.fromRGB(230, 80, 235) },
+	Sunset = { Color3.fromRGB(190, 90, 255), Color3.fromRGB(255, 180, 70) },
+	Red = { Color3.fromRGB(255, 100, 60), Color3.fromRGB(255, 70, 70) },
+}
+export type Theme = { Color3 }
 
 local PANEL_RADIUS = 20 -- boxes made with at least this are panels
 local PANEL_CORNER, BUTTON_CORNER = 16, 10 -- pixels, the most each gets
-local RIM = Color3.fromRGB(255, 190, 92) -- of panels
-local DIM_RIM = Color3.fromRGB(112, 86, 60) -- of dark boxes, such as rows
+local RIM = Color3.fromRGB(255, 190, 92) -- of panels, until something gives them a theme
+local DIM_RIM = Color3.fromRGB(74, 74, 86) -- of dark boxes, such as rows
 
 local function addShadow(name: string, color: Color3, transparency: number, offset: number): UIShadow
 	local shadow = Instance.new("UIShadow")
@@ -109,7 +124,7 @@ end
 function UiStyle.box(item: GuiObject, color: Color3, radius: number?, thickness: number?)
 	local isPanel = (radius or 16) >= PANEL_RADIUS
 	item.BackgroundColor3 = color
-	item.BackgroundTransparency = if isPanel then 0.06 else 0
+	item.BackgroundTransparency = if isPanel then 0.08 else 0
 	item.BorderSizePixel = 0
 
 	local corner = Instance.new("UICorner")
@@ -144,11 +159,11 @@ function UiStyle.box(item: GuiObject, color: Color3, radius: number?, thickness:
 	shine.Name = "Shine"
 	shine.Rotation = 90
 	if item:IsA("TextLabel") or item:IsA("TextButton") then
-		-- A gradient colours the letters too, so it only starts below the middle.
+		-- A gradient colours the letters too, so most of it is below the middle.
 		shine.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(0.6, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 158)),
+			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(246, 246, 248)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(136, 136, 144)),
 		})
 	else
 		shine.Color = ColorSequence.new(Color3.new(1, 1, 1), if isPanel then Color3.fromRGB(120, 110, 110) else Color3.fromRGB(142, 142, 150))
@@ -202,87 +217,227 @@ function UiStyle.dots(item: GuiObject, color: Color3, transparency: number?): Te
 	return dots
 end
 
--- A gold ribbon with a star and a title on it, that sticks out of the top left corner of a panel.
--- Returns the text.
-function UiStyle.ribbon(panel: GuiObject, title: string, width: number): TextLabel
-	local HEIGHT, POINT = 42, 30 -- POINT is the side of the squares that make the pointed ends
-	local Light, Deep = Color3.fromRGB(255, 214, 98), Color3.fromRGB(238, 112, 30)
+-- Roblox's own icons are a font: a word like "star" becomes a star. It isn't an official feature, so
+-- if it is ever gone, icons show a Japanese sign instead.
+local ICONS = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Bold)
+local hasIcons: boolean? = nil
+local function checkIcons(): boolean
+	if hasIcons == nil then
+		local ok, size = pcall(function()
+			local params = Instance.new("GetTextBoundsParams")
+			params.Text, params.Font, params.Size, params.Width = "music-note", ICONS, 40, 1000
+			return TextService:GetTextBoundsAsync(params)
+		end)
+		hasIcons = ok and size.X < 60 -- as letters it would be much wider
+	end
+	return hasIcons == true
+end
+
+-- A flat icon in two colours. sign is a Japanese letter, for when there are no icons.
+function UiStyle.icon(parent: Instance, icon: string, sign: string, size: number, theme: Theme): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = "Sign"
+	label.Size = UDim2.fromOffset(size, size)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = UiStyle.Colors.White
+	label.TextSize = size
+	label.ZIndex = 2
+	label.Text = ""
+	local blend = Instance.new("UIGradient")
+	blend.Rotation = 45
+	-- A band of light across the middle.
+	local middle = theme[1]:Lerp(theme[2], 0.5)
+	blend.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, theme[1]),
+		ColorSequenceKeypoint.new(0.44, middle),
+		ColorSequenceKeypoint.new(0.45, middle:Lerp(UiStyle.Colors.White, 0.3)),
+		ColorSequenceKeypoint.new(0.56, middle:Lerp(UiStyle.Colors.White, 0.3)),
+		ColorSequenceKeypoint.new(0.57, middle),
+		ColorSequenceKeypoint.new(1, theme[2]),
+	})
+	blend.Parent = label
+	local outline = Instance.new("UIStroke")
+	outline.Color = theme[1]:Lerp(UiStyle.Colors.Outline, 0.85)
+	outline.Thickness = 2
+	outline.Parent = label
+	label.Parent = parent
+	task.spawn(function()
+		if checkIcons() then
+			label.FontFace = ICONS
+			label.Text = icon
+		else
+			label.Font = Enum.Font.GothamBold
+			label.Text = sign
+		end
+	end)
+	return label
+end
+
+export type Ribbon = {
+	Title: TextLabel,
+	setTheme: (theme: Theme) -> (),
+	shine: (time: number) -> (), -- call it often, and light drifts over the ribbon
+}
+
+-- One curve of a spike: flat at the tip, and steep at the other end.
+local function addCurve(parent: Instance, tip: Vector2, base: Vector2, color: Color3, thickness: number): Path2D
+	local curve = Instance.new("Path2D")
+	curve.Color3 = color
+	curve.Thickness = thickness
+	local across, down = base.X - tip.X, base.Y - tip.Y
+	curve:SetControlPoints({
+		Path2DControlPoint.new(UDim2.fromOffset(tip.X, tip.Y), UDim2.new(), UDim2.fromOffset(across * 0.5, 0)),
+		Path2DControlPoint.new(UDim2.fromOffset(base.X, base.Y), UDim2.fromOffset(-across * 0.16, -down * 0.62), UDim2.new()),
+	})
+	curve.Parent = parent
+	return curve
+end
+
+-- A spike with hollow sides, between a tip and a line from one corner to the other. Roblox can't
+-- fill a curved shape, so it is many curves beside each other. Returns them, to colour them.
+local function addSpike(parent: Instance, tip: Vector2, from: Vector2, to: Vector2, color: Color3): { Path2D }
+	local curves = {}
+	local count = math.ceil((to - from).Magnitude / 2) + 1
+	for index = 0, count do
+		table.insert(curves, addCurve(parent, tip, from:Lerp(to, index / count), color, 2.6))
+	end
+	return curves
+end
+
+-- A ribbon with a star and a title on it, that sticks out of the top left corner of a panel.
+function UiStyle.ribbon(panel: GuiObject, title: string, width: number): Ribbon
+	local HEIGHT = 44
+	local LEFT, RIGHT = 8, width - 34 -- where the straight part is
+	local Ink = UiStyle.Colors.Outline
 	local ribbon = Instance.new("Frame")
 	ribbon.Name = "Ribbon"
-	ribbon.Position = UDim2.fromOffset(2, -12)
+	ribbon.Position = UDim2.fromOffset(2, -14)
 	ribbon.Size = UDim2.fromOffset(width, HEIGHT)
 	ribbon.BackgroundTransparency = 1
 	ribbon.ZIndex = 5
 	ribbon.Parent = panel
 
-	-- First everything in ink and a little bigger, then the same in gold.
-	for layer, grow in { 3, 0 } do
-		local color = if layer == 1 then UiStyle.Colors.Outline else UiStyle.Colors.White
-		local function addShape(name: string, middle: UDim2, size: Vector2, turn: number, from: Color3, to: Color3)
-			local shape = Instance.new("Frame")
-			shape.Name = name
-			shape.AnchorPoint = Vector2.new(0.5, 0.5)
-			shape.Position = middle
-			shape.Size = UDim2.fromOffset(size.X + grow * 2, size.Y + grow * 2)
-			shape.Rotation = turn
-			shape.BackgroundColor3 = color
-			shape.BorderSizePixel = 0
-			shape.ZIndex = layer
-			if layer == 1 then
-				local glow = addShadow("Glow", UiStyle.Colors.Accent, 0.4, 0)
-				glow.BlurRadius = UDim.new(0, 14)
-				glow.ZIndex = -1
-				glow.Parent = shape
-			else
-				local gold = Instance.new("UIGradient")
-				gold.Rotation = -turn
-				gold.Color = ColorSequence.new(from, to)
-				gold.Parent = shape
-			end
-			shape.Parent = ribbon
-		end
-		addShape("Tail", UDim2.new(0, 8, 0.5, 0), Vector2.new(POINT, POINT), 45, Light, Light)
-		addShape("Tip", UDim2.new(1, -POINT / 2, 0.5, 0), Vector2.new(POINT, POINT), 45, Deep, Deep)
-		addShape("Band", UDim2.new(0.5, -3, 0.5, 0), Vector2.new(width - 24, HEIGHT), 0, Light, Deep)
-	end
-	local band = ribbon:FindFirstChild("Band")
-	for _, shape in ribbon:GetChildren() do
-		if shape:IsA("Frame") and shape.Name == "Band" and shape.ZIndex == 2 then
-			band = shape
-		end
-	end
-	UiStyle.dots(band :: Frame, Color3.fromRGB(150, 62, 12), 0.45)
+	local tail, top, bottom = Vector2.new(-38, 21), Vector2.new(LEFT + 5, -18), Vector2.new(LEFT - 8, HEIGHT + 17)
+	local tip, high, low = Vector2.new(width, HEIGHT / 2), Vector2.new(RIGHT - 1, 0), Vector2.new(RIGHT - 1, HEIGHT)
 
-	-- A star with four points: two thin diamonds.
-	for _, size in { Vector2.new(5, 26), Vector2.new(20, 5) } do
-		for part, scale in { 1, 0.6 } do
-			local ray = Instance.new("Frame")
-			ray.Name = "Star"
-			ray.AnchorPoint = Vector2.new(0.5, 0.5)
-			ray.Position = UDim2.new(0, 11, 0.5, 0)
-			ray.Size = UDim2.fromOffset(size.X * (if part == 1 then 1 else 1.5), size.Y * scale)
-			ray.BackgroundColor3 = UiStyle.Colors.Outline
-			ray.BorderSizePixel = 0
-			ray.ZIndex = 3
-			local tip = Instance.new("UICorner")
-			tip.CornerRadius = UDim.new(0.5, 0)
-			tip.Parent = ray
-			ray.Parent = ribbon
+	local function addBand(parent: Instance, name: string, grow: number, color: Color3): Frame
+		local band = Instance.new("Frame")
+		band.Name = name
+		band.Position = UDim2.fromOffset(LEFT, -grow)
+		band.Size = UDim2.new(0, RIGHT - LEFT, 1, grow * 2)
+		band.BorderSizePixel = 0
+		band.BackgroundColor3 = color
+		band.Parent = parent
+		return band
+	end
+	local function addLayer(order: number): Frame
+		local layer = Instance.new("Frame")
+		layer.Name = "Layer"
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.BackgroundTransparency = 1
+		layer.ZIndex = order
+		layer.Parent = ribbon
+		return layer
+	end
+	-- From back to front: ink, a coloured line and ink again, each a little smaller.
+	local outer: { Path2D } = {}
+	local outerBand: Frame
+	local glow = addShadow("Glow", Ink, 0.35, 0)
+	for order, grow in { 5, 3.2, 1.6 } do
+		local layer = addLayer(order)
+		local band = addBand(layer, "Under", grow, Ink)
+		if order == 1 then
+			glow.BlurRadius = UDim.new(0, 16)
+			glow.ZIndex = -1
+			glow.Parent = band
+		elseif order == 2 then
+			outerBand = band
+		end
+		for _, side in { { tail, top }, { tail, bottom }, { tip, high }, { tip, low } } do
+			local curve = addCurve(layer, side[1], side[2], Ink, grow * 2)
+			if order == 2 then
+				table.insert(outer, curve)
+			end
+		end
+		-- The straight sides of the two points above and below the band.
+		for _, side in { { top, Vector2.new(LEFT + 6, 0) }, { bottom, Vector2.new(LEFT, HEIGHT) } } do
+			local line = Instance.new("Path2D")
+			line.Color3, line.Thickness = Ink, grow * 2
+			line:SetControlPoints({
+				Path2DControlPoint.new(UDim2.fromOffset(side[1].X, side[1].Y)),
+				Path2DControlPoint.new(UDim2.fromOffset(side[2].X, side[2].Y)),
+			})
+			line.Parent = layer
+			if order == 2 then
+				table.insert(outer, line)
+			end
+		end
+	end
+	local colored = addLayer(4)
+	local star, point = addSpike(colored, tail, top, bottom, Ink), addSpike(colored, tip, high, low, Ink)
+	local front = addLayer(5)
+	local band = addBand(front, "Band", 0, UiStyle.Colors.White)
+	local blend = Instance.new("UIGradient")
+	blend.Parent = band
+	local dots = UiStyle.dots(band, Ink, 0.8)
+
+	-- A thin black star with four points.
+	local middle = Vector2.new(LEFT + 1, 21)
+	local mark: { Path2D } = {}
+	local above = addLayer(6)
+	for _, way in { Vector2.new(1, 0.08), Vector2.new(-1, -0.08), Vector2.new(0.25, -1.45), Vector2.new(-0.25, 1.45) } do
+		local side = Vector2.new(-way.Y, way.X).Unit * 2.5
+		for part = -2, 2 do
+			local ray = Instance.new("Path2D")
+			ray.Thickness = 1.2
+			ray:SetControlPoints({
+				Path2DControlPoint.new(UDim2.fromOffset(middle.X + way.X * 15, middle.Y + way.Y * 15)),
+				Path2DControlPoint.new(UDim2.fromOffset(middle.X + side.X * part / 2, middle.Y + side.Y * part / 2)),
+			})
+			ray.Parent = above
+			table.insert(mark, ray)
 		end
 	end
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Title"
-	label.Position = UDim2.fromOffset(28, 5)
-	label.Size = UDim2.new(1, -62, 1, -10)
+	label.Position = UDim2.fromOffset(34, 6)
+	label.Size = UDim2.new(1, -66, 1, -12)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.ZIndex = 4
+	label.ZIndex = 7
 	UiStyle.text(label, 3)
 	label.Text = title
 	label.Parent = ribbon
-	return label
+
+	local now: Theme = UiStyle.Themes.Gold
+	local function shine(time: number)
+		-- The ends stay the same, because the star and the point have those colours.
+		local bright, deep = now[2]:Lerp(UiStyle.Colors.White, 0.25), now[1]:Lerp(Ink, 0.12)
+		local place = 0.5 + math.sin(time * 0.7) * 0.3
+		blend.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, now[1]),
+			ColorSequenceKeypoint.new(place - 0.15, deep),
+			ColorSequenceKeypoint.new(place, bright),
+			ColorSequenceKeypoint.new(place + 0.15, deep),
+			ColorSequenceKeypoint.new(1, now[2]),
+		})
+	end
+	local function setTheme(theme: Theme)
+		now = theme
+		local line = theme[1]:Lerp(theme[2], 0.5)
+		for paths, color in { [star] = theme[1], [point] = theme[2], [outer] = line, [mark] = theme[1]:Lerp(Ink, 0.93) } do
+			for _, path in paths do
+				path.Color3 = color
+			end
+		end
+		outerBand.BackgroundColor3, glow.Color = line, line
+		dots.TextColor3 = theme[1]:Lerp(Ink, 0.7)
+		shine(0)
+	end
+	setTheme(now)
+	return { Title = label, setTheme = setTheme, shine = shine }
 end
 
 -- A quick bounce, for when something changes.

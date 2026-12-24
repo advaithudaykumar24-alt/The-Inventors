@@ -49,6 +49,27 @@ function Widgets.createButton(parent: Instance, name: string, size: UDim2, posit
 	return button
 end
 
+-- A switch with a knob: red on the left is off, and green on the right is on.
+function Widgets.createSwitch(parent: Instance, name: string, position: UDim2): (TextButton, (on: boolean) -> ())
+	local button = Widgets.createButton(parent, name, UDim2.fromOffset(66, 32), position, Colors.Outline)
+	button.Text = ""
+	UiStyle.round(button)
+	button:SetAttribute("OwnRim", true)
+	local border = button:FindFirstChild("Border") :: UIStroke
+	local knob = Instance.new("Frame")
+	knob.Name = "Knob"
+	knob.Size = UDim2.new(0, 28, 1, 0)
+	UiStyle.box(knob, Colors.Red, 14, 2)
+	UiStyle.round(knob)
+	knob.Parent = button
+	return button, function(on: boolean)
+		local color = if on then Colors.Green else Colors.Red
+		knob.BackgroundColor3 = color
+		knob.Position = if on then UDim2.new(1, -28, 0, 0) else UDim2.new()
+		border.Color = color:Lerp(Colors.Outline, 0.4)
+	end
+end
+
 function Widgets.createLabel(parent: Instance, name: string, size: UDim2, position: UDim2): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name

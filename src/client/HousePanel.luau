@@ -6,10 +6,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Economy = require(Shared:WaitForChild("Economy"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
-local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local HeroesPage = require(script.Parent:WaitForChild("HeroesPage"))
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local IndexPage = require(script.Parent:WaitForChild("IndexPage"))
@@ -23,24 +21,21 @@ local Colors = UiStyle.Colors
 local HousePanel = {}
 
 function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
-	-- The best earner's picture, with the name and the income beside it.
-	local open = Dock.addMain("Heroes", Colors.Purple)
-	local caption = Widgets.createText(open, "Caption", UDim2.new(1, -52, 0, 24), UDim2.fromOffset(48, 5), 23)
-	caption.Text = "Heroes"
-	local earning = Widgets.createText(open, "Income", UDim2.new(1, -52, 0, 17), UDim2.fromOffset(48, 30), 16)
-	earning.TextColor3 = Colors.Yellow
-	local sign = Widgets.createText(open, "Sign", UDim2.fromOffset(44, 34), UDim2.fromOffset(4, 9), 32)
-	sign.Text = "忍"
-	local openIndex = Dock.addTile("Index", 1, "図", Colors.Yellow)
+	local open, earning = Dock.addMain("Heroes", "star", "忍", UiStyle.Themes.Sunset)
+	earning.Name = "Income"
+	earning.TextColor3 = Colors.White
+	local openIndex = Dock.addTile("Index", 1, "book-open", "図", UiStyle.Themes.Yellow)
 
 	-- Still called House inside the game, because other scripts use that name.
 	local content = Menus.create("House", "Heroes", Vector2.new(690, 420))
 	local panel = content.Parent :: Frame
 	local pages: { [string]: { Page: Frame, Tab: TextButton } } = {}
+	local themes = { Heroes = UiStyle.Themes.Gold, Items = UiStyle.Themes.Green }
 	local function showPage(name: string)
+		Menus.setLook("House", if name == "Items" then "Items" else "Heroes", themes[name])
 		for pageName, entry in pages do
 			entry.Page.Visible = pageName == name
-			entry.Tab.BackgroundColor3 = if pageName == name then Colors.Accent else Colors.Dark
+			entry.Tab.BackgroundColor3 = if pageName ~= name then Colors.Grey elseif name == "Items" then Colors.Green else Colors.Accent
 		end
 	end
 	local function addPage(name: string, text: string, x: number): Frame
@@ -87,33 +82,11 @@ function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	updateIncome()
 	updateAlert()
 
-	local shown = ""
-	local picture: ViewportFrame? = nil
-	local function updatePicture(owned: { HeroesPage.OwnedFighter })
-		local best: HeroesPage.OwnedFighter? = nil
-		for _, fighter in owned do
-			if not best or Economy.getIncome(fighter) > Economy.getIncome(best) then
-				best = fighter
-			end
-		end
-		local wanted = if best then `{best.Id}/{best.Modifier or ""}` else ""
-		if wanted == shown then
-			return
-		end
-		shown = wanted
-		if picture then
-			picture:Destroy()
-		end
-		sign.Visible = best == nil
-		picture = if best then HeroCards.createPicture(open, best.Id, best.Modifier, UDim2.fromOffset(72, 72), UDim2.new(0, -14, 1, -73)) else nil
-	end
-
 	inventoryEvent.OnClientEvent:Connect(function(owned: { HeroesPage.OwnedFighter }, relics: { [string]: number }, index: { [string]: boolean })
 		heroes.update(owned, relics)
 		updateItems(owned, relics)
 		updateIndex(index)
 		updateHotbar(owned)
-		updatePicture(owned)
 	end)
 end
 

@@ -72,6 +72,7 @@ function Hud.start(notify: RemoteEvent)
 		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
 	end
 	local function updateGoal()
+		yen.Visible = Menus.getOpen() == nil -- menus have their own
 		if player:GetAttribute("Carrying") or Menus.getOpen() then
 			goal.Visible = false
 			return

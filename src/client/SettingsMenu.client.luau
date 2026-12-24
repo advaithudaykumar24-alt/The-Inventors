@@ -11,7 +11,7 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 
-local open = Dock.addTile("Settings", 4, "設", Colors.Soft)
+local open = Dock.addTile("Settings", 4, "gear", "設", UiStyle.Themes.Violet)
 
 local content = Menus.create("Settings", "Settings", Vector2.new(460, 240))
 local list = Widgets.createList(content, "List", UDim2.fromScale(1, 1), UDim2.new(), false)
@@ -31,11 +31,9 @@ for index, setting in Settings.List do
 		limit.MaxTextSize = 15
 	end
 
-	local switch = Widgets.createButton(row, "Switch", UDim2.fromOffset(94, 46), UDim2.new(1, -104, 0, 13), Colors.Grey)
+	local switch, setSwitch = Widgets.createSwitch(row, "Switch", UDim2.new(1, -80, 0.5, -15))
 	local function update()
-		local on = Settings.get(setting.Key)
-		switch.Text = if on then "On" else "Off"
-		switch.BackgroundColor3 = if on then Colors.Green else Colors.Grey
+		setSwitch(Settings.get(setting.Key))
 	end
 	switch.Activated:Connect(function()
 		Settings.set(setting.Key, not Settings.get(setting.Key))
