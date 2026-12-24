@@ -44,19 +44,19 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 	end,
 	OpenCrate = function(player, crateName)
-		local relicName = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
-		if relicName then
-			notify:FireClient(player, "Crate", crateName, relicName) -- CrateOpening shows it
+		local relicId = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
+		if relicId then
+			notify:FireClient(player, "Crate", crateName, relicId) -- CrateOpening shows it
 		end
 	end,
-	EquipRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.equipRelic(player, key, relicName)
+	EquipRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.equipRelic(player, key, relicId)
 		end
 	end,
-	RemoveRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.removeRelic(player, key, relicName)
+	RemoveRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.removeRelic(player, key, relicId)
 		end
 	end,
 	Follow = function(player, key, follow)

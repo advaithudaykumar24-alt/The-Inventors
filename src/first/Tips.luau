@@ -10,6 +10,8 @@ return {
 	"Heroes in your house earn Yen every second.",
 	"Your heroes keep earning while you are away, for up to 8 hours.",
 	"Relics make a hero earn more. Each hero can wear three.",
+	"Ninja relics also make the abilities of Ninja Village heroes stronger.",
+	"A relic with three stars is the strongest of its kind.",
 	"Every stage has better chances for rare heroes than the one before.",
 	"Every world has its own heroes. Can you fill the Index?",
 	"Buy a bigger house in town to make room for more heroes.",

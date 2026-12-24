@@ -150,7 +150,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local upgrades = Stalls.buildUpgrades(town, floor * CFrame.new(-26, 0, -5) * CFrame.Angles(0, math.rad(205), 0))
 	addPrompt(upgrades, Vector3.new(0, 2.5, -3), "Shop", "Upgrades"):SetAttribute("Menu", "Upgrades")
 	local relics = Stalls.buildRelics(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
-	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open crates", "Relic shop"):SetAttribute("Menu", "Crates")
+	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open chests", "Relic shop"):SetAttribute("Menu", "Crates")
 
 	-- Behind the arrival spot, with a way home on every side.
 	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, PORTAL_BACK), "MY ISLAND") do

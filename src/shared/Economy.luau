@@ -14,7 +14,7 @@ export type ShopItem = {
 	Describe: (level: { [string]: any }, number: number) -> string,
 }
 
--- A fighter someone owns. Relics is a list of names from Config.Relics.
+-- A fighter someone owns. Relics is a list of ids from Economy.Relics.
 export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number? }
 
 -- One stage of a world. Level is the number of the world.
@@ -129,30 +129,59 @@ function Economy.getRarity(fighterId: string): { [string]: any }?
 	return if fighter then findNamed(Config.Rarities :: any, fighter.Rarity) else nil
 end
 
-function Economy.getRelic(name: string): { [string]: any }?
-	return findNamed(Config.Relics :: any, name)
-end
+-- One relic with its stars. Id is what saves and requests use, such as "Stray Scroll|2".
+export type Relic = {
+	Id: string,
+	Name: string,
+	Star: number,
+	Title: string, -- the name with its stars
+	Level: number, -- the number of its world
+	Rarity: { Name: string, Color: Color3, [string]: any },
+	Yen: number,
+	Power: number,
+}
 
--- Relics are listed from most to least common, like the rarities, so they match up.
--- Also returns the relic's place in the list, which is its place in a crate's odds.
-function Economy.getRelicRarity(name: string): ({ [string]: any }?, number)
-	for index, relic in Config.Relics do
-		if relic.Name == name then
-			return Config.Rarities[index] :: any, index
+-- Every relic with every number of stars, from the weakest to the strongest.
+Economy.Relics = {} :: { Relic }
+local relicsById: { [string]: Relic } = {}
+for _, rarity in Config.RelicRarities do
+	for star, bonus in rarity.Stars do
+		for _, relic in Config.Relics do
+			if relic.Rarity == rarity.Name then
+				local entry: Relic = {
+					Id = `{relic.Name}|{star}`,
+					Name = relic.Name,
+					Star = star,
+					Title = `{relic.Name} {string.rep("★", star)}`,
+					Level = relic.Level,
+					Rarity = rarity :: any,
+					Yen = bonus.Yen,
+					Power = bonus.Power,
+				}
+				table.insert(Economy.Relics, entry)
+				relicsById[entry.Id] = entry
+			end
 		end
 	end
-	return nil, 0
+end
+
+function Economy.getRelic(id: string): Relic?
+	return relicsById[id]
 end
 
 function Economy.getCrate(name: string): { [string]: any }?
 	return findNamed(Config.Crates :: any, name)
 end
 
--- Turns a random number from 0 to 1 into the relic a crate gives.
-function Economy.pickRelic(crate: { [string]: any }, roll: number): string
-	local left = roll * 100
+-- Turns a random number from 0 to 1 into a place in a list of chances. A chance of 0 never wins.
+local function pickPlace(chances: { number }, roll: number): number
+	local total = 0
+	for _, chance in chances do
+		total += chance
+	end
+	local left = roll * total
 	local picked = 1
-	for index, chance in crate.Odds do
+	for index, chance in chances do
 		if chance > 0 then
 			picked = index
 			left -= chance
@@ -161,7 +190,38 @@ function Economy.pickRelic(crate: { [string]: any }, roll: number): string
 			end
 		end
 	end
-	return Config.Relics[picked].Name
+	return picked
+end
+
+local function getRelicsOf(level: number, rarity: string): { string }
+	local names = {}
+	for _, relic in Config.Relics do
+		if relic.Level == level and relic.Rarity == rarity then
+			table.insert(names, relic.Name)
+		end
+	end
+	return names
+end
+
+-- The id of the relic a chest gives, from three random numbers from 0 to 1: for the rarity, for
+-- which relic it is, and for its stars.
+function Economy.pickRelic(crate: { [string]: any }, first: number, second: number, third: number): string
+	local kind = (Config.ChestKinds :: any)[crate.Kind]
+	local rarity = Config.RelicRarities[pickPlace(kind.Odds, first)]
+	local names = getRelicsOf(crate.Level, rarity.Name)
+	local name = names[math.min(math.floor(second * #names) + 1, #names)]
+	return `{name}|{pickPlace(kind.Stars, third)}`
+end
+
+-- The percent chance that a chest gives exactly this relic with these stars.
+function Economy.getRelicChance(crate: { [string]: any }, relic: Relic): number
+	local kind = (Config.ChestKinds :: any)[crate.Kind]
+	for index, rarity in Config.RelicRarities do
+		if rarity.Name == relic.Rarity.Name then
+			return kind.Odds[index] / #getRelicsOf(relic.Level, rarity.Name) * kind.Stars[relic.Star] / 100
+		end
+	end
+	return 0
 end
 
 -- The same name, or nil if the game no longer has that modifier. Saves can still hold old ones,
@@ -180,15 +240,35 @@ function Economy.getIncome(owned: Owned): number
 	local rarity = Economy.getRarity(owned.Id)
 	local modifier = findNamed(Config.Modifiers :: any, owned.Modifier)
 	local bonus = 0
-	for _, name in owned.Relics or {} do
-		local relic = Economy.getRelic(name)
-		bonus += if relic then relic.Bonus else 0
+	for _, id in owned.Relics or {} do
+		local relic = Economy.getRelic(id)
+		bonus += if relic then relic.Yen else 0
 	end
 	return fighter.BaseIncome
 		* (if rarity then rarity.Income else 1)
 		* Config.Levels[fighter.Level].Income
 		* (if modifier then modifier.Income else 1)
 		* (1 + bonus)
+end
+
+-- Whether a relic's Power counts for this fighter: only for heroes of the relic's own world.
+function Economy.hasPower(fighterId: string, relic: Relic): boolean
+	local fighter = Fighters[fighterId]
+	return fighter ~= nil and fighter.Level == relic.Level
+end
+
+-- How strong a fighter's ability is, from its rarity and its relics. 1 is normal.
+function Economy.getAbilityPower(owned: Owned): number
+	local fighter = Fighters[owned.Id]
+	if not fighter then
+		return 1
+	end
+	local bonus = 0
+	for _, id in owned.Relics or {} do
+		local relic = Economy.getRelic(id)
+		bonus += if relic and Economy.hasPower(owned.Id, relic) then relic.Power else 0
+	end
+	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + bonus), Config.MaxAbilityPower)
 end
 
 -- Yen for selling a fighter. Relics don't count, because the player gets them back.

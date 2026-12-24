@@ -6,7 +6,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroesPage = require(script.Parent:WaitForChild("HeroesPage"))
@@ -28,27 +27,37 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 	end
 
 	addHeading("My relics", 1)
-	local relicRow = Instance.new("Frame")
-	relicRow.Name = "Relics"
-	relicRow.LayoutOrder = 2
-	relicRow.Size = UDim2.new(1, -8, 0, 108)
-	relicRow.BackgroundTransparency = 1
-	relicRow.Parent = list
-	local relicLabels: { [string]: { Card: Frame, Count: TextLabel } } = {}
-	for index, relic in Config.Relics do
-		local share = 1 / #Config.Relics
+	local relicGrid = Instance.new("Frame")
+	relicGrid.Name = "Relics"
+	relicGrid.LayoutOrder = 2
+	relicGrid.Size = UDim2.new(1, -8, 0, 0)
+	relicGrid.AutomaticSize = Enum.AutomaticSize.Y
+	relicGrid.BackgroundTransparency = 1
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.2, -6, 0, 92)
+	layout.CellPadding = UDim2.fromOffset(6, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = relicGrid
+	relicGrid.Parent = list
+
+	-- One card for each relic, with how many the player has of each number of stars.
+	local cards: { [string]: { Card: Frame, Count: TextLabel } } = {}
+	for index, relic in Economy.Relics do
+		if cards[relic.Name] then
+			continue
+		end
 		local card = Instance.new("Frame")
 		card.Name = relic.Name
-		card.Size = UDim2.new(share, -6, 1, 0)
-		card.Position = UDim2.new((index - 1) * share, 3, 0, 0)
+		card.LayoutOrder = index
 		UiStyle.box(card, Colors.Dark, 14, 3)
-		card.Parent = relicRow
+		card.Parent = relicGrid
 		Widgets.createIcon(card, relic.Name, UDim2.new(1, 0, 0, 54), UDim2.fromOffset(0, 2))
-		Widgets.createText(card, "RelicName", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 55), 14).Text = relic.Name
-		Widgets.createText(card, "Bonus", UDim2.new(1, -6, 0, 15), UDim2.fromOffset(3, 71), 13).Text = `+{math.round(relic.Bonus * 100)}%`
-		local count = Widgets.createText(card, "Count", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 87), 14)
+		local title = Widgets.createText(card, "RelicName", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 55), 14)
+		title.Text = relic.Name
+		title.TextColor3 = relic.Rarity.Color
+		local count = Widgets.createText(card, "Count", UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 72), 14)
 		count.TextColor3 = Colors.Yellow
-		relicLabels[relic.Name] = { Card = card, Count = count }
+		cards[relic.Name] = { Card = card, Count = count }
 	end
 
 	addHeading("My upgrades", 3)
@@ -75,16 +84,24 @@ function ItemsPage.create(page: Frame): ({ HeroesPage.OwnedFighter }, { [string]
 	end
 
 	return function(owned: { HeroesPage.OwnedFighter }, spare: { [string]: number })
-		local worn: { [string]: number } = {}
+		local total: { [string]: number } = table.clone(spare)
 		for _, fighter in owned do
-			for _, name in fighter.Relics or {} do
-				worn[name] = (worn[name] or 0) + 1
+			for _, id in fighter.Relics or {} do
+				total[id] = (total[id] or 0) + 1
 			end
 		end
-		for name, shown in relicLabels do
-			local total = (spare[name] or 0) + (worn[name] or 0)
-			shown.Count.Text = if total == 0 then "None" elseif worn[name] then `{total} ({worn[name]} worn)` else tostring(total)
-			shown.Card.BackgroundColor3 = if total > 0 then Colors.Blue else Colors.Dark
+		local texts: { [string]: { string } } = {}
+		for _, relic in Economy.Relics do
+			local count = total[relic.Id]
+			if count then
+				texts[relic.Name] = texts[relic.Name] or {}
+				table.insert(texts[relic.Name], `{relic.Star}★ x{count}`)
+			end
+		end
+		for name, shown in cards do
+			local text = texts[name]
+			shown.Count.Text = if text then table.concat(text, "  ") else "None"
+			shown.Card.BackgroundColor3 = if text then Colors.Blue else Colors.Dark
 		end
 	end
 end

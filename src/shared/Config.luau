@@ -136,24 +136,51 @@ return {
 		{ Multiplier = 3, Price = 1200000 },
 	},
 
-	-- Bonuses are added together, so two of 0.1 make a fighter earn 20% more.
-	-- Names are saved with players' relics, so never change or remove one. Each has the
-	-- rarity in the same place in Rarities.
+	-- Relics raise what their wearer earns (Yen), and how strong its ability is (Power). Power only
+	-- counts for heroes of the relic's own world. Each has one to three stars, and Stars has one
+	-- entry for each. 0.1 means +10%.
 	RelicsPerFighter = 3,
-	Relics = {
-		{ Name = "Cracked Charm", Bonus = 0.1 },
-		{ Name = "Jade Fan", Bonus = 0.2 },
-		{ Name = "Dragon Bell", Bonus = 0.35 },
-		{ Name = "Moon Mirror", Bonus = 0.5 },
-		{ Name = "Phoenix Crown", Bonus = 1 },
+	MaxAbilityPower = 2, -- rarity and relics together, or players would fly over the parkour
+	RelicRarities = {
+		{ Name = "Common", Color = Color3.fromRGB(190, 196, 208), Stars = { { Yen = 0.1, Power = 0.03 }, { Yen = 0.2, Power = 0.06 }, { Yen = 0.3, Power = 0.09 } } },
+		{ Name = "Uncommon", Color = Color3.fromRGB(104, 222, 122), Stars = { { Yen = 0.4, Power = 0.13 }, { Yen = 0.5, Power = 0.16 }, { Yen = 0.6, Power = 0.19 } } },
+		{ Name = "Rare", Color = Color3.fromRGB(84, 168, 255), Stars = { { Yen = 0.7, Power = 0.23 }, { Yen = 0.8, Power = 0.26 }, { Yen = 0.9, Power = 0.29 } } },
+		{ Name = "Fabled", Color = Color3.fromRGB(206, 112, 255), Stars = { { Yen = 1, Power = 0.33 }, { Yen = 1.1, Power = 0.36 }, { Yen = 1.2, Power = 0.39 } } },
+		{ Name = "Divine", Color = Color3.fromRGB(255, 204, 72), Stars = { { Yen = 1.3, Power = 0.43 }, { Yen = 1.4, Power = 0.46 }, { Yen = 1.5, Power = 0.49 } } },
 	},
 
-	-- Bought with earned Yen only. Odds are the percent chance of each relic, in the same
-	-- order as Relics, and the screen shows them. Selling these for Robux would bring in
-	-- Roblox's paid random item rules.
+	-- Level is the number of the relic's world. A world needs at least one relic of each rarity
+	-- before it can have chests, and RelicModels needs a design for each relic and chest.
+	Relics = {
+		{ Name = "Initiate's Bandana", Level = 1, Rarity = "Common" },
+		{ Name = "Stray Scroll", Level = 1, Rarity = "Common" },
+		{ Name = "Tarnished Steel", Level = 1, Rarity = "Common" },
+		{ Name = "Silent Clog", Level = 1, Rarity = "Uncommon" },
+		{ Name = "Amber Vial", Level = 1, Rarity = "Uncommon" },
+		{ Name = "Paper Talisman", Level = 1, Rarity = "Uncommon" },
+		{ Name = "Woven Vest", Level = 1, Rarity = "Rare" },
+		{ Name = "Crimson Fan", Level = 1, Rarity = "Rare" },
+		{ Name = "Silver Flute", Level = 1, Rarity = "Rare" },
+		{ Name = "The Hungry Blade", Level = 1, Rarity = "Fabled" },
+		{ Name = "Amber Gourd", Level = 1, Rarity = "Fabled" },
+		{ Name = "The Ninth Seal", Level = 1, Rarity = "Fabled" },
+		{ Name = "The Sage's Eye", Level = 1, Rarity = "Divine" },
+		{ Name = "Twin Dawn Rings", Level = 1, Rarity = "Divine" },
+		{ Name = "The First Fruit", Level = 1, Rarity = "Divine" },
+	},
+
+	-- Percent chance of each relic rarity, in the same order as RelicRarities, and then of one, two
+	-- or three stars. The relics of one rarity are equally likely. The shop shows these. Selling
+	-- chests for Robux would bring in Roblox's paid random item rules.
+	ChestKinds = {
+		Wooden = { Odds = { 60, 27, 10, 2.7, 0.3 }, Stars = { 70, 25, 5 } },
+		Silver = { Odds = { 25, 35, 27, 11.5, 1.5 }, Stars = { 50, 35, 15 } },
+		Golden = { Odds = { 0, 15, 45, 32, 8 }, Stars = { 25, 45, 30 } },
+	},
+	-- Each world has its own chests, which only hold relics of that world.
 	Crates = {
-		{ Name = "Wooden Crate", Price = 250, Odds = { 70, 25, 5, 0, 0 } },
-		{ Name = "Silver Crate", Price = 5000, Odds = { 35, 40, 19, 5, 1 } },
-		{ Name = "Golden Crate", Price = 100000, Odds = { 5, 30, 40, 18, 7 } },
+		{ Name = "Ninja Wooden Chest", Level = 1, Kind = "Wooden", Price = 250 },
+		{ Name = "Ninja Silver Chest", Level = 1, Kind = "Silver", Price = 5000 },
+		{ Name = "Ninja Golden Chest", Level = 1, Kind = "Golden", Price = 100000 },
 	},
 }

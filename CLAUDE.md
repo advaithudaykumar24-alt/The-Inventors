@@ -101,6 +101,20 @@ Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi'
   - The odds board, the text in the shop and the Index, and the menu on a simulated iPhone 7.
 - **Not tested:** real saves, people playing it, whether the prices feel right, a full stack, two or more players, events on the new parkours, and a real phone.
 
+## How relics work
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of `sub-levels`). **In the live place since December 23.** Tested there with one player and the real Studio save: a Wooden Chest, putting a relic on and taking it off, and the menus. Not tested: sounds, two or more players and a real phone. It replaces the five old relics and three crates.
+
+- **15 relics, all for the first world.** Five rarities of their own (Common, Uncommon, Rare, Fabled, Divine) with three relics each, and every relic has one, two or three stars. The numbers are in `Config.RelicRarities`, `Config.Relics`, `Config.ChestKinds` and `Config.Crates`, and in the tables under **Starter balance**.
+- **Yen** counts for whoever wears the relic, from any world. **Power** makes an ability stronger, and only counts for heroes of the relic's own world: a ninja relic for the heroes of Ninja Village, whatever their class.
+- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. With it a double jump lifts a player about 21 studs, instead of 5 for a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "Double Jump x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
+- **Every world gets its own chests**, which only hold that world's relics. Only the Ninja Wooden, Silver and Golden Chest exist now. To add a world's: add its relics (at least one of each rarity) and chests to `Config` with its `Level`, and a design for each in `RelicModels`. The shop and My Items show them by themselves.
+- **Saving:** a relic is saved as its name and stars, such as `Stray Scroll|2`. Never change or remove a name once the game is out. Relics the game doesn't know are dropped when a save loads. That is how the old five disappear, without anything in return, because nobody plays yet (SenzTenBoi's decision).
+- The names are SenzTenBoi's. The designs are our own originals: keep them that way.
+- `Sounds.Relics` (Crisp1237's) goes by these rarities now: nothing extra for Common, then the same four sounds as before.
+- **Tested by Claude in a separate test place, with one player and a made-up save:** 200,000 rolls of each chest match the tables, and the chances add up to 100%. Buying a golden chest in the shop took 100,000 Yen once. An old save with old relics loads without them. Equipping, taking off, a fourth relic, relics and chests that don't exist, and getting relics back after a sale. Yen and Power on heroes of world 1, only Yen on one of world 2, and the limit. The shop, the opening, the relic slots, the list and My Items on a simulated iPhone 7. All 18 models by eye.
+- **Not tested:** real saves, the sounds (nobody has listened to them with the new rarities), dash, glide and the Robot at full strength, whole runs with a lot of Power, whether prices feel right, two or more players, and a real phone.
+
 ## How the islands work
 
 Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying Levels 2 to 5 was tested by SenzTenBoi's Claude in a separate test place with a made-up save. Not tested: two or more players, and a phone.
@@ -168,7 +182,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. The bar with heroes along the bottom is gone (AsianPo's request): `Hotbar` is there now, with the three abilities.
 - `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
-- **Opening a crate:** the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the crate's name and the relic's name. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. Relics have no rarity of their own: `Economy.getRelicRarity` uses the one in the same place in `Config.Rarities`.
+- **Opening a chest** (called a crate in the code): the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the chest's name and the relic's id. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. See **How relics work**.
 
 ## How the loading screen works
 
@@ -612,7 +626,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
       - **Not tested:** Crisp1237 looking at it, real chosen followers, two or more players, reduced motion, and a real phone.
    - [ ] Warp sounds, chosen by Crisp1237 from SFX Mint (CC0) and uploaded with their account (`Client/PortalSounds`): a shimmer that gets louder near a portal, a warp while the prompt is held, and a whoosh on arrival. This game has permission to use them. Volumes are in `Shared/Sounds`. Tested by Claude in the live place with one player, by measuring the loudness: travelling both ways, no gap in the shimmer, silence from 45 studs away, letting go early, and no warp while carrying. Not tested: Crisp1237 listening in the game, a trip the server refused, two or more players, and a real phone. Turning them off isn't in Settings yet.
 3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. Crates are described in 4. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
-4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Rare, a shimmer for Epic, a ta-dah for Legendary, an orchestra for Ascendant, and a gong with angels for Arcane (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities, tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
+4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Common, a shimmer for Uncommon, a ta-dah for Rare, an orchestra for Fabled, and a gong with angels for Divine (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities (they had other names then), tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
 6. [ ] **Ability effects and sounds:** double jump, dash and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them. The sounds are still to do, and Crisp1237 can change the effects too.
 7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
@@ -851,15 +865,28 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 | 4 | x2.5 | 200,000 |
 | 5 | x3 | 1,200,000 |
 
-**Relics and crates:** income bonus for one fighter, and chance from each crate
+**Relics and chests** (decided by SenzTenBoi, apart from the prices): Yen / Power for the hero who wears it
 
-| Relic | Bonus | Wooden (250 Yen) | Silver (5,000 Yen) | Golden (100,000 Yen) |
+| Rarity | Relics | ★ | ★★ | ★★★ |
 |---|---|---|---|---|
-| Cracked Charm | +10% | 70% | 35% | 5% |
-| Jade Fan | +20% | 25% | 40% | 30% |
-| Dragon Bell | +35% | 5% | 19% | 40% |
-| Moon Mirror | +50% | 0% | 5% | 18% |
-| Phoenix Crown | +100% | 0% | 1% | 7% |
+| Common | Initiate's Bandana, Stray Scroll, Tarnished Steel | +10% / +3% | +20% / +6% | +30% / +9% |
+| Uncommon | Silent Clog, Amber Vial, Paper Talisman | +40% / +13% | +50% / +16% | +60% / +19% |
+| Rare | Woven Vest, Crimson Fan, Silver Flute | +70% / +23% | +80% / +26% | +90% / +29% |
+| Fabled | The Hungry Blade, Amber Gourd, The Ninth Seal | +100% / +33% | +110% / +36% | +120% / +39% |
+| Divine | The Sage's Eye, Twin Dawn Rings, The First Fruit | +130% / +43% | +140% / +46% | +150% / +49% |
+
+Chance from each chest. The three relics of a rarity are equally likely, and the stars are rolled separately.
+
+| | Wooden (250 Yen) | Silver (5,000 Yen) | Golden (100,000 Yen) |
+|---|---|---|---|
+| Common | 60% | 25% | 0% |
+| Uncommon | 27% | 35% | 15% |
+| Rare | 10% | 27% | 45% |
+| Fabled | 2.7% | 11.5% | 32% |
+| Divine | 0.3% | 1.5% | 8% |
+| ★ | 70% | 50% | 25% |
+| ★★ | 25% | 35% | 45% |
+| ★★★ | 5% | 15% | 30% |
 
 **Return time to modifier chance.** Level 1 has a 50 second limit. Other levels use the same shares of their own limit.
 

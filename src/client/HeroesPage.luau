@@ -170,7 +170,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 	back.Text = "Back"
 	local relicList = Widgets.createList(chooser, "Relics", UDim2.new(1, -8, 1, -54), UDim2.fromOffset(4, 50), false)
 	local noRelics = Widgets.createLabel(chooser, "NoRelics", UDim2.new(1, -16, 0, 90), UDim2.fromOffset(8, 70))
-	noRelics.Text = "No spare relics. Open crates in Town!"
+	noRelics.Text = "No spare relics. Open chests in Town!"
 
 	local function getSelected(): OwnedFighter?
 		for _, fighter in fighters do
@@ -187,13 +187,17 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		end
 		local worn = fighter.Relics or {}
 		for index = 1, Config.RelicsPerFighter do
-			local relic = worn[index]
+			local relic = if worn[index] then Economy.getRelic(worn[index]) else nil
 			local size = UDim2.new(1 / Config.RelicsPerFighter, -6, 1, 0)
 			local position = UDim2.new((index - 1) / Config.RelicsPerFighter, 3, 0, 0)
 			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, if relic then Colors.Blue else Colors.Panel)
 			if relic then
 				slot.Text = ""
-				Widgets.createIcon(slot, relic, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
+				Widgets.createIcon(slot, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
+				local stars = Widgets.createText(slot, "Stars", UDim2.new(1, 6, 0, 13), UDim2.new(0, -3, 1, -9), 13)
+				stars.Text = string.rep("★", relic.Star)
+				stars.TextColor3 = relic.Rarity.Color
+				stars.ZIndex = 3 -- above the relic
 				addCross(slot)
 			else
 				slot.Text = "+"
@@ -204,7 +208,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			end
 			slot.Activated:Connect(function()
 				if relic then
-					request:FireServer("RemoveRelic", fighter.Key, relic)
+					request:FireServer("RemoveRelic", fighter.Key, relic.Id)
 				else
 					choosing = true
 					show()
@@ -215,7 +219,9 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 
 	local function showAbility(fighter: OwnedFighter)
 		local ability = getAbility(fighter)
-		abilityName.Text = if ability then ability.Name else ""
+		local power = Economy.getAbilityPower(fighter)
+		local most = if power >= Config.MaxAbilityPower then " max" else ""
+		abilityName.Text = if ability then `{ability.Name} x{math.floor(power * 100 + 0.5) / 100}{most}` else ""
 		abilityHint.Text = if ability then ability.Hint else ""
 		for slot, button in abilityButtons do
 			local mine = fighter.Ability == slot
@@ -239,17 +245,17 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			end
 		end
 		noRelics.Visible = next(spare) == nil
-		for index, relic in Config.Relics do
-			local count = spare[relic.Name]
+		for index, relic in Economy.Relics do
+			local count = spare[relic.Id]
 			if count then
-				local row = Widgets.createButton(relicList, relic.Name, UDim2.new(1, -8, 0, 52), UDim2.new(), Colors.Green)
+				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 52), UDim2.new(), Colors.Green)
 				row.LayoutOrder = -index -- best first
 				row.Text = ""
 				Widgets.createIcon(row, relic.Name, UDim2.fromOffset(42, 42), UDim2.fromOffset(-2, 1))
 				local text = Widgets.createText(row, "RelicName", UDim2.new(1, -42, 1, 0), UDim2.fromOffset(42, 0), 16)
-				text.Text = `{relic.Name} x{count}\n+{math.round(relic.Bonus * 100)}% income`
+				text.Text = `{relic.Title} x{count}\n{Widgets.describeRelic(relic, fighter.Id)}`
 				row.Activated:Connect(function()
-					request:FireServer("EquipRelic", fighter.Key, relic.Name)
+					request:FireServer("EquipRelic", fighter.Key, relic.Id)
 					choosing = false
 					show()
 				end)
