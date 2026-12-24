@@ -31,6 +31,7 @@ type Delivery = {
 
 local CHECK_INTERVAL = 0.1
 local DASH_ROOM = 6 -- studs per second that dashes can add, on average
+local FASTEST = 1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPower -- with the strongest Speed Rush
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
 local FIRST_OFFSET = CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -263,8 +264,8 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	humanoid.WalkSpeed = speed
 
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
-	-- time has passed. This leaves room for lag and dashing.
-	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM)
+	-- time has passed. This leaves room for lag, dashing and a Speed Rush.
+	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
 	showStack(player, current)
 	IslandService.nextFighter(plot)
 end

@@ -37,10 +37,15 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
 		end
 	end,
-	Sell = function(player, key)
-		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
-		if price then
-			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
+	-- keys is a list, so several fighters are sold together.
+	Sell = function(player, keys)
+		if type(keys) ~= "table" then
+			return
+		end
+		local price, count = PlayerData.sellFighters(player, keys :: any)
+		if count > 0 then
+			-- Client/SoundEffects knows a sale by "Sold for".
+			notify:FireClient(player, "Success", if count == 1 then `Sold for ¥{price}!` else `Sold for ¥{price}! ({count} heroes)`)
 		end
 	end,
 	OpenCrate = function(player, crateName)

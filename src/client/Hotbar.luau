@@ -35,6 +35,7 @@ type Slot = {
 	Plus: TextLabel,
 	Seconds: TextLabel,
 	Picture: ViewportFrame?,
+	Neon: HeroCards.Neon?,
 	Shown: string, -- the hero in the picture
 	Class: string?,
 	Waiting: boolean,
@@ -69,7 +70,8 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		local left = (index - 1) * (SIZE + GAP)
 		local button = Widgets.createButton(area, `Slot{index}`, UDim2.fromOffset(SIZE, SIZE), UDim2.fromOffset(left, 0), Colors.Panel)
 		button.Text = ""
-		-- Only the outline shows, with the world behind it. The shadow would be a dark tint in the box.
+		-- An empty slot is only an outline, with the world behind it. The shadow would be a dark tint in
+		-- the box. With a hero in it, the slot fills with the neon colour of its rarity.
 		button.BackgroundTransparency = 1
 		local edge = button:FindFirstChild("Edge")
 		if edge then
@@ -163,7 +165,13 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 					slot.Picture:Destroy()
 					slot.Picture = nil
 				end
+				if slot.Neon then
+					slot.Neon.destroy()
+					slot.Neon = nil
+					slot.Button.BackgroundTransparency = 1
+				end
 				if hero then
+					slot.Neon = HeroCards.light(slot.Button, hero.Id)
 					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
 				end
 			end

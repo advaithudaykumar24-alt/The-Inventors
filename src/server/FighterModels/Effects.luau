@@ -4,6 +4,7 @@
 --   Legendary: more of them, a soft glow, and a streak of light that circles it.
 --   Ascendant: an aura of flames, a magic circle on the ground, and two streaks.
 --   Arcane: all of that but bigger, with shockwaves, a burst of light behind and three streaks.
+-- That is for heroes made by a design script. A model made by hand can get its own in addAura.
 -- HeroEffects moves the streaks on each player's device. Rates are low, for phones.
 
 local CollectionService = game:GetService("CollectionService")
@@ -15,6 +16,7 @@ local FIRE = TEXTURES .. "fire_main.dds"
 local CIRCLE = TEXTURES .. "forcefield_vortex_main.dds"
 local WAVE = TEXTURES .. "explosion01_shockwave_main.dds"
 local GLOW = TEXTURES .. "explosion01_implosion_main.dds"
+local FLAME = TEXTURES .. "explosion01_core_main.dds"
 local SQUARE = TEXTURES .. "SquareParticle.png"
 
 local rgb = Color3.fromRGB
@@ -77,6 +79,7 @@ type Look = {
 	Pull: Vector3?,
 	Turn: number?,
 	Light: number?,
+	Bright: boolean?, -- as bright in the dark
 	Follow: boolean?,
 	Ground: boolean?,
 	Behind: number?,
@@ -110,6 +113,9 @@ local function emit(parent: Instance, name: string, look: Look)
 	local turn = look.Turn or 0
 	emitter.RotSpeed = NumberRange.new(if look.Ground then turn else -turn, turn)
 	emitter.LightEmission = look.Light or 1
+	if look.Bright then
+		emitter.LightInfluence = 0
+	end
 	emitter.LockedToPart = look.Follow == true
 	emitter.ZOffset = look.Behind or 0
 	if look.Ground then
@@ -214,6 +220,54 @@ function Effects.add(body: BasePart, id: string, main: Color3, accent: Color3, r
 	local back = point(body, "BurstOfLight", Vector3.new(0, 1.2, 1.4))
 	emit(back, "Rays", { Texture = STAR, Color = colors, Size = NumberSequence.new(10, 12), Fade = sequence({ { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } }), Life = NumberRange.new(2.4), Rate = 1.2, Turn = 25, Follow = true, Behind = -3 })
 	emit(body, "BrightStars", { Texture = STAR, Color = ColorSequence.new(Color3.new(1, 1, 1), theme.A), Size = sequence({ { 0, 0 }, { 0.3, 1.3 }, { 1, 0 } }), Fade = NumberSequence.new(0), Life = NumberRange.new(0.5, 0.9), Rate = 5, Speed = NumberRange.new(3, 6), Spread = 180, Turn = 200 })
+end
+
+-- The Raging Fox stands in its own fire: foxfire on the tip of every tail, flames and red haze from
+-- the ground, embers, and a burning circle that sends out a wave now and then.
+local function addFoxFire(model: Model, root: BasePart)
+	local fire = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rgb(255, 170, 60)),
+		ColorSequenceKeypoint.new(0.35, rgb(255, 70, 20)),
+		ColorSequenceKeypoint.new(1, rgb(130, 0, 8)),
+	})
+	local hot, deep = rgb(255, 120, 30), rgb(255, 30, 12)
+	for _, bone in model:GetDescendants() do
+		if bone:IsA("Bone") and string.match(bone.Name, "^Tail_.+_6$") then
+			emit(bone, "FoxFire", { Texture = FLAME, Color = fire, Size = sequence({ { 0, 0.7 }, { 0.3, 1.5 }, { 1, 0.2 } }), Fade = sequence({ { 0, 1 }, { 0.12, 0.25 }, { 0.6, 0.5 }, { 1, 1 } }), Life = NumberRange.new(0.6, 1), Rate = 4, Speed = NumberRange.new(0.8, 1.8), Spread = 20, Pull = Vector3.new(0, 3, 0), Turn = 60, Light = 0.45, Bright = true, Behind = -0.3 })
+		end
+	end
+
+	-- As long as the fox, so the fire comes from under the whole body.
+	local ground = Instance.new("Part")
+	ground.Name = "AuraGround"
+	ground.Size = Vector3.new(3.4, 0.3, 7.5)
+	ground.Transparency = 1
+	ground.Anchored = true
+	ground.CanCollide, ground.CanTouch, ground.CanQuery = false, false, false
+	ground.CastShadow = false
+	ground.Massless = true
+	ground.CFrame = root.CFrame * CFrame.new(0, -2.8, -0.4)
+	ground.Parent = model
+	emit(ground, "Flames", { Texture = FLAME, Color = fire, Size = sequence({ { 0, 1.2 }, { 0.35, 2.8 }, { 1, 0.5 } }), Fade = sequence({ { 0, 1 }, { 0.15, 0.45 }, { 0.6, 0.65 }, { 1, 1 } }), Life = NumberRange.new(0.9, 1.4), Rate = 13, Speed = NumberRange.new(2.5, 4.5), Spread = 12, Turn = 50, Light = 0.4, Bright = true, Behind = -1.2 })
+	emit(ground, "Haze", { Texture = SMOKE, Color = ColorSequence.new(rgb(190, 16, 10), rgb(50, 0, 6)), Size = sequence({ { 0, 3.5 }, { 1, 7.5 } }), Fade = sequence({ { 0, 1 }, { 0.3, 0.72 }, { 1, 1 } }), Life = NumberRange.new(2, 3), Rate = 4, Speed = NumberRange.new(1.2, 2.4), Spread = 30, Turn = 25, Light = 0.1, Bright = true, Behind = -2.5 })
+	emit(ground, "Embers", { Texture = GLOW, Color = ColorSequence.new(rgb(255, 150, 50), deep), Size = sequence({ { 0, 0 }, { 0.15, 0.3 }, { 1, 0 } }), Fade = NumberSequence.new(0), Life = NumberRange.new(1.8, 3), Rate = 8, Speed = NumberRange.new(1.5, 3.5), Spread = 22, Light = 0.35, Bright = true })
+
+	local feet = point(root, "Feet", Vector3.new(0, -2.88, -0.4))
+	emit(feet, "MagicCircle", { Texture = CIRCLE, Color = ColorSequence.new(hot, deep), Size = NumberSequence.new(12), Fade = sequence({ { 0, 1 }, { 0.25, 0.1 }, { 0.75, 0.1 }, { 1, 1 } }), Life = NumberRange.new(2.4), Rate = 1.2, Turn = 45, Light = 0.6, Bright = true, Follow = true, Ground = true })
+	emit(feet, "Pressure", { Texture = WAVE, Color = ColorSequence.new(deep), Size = NumberSequence.new(3, 22), Fade = sequence({ { 0, 1 }, { 0.15, 0.3 }, { 1, 1 } }), Life = NumberRange.new(2.2), Rate = 0.45, Light = 0.5, Bright = true, Follow = true, Ground = true })
+	addLight(root, rgb(255, 90, 30), 14)
+end
+
+local AURAS: { [string]: (model: Model, root: BasePart) -> () } = {
+	GearGuardian = addFoxFire,
+}
+
+-- For models without any effects. If a person adds particles by hand, those stay as they are.
+function Effects.addAura(model: Model, root: BasePart)
+	local add = AURAS[model.Name]
+	if add and not model:FindFirstChildWhichIsA("ParticleEmitter", true) then
+		add(model, root)
+	end
 end
 
 return Effects
