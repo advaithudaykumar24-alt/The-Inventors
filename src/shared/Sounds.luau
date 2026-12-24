@@ -85,22 +85,16 @@ Sounds.List = {
 		Volume = 0.6,
 		Creator = "ProSoundEffects",
 	},
-	FallRubble = {
-		Title = "Rocks Tumble 1 (SFX)",
-		Asset = "rbxassetid://9118693444",
-		Volume = 0.3,
-		Creator = "ProSoundEffects",
-	},
 	BoneCrack1 = {
 		Title = "Bone Cracks 21 (SFX)",
 		Asset = "rbxassetid://9113544113",
-		Volume = 1.5,
+		Volume = 2,
 		Creator = "ProSoundEffects",
 	},
 	BoneCrack2 = {
 		Title = "Bone Cracks 4 (SFX)",
 		Asset = "rbxassetid://9113538757",
-		Volume = 1.4,
+		Volume = 1.8,
 		Creator = "ProSoundEffects",
 	},
 	HurryTick = {
