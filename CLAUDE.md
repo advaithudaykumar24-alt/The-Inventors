@@ -169,14 +169,15 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 
 ## How the tutorial arrow works
 
-Requested by Mokeesan and built by Mokeesan's Claude. **Not in the live place yet.**
+Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 2026-12-23. Not published yet.**
 
 - `Client/TutorialArrow` draws a big cartoon arrow on the player's own device: `pointAt(target)` shows it above a part, a model or a position, and `hide()` takes it away. It bounces, grows when it is far away, and holds still with reduced motion.
-- `Client/TutorialGuide` decides where it points. For now that is the gem on the big portal in town, until the player owns their first hero. To point at more steps, change only this script.
-- If the gem moves, change `GEM_TOP` in `TutorialGuide`.
-- **Tested by Claude with one player,** in a separate test place with made-up saves: it shows above the gem for a new player and goes away with their first hero.
-- **Known:** when players join, the camera looks at the bottom of the portal, so the arrow is above the top of the screen until they look up or step back.
-- **Not tested:** two or more players, a phone, and reduced motion.
+- `Client/TutorialGuide` decides where it points: the big portal in town. Everyone sees it when they join, until they leave town for the first time. New players see it in town until they own their first hero. To point at more steps, change only this script.
+- It is above the gem while the gem fits on the screen. From close by, such as where players join, it is low in front of the portal instead, so it is always in view and clear of the message at the top of a phone screen.
+- If the gem moves, change `GEM_TOP` in `TutorialGuide`. `IN_FRONT` and `UP_CLOSE` are the places in front of the portal.
+- **Tested by Claude in the live place, with one player and a real Studio save:** in view where players join on a computer and on a simulated iPhone 7, moving to the portal when walking up to it, above the gem from far away, staying put when looking away, and gone after leaving town. The new player's case was tested by changing the player's attributes on their own device.
+- **Tested with two players, before it could come down in front of the portal:** both new players saw it, and it went away only for the one who got heroes.
+- **Not tested:** the newest version with two or more players, a real phone, and reduced motion.
 
 ## How settings and portal looks work
 
