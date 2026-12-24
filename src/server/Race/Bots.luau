@@ -37,6 +37,7 @@ local REACHED = 4.5 -- studs from the middle of a roof that count as there
 local EDGE = 2.2 -- studs ahead that must have a floor, or they jump
 local STUCK_TIME, STUCK = 1.6, 4 -- after so many seconds less than this many studs further, they take another route
 local FLOOR = 6.5 -- studs down from their middle that still count as a floor
+local LANDING = 20 -- the same in the air: with a roof that close below, they need no second jump
 local JUMP_SPEED = math.sqrt(2 * Workspace.Gravity * Config.BaseJumpHeight)
 
 local flat = Vector3.new(1, 0, 1)
@@ -114,12 +115,12 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 	params.FilterDescendantsInstances = { model }
 	params.RespectCanCollide = true
 
-	local function hasFloor(at: Vector3): boolean
-		return Workspace:Raycast(at, Vector3.new(0, -FLOOR, 0), params) ~= nil
+	local function hasFloor(at: Vector3, down: number?): boolean
+		return Workspace:Raycast(at, Vector3.new(0, -(down or FLOOR), 0), params) ~= nil
 	end
 
 	-- The next stop, on a random route for each part of the track.
-	local function getGoal(track: Maps.Track, along: number): Maps.Stop?
+	local function getGoal(track: Maps.Track, along: number, inAir: boolean): Maps.Stop?
 		while goal > #path do
 			leg += 1
 			local routes = track.Routes[leg]
@@ -128,17 +129,18 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 			end
 			path, goal = routes[random:NextInteger(1, #routes)], 1
 		end
-		while path[goal] and path[goal].Along < along - 1 do
+		-- In the air they keep steering to the roof they jumped for.
+		while not inAir and path[goal] and path[goal].Along < along - 1 do
 			goal += 1
 			if goal > #path then
-				return getGoal(track, along)
+				return getGoal(track, along, inAir)
 			end
 		end
 		return path[goal]
 	end
 
-	-- Takes the route with the stop closest to where they are, or another one than now.
-	local function changeRoute(track: Maps.Track, along: number, isOther: boolean)
+	-- Takes the route that they stand on, or the one closest to it.
+	local function changeRoute(track: Maps.Track, isOther: boolean)
 		local routes = track.Routes[leg]
 		if not routes then
 			return
@@ -147,7 +149,7 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 		for _, route in routes do
 			for _, stop in route do
 				local far = ((stop.Place - root.Position) * flat).Magnitude
-				if stop.Along > along + 1 and far < closest and not (isOther and route == old) then
+				if far < closest and not (isOther and route == old) then
 					best, closest = route, far
 				end
 			end
@@ -171,7 +173,8 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 		pressed = held
 		HeroPowers.step(model, humanoid, root, held)
 
-		local stop = getGoal(track, along)
+		local inAir = humanoid.FloorMaterial == Enum.Material.Air
+		local stop = getGoal(track, along, inAir)
 		if not stop or HeroPowers.isHeld(model, root) then
 			humanoid:Move(Vector3.zero)
 			checkedAt, checkedPlace = now, root.Position
@@ -179,12 +182,11 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 		end
 		if now - checkedAt > STUCK_TIME then
 			if (root.Position - checkedPlace).Magnitude < STUCK then
-				changeRoute(track, along, true)
+				changeRoute(track, true)
 				humanoid.Jump = true
 			end
 			checkedAt, checkedPlace = now, root.Position
 		end
-		local inAir = humanoid.FloorMaterial == Enum.Material.Air
 		local offset = (stop.Place - root.Position) * flat
 		if offset.Magnitude < REACHED and not inAir then
 			goal += 1
@@ -203,7 +205,7 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 				dashUntil = now + Config.Moves.Dash.Time
 				root:SetAttribute("DashReady", now + Config.Moves.Dash.Cooldown)
 			end
-		elseif not jumpedTwice and velocity.Y < -18 and offset.Magnitude > 3 and not hasFloor(root.Position + direction * 2) then
+		elseif not jumpedTwice and velocity.Y < -18 and offset.Magnitude > 3 and not hasFloor(root.Position + direction * 3, LANDING) then
 			jumpedTwice = true
 			root.AssemblyLinearVelocity = velocity * flat + Vector3.new(0, JUMP_SPEED * Config.Moves.DoubleJump.Strength, 0)
 			root:SetAttribute("AirJumpAt", now)
@@ -226,7 +228,7 @@ function Bots.create(index: number, place: CFrame, parent: Instance): Bot
 			while leg > 1 and track.Routes[leg - 1][1][#track.Routes[leg - 1][1]].Along > along do
 				leg -= 1
 			end
-			changeRoute(track, along, false)
+			changeRoute(track, false)
 			dashUntil = 0
 		end,
 		destroy = function()

@@ -235,25 +235,30 @@ local function updatePlaces(racers: { Racer })
 	end
 end
 
--- One step of the race for one racer.
-local function follow(racer: Racer, track: Maps.Track, startedAt: number, now: number)
-	local humanoid, root = getBody(racer.Owner)
-	if not humanoid or not root then
-		return -- a player who reset comes back below, once they have a new body
-	end
+-- Puts them back after a fall, also while the results are on the screen. Returns true while they are out.
+local function catchFall(racer: Racer, root: BasePart, track: Maps.Track, now: number): boolean
 	if racer.BackAt then
 		if now >= racer.BackAt then
 			comeBack(racer, track)
 		end
-		return
+		return true
 	end
-	racer.Along = math.clamp(track.Start.Z - root.Position.Z, 0, track.Length + 30)
 	local ground = root:GetAttribute("GroundY")
 	local level = if type(ground) == "number" then ground else track.Start.Y
 	if root.Position.Y < math.min(level, track.Start.Y + 14) - RaceConfig.Track.FallDepth then
 		fall(racer, root, track, now)
-		return
+		return true
 	end
+	return false
+end
+
+-- One step of the race for one racer.
+local function follow(racer: Racer, track: Maps.Track, startedAt: number, now: number)
+	local humanoid, root = getBody(racer.Owner)
+	if not humanoid or not root or catchFall(racer, root, track, now) then
+		return -- a player who reset comes back below, once they have a new body
+	end
+	racer.Along = math.clamp(track.Start.Z - root.Position.Z, 0, track.Length + 30)
 	if humanoid.FloorMaterial == Enum.Material.Air or root.Position.Y < track.Start.Y - 4 then
 		return
 	end
@@ -440,7 +445,7 @@ local function run(entrants: { Player }, botCount: number)
 	table.insert(links, RunService.PreSimulation:Connect(function(deltaTime)
 		for _, racer in racers do
 			local bot = racer.Bot
-			if bot and not racer.BackAt and bot.Model.Parent then
+			if bot and bot.Model.Parent then -- also after a fall, or they keep walking and fall again
 				local isClose = false
 				for _, other in racers do
 					isClose = isClose or (other ~= racer and not other.IsOut and math.abs(other.Along - racer.Along) < 60)
@@ -489,7 +494,16 @@ local function run(entrants: { Player }, botCount: number)
 
 	updatePlaces(racers)
 	payAll(racers, track, map.World)
-	task.wait(RaceConfig.Gate.Results)
+	local shown = time()
+	while time() - shown < RaceConfig.Gate.Results do
+		RunService.Heartbeat:Wait()
+		for _, racer in racers do
+			local _, root = getBody(racer.Owner)
+			if root and not racer.IsGone then
+				catchFall(racer, root, track, time())
+			end
+		end
+	end
 	for _, link in links do
 		link:Disconnect()
 	end
