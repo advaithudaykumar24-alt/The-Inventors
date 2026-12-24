@@ -69,6 +69,8 @@ for slot = 1, Config.AbilitySlots do
 	table.insert(ABILITY_SLOTS, slot)
 end
 
+local MOST_SOLD = 500 -- fighters in one request. More than an inventory holds.
+
 local PlayerData = {}
 
 local random = Random.new() -- for the chests
@@ -580,22 +582,31 @@ function PlayerData.removeRelic(player: Player, key: string, relicId: string): b
 	return true
 end
 
--- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
--- Placed fighters must be taken out first, so nobody sells one by accident.
-function PlayerData.sellFighter(player: Player, key: string): number?
+-- Sells fighters from the inventory together, and returns the Yen paid and how many were sold. Skips
+-- any that can't be sold. Placed fighters must be taken out first, so nobody sells one by accident.
+function PlayerData.sellFighters(player: Player, keys: { unknown }): (number, number)
 	local visit = visits[player]
 	local data = visit and visit.Data
-	local chosen = data and data.Fighters[key]
-	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
-		return nil
+	if not visit or not data then
+		return 0, 0
 	end
-	local price = Economy.getSellPrice(chosen)
-	returnRelics(data, chosen)
-	data.Fighters[key] = nil
-	data.Yen += price
-	show(visit)
-	announceChange(player)
-	return price
+	local paid, count = 0, 0
+	for index = 1, math.min(#keys, MOST_SOLD) do
+		local key = keys[index]
+		local chosen = if type(key) == "string" then data.Fighters[key] else nil
+		if chosen and not chosen.Spot and Fighters[chosen.Id] then
+			paid += Economy.getSellPrice(chosen)
+			count += 1
+			returnRelics(data, chosen)
+			data.Fighters[key :: string] = nil -- so the same key can't pay twice
+		end
+	end
+	if count > 0 then
+		data.Yen += paid
+		show(visit)
+		announceChange(player)
+	end
+	return paid, count
 end
 
 -- Buys the next level of something in Economy.Shop. The price is taken and the level given
