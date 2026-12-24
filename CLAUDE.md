@@ -186,7 +186,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 
 ## How the UI looks
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of `rarity-glow`). **Not in the live place yet.** `UiStyle`, `EquipBest` and `LevelPicker` are AsianPo's, who was told on #2.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of `rarity-glow`). **In the live place since 2026-12-24, not published yet.** `UiStyle`, `EquipBest` and `LevelPicker` are AsianPo's, who was told on #2.
 
 - **`Shared/UiStyle` holds the look,** so a new screen gets it by itself:
   - `box` draws a box that is lit from above, with a rim in a brighter shade of its own colour. The rim follows `BackgroundColor3`. To colour a rim yourself, set the attribute `OwnRim` on the box. A radius of 20 or more makes a panel: see-through black with a glowing gold rim.
@@ -201,7 +201,8 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of 
   - The dots are three layers of text, because Roblox has no dot pattern of its own. `getPattern` makes only as many as fit in the box, and leaves out the ones outside the round corners. A longer text than needed took My Items from about 60 to 35 frames per second, so keep it short.
 - **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:** every menu, both shops, the cafe, My Items, sell mode, the stack panel (with made-up numbers), a message, an event banner, five made-up delivery cards, opening a chest, the loading screen, and the shop signs in town and the boards on the island, all by eye. The X of five menus closes on the first click. On a simulated iPhone 7: Heroes, My Items, Worlds, the chest shop, the Index and the stack panel, with the Heroes menu at 61 frames per second (before the moving dots).
 - **The moving dots and relic colours, tested by Claude in the same way:** My Items, putting a relic on, sell mode, the Index, low graphics, and on a simulated iPhone 7 the Heroes menu, the Index and four delivery cards. In My Items about 56 frames per second with the dots and 55 without. Reduced motion wasn't tested.
-- **Not tested:** the live place, a real run with the stack panel, two or more players, a real phone, and a controller.
+- **In the live place**, with one player and the real Studio save, without script errors: Heroes, My Items, the Index, Worlds, Music and Settings, closing each with its X, and the stack panel on a real run with two heroes (dropped, not delivered). 56 to 59 frames per second in Heroes and My Items.
+- **Not tested:** two or more players, a real phone, and a controller.
 
 ## How the loading screen works
 
