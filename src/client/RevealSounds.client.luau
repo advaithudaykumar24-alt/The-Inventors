@@ -1,5 +1,5 @@
 --!strict
--- What the cutscenes of the Raging Fox and the Wood Ninja sound like, on this device only. HeroReveal
+-- What the cutscenes of the Raging Fox, the Wood Ninja and the Ancient Ninja sound like, on this device only. HeroReveal
 -- says what is happening in the attributes of its ScreenGui, and SCENES says what plays then.
 --
 -- The songs of Client/Music make way for it: they fade out when the card starts to shake, and come
@@ -68,6 +68,21 @@ local SOUNDS = {
 	GuardianWood = { Title = "Wood Crack Thick Splintering Bursts Creaking (SFX)", Asset = "rbxassetid://9126239755", Volume = 0.8, Creator = "ProSoundEffects" },
 	SettleThud = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125403433", Volume = 0.9, Creator = "ProSoundEffects" },
 	Gong = { Title = "Gong Hit Resonant Trail 1 (SFX)", Asset = "rbxassetid://9114630316", Volume = 0.7, Creator = "ProSoundEffects" },
+	-- The Ancient Ninja
+	WindOne = { Title = "Whoosh By Howling Wind Light Rumbling 12 (SFX)", Asset = "rbxassetid://9120698415", Volume = 0.6, Creator = "ProSoundEffects" },
+	WindTwo = { Title = "Whoosh By Howling Wind Light Rumbling 1 (SFX)", Asset = "rbxassetid://9120697823", Volume = 0.6, Creator = "ProSoundEffects" },
+	WarDrums = { Title = "War Drums Of The North (Loop)", Asset = "rbxassetid://1843011412", Volume = 0.5, Creator = "APMOfficial" },
+	Army = { Title = "Foreign Crowd Yelling 2 (SFX)", Asset = "rbxassetid://9114526683", Volume = 0.8, Creator = "ProSoundEffects" },
+	Chime = { Title = "Glass Tinks 2 (SFX)", Asset = "rbxassetid://9114619050", Volume = 2.4, Creator = "ProSoundEffects" },
+	ChimeEcho = { Title = "Glass Tinks 2 (SFX)", Asset = "rbxassetid://9114619050", Volume = 1.2, Creator = "ProSoundEffects" },
+	ChimeFar = { Title = "Glass Tinks 2 (SFX)", Asset = "rbxassetid://9114619050", Volume = 0.6, Creator = "ProSoundEffects" },
+	Bells = { Title = "Sparkle Bell Tree Wind Chimes 1 (SFX)", Asset = "rbxassetid://9119447936", Volume = 2.4, Creator = "ProSoundEffects" },
+	Shimmer = { Title = "Magic Tone Tonal Shimmer Shaking Rattle 3 (SFX)", Asset = "rbxassetid://9116420454", Volume = 1.4, Creator = "ProSoundEffects" },
+	BassDrop = { Title = "BOOM-Sub Boom 01", Asset = "rbxassetid://1837830050", Volume = 1.7, Creator = "APMOfficial" },
+	Surge = { Title = "Spacecraft Engine Constant Mild Roar Rumble  (SFX)", Asset = "rbxassetid://9125970426", Volume = 1.3, Creator = "ProSoundEffects" },
+	Arcs = { Title = "Magic Glow Constant Arcing Zaps Electrical H (SFX)", Asset = "rbxassetid://9125636371", Volume = 0.6, Creator = "ProSoundEffects" },
+	SurgeFire = { Title = "Fire Whoosh 1 (SFX)", Asset = "rbxassetid://9114439212", Volume = 0.8, Creator = "ProSoundEffects" },
+	SurgeBoom = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125402735", Volume = 1.1, Creator = "ProSoundEffects" },
 } :: { [string]: Sound }
 
 -- From skips the quiet start of a recording, and After waits. A Speed below 1 is slower and deeper.
@@ -106,8 +121,25 @@ local FOREST: Moments = {
 	Reveal = { { { Sound = "SettleThud" }, { Sound = "Gong", After = 0.4, Speed = 0.8 } } },
 	Flip = { { { Sound = "Rustle" } } }, -- the leaves of its card
 }
+local ANCIENT: Moments = {
+	Shake = { { { Sound = "WindOne" } } },
+	Buildup = { { { Sound = "WarDrums" }, { Sound = "Army" }, { Sound = "WindTwo", After = 1.6 } } },
+	Brace = { { { Sound = "Thud" } } },
+	Heart = { { { Sound = "HeartOne" }, { Sound = "HeartTwo", After = 0.17, Speed = 0.85 } } },
+	EyeOpens = {
+		{
+			{ Sound = "BassDrop" },
+			{ Sound = "Chime" },
+			{ Sound = "ChimeEcho", After = 0.2 },
+			{ Sound = "ChimeFar", After = 0.4 },
+			{ Sound = "Bells", From = 0.55 },
+			{ Sound = "Shimmer", From = 0.9 },
+		},
+	},
+	Reveal = { { { Sound = "SurgeBoom" }, { Sound = "SurgeFire", From = 1.2 }, { Sound = "Surge" }, { Sound = "Arcs" } } },
+}
 -- By the id of the hero
-local SCENES: { [string]: Moments } = { GearGuardian = FOX, RootQueen = FOREST }
+local SCENES: { [string]: Moments } = { GearGuardian = FOX, RootQueen = FOREST, MoonlitMaster = ANCIENT }
 
 local output = Instance.new("AudioDeviceOutput")
 output.Name = "RevealOutput"
@@ -294,6 +326,11 @@ gui:GetAttributeChangedSignal("Moments"):Connect(function()
 				fade(sounds.Dread, SOUNDS.Dread.Volume, 1)
 			end
 		end)
+	elseif moment == "Hush" then
+		-- The army is far away now. Only his heart is close.
+		for _, name in { "WarDrums", "Army", "WindOne", "WindTwo" } do
+			fade(sounds[name], 0, 0.35)
+		end
 	elseif moment == "Reveal" then
 		part += 1
 		fade(before, 0, 0.6)

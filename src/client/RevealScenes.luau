@@ -1,11 +1,13 @@
 --!strict
--- The cutscenes. Every Arcane hero has its own. Ascendant heroes share a short one in their own
--- colours, except the Raging Fox (FoxScene) and the Wood Ninja (ForestScene). Build makes the set and returns a function that moves it:
+-- The cutscenes. Every Arcane hero has its own (the Ancient Ninja's is in AncientScene). Ascendant heroes
+-- share a short one in their own colours, except the Raging Fox (FoxScene) and the Wood Ninja (ForestScene).
+-- Build makes the set and returns a function that moves it:
 --   t is the time in the scene, which stops at Time, when the hero is revealed
 --   r is the time since the reveal, or nil before it
 -- Everything is worked out from t and r, so a scene can be skipped at any moment.
 -- To add one, use the hero's id. Without one, a hero gets the shared scene.
 
+local AncientScene = require(script.Parent:WaitForChild("AncientScene"))
 local ForestScene = require(script.Parent:WaitForChild("ForestScene"))
 local FoxScene = require(script.Parent:WaitForChild("FoxScene"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
@@ -23,6 +25,7 @@ export type Scene = {
 	Time: number,
 	Build: (s: Stage) -> (t: number, r: number?) -> (),
 	Dress: ((box: Frame) -> CardLook)?, -- puts a frame around the card, just before it shakes
+	Early: ((box: Frame) -> ())?, -- puts what needs time to load behind the card while it shakes
 	Title: string?, -- for heroes without a title in Shared/Fighters
 	-- The last shot: how much further away the camera is, how high it is, and how high it looks.
 	Shot: { Far: number, From: number, At: number }?,
@@ -46,68 +49,7 @@ local scenes: { [string]: Scene } = {}
 
 scenes.GearGuardian = FoxScene
 scenes.RootQueen = ForestScene
-
--- The moon rises over still water, and is cut in two.
-scenes.MoonlitMaster = {
-	Time = 7.5,
-	Build = function(s)
-		s:sky(rgb(10, 14, 38))
-		s:stars(80, rgb(170, 190, 255))
-		s:part(V(320, 1, 260), C(0, -0.6, 60), rgb(14, 20, 52))
-		local moon = s:disc(46, FAR, rgb(214, 222, 250))
-		local craters = {}
-		for index, spot in { { -9, 8, 8 }, { 8, 2, 11 }, { -4, -11, 6 }, { 12, 13, 5 } } do
-			craters[index] = { Part = s:disc(spot[3], FAR, rgb(184, 194, 232)), X = spot[1], Y = spot[2] }
-		end
-		local shine = {}
-		for index = 1, 14 do
-			shine[index] = s:part(V(10, 0.2, 0.7), FAR, rgb(150, 165, 225))
-		end
-		local clouds = {}
-		for index = 1, 8 do
-			local y = 4 + index * 4.2
-			clouds[index] = { Part = s:part(V(34 - index, 3.2, 1), FAR, rgb(24, 30, 66)), Y = y, Side = if index % 2 == 0 then 1 else -1 }
-		end
-		local slashes = {}
-		for index, tilt in { 0.55, -0.55 } do
-			slashes[index] = { Part = s:part(V(1, 0.7, 0.3), FAR, WHITE), Tilt = tilt, At = 5.3 + index * 0.55 }
-		end
-		local petals = s:sparks(V(0, 3, 0), { A = rgb(200, 215, 255), B = rgb(110, 130, 255), Size = 1.4, Life = 2.5, Speed = 22, Burst = 30 })
-		s:say(0.8, "The water is still...")
-		s:say(3, "Someone is standing in the moonlight")
-		s:say(5.6, "")
-		s:at(5.85, function()
-			s:boom(0.3, 0.15)
-		end)
-		s:at(6.4, function()
-			s:boom(0.4, 0.2)
-		end)
-
-		return function(t, r)
-			local height = mix(-24, 17, ramp(t, 0.3, 4.8))
-			s:moveDisc(moon, C(0, height, 100))
-			for _, crater in craters do
-				s:moveDisc(crater.Part, C(crater.X, height + crater.Y, 99.5))
-			end
-			for index, part in shine do
-				local wide = (5 + index * 1.7) * ramp(t, 1, 4) * (0.8 + 0.2 * math.sin(t * 2 + (r or 0) * 2 + index * 1.7))
-				part.Size = V(math.max(wide, 0.05), 0.2, 0.5 + index * 0.12)
-				s:move(part, C(math.sin(index * 2.1 + t) * 0.8, 0, 6 + index * 5.5))
-			end
-			for index, cloud in clouds do
-				local away = 8 + index * 0.8 + 60 * ramp(t, 2.6, 6)
-				s:move(cloud.Part, C(cloud.Side * away, cloud.Y, 90 - index))
-			end
-			for _, slash in slashes do
-				local grow = ramp(t, slash.At, slash.At + 0.12)
-				slash.Part.Size = V(math.max(90 * grow, 0.05), math.max(0.8 * (1 - ramp(t + (r or 0), slash.At + 0.2, slash.At + 1.6)), 0.05), 0.3)
-				s:move(slash.Part, if grow > 0 then C(0, 15, 60) * A(0, 0, slash.Tilt) else FAR)
-			end
-			local near = ramp(t, 0, 6.5)
-			s:look(V(0, mix(1, 2.2, near), mix(-42, -17, near)), V(0, mix(6, 5, near), 10), 48)
-		end
-	end,
-}
+scenes.MoonlitMaster = AncientScene
 
 -- Day and night close in from both sides, and a sword falls where they meet.
 scenes.TwilightEdge = {
