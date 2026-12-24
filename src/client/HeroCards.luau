@@ -329,9 +329,9 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 	end
 	local marks = 0
 	local function addMark(icon: string, sign: string, color: Color3)
-		local mark = UiStyle.icon(button, icon, sign, 15, color)
+		local mark = UiStyle.icon(button, icon, sign, 14, color)
 		mark.Name = "Mark"
-		mark.Position = UDim2.fromOffset(6, 24 + marks * 16) -- down the side, or they cover the face
+		mark.Position = UDim2.fromOffset(6, 23 + marks * 15) -- down the side, or they cover the face
 		mark.ZIndex = 4
 		marks += 1
 	end

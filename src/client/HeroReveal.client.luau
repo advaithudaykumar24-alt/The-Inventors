@@ -23,6 +23,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local CardArt = require(script.Parent:WaitForChild("CardArt"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local RevealScenes = require(script.Parent:WaitForChild("RevealScenes"))
@@ -323,7 +324,7 @@ local BUTTONS = 152 -- pixels on the left that the menu buttons need
 
 -- Look is for a card with its own frame, such as the burning one in Client/FoxCard. That kind stays until
 -- the player clicks it.
-type Card = { Holder: Frame, Box: Frame, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean? }
+type Card = { Holder: Frame, Box: Frame, Back: CardArt.Art, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean? }
 
 local waiting: { { Delivered } } = {} -- deliveries that still have to be shown
 local staying: { Card } = {}
@@ -361,11 +362,12 @@ local function createCard(hero: Delivered, index: number, count: number): Card
 		edge:Destroy() -- the cards have no shadow
 	end
 	box.Parent = holder
+	local back = CardArt.fill(box, "Mystery")
 	local mark = Widgets.createText(box, "Mark", UDim2.fromScale(1, 0.8), UDim2.fromScale(0, 0.1), 110)
 	mark.Text = "?"
 	mark.TextColor3 = Colors.Yellow
 	UiStyle.pop(holder)
-	return { Holder = holder, Box = box, Mark = mark, Hero = hero }
+	return { Holder = holder, Box = box, Back = back, Mark = mark, Hero = hero }
 end
 
 local function turnCard(card: Card, width: number)
@@ -450,6 +452,7 @@ local function flip(card: Card)
 	local fighter = Fighters[hero.Id]
 	local rarity = getRarity(hero.Id)
 	turnCard(card, 0.04)
+	card.Back.destroy()
 	card.Mark:Destroy()
 	if not card.Look then
 		HeroCards.light(card.Box, hero.Id)
@@ -489,6 +492,7 @@ local function shakeCard(card: Card)
 	local box = card.Box
 	local dress = RevealScenes.get(card.Hero.Id).Dress
 	if dress then
+		card.Back.destroy()
 		card.Look = dress(box)
 		UiStyle.pop(card.Holder)
 	end
@@ -500,7 +504,7 @@ local function shakeCard(card: Card)
 		if card.Look then
 			card.Look.Light(power)
 		else
-			box.BackgroundColor3 = FILL:Lerp(Colors.White, power)
+			card.Back.whiten(power)
 		end
 		if not calm then
 			box.Rotation = math.sin(time * 55) * 9 * power

@@ -32,6 +32,8 @@ local LOOKS: { [string]: Look } = {
 	Ascendant = { Light = rgb(255, 226, 178), Main = rgb(255, 104, 52), Deep = rgb(216, 12, 62), Shade = rgb(84, 2, 26), Sparkles = 3, Shine = true },
 	Arcane = { Light = rgb(240, 255, 210), Main = rgb(88, 242, 148), Deep = rgb(0, 152, 172), Shade = rgb(0, 50, 66), Sparkles = 3, Shine = true },
 }
+-- For a hero that nobody knows yet. None of the colours above, so it gives nothing away.
+LOOKS.Mystery = { Light = rgb(198, 196, 255), Main = rgb(92, 88, 206), Deep = rgb(34, 28, 104), Shade = rgb(12, 9, 42), Sparkles = 2, Shine = true }
 local PICKED: Look = { Light = rgb(255, 190, 180), Main = rgb(246, 70, 60), Deep = rgb(170, 12, 26), Shade = rgb(70, 0, 8), Sparkles = 0, Shine = false }
 
 -- Where the sparkles are, and how big, as a share of the card.
@@ -48,6 +50,7 @@ export type Art = {
 	setState: (state: State) -> (),
 	place: (item: GuiObject, standOut: number) -> (), -- inside the edge, and that share of the card above it
 	addStrip: () -> (), -- dark, behind words in the top left corner
+	whiten: (share: number) -> (), -- fills it with white light, from 0 to 1
 	destroy: () -> (),
 }
 
@@ -56,7 +59,7 @@ export type Backdrop = {
 	destroy: () -> (),
 }
 
-type Moving = { Box: GuiObject, Parents: { GuiBase2d }, Fan: UIGradient, Shine: UIGradient?, Sparkles: { Frame }, Sizes: { UDim2 }, Shift: number, IsOn: boolean }
+type Moving = { Box: GuiObject, Parents: { GuiBase2d }, Fan: UIGradient, Shine: UIGradient?, Sparkles: { Frame }, Sizes: { UDim2 }, Shift: number, IsOn: boolean, Sparkling: boolean }
 local moving: { [Art | Backdrop]: Moving } = {}
 
 local CardArt = {}
@@ -83,6 +86,16 @@ local function cover(item: GuiObject, box: GuiObject, inset: number)
 	item.Size = UDim2.new(1, -left - right, 1, -top - bottom)
 end
 
+-- Round corners that fit into those of the box.
+local function addCorner(item: GuiObject, box: GuiObject, inset: number)
+	local corner = box:FindFirstChildOfClass("UICorner")
+	if corner then
+		local copy = corner:Clone()
+		copy.CornerRadius -= UDim.new(0, inset)
+		copy.Parent = item
+	end
+end
+
 -- A sheet with the shape of the box, that far inside its edge.
 local function addSheet(box: GuiObject, name: string, inset: number, order: number): (Frame, UIGradient)
 	local sheet = Instance.new("Frame")
@@ -91,12 +104,7 @@ local function addSheet(box: GuiObject, name: string, inset: number, order: numb
 	sheet.BackgroundColor3 = WHITE
 	sheet.ZIndex = order
 	cover(sheet, box, inset)
-	local corner = box:FindFirstChildOfClass("UICorner")
-	if corner then
-		local copy = corner:Clone()
-		copy.CornerRadius -= UDim.new(0, inset)
-		copy.Parent = sheet
-	end
+	addCorner(sheet, box, inset)
 	local fade = Instance.new("UIGradient")
 	fade.Parent = sheet
 	sheet.Parent = box
@@ -129,9 +137,6 @@ local function addSparkle(box: GuiObject, x: number, y: number, size: UDim2): Fr
 		line.BackgroundColor3 = WHITE
 		line.BorderSizePixel = 0
 		line.ZIndex = 2 -- also needed here, because the hotbar has one order for everything on it
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = line
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = if index == 1 then 0 else 90
 		fade.Transparency = points({ 0, 1 }, { 0.36, 0.45 }, { 0.5, 0 }, { 0.64, 0.45 }, { 1, 1 })
@@ -204,7 +209,17 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 	end
 
 	local art = {} :: Art
-	local state: Moving = { Box = box, Parents = NeonBox.getParents(box), Fan = fan, Shine = shine, Sparkles = sparkles, Sizes = sizes, Shift = math.random() * 60, IsOn = true }
+	local state: Moving = {
+		Box = box,
+		Parents = NeonBox.getParents(box),
+		Fan = fan,
+		Shine = shine,
+		Sparkles = sparkles,
+		Sizes = sizes,
+		Shift = math.random() * 60, -- so they don't all move together
+		IsOn = true,
+		Sparkling = true,
+	}
 	function art.setState(name)
 		local now = if name == "Picked" then PICKED else look
 		local light = if name == "Off" then OFF else 1
@@ -226,16 +241,17 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 				item.Color = ColorSequence.new(dim(now.Main:Lerp(now.Deep, 0.3)), dim(now.Deep:Lerp(BLACK, 0.15)))
 			end
 		end
-		state.IsOn = light == 1
+		state.IsOn, state.Sparkling = light == 1, name == "On"
 		rays.Visible, halo.Visible, glass.Visible = state.IsOn, state.IsOn, state.IsOn
 		for _, sparkle in sparkles do
-			sparkle.Visible = name == "On"
+			sparkle.Visible = state.Sparkling
 		end
 	end
 	function art.place(item, standOut)
 		cover(item, box, RIM)
 		item.Position -= UDim2.new(0, 0, standOut, RIM)
 		item.Size += UDim2.new(0, 0, standOut, RIM)
+		addCorner(item, box, RIM) -- or it would cover the round corners of the edge
 	end
 	function art.addStrip()
 		local strip = Instance.new("Frame")
@@ -246,14 +262,23 @@ function CardArt.fill(box: GuiObject, rarity: string): Art
 		strip.Size = UDim2.new(0.56, 0, 0, 18)
 		strip.ZIndex = 3
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 0)
-		corner.TopLeftRadius = UDim.new(0, 6)
+		corner.CornerRadius = UDim.new(0, 6)
 		corner.Parent = strip
 		local fade = Instance.new("UIGradient")
 		fade.Transparency = points({ 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 })
 		fade.Parent = strip
 		strip.Parent = box
 		table.insert(added, strip)
+	end
+	local flash: Frame? = nil
+	function art.whiten(share)
+		local sheet = flash
+		if not sheet then
+			sheet = addSheet(box, "Flash", 0, 3)
+			table.insert(added, sheet)
+			flash = sheet
+		end
+		sheet.BackgroundTransparency = 1 - share
 	end
 	function art.destroy()
 		moving[art] = nil
@@ -333,7 +358,7 @@ function CardArt.addBackdrop(parent: GuiObject, rarity: string, icon: string, si
 	holder.Parent = parent
 
 	local backdrop = {} :: Backdrop
-	local state: Moving = { Box = holder, Parents = NeonBox.getParents(holder), Fan = fan, Sparkles = sparkles, Sizes = sizes, Shift = math.random() * 60, IsOn = true }
+	local state: Moving = { Box = holder, Parents = NeonBox.getParents(holder), Fan = fan, Sparkles = sparkles, Sizes = sizes, Shift = math.random() * 60, IsOn = true, Sparkling = true }
 	function backdrop.setFound(found)
 		state.IsOn = found
 		group.Visible, emblem.Visible = found, found
@@ -369,12 +394,14 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		end
 		local time = now + item.Shift
 		item.Fan.Rotation = time * RAY_SPEED % 360
-		for index, sparkle in item.Sparkles do
-			local wave = math.sin(time * (1.7 + index * 0.23) + index * 2.1)
-			local size = item.Sizes[index]
-			local share = math.max(wave, 0)
-			sparkle.Size = UDim2.fromScale(size.X.Scale * share, size.Y.Scale * share)
-			sparkle.Rotation = wave * 20
+		for index, sparkle in if item.Sparkling then item.Sparkles else {} do
+			local share = math.sin(time * (1.7 + index * 0.23) + index * 2.1)
+			sparkle.Visible = share > 0
+			if share > 0 then
+				local size = item.Sizes[index]
+				sparkle.Size = UDim2.fromScale(size.X.Scale * share, size.Y.Scale * share)
+				sparkle.Rotation = share * 20
+			end
 		end
 		local shine = item.Shine
 		if shine then
