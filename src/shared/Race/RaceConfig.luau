@@ -68,8 +68,8 @@ RaceConfig.Loadout = {
 	MostOfOneRole = 2, -- so everyone has at least one of each role
 }
 
--- Nothing bought outside counts in a race: +25% speed alone would win it by 18 seconds.
-RaceConfig.Ignored = { "SpeedBoosts", "JumpBoosts", "Food", "Gamepasses", "Events" }
+-- Bought speed and jump boosts, cafe food, gamepasses and events don't count in a race: +25% speed alone
+-- would win it by 18 seconds. Everything that checks this looks at the player attribute Racing.
 
 -- In order. Another rarity only needs a line here, and in Config.Rarities.
 -- Each one has to wait about 22% longer than the one before and is about 30% stronger, so over a whole

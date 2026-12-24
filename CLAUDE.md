@@ -90,7 +90,7 @@ Decided by the team, built by SenzTenBoi's Claude. **Merged (#51), and in the li
 
 Asked for by AsianPo and SenzTenBoi, decided by SenzTenBoi, built by SenzTenBoi's Claude (`sub-levels`). **In the live place since December 23.** Tested there with one player and the real Studio save: joining, buying Stage 2, going back to Stage 1, a delivery with the same parkour after it, and dying. Not tested: two or more players and a real phone. `CourseLayouts`, `MapBuilder`, `IslandService`, `HeroRolls`, `QuickActions` and `LevelPicker` are AsianPo's, and SenzTenBoi says AsianPo agreed.
 
-- What used to be a level is a **world**, with its name everywhere players see it: Ninja Village, Bellfall Dunes, Shardmoon, Oddwick and Tidewall. Each has **ten stages**, simply called Stage 1 to Stage 10. In the code a world is still called a level.
+- What used to be a level is a **world**, with its name everywhere players see it: Ninja Village, Spirit Realm (Bellfall Dunes before `race-mode`), Shardmoon, Oddwick and Tidewall. Each has **ten stages**, simply called Stage 1 to Stage 10. In the code a world is still called a level.
 - **Every stage has its own parkour, always the same one.** The random parkour after each delivery is gone. `CourseLayouts` has a row of sections for each stage, under `Stages`. `HARDER` also makes the jumps wider, the platforms smaller and the movement faster from Stage 1 to Stage 10. The first stages have three sections (four in Tidewall), and the last ones five.
 - **Prices** are in `Config.Levels`, one for each stage. Ninja Village 1 to Bellfall Dunes 1 costs 60,000 Yen in total, then 500,000, 4 million and 30 million for the next worlds. SenzTenBoi wants a long grind: about 15 hours to the last world is a guess, not measured.
 - **Hero chances** go up a little with every stage, up to just below the next world's. `Economy.Stages` works them out from the `Odds` of the two worlds, and lists all 50 stages in the order they are unlocked. The heroes, their income and the run time belong to the world.
@@ -110,7 +110,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of
 
 - **15 relics, all for the first world.** Five rarities of their own (Common, Uncommon, Rare, Fabled, Divine) with three relics each, and every relic has one, two or three stars. The numbers are in `Config.RelicRarities`, `Config.Relics`, `Config.ChestKinds` and `Config.Crates`, and in the tables under **Starter balance**.
 - **Yen** counts for whoever wears the relic, from any world. **Power** makes an ability stronger, and only counts for heroes of the relic's own world: a ninja relic for the heroes of Ninja Village, whatever their class.
-- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. With it a High Jump doubles how high a player jumps, instead of half as high again for a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "High Jump x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
+- **Power has no hard limit any more** (`race-mode`): see **How races work**. `Config.MaxAbilityPower` is gone.
 - **Every world gets its own chests**, which only hold that world's relics. Only the Ninja Wooden, Silver and Golden Chest exist now. To add a world's: add its relics (at least one of each rarity) and chests to `Config` with its `Level`, and a design for each in `RelicModels`. The shop and the Items menu show them by themselves.
 - **Saving:** a relic is saved as its name and stars, such as `Stray Scroll|2`. Never change or remove a name once the game is out. Relics the game doesn't know are dropped when a save loads. That is how the old five disappear, without anything in return, because nobody plays yet (SenzTenBoi's decision).
 - The names are SenzTenBoi's. The designs are our own originals: keep them that way.
@@ -259,10 +259,73 @@ Asked for by AsianPo: brighter, and not so empty, for every hero and everywhere.
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`hero-roles`). **In the live place since 2026-12-24, not published yet.** Every hero is Offensive or Defensive, and players no longer see a class such as Ninja or Swordsman. SenzTenBoi wants to theme the heroes' powers around this later.
 
 - `Role` in `Shared/Fighters` says which one a hero is. Claude picked them: 30 offensive and 25 defensive. To change one, change that word.
-- **It is only a label for now.** What a hero can do didn't change: `Class` in `Fighters` still picks its ability, and nothing about saving, the hotbar or balance is different.
+- It was only a label until `race-mode`, which gives heroes abilities that fit their role.
 - The icon and colour of each role are in `ROLES` in `Client/HeroCards`: a red sword and a blue shield. They are on the hero cards, in the Heroes menu and in the Index. Searching for "defensive" there finds them.
 - **Tested by Claude** in a separate copy with 30 made-up heroes, and in the live place with the real Studio save, one player each time: the Heroes menu and the Index by eye. No class name is left in them.
 - **Not tested:** the new title of a hero's reveal, the search, the loading tip, two or more players, and a real phone.
+
+## How races work
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in the live place and not published.** So far it only runs in a test copy on SenzTenBoi's computer. SenzTenBoi says AsianPo agreed to the race mode.
+
+**What players do**
+
+- They walk through the **Race gate** in town. When two of them wait, 15 seconds count down (5 once six wait), and everyone who waits is taken to a random track. Up to six race. Nobody can join a race that has started.
+- The track is three Ninja Village stages after each other, picked at random: an easy, a middle and a hard one at night. A race takes about a minute. It ends when every player has finished, 30 seconds after the winner, or after 150 seconds.
+- A fall costs about a second and leads back to the last checkpoint. It never ends the race.
+- **Prizes:** Yen by place (300, 200, 150, 100, 75, 50, times the income of the player's highest world, and half without finishing), trophies (30, 20, 12, 5, -5, -10), and for the winner one of three random chests (Wooden 72%, Silver 26%, Golden 2% each).
+- Seven ranks from Rookie to Legend, worked out from the trophies.
+- **Bought boosts, cafe food, slots 4 and 5, and events don't count in a race** (SenzTenBoi's decision). Everything that checks this looks at the player attribute `Racing`.
+
+**One ability for every hero, in races and on the parkours**
+
+- It replaces High Jump, Speed Rush, the glide and Heavy Lifter. Dash and double jump stay for everyone. `Shared/Race/RaceConfig` holds all of them: the ten heroes of Ninja Village and the eleven of the Spirit Realm have their own. All others use the basic one of their role.
+- Offensive abilities hit rivals, and make the one who used it faster. Alone on a parkour only that second part works. In a race, only two heroes of the same role count: the third one rests.
+- Rarer heroes have stronger abilities that take longer to come back.
+- **Nobody can be locked down:** a stun lasts 1.5 seconds at most, a slow 55%, and after every hit there is a shield. The limits are in `RaceConfig.Limits` and `Hits`.
+- **Relic Power** makes the time before the next use shorter and the ability a little stronger, only for heroes of the relic's own world. More Power always helps, but less and less, so it never decides a race.
+- **Relics can be upgraded with Yen** without a limit: +10% of its own numbers each time, and the next one costs 25% more. An upgraded relic is saved as `Stray Scroll|2|14`. Tap a relic that a hero wears to upgrade it or take it off.
+
+**The Spirit Realm** is the new name of Bellfall Dunes, with 11 new hero names. The All-Seeing (`LastBell`) has the new sixth rarity, **Secret**: 0.02% on its first stage. The ids are the same, so nobody loses a hero. **AsianPo:** some of the names SenzTenBoi chose are close to those of characters from a real anime. SenzTenBoi knows and wants to keep them. The abilities, effects and models are our own.
+
+**Where things are**
+
+| Script | What it does |
+|---|---|
+| `Shared/Race/RaceConfig` | Every number, and every ability |
+| `Shared/Race/RaceMath` | The formulas |
+| `Shared/Simulation/HeroPowers` | What an ability does to the player who moves, on the server and the device |
+| `Server/Race` | The queue, the race, places and prizes. `Hits` decides who is hit, `Bots` are computer racers, `Maps` builds tracks |
+| `Server/Town/RaceGate` | The gate |
+| `Client/RaceHud`, `RaceEffects`, `RaceScenes` | The screens, what happens to rivals, and the scenery beside the track |
+| `Client/PowerEffects` | The look of every ability. It replaces the four hero effects in `AbilityEffects` |
+
+**To add something**
+
+- **A hero:** add it to `Shared/Fighters` as before. It works at once with the basic ability of its role. For its own, add an entry with its id to `RaceConfig.Abilities`, and a look with the same id in `PowerEffects`.
+- **A track:** add an entry to `Maps.List` with a `build` function, and its scenery to `SCENES` in `RaceScenes`. From then on it is picked at random with the others.
+- **A rarity:** one line in `Config.Rarities` and one in `RaceConfig.Rarities`. **A rank:** one line in `RaceConfig.Ranks`. Only the trophies are saved.
+- **Computer racers:** set the attribute `RaceBots` on Workspace to a number. They are off without it.
+
+**Good to know**
+
+- The state of an ability is on the `HumanoidRootPart`, within the limit of 1,024 bytes. At most 746 were used in a race.
+- Never use `SetNetworkOwner`: with Server Authority it gives an error.
+- The track is at (0, 60, -5000), far from the islands and the town. During a race `NinjaVillage` puts the home village away.
+- There are **no sounds for races and the new abilities yet.** Those are Crisp1237's. `RaceEvent` and the `Used` attributes say when something happens.
+- **Changed in other people's scripts.** AsianPo's: `CarryService`, `Characters`, `Hotbar`, `HeroReveal`, `IslandService`, `LevelPicker`, `MapBuilder`, `PlayerAnimator`, `PlayerMoves`, `AbilityEffects`, `CardArt`, `Simulation`, `WorldSky` and `EventEffects`. Crisp1237's: `VillageCourse`, `Shurikens`, `Trips`, `NinjaVillage`, `SkyEffects` and `SkyLife`. Mokeesan's: `Sprint`.
+- The first commit of the branch is only a copy of the live scripts of 2026-12-25, because the open branches don't have everything the live place has. **Compare from the second commit on.**
+
+**Tested by Claude** in a separate copy of the live place, with one player, five computer racers and a made-up save, without script errors:
+
+- Whole races from the gate to the prizes, three times in total by my player: once by running (first place in 73 seconds), and twice by moving the player to the finish or letting the time run out. The five computer racers ran the track in 56 to 66 seconds.
+- Joining and leaving the queue, falling, dying during a race (back on the track after 3 seconds), two races in a row, picking a chest, Yen and trophies for first and last place, and an event during a race.
+- All 21 abilities by eye. On a parkour: a pickup, abilities, a hit by a shuriken, and a delivery (the test moved the player to the safe zone).
+- Upgrading a relic that is worn and one that isn't, and taking one off, with real clicks and the right price. The Heroes, Items, Index and Worlds menus by eye.
+- On a simulated iPhone 7: the queue, the race, the results and the chests. 59 frames per second in a race, 60 with low graphics.
+- **By calculation, not by playing:** against five players with plain Rare heroes, the best heroes without relics win 23% of the races (17% would be equal), and with endless relics 46%. Someone who runs 10% better wins 66%.
+
+**Not tested:** two or more real players (so nobody has been hit by a real rival, or seen lag), the live place and real saves, a real phone, a controller, reduced motion, a player who leaves during a race, the new abilities on every world's parkours, and people playing it.
 
 ## How the loading screen works
 
@@ -392,7 +455,8 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Pickup, delivery, carrying | Player attributes `StackCount` and `Carrying` |
 | Time running out | Player attribute `RunEndsAt`, in server time |
 | Double jump and dash | On the `HumanoidRootPart`, in `time()`: `AirJumpAt` is when the last double jump was, and `DashReady` goes up when a dash starts. A dash lasts `Config.Moves.Dash.Time`. `DashEnds` doesn't exist any more |
-| Hero abilities | The same for `NinjaReady` (High Jump), `SwordsmanReady` (Speed Rush) and `SorcererReady` (glide). The first two last `Config.Abilities[class].Time`. `GlideEnds` is 0 again when a glide is over |
+| Hero abilities | Changed by `race-mode`: `Used` (a `Vector3`, slots 1 to 3) and `UsedToo` (a `Vector2`, slots 4 and 5) on the `HumanoidRootPart` hold when each slot was last used, in `time()`. The player attributes `Ability1` to `Ability5` are the hero's id |
+| Races | `Shared.Race.RaceEvent`, see the top of `Client/RaceEffects` and `Server/Race`. The player attribute `Racing` is true during a race |
 | Changes in these times | The server can correct them by a tiny bit. That isn't a new start: see `SIGNALS` in `Client/PlayerAnimator` |
 | Portals | Parts tagged `PortalSurface`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
@@ -432,7 +496,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
 - **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
-  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas give a **High Jump** (jumps go half as high again) and swordsmen a **Speed Rush** (35% faster), each for 5 seconds. Sorcerers glide, in the air only. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. **`race-mode` gives every hero of the first two worlds an ability of its own** instead of High Jump, Speed Rush, the glide and Heavy Lifter: see **How races work**. The notes below about those four are about the version before it.
   - Until 2026-12-24 ninjas gave a double jump and swordsmen a dash. Everyone can do those now, so AsianPo wanted something else for these heroes. Nobody lost a hero or a slot.
   - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
   - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
@@ -518,7 +582,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 | Level | World | Its rarest hero |
 |---|---|---|
 | 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Ancient Ninja |
-| 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
+| 2 | Spirit Realm (called Bellfall Dunes before): midnight dunes, whale bones of glass and a giant cracked bell | The All-Seeing (`LastBell`, called Shiro before) |
 | 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
 | 5 | Tidewall: a sea fort of coral and frozen waves | Captain Marrow, the Storm Tyrant |
@@ -1044,7 +1108,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 | World | Income | Its first stage | All ten stages together |
 |---|---|---|---|
 | Ninja Village | x1 | Free | 43,000 |
-| Bellfall Dunes | x3 | 17,000 | 412,000 |
+| Spirit Realm | x3 | 17,000 | 412,000 |
 | Shardmoon | x9 | 105,000 | 3,295,000 |
 | Oddwick | x27 | 810,000 | 24,310,000 |
 | Tidewall | x81 | 6,500,000 | 174,000,000 |
