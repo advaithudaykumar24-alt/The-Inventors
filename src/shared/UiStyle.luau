@@ -380,14 +380,51 @@ function UiStyle.addRays(parent: Instance, position: UDim2, size: number, count:
 	return rays
 end
 
+-- Roblox has no plain shield, only one with a tick cut out of it. This covers the tick in the colour of
+-- the shield. The place and size are measured on that icon, with room for the outline of the tick.
+local function fillShield(label: TextLabel)
+	if label:FindFirstChild("Fill") then
+		return
+	end
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.Position = UDim2.fromScale(0.21, 0.241)
+	fill.Size = UDim2.fromScale(0.58, 0.486)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.25, 0)
+	corner.Parent = fill
+	local function follow()
+		fill.BackgroundColor3, fill.ZIndex = label.TextColor3, label.ZIndex
+	end
+	follow()
+	local connections = {
+		label:GetPropertyChangedSignal("TextColor3"):Connect(follow),
+		label:GetPropertyChangedSignal("ZIndex"):Connect(follow),
+	}
+	fill.Destroying:Once(function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end)
+	fill.Parent = label
+end
+
 -- Changes what an icon shows.
 function UiStyle.setIcon(label: TextLabel, icon: string, sign: string?)
 	label:SetAttribute("Icon", icon)
 	label.Text = ""
+	local old = label:FindFirstChild("Fill")
+	if old then
+		old:Destroy()
+	end
 	task.spawn(function()
 		local hasThem = checkIcons() -- takes a moment the first time, and the icon may change meanwhile
 		if label:GetAttribute("Icon") == icon then
-			label.Text = if hasThem then icon else sign or ""
+			label.Text = if not hasThem then sign or "" elseif icon == "shield" then "shield-check" else icon
+			if hasThem and icon == "shield" then
+				fillShield(label)
+			end
 		end
 	end)
 end
