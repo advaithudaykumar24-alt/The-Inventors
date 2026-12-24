@@ -12,6 +12,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
@@ -26,14 +27,6 @@ local FURTHEST = 1.35 -- how much further away the camera goes for big hats and 
 local BEAST_FIT, BEAST_BOTTOM = 2.7, -4
 local LONGEST_FRAME = 1 / 20 -- as in HeroIdle
 local PICTURE = 120 -- pixels, on a card. Bigger than the card, so the hero stands out of it.
--- The two colours that the backdrop of each rarity blends between. Config has the soft ones, for text.
-local NEON: { [string]: { Color3 } } = {
-	Rare = { Color3.fromRGB(50, 225, 255), Color3.fromRGB(35, 90, 255) },
-	Epic = { Color3.fromRGB(255, 90, 235), Color3.fromRGB(125, 50, 255) },
-	Legendary = { Color3.fromRGB(255, 236, 60), Color3.fromRGB(255, 125, 15) },
-	Ascendant = { Color3.fromRGB(255, 125, 45), Color3.fromRGB(255, 15, 65) },
-	Arcane = { Color3.fromRGB(150, 255, 100), Color3.fromRGB(0, 225, 215) },
-}
 
 type Picture = {
 	Camera: Camera,
@@ -80,33 +73,12 @@ local function getFit(model: Model): number
 	return math.clamp(math.max((top - BOTTOM) / VIEW, side * 2 / VIEW), 1, FURTHEST)
 end
 
--- False when a menu is closed or the picture is scrolled out of sight.
-local function isShown(frame: ViewportFrame, picture: Picture): boolean
-	if not frame.Visible then
-		return false
-	end
-	local top = frame.AbsolutePosition
-	local bottom = top + frame.AbsoluteSize
-	for _, parent in picture.Parents do
-		if parent:IsA("GuiObject") and not parent.Visible then
-			return false
-		elseif parent:IsA("ScrollingFrame") then
-			local low = parent.AbsolutePosition
-			local high = low + parent.AbsoluteSize
-			if bottom.X < low.X or bottom.Y < low.Y or top.X > high.X or top.Y > high.Y then
-				return false
-			end
-		end
-	end
-	return true
-end
-
 local now = 0
 RunService.RenderStepped:Connect(function(deltaTime)
 	now += math.min(deltaTime, LONGEST_FRAME)
 	local resting = Settings.get("LowGraphics") or GuiService.ReducedMotionEnabled
 	for frame, picture in pictures do
-		if isShown(frame, picture) then
+		if NeonBox.isShown(frame, picture.Parents) then
 			local load = picture.Load
 			if load then
 				picture.Load = nil
@@ -141,13 +113,7 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	frame.CurrentCamera = camera
 	frame.Parent = parent
 
-	local parents: { GuiBase2d } = {}
-	local above: Instance? = parent
-	while above and above:IsA("GuiBase2d") do
-		table.insert(parents, above)
-		above = above.Parent
-	end
-	local picture: Picture = { Camera = camera, Shift = math.random() * 60, Fit = 1, Bottom = BOTTOM, Pieces = {}, Parents = parents }
+	local picture: Picture = { Camera = camera, Shift = math.random() * 60, Fit = 1, Bottom = BOTTOM, Pieces = {}, Parents = NeonBox.getParents(frame) }
 	-- Models have many parts, so a long list only copies the ones on screen.
 	-- The server makes them, and they can arrive a little later.
 	picture.Load = function()
@@ -183,83 +149,12 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	return frame
 end
 
-export type Neon = {
-	setLit: (lit: boolean) -> (), -- off is a dark version of the same colours, without the glow
-	setPicked: () -> (), -- plain red, until setLit
-	setSelected: (selected: boolean) -> (), -- a white edge
-	destroy: () -> (), -- back to a plain box
-}
+export type Neon = NeonBox.Neon
 
--- Fills a box from UiStyle with glowing neon in the colours of the hero's rarity. Call it before
--- createPicture and before adding text, because the light has to be behind them. Text on it is easiest
--- to read in white.
+-- Fills a box from UiStyle with neon in the colours of the hero's rarity. See NeonBox.
 function HeroCards.light(box: GuiObject, id: string): Neon
 	local rarity = Economy.getRarity(id)
-	local colors = NEON[if rarity then rarity.Name else "Rare"] or NEON.Rare
-	local first, last = colors[1], colors[2]
-	local White, Ink = UiStyle.Colors.White, UiStyle.Colors.Outline
-	local added: { Instance } = {}
-
-	local shine = box:FindFirstChild("Shine") :: UIGradient
-	local border = box:FindFirstChild("Border") :: UIStroke
-	local before = { Color = shine.Color, Rotation = shine.Rotation, Thickness = border.Thickness, Edge = border.Color }
-	local metal = border:FindFirstChildOfClass("UIGradient")
-	if metal then
-		metal.Enabled = false
-	end
-	box:SetAttribute("OwnRim", true)
-	shine.Rotation = 55
-	border.Thickness = 2.5
-	border.Color = White
-	local tube = Instance.new("UIGradient") -- the edge is the brightest, like the tube of a neon sign
-	tube.Rotation = 55
-	tube.Parent = border
-	table.insert(added, tube)
-
-	local halo = Instance.new("UIShadow") -- the light that shines out of the box
-	halo.Name = "Glow"
-	halo.Color = first:Lerp(last, 0.5)
-	halo.BlurRadius = UDim.new(0, 18)
-	halo.Spread = UDim2.fromOffset(6, 6)
-	halo.ZIndex = -1
-	table.insert(added, halo)
-
-	local dots = UiStyle.dots(box, last:Lerp(Ink, 0.6))
-	table.insert(added, dots)
-
-	local function setLit(lit: boolean)
-		local dark = if lit then 0.2 else 0.7
-		box.BackgroundColor3 = White
-		box.BackgroundTransparency = 0
-		shine.Color = ColorSequence.new(first:Lerp(Ink, dark), last:Lerp(Ink, dark))
-		local bright, edge = if lit then White else Ink, if lit then 0.15 else 0.45
-		tube.Color = ColorSequence.new(first:Lerp(bright, edge), last:Lerp(bright, edge))
-		halo.Parent = if lit then box else nil
-	end
-	setLit(true)
-	return {
-		setLit = setLit,
-		setPicked = function()
-			setLit(false)
-			shine.Color = ColorSequence.new(White)
-			box.BackgroundColor3 = UiStyle.Colors.Red
-		end,
-		setSelected = function(selected: boolean)
-			tube.Enabled = not selected
-			border.Thickness = if selected then 3.5 else 2.5
-		end,
-		destroy = function()
-			for _, item in added do
-				item:Destroy()
-			end
-			shine.Color, shine.Rotation = before.Color, before.Rotation
-			border.Color, border.Thickness = before.Edge, before.Thickness
-			box:SetAttribute("OwnRim", nil)
-			if metal then
-				metal.Enabled = true
-			end
-		end,
-	}
+	return NeonBox.hero(box, if rarity then rarity.Name else "Rare")
 end
 
 -- Heroes made of meshes would stay empty or grey for a few seconds the first time they are shown,

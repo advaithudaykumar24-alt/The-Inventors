@@ -14,6 +14,7 @@ local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
+local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number? }
@@ -211,13 +212,14 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			local relic = if worn[index] then Economy.getRelic(worn[index]) else nil
 			local size = UDim2.new(1 / Config.RelicsPerFighter, -6, 1, 0)
 			local position = UDim2.new((index - 1) / Config.RelicsPerFighter, 3, 0, 0)
-			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, if relic then Colors.Blue else Colors.Panel)
+			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, Colors.Panel)
 			if relic then
+				NeonBox.relic(slot, relic.Rarity.Name)
 				slot.Text = ""
 				Widgets.createIcon(slot, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
 				local stars = Widgets.createText(slot, "Stars", UDim2.new(1, 6, 0, 13), UDim2.new(0, -3, 1, -9), 13)
 				stars.Text = string.rep("★", relic.Star)
-				stars.TextColor3 = relic.Rarity.Color
+				stars.TextColor3 = Colors.Yellow
 				stars.ZIndex = 3 -- above the relic
 				addCross(slot)
 			else
@@ -269,8 +271,9 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		for index, relic in Economy.Relics do
 			local count = spare[relic.Id]
 			if count then
-				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 52), UDim2.new(), Colors.Green)
+				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 52), UDim2.new(), Colors.Dark)
 				row.LayoutOrder = -index -- best first
+				NeonBox.relic(row, relic.Rarity.Name)
 				row.Text = ""
 				Widgets.createIcon(row, relic.Name, UDim2.fromOffset(42, 42), UDim2.fromOffset(-2, 1))
 				local text = Widgets.createText(row, "RelicName", UDim2.new(1, -42, 1, 0), UDim2.fromOffset(42, 0), 16)
