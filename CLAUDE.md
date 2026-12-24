@@ -218,6 +218,7 @@ Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTe
 - **`UiStyle.icon`** uses a font inside Roblox (`BuilderIcons`), where the word `star` becomes a star. Roblox doesn't promise that it stays, so if it is gone, Japanese signs come instead.
 - **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
 - **Measured in Roblox:** half of a `UIShadow`'s `Spread` goes to each side, and a `UIScale` doesn't scale a `Path2D`.
+- **The Sprint button** (`SprintButton`, #78, Mokeesan's) gets the same look (SenzTenBoi's request): blue, and green while sprinting. `Dock.createFace` draws it. Its script isn't on this branch, so it changes in the live place, and then has to go into #78. Tested by Claude in the test copy with one player: holding Shift, tapping on and off, and an iPhone 7 size.
 - **Mokeesan's food timers** (`CafeMenu`, #75) were on the left too. In the live place they have to move to x 156, beside the buttons.
 - **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:**
   - With real clicks: the six buttons on the left and the X of every menu. In Heroes: placing, taking out, following, a hotbar slot, the filter, the search, putting a relic on and off, Place Best, and sell mode (two heroes for exactly 1,050 Yen after a second tap, Pick All, Cancel).

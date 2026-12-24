@@ -288,6 +288,16 @@ function Dock.addTile(name: string, at: number, icon: string, sign: string, them
 	return button
 end
 
+-- A button in the same look for another place on the screen, such as Sprint. It has an icon on the left,
+-- and room for text from Dock.FaceText on. It has to stand on whole pixels.
+Dock.FaceText = 34
+function Dock.createFace(parent: Instance, name: string, size: Vector2, icon: string, sign: string, theme: UiStyle.Theme): TextButton
+	local button = addButton(parent, name, size, UDim2.new(), theme)
+	addPattern(addMiddle(button), size - Vector2.new(INSET, INSET) * 2, WIDE, theme)
+	addIcon(button, icon, sign, 27, 20, size.Y / 2, theme).ZIndex = 3
+	return button
+end
+
 -- The little button in the corner, with no name.
 function Dock.addCorner(name: string, icon: string, sign: string, theme: UiStyle.Theme): TextButton
 	local button = addButton(gui, name, Vector2.new(GEAR, GEAR), UDim2.new(), theme)
