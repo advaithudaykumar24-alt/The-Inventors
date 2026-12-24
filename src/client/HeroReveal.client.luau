@@ -546,7 +546,7 @@ end
 
 local function hasCutscene(hero: Delivered): boolean
 	local _, place = getRarity(hero.Id)
-	return ALWAYS[hero.Id] == true or (CUTSCENES and place >= #Config.Rarities - 1)
+	return ALWAYS[hero.Id] == true or (CUTSCENES and place >= #Config.Rarities - 2)
 end
 
 -- This card can't hold what is inside. One knock, and a moment of nothing. Then it shakes harder and

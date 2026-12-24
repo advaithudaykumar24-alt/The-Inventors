@@ -477,7 +477,9 @@ local function showOdds(label: TextLabel, level: number, stage: number)
 	end
 	local lines = { Economy.getStage(level, stage).World, title }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {odds[index]}%</font>`)
+		if odds[index] > 0 then -- Secret only exists in some worlds
+			table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {odds[index]}%</font>`)
+		end
 	end
 	label.Text = table.concat(lines, "\n")
 end

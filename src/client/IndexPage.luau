@@ -18,7 +18,7 @@ local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
-local SECRET = Config.Rarities[#Config.Rarities].Name
+local SECRET = { Arcane = true, Secret = true } -- stay hidden until the player finds one
 local PICTURE = Vector2.new(86, 72) -- pixels, on a card, and a little bigger than it
 local BIG = 215 -- pixels, on the right
 local UNKNOWN = Color3.new() -- a black shape
@@ -69,7 +69,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 		local card: Catalog.Card
 		card = catalog.addCard(world, fighter.Id, order, "???", function()
 			local isFound = found[fighter.Id] == true
-			local isSecret = rarity.Name == SECRET and not isFound
+			local isSecret = SECRET[rarity.Name] == true and not isFound
 			local ability = RaceMath.getDesign(fighter.Id)
 			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false), if isFound then Column.Vibrant else nil)
 			catalog.Column.Name.Text = if isFound then Widgets.getFullName(fighter.Id) else "???"
@@ -90,7 +90,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			neon.setLit(isFound)
 			card.Name.Text = if isFound then fighter.Name else "???"
 			card.Search = if isFound then `{fighter.Name} {fighter.Rarity} {fighter.Role}` else `??? {fighter.Rarity} {fighter.Role}`
-			small.Visible = isFound or rarity.Name ~= SECRET
+			small.Visible = isFound or not SECRET[rarity.Name]
 			small.ImageColor3 = if isFound then Colors.White else UNKNOWN
 		end
 		table.insert(updates, update)

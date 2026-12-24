@@ -239,6 +239,9 @@ LOOKS.PaperFox = {
 			local angle, away = index * 2.4, radius * math.sqrt(index / 17)
 			local wide = random:NextNumber(3.4, 6)
 			local place = C(at + V(math.cos(angle) * away * 0.8, random:NextNumber(0.02, 0.1), math.sin(angle) * away * 0.8))
+			if not Workspace:Raycast(place.Position + V(0, 2, 0), V(0, -4, 0)) then
+				continue -- past the edge of the roof
+			end
 			local blob = piece("Ball", V(0.4, 0.1, 0.4), place, GUM:Lerp(WHITE, random:NextNumber(0, 0.25)), M.SmoothPlastic, 0.05)
 			Kit.tween(blob, 0.4, { Size = V(wide, 0.5, wide) }, Enum.EasingStyle.Back)
 			table.insert(blobs, blob)
@@ -775,6 +778,7 @@ LOOKS.PetalMage = {
 	Color = SNAKE,
 	Move = "Charge",
 	Play = function(_: Model, root: BasePart)
+		-- The trail moves along with the hero, or the tail would hang in front of the camera.
 		local bones: { Part }, trail: { CFrame } = {}, {}
 		for bone = 1, 16 do
 			local size = if bone == 1 then 1.5 else 1.15 * (1 - bone / 20)
@@ -787,15 +791,15 @@ LOOKS.PetalMage = {
 			local way = facing(root)
 			local round = passed * 15
 			local wide = 2.4 * math.max(1 - passed / 0.6, 0.25)
-			table.insert(trail, 1, way * C(math.cos(round) * wide, math.sin(round) * wide, -2 - passed * 5))
+			table.insert(trail, 1, C(math.cos(round) * wide, math.sin(round) * wide, -2 - passed * 5))
 			trail[80] = nil
 			for bone, part in bones do
 				local at = trail[math.min((bone - 1) * 2 + 1, #trail)]
 				local before = trail[math.max(math.min((bone - 1) * 2 - 1, #trail), 1)]
-				part.CFrame = if (before.Position - at.Position).Magnitude > 0.05 then CFrame.lookAt(at.Position, before.Position) else at
+				part.CFrame = if (before.Position - at.Position).Magnitude > 0.05 then way * CFrame.lookAt(at.Position, before.Position) else way * at
 			end
 			for index, eye in eyes do
-				eye.CFrame = trail[1] * C(if index == 1 then 0.45 else -0.45, 0.35, -0.6)
+				eye.CFrame = way * trail[1] * C(if index == 1 then 0.45 else -0.45, 0.35, -0.6)
 			end
 		end)
 		for _, eye in eyes do

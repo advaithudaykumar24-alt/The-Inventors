@@ -10,7 +10,7 @@ export type Fighter = {
 	World: boolean, -- made for its level's world
 	Retired: boolean, -- no longer appears. Players who own one keep it.
 	Role: string, -- Offensive or Defensive. Players see this one.
-	Class: string, -- Ninja, Swordsman, Sorcerer or Robot: which ability of Config.Abilities it has. Never shown.
+	Class: string, -- Ninja, Swordsman, Sorcerer or Robot. Only picks its look now, never shown. Abilities: Race/RaceConfig.
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
 	BaseIncome: number, -- Yen per second before rarity, level and modifier
@@ -84,7 +84,7 @@ add(1, "Epic", "Defensive", "Swordsman", "BeetleGuard", "Depressed Ninja", rgb(4
 add(1, "Legendary", "Offensive", "Ninja", "NightOwl", "Crow Ninja", rgb(95, 80, 125), rgb(255, 190, 80), nil, true)
 add(1, "Ascendant", "Defensive", "Sorcerer", "RootQueen", "Wood Ninja", rgb(110, 75, 55), rgb(255, 130, 190), nil, true)
 add(1, "Arcane", "Offensive", "Ninja", "LeafShadow", "Kaede", rgb(45, 105, 70), rgb(255, 130, 50), "the Thousand-Leaf Shadow")
--- Bellfall Dunes
+-- Spirit Realm (called Bellfall Dunes before)
 add(2, "Rare", "Offensive", "Ninja", "DuneRunner", "Iron Fist Fighter", rgb(215, 165, 100), rgb(60, 150, 170), nil, true)
 add(2, "Rare", "Defensive", "Sorcerer", "ChimeMonk", "Shield Maiden", rgb(200, 110, 60), rgb(250, 225, 170), nil, true)
 add(2, "Epic", "Offensive", "Swordsman", "GlassLancer", "Spirit Archer", rgb(90, 205, 215), rgb(245, 160, 195), nil, true)

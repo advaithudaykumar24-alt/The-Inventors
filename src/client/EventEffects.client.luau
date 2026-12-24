@@ -60,7 +60,7 @@ local lastSecond = -1
 local function updateBanner()
 	local event = getEvent("Event")
 	local startsAt, endsAt = Workspace:GetAttribute("EventStartsAt"), Workspace:GetAttribute("EventEndsAt")
-	banner.Visible = event ~= nil
+	banner.Visible = event ~= nil and not player:GetAttribute("Racing")
 	if not event or type(startsAt) ~= "number" or type(endsAt) ~= "number" then
 		return
 	end
@@ -100,6 +100,11 @@ local LOOKS: { [string]: { Tint: Color3, Drifts: { Drift } } } = {
 local tint = Instance.new("ColorCorrectionEffect")
 tint.Name = "EventTint"
 tint.Parent = Lighting
+
+-- The name of the event that is on. A race is the same for everyone, so events don't count there.
+local function getActive(): string
+	return if player:GetAttribute("Racing") then "" else (Workspace:GetAttribute("ActiveEvent") :: string?) or ""
+end
 
 local areas: { [BasePart]: number } = {} -- follow the camera, at this height from it
 local shiny: { [BasePart]: number } = {} -- icy platforms, with how shiny they were
@@ -155,7 +160,7 @@ local function addDrift(drift: Drift)
 end
 
 local function polish()
-	if Workspace:GetAttribute("ActiveEvent") ~= "Slippery Course" then
+	if getActive() ~= "Slippery Course" then
 		return
 	end
 	local map = Workspace:FindFirstChild("Map")
@@ -173,7 +178,7 @@ end
 
 local function update()
 	clear()
-	local look = LOOKS[Workspace:GetAttribute("ActiveEvent") or ""]
+	local look = LOOKS[getActive()]
 	local low = Settings.get("LowGraphics")
 	local color = if look and not low then look.Tint else Color3.new(1, 1, 1)
 	TweenService:Create(tint, TweenInfo.new(FADE), { TintColor = color }):Play()
@@ -185,6 +190,7 @@ local function update()
 	polish() -- also in low graphics, because it shows what is slippery
 end
 Workspace:GetAttributeChangedSignal("ActiveEvent"):Connect(update)
+player:GetAttributeChangedSignal("Racing"):Connect(update)
 Settings.onChanged("LowGraphics", update)
 update()
 
