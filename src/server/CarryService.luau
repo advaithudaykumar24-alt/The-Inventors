@@ -176,6 +176,20 @@ local function getHit(root: BasePart): number
 	return if type(hit) == "number" then hit else 0
 end
 
+-- A carried hero never bumps into anything. The stack is really a tall column over the player's head,
+-- whatever CarryPose shows, so a solid one catches on roofs and pushes the player off ledges. Every
+-- hero has a Humanoid, which makes its torso solid when it joins the world. So call this after that:
+-- it also stops the Humanoid from doing it again.
+local function setSolid(model: Model, isSolid: boolean)
+	for _, item in model:GetDescendants() do
+		if item:IsA("Humanoid") then
+			item.EvaluateStateMachine = isSolid
+		elseif item:IsA("BasePart") then
+			item.CanCollide = isSolid and item.Name == "Torso" and item.Parent == model
+		end
+	end
+end
+
 -- A shuriken knocks one hero away, the last one that was picked up. The run ends with the last hero.
 local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
 	if #delivery.Stack == 0 then
@@ -191,6 +205,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 		joint:Destroy()
 		model.Name = "KnockedFighter"
 		model.Parent = Workspace
+		setSolid(model, true) -- so it bounces on the floor
 		-- It tumbles along beside the player for a moment, so they see it go.
 		body.AssemblyLinearVelocity = Vector3.new((if type(way) == "number" then way else 1) * 9, 34, root.AssemblyLinearVelocity.Z)
 		body.AssemblyAngularVelocity = Vector3.new(4, 3, 9)
@@ -234,6 +249,7 @@ local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.
 	joint.C0 = offset
 	joint.Parent = body
 	model.Parent = delivery.Character
+	setSolid(model, false)
 
 	table.insert(delivery.Stack, fighter)
 	table.insert(delivery.Lucky, isLucky)
