@@ -402,6 +402,7 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 - The faces are our own designs, not copies of characters from an anime.
 - **Tested by Claude in a separate copy of the game with one player:** all three routes on all ten stages with robots (23 to 26 seconds, the time limit is 50), three deliveries on Stage 10, falling, the walls, changing stage and world, town and back, low graphics, and about 60 frames per second.
 - **Tested by Claude in the live place with one player:** robots on all three routes of Stage 1, 5 and 10, falling, the walls, town and back, about 50 frames per second, and no script errors.
+- **The start house and the single lane** are in the live place since 2026-12-24 (version 180). Tested there by Claude with one player: robots on all three routes of Stage 1, 5 and 10, the railings, falling, dying, and no script errors. Switching to World 2 and back was only tested in the separate copy, because the save in the live place hasn't unlocked it.
 - **Good to know:** a jump is about 7 studs with one hero and about 4 with five, so big stacks can't make the later jumps. Stage 10 has bigger gaps than the first stages of Bellfall Dunes.
 - **Not tested:** two or more players, a real phone, and the published game.
 
