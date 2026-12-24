@@ -35,7 +35,7 @@ local player = Players.LocalPlayer
 
 -- Off for now, at AsianPo's request. With this off, only the heroes in ALWAYS get a cutscene.
 local CUTSCENES = false
-local ALWAYS = { GearGuardian = true, RootQueen = true } -- the Raging Fox and the Wood Ninja, also at AsianPo's request
+local ALWAYS = { GearGuardian = true, RootQueen = true, MoonlitMaster = true } -- the Raging Fox, the Wood Ninja and the Ancient Ninja
 
 local WAIT = 0.75 -- before the first card flips
 local BETWEEN = 0.45 -- between cards
@@ -540,7 +540,11 @@ end
 local function shakeCard(card: Card)
 	local calm = GuiService.ReducedMotionEnabled
 	local box = card.Box
-	local dress = RevealScenes.get(card.Hero.Id).Dress
+	local scene = RevealScenes.get(card.Hero.Id)
+	local dress = scene.Dress
+	if scene.Early then
+		scene.Early(box)
+	end
 	if dress then
 		card.Look = dress(box)
 		UiStyle.pop(card.Holder)
