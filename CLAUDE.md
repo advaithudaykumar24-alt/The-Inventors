@@ -202,6 +202,19 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#67). **In the live place
 - **Seen in some tests, not explained:** a rough brown hill over part of the plaza, for 20 seconds or more. It only came while the test's own tools moved the screen away and repainted the backup. Without them it never came. If a player ever sees it, tell SenzTenBoi's Claude.
 - **Not tested:** whether the logo shows for someone other than SenzTenBoi, two or more players, slow internet, reduced motion, and a real phone. The computer was too busy to measure frames per second well.
 
+## How the Yen above heroes works
+
+Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 2026-12-23. Not published yet.** SenzTenBoi: it adds a few lines to `HouseService` and `Pets`, so please check them.
+
+- `Client/IncomeTags` shows what each hero earns every second in yellow, such as ¥22.5/s, in the font Fredoka One: above the heroes in the player's own house, and above everyone's followers. A follower shows what it earns when it is placed in the house.
+  - Change `SIZE`, `SMALLEST` (for small followers) and `FONT` at the top of the script to change their look.
+  - **Fixed:** the numbers disappeared for good after the player died once, because Roblox clears a `Folder` in `PlayerGui` then. They are in a `ScreenGui` with `ResetOnSpawn` off now. Tested by Claude with one player in a copy of the live place: three house heroes keep their numbers after dying.
+- The server works out the numbers with `Economy.getIncome`, so modifiers and relics count. Heroes in a house have the attribute `Income`, and followers use the player's attributes `PetIncome1` to `PetIncome5`. Models with the tag `IncomeTag` get a number.
+- Mystery heroes on the stand and in a stack don't get one, because it would give away who they are.
+- **Tested by Claude with one player,** in a separate test place with made-up saves: house heroes, followers, and a modifier. In a copy of the live place: a relic changing the number, and removing a hero.
+- **Tested with two players and on a simulated iPhone 7, with an earlier size and font:** both saw each other's followers' numbers, and only the owner saw the ones in the house. The newest size and font were checked with one player on a computer, also in the live place with twelve heroes in the biggest house that save has.
+- **Not tested:** the newest size on a phone, and a real phone.
+
 ## How the tutorial arrow works
 
 Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 2026-12-23. Not published yet.**

@@ -62,11 +62,13 @@ local function refresh(player: Player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
 	local pets: { string } = {}
+	local petIncomes: { number } = {}
 	local abilities: { [number]: PlayerData.OwnedFighter } = {}
 	for _, fighter in owned do
 		FighterPictures.add(fighter.Id, fighter.Modifier)
 		if fighter.Pet then
 			table.insert(pets, FighterPictures.getName(fighter.Id, fighter.Modifier))
+			table.insert(petIncomes, Economy.getIncome(fighter))
 		end
 		if fighter.Ability then
 			abilities[fighter.Ability] = fighter
@@ -98,7 +100,11 @@ local function refresh(player: Player)
 				model:PivotTo(part.CFrame * CFrame.new(0, part.Size.Y / 2 + FEET_TO_BODY, 0))
 				model.Parent = part
 				house.Models[spot] = { Key = fighter.Key, Model = model }
+				model:AddTag("IncomeTag") -- Client/IncomeTags shows the attribute above their head
 			end
+		end
+		for spot, shown in house.Models do
+			shown.Model:SetAttribute("Income", Economy.getIncome(placed[spot])) -- relics change it
 		end
 	end
 
@@ -108,6 +114,7 @@ local function refresh(player: Player)
 	-- characters in an attribute while Server Authority is on.
 	for index = 1, Config.MaxPets do
 		player:SetAttribute(`Pet{index}`, pets[index])
+		player:SetAttribute(`PetIncome{index}`, petIncomes[index])
 	end
 	-- Simulation/PlayerMovement and CarryService use these too.
 	for slot = 1, Config.AbilitySlots do
