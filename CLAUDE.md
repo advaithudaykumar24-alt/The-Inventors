@@ -318,7 +318,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 
 **Tested by Claude** in a separate copy of the live place, with one player, five computer racers and a made-up save, without script errors:
 
-- Whole races from the gate to the prizes, three times in total by my player: once by running (first place in 73 seconds), and twice by moving the player to the finish or letting the time run out. The five computer racers ran the track in 56 to 66 seconds.
+- Whole races from the gate to the prizes. A test driver ran two of them with the real controls and abilities (first in 73 seconds, fourth in 62). In others the time ran out, or the test moved the player to the finish. The computer racers needed 56 to 66 seconds.
 - Joining and leaving the queue, falling, dying during a race (back on the track after 3 seconds), two races in a row, picking a chest, Yen and trophies for first and last place, and an event during a race.
 - All 21 abilities by eye. On a parkour: a pickup, abilities, a hit by a shuriken, and a delivery (the test moved the player to the safe zone).
 - Upgrading a relic that is worn and one that isn't, and taking one off, with real clicks and the right price. The Heroes, Items, Index and Worlds menus by eye.
