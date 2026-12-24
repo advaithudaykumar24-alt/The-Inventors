@@ -35,23 +35,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 	local found: { [string]: boolean } = {}
 	local updates: { () -> () } = {}
 
-	-- The words are over the legs of the hero, so it gets darker there.
-	local shade = Instance.new("Frame")
-	shade.Name = "Shade"
-	shade.Position = UDim2.new(0, 0, 1, -120)
-	shade.Size = UDim2.new(1, 0, 0, 120)
-	shade.BackgroundColor3 = Color3.new()
-	shade.BorderSizePixel = 0
-	shade.ZIndex = 2
-	local fade = Instance.new("UIGradient")
-	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 0.4),
-		NumberSequenceKeypoint.new(1, 0.25),
-	})
-	fade.Parent = shade
-	shade.Parent = catalog.Stage
+	-- The words are over the legs of the hero.
 	catalog.About.ZIndex = 3
 
 	local showClass = Column.addChip(catalog.Column.Frame, "Class", UDim2.fromOffset(Column.Side, 50))
