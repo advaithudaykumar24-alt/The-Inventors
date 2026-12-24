@@ -41,10 +41,10 @@ local LEAD = 1.6 -- seconds of black at the start: Roblox needs them to draw the
 local MARCH = LEAD - 0.6 -- the army is walking when the picture appears
 local GROUND = LEAD + 5.2 -- the shot between the walking soldiers
 local CLOSE = LEAD + 9 -- the shot of his face, with both eyes closed
-local OPENS = CLOSE + 1.4 -- a cut to his red eye, which is open already (SenzTenBoi's request)
+local OPENS = CLOSE + 3.4 -- after three slow heartbeats, a cut to his red eye, which is open already (SenzTenBoi's request)
 local OPENING = 0.12 -- how long it takes to light up
 local AWAKE = OPENS + 0.04 -- the glow in it is there
-local TIME = OPENS + 2.4 -- the reveal
+local TIME = OPENS + 1.9 -- the reveal
 local SHOT = { Far = 0.72, From = 1.5, At = 4.5 } -- from below, with the sky behind him
 
 local BODY = 3 -- the middle of a hero, above its feet
@@ -1201,8 +1201,9 @@ function AncientScene.Build(s: Stage): (t: number, r: number?) -> ()
 		s:cue(GROUND + 0.1 + index * 0.75, "Step")
 	end
 	s:cue(CLOSE, "Hush")
-	s:cue(CLOSE + 0.35, "Heart")
-	s:cue(CLOSE + 1.05, "Heart")
+	for beat = 0, 2 do
+		s:cue(CLOSE + 0.35 + beat * 1.1, "Heart")
+	end
 	s:cue(AWAKE, "EyeOpens")
 	-- Dust in front of his face. It almost stops when everything goes quiet.
 	local motes = emit(hidden(V(1.6, 1.4, 0.5), C(0, 4.9, -1.5)), 6, {
