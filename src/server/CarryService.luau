@@ -1,6 +1,7 @@
 --!strict
 -- Picking up, stacking, delivering and dropping fighters. All decided by the server.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -23,6 +24,7 @@ type Delivery = {
 	Models: { Model },
 	Character: Model,
 	EarliestFinish: number,
+	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
 	RunTime: number, -- seconds this run lasts, from its level
 	EndsAt: number, -- when the run times out, in server time
 }
@@ -144,6 +146,47 @@ local function fail(player: Player)
 	end
 end
 
+local function getHit(root: BasePart): number
+	local hit = root:GetAttribute("ShurikenHit")
+	return if type(hit) == "number" then hit else 0
+end
+
+-- A shuriken knocks one hero away, the last one that was picked up. The run ends with the last hero.
+local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
+	table.remove(delivery.Stack)
+	local model = table.remove(delivery.Models)
+	local body = model and model.PrimaryPart
+	local joint = body and body:FindFirstChild("StackJoint")
+	if model and body and joint then
+		local way = root:GetAttribute("ShurikenWay")
+		joint:Destroy()
+		model.Name = "KnockedFighter"
+		model.Parent = Workspace
+		-- It tumbles along beside the player for a moment, so they see it go.
+		body.AssemblyLinearVelocity = Vector3.new((if type(way) == "number" then way else 1) * 9, 34, root.AssemblyLinearVelocity.Z)
+		body.AssemblyAngularVelocity = Vector3.new(4, 3, 9)
+		Debris:AddItem(model, 2)
+	end
+
+	local left = #delivery.Stack
+	if left == 0 then
+		stopCarrying(player)
+		notify:FireClient(player, "Fail", "A shuriken knocked your hero away! Try again.")
+		task.delay(1.2, function()
+			if not deliveries[player] and player.Character == delivery.Character then
+				IslandService.sendHome(player)
+			end
+		end)
+		return
+	end
+	local speed = getCarrySpeed(player, delivery)
+	humanoid.WalkSpeed = speed
+	-- They are faster now, so they can honestly arrive sooner.
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
+	showStack(player, delivery)
+	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
+end
+
 local function pickUp(player: Player, plot: MapBuilder.Plot)
 	local now = os.clock()
 	if now - (lastPickup[player] or 0) < Config.PickupCooldown then
@@ -189,6 +232,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			Models = {},
 			Character = character,
 			EarliestFinish = 0,
+			LastHit = getHit(root),
 			RunTime = runTime,
 			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
 		}
@@ -245,23 +289,31 @@ local function checkPlayer(player: Player)
 		return
 	end
 
+	local hit = getHit(root)
+	if hit ~= delivery.LastHit then
+		delivery.LastHit = hit
+		if hit > 0 then
+			knockAway(player, delivery, humanoid, root, plot)
+			return
+		end
+	end
+
 	if os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean } } = {}
+		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
 			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id] })
+			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage })
 			index[fighter.Id] = true
 		end
 
 		stopCarrying(player) -- cleared first, so one delivery can never pay twice
 		IslandService.sendHome(player)
-		IslandService.nextParkour(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			if PlayerData.addFighters(player, delivered) then

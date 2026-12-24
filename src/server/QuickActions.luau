@@ -1,11 +1,10 @@
 --!strict
--- Shortcuts: a button on every island that buys the next level, and "Place best" in the House
+-- Shortcuts: a button on every island that buys the next stage, and "Place best" in the House
 -- menu, which fills the house with the best earners. PlayerData still decides and charges.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
@@ -113,24 +112,23 @@ local function getYen(player: Player): number
 	return if yen and yen:IsA("IntValue") then yen.Value else 0
 end
 
--- Shows the next level's price. The button is taken away once every level is unlocked.
+-- Shows the next stage's price. The button is taken away once every stage is unlocked.
 local function show(player: Player)
 	local plot = HouseService.getPlot(player)
 	local stand = plot and stands[plot]
 	if not plot or not stand or not PlayerData.isLoaded(player) then
 		return
 	end
-	local level = PlayerData.getUpgrades(player).HighestLevel + 1
-	local info = Config.Levels[level]
+	local info = Economy.Stages[PlayerData.getUpgrades(player).Progress + 1]
 	stand.Model.Parent = if info then plot.Folder else nil
 	if not info then
 		return
 	end
 	local canBuy = getYen(player) >= info.Price
 	stand.Prompt.Enabled = true
-	stand.Prompt.ObjectText = `Level {level}: {info.World}`
+	stand.Prompt.ObjectText = `{info.World}, Stage {info.Stage}`
 	stand.Cap.Color = if canBuy then UiStyle.Colors.Green else UiStyle.Colors.Red
-	stand.Label.Text = `UNLOCK LEVEL {level}\n{info.World}\n<font color="#{UiStyle.Colors.Yellow:ToHex()}">¥{withCommas(info.Price)}</font>`
+	stand.Label.Text = `UNLOCK STAGE {info.Stage}\n{info.World}\n<font color="#{UiStyle.Colors.Yellow:ToHex()}">¥{withCommas(info.Price)}</font>`
 end
 
 local function buyLevel(player: Player, plot: MapBuilder.Plot)
@@ -139,15 +137,14 @@ local function buyLevel(player: Player, plot: MapBuilder.Plot)
 		return
 	end
 	lastBuy[player] = now
-	local level = PlayerData.getUpgrades(player).HighestLevel + 1
-	local info = Config.Levels[level]
+	local info = Economy.Stages[PlayerData.getUpgrades(player).Progress + 1]
 	if not info then
 		return
 	end
 	if PlayerData.buy(player, "Level") then
 		-- The course never changes in the middle of a run.
 		local later = if player:GetAttribute("Carrying") then " It starts after this run." else ""
-		notify:FireClient(player, "Success", `Level {level} unlocked: {info.World}!{later}`)
+		notify:FireClient(player, "Success", `{info.World}, Stage {info.Stage} unlocked!{later}`)
 	else
 		notify:FireClient(player, "Fail", `You need ¥{withCommas(math.max(info.Price - getYen(player), 0))} more.`)
 	end
@@ -224,7 +221,7 @@ function QuickActions.start(map: MapBuilder.Map)
 		local couldBuy: boolean? = nil
 		yen.Changed:Connect(function()
 			-- Yen changes every second, but the button only when it becomes affordable or not.
-			local info = Config.Levels[PlayerData.getUpgrades(player).HighestLevel + 1]
+			local info = Economy.Stages[PlayerData.getUpgrades(player).Progress + 1]
 			local canBuy = info ~= nil and yen.Value >= info.Price
 			if canBuy ~= couldBuy then
 				couldBuy = canBuy

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 
 local HeroRolls = {}
@@ -15,6 +16,9 @@ local random = Random.new()
 type Group = { World: { Fighters.Fighter }, Other: { Fighters.Fighter } }
 local byLevel: { { [string]: Group } } = {}
 for _, fighter in Fighters do
+	if fighter.Retired then
+		continue
+	end
 	local group = byLevel[fighter.Level] or {}
 	local heroes = group[fighter.Rarity] or { World = {}, Other = {} }
 	table.insert(if fighter.World then heroes.World else heroes.Other, fighter)
@@ -43,8 +47,9 @@ for index, modifier in Config.Modifiers do
 	modifierWeights[index] = modifier.Weight
 end
 
-function HeroRolls.fighter(level: number): Fighters.Fighter
-	local rarity = Config.Rarities[pick(Config.Levels[level].Odds)]
+-- level is the number of the world.
+function HeroRolls.fighter(level: number, stage: number): Fighters.Fighter
+	local rarity = Config.Rarities[pick(Economy.getStage(level, stage).Odds)]
 	local heroes = byLevel[level][rarity.Name]
 	local isWorld = #heroes.Other == 0 or random:NextNumber() < Config.WorldHeroShare
 	local list = if isWorld and #heroes.World > 0 then heroes.World else heroes.Other

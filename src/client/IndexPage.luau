@@ -59,8 +59,8 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 				info.TextColor3 = rarity.Color
 			else
 				info.Text = if rarity.Name == SECRET
-					then `A secret hero is hiding on Level {fighter.Level}...`
-					else `??? {rarity.Name} {fighter.Class}\nDeliver one from Level {fighter.Level} to find it!`
+					then `A secret hero is hiding in {Config.Levels[fighter.Level].World}...`
+					else `??? {rarity.Name} {fighter.Class}\nDeliver one from {Config.Levels[fighter.Level].World} to find it!`
 				info.TextColor3 = Colors.White
 			end
 		end)
@@ -69,7 +69,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	for level = 1, #Config.Levels do
 		local heroes: { Fighters.Fighter } = {}
 		for _, fighter in Fighters do
-			if fighter.Level == level then
+			if fighter.Level == level and not fighter.Retired then
 				table.insert(heroes, fighter)
 			end
 		end
@@ -106,7 +106,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 			for _, fighter in heroes do
 				count += if found[fighter.Id] then 1 else 0
 			end
-			heading.Text = `Level {level}   {count}/{#heroes}`
+			heading.Text = `{Config.Levels[level].World}   {count}/{#heroes}`
 			heading.TextColor3 = if count == #heroes then Colors.Yellow else Colors.White
 		end)
 	end
@@ -119,9 +119,11 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		end
 
 		local count, total = 0, 0
-		for id in Fighters do
-			total += 1
-			count += if found[id] then 1 else 0
+		for id, fighter in Fighters do
+			if not fighter.Retired then
+				total += 1
+				count += if found[id] then 1 else 0
+			end
 		end
 		if count ~= lastCount then
 			lastCount = count

@@ -3,7 +3,8 @@
 -- that take players there and back. The shops' screens open on the player's device.
 --
 -- The town is so far away that devices don't load it until someone travels there, so it can't
--- be seen from the players' own islands. The other end is loaded while a portal is held.
+-- be seen from the players' own islands. The other end starts to load when a player comes near a
+-- portal. They travel once it is there, while Client/TravelScreen covers their screen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,10 +29,16 @@ local TOWN_Z = 6000 -- far past Workspace.StreamingTargetRadius from every islan
 local TOWN_RADIUS = 1000 -- anyone this close to the middle is in town
 local RESCUE_DEPTH = 9 -- studs below the ground. CarryService sends players home at Config.FallHeight.
 local PRELOAD_COOLDOWN = 1
+-- Studs. The other end starts to load when a player walks this close, once each time, because devices
+-- soon drop it again. Less than from the portal to where players arrive.
+local NEAR_HOME_PORTAL, NEAR_TOWN_PORTAL = 19, 27
+local SCREEN_TIME = 0.4 -- seconds for Client/TravelScreen to cover the screen
+local LONGEST_LOAD = 5 -- seconds. Then the player travels anyway, so nobody gets stuck.
 local PORTAL_OFFSET = Vector3.new(-22, 0, -4) -- from an island's spawn
 local PORTAL_HOLD = 1.2 -- seconds to hold the prompt
 local LAYOUT_SEED = 7 -- change this to move the trees and flowers around
 local TELEPORT_COOLDOWN = 1
+local PORTAL_BACK = 47 -- studs from the middle of the plaza to the middle of the great portal
 local SPAWN_BACK = 15 -- studs from the middle of the plaza, towards the portal
 local ARRIVE_BACK = 18 -- the same. Any closer to the portal, and it blocks the camera.
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
@@ -40,6 +47,7 @@ local Town = {}
 
 local lastTeleport: { [Player]: number } = {}
 local lastPreload: { [Player]: number } = {}
+local travelling: { [Player]: boolean } = {}
 
 local function addPrompt(parent: BasePart, offset: Vector3, action: string, object: string): ProximityPrompt
 	local point = Instance.new("Attachment")
@@ -56,9 +64,11 @@ local function addPrompt(parent: BasePart, offset: Vector3, action: string, obje
 	return prompt
 end
 
-local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?)
+-- Loads the other end, then moves the player there. home is their own island's spawn, for trips
+-- without a goal.
+local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?, home: Vector3?)
 	local now = os.clock()
-	if now - (lastTeleport[player] or 0) < TELEPORT_COOLDOWN then
+	if travelling[player] or now - (lastTeleport[player] or 0) < TELEPORT_COOLDOWN then
 		return
 	end
 	local character = player.Character
@@ -75,7 +85,29 @@ local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?)
 		notify:FireClient(player, "Fail", "Deliver your fighters first!")
 		return
 	end
-	lastTeleport[player] = now
+	local place = if goal then goal.Position else home
+	if place then
+		travelling[player] = true
+		player:SetAttribute("Travelling", true) -- Client/TravelScreen waits as long as this is set
+		local isLoaded = false
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(place, LONGEST_LOAD)
+			end)
+			isLoaded = true
+		end)
+		repeat
+			task.wait()
+			local waited = os.clock() - now
+		until (isLoaded and waited > SCREEN_TIME) or waited > LONGEST_LOAD
+		travelling[player] = nil
+		player:SetAttribute("Travelling", nil)
+		-- A lot can happen in that time.
+		if not player.Parent or player.Character ~= character or humanoid.Health <= 0 or player:GetAttribute("Carrying") then
+			return
+		end
+	end
+	lastTeleport[player] = os.clock()
 	if goal then
 		character:PivotTo(goal)
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -84,13 +116,17 @@ local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?)
 	end
 end
 
--- Loads the other end as soon as a player starts to hold a portal's prompt, so they don't
--- have to wait when they arrive.
+-- Loads the other end when a player comes near a portal, and when they start to hold its prompt,
+-- so the trip is short.
 local function preload(player: Player, position: Vector3)
 	local now = os.clock()
 	if now - (lastPreload[player] or 0) >= PRELOAD_COOLDOWN then
 		lastPreload[player] = now
-		player:RequestStreamAroundAsync(position)
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(position)
+			end)
+		end)
 	end
 end
 
@@ -114,10 +150,10 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local upgrades = Stalls.buildUpgrades(town, floor * CFrame.new(-26, 0, -5) * CFrame.Angles(0, math.rad(205), 0))
 	addPrompt(upgrades, Vector3.new(0, 2.5, -3), "Shop", "Upgrades"):SetAttribute("Menu", "Upgrades")
 	local relics = Stalls.buildRelics(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
-	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open crates", "Relic shop"):SetAttribute("Menu", "Crates")
+	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open chests", "Relic shop"):SetAttribute("Menu", "Crates")
 
 	-- Behind the arrival spot, with a way home on every side.
-	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, 47), "MY ISLAND") do
+	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, PORTAL_BACK), "MY ISLAND") do
 		local home = addPrompt(marker, Vector3.new(0, 4 - marker.Size.Y / 2, -3), "Go home", "MY ISLAND")
 		home.HoldDuration = PORTAL_HOLD
 		home.PromptButtonHoldBegan:Connect(function(player)
@@ -127,7 +163,8 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 			end
 		end)
 		home.Triggered:Connect(function(player)
-			teleport(player, home, nil)
+			local plot = HouseService.getPlot(player)
+			teleport(player, home, nil, if plot then plot.Spawn.Position else nil)
 		end)
 	end
 
@@ -145,6 +182,9 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 
 	town.Parent = Workspace
 	Brush.settle(town, Ground.getTop(center), 420)
+	Ground.backup(town, center)
+	local townPortal = (floor * CFrame.new(0, 0, PORTAL_BACK)).Position
+	local homePortals: { [MapBuilder.Plot]: Vector3 } = {}
 
 	-- Side by side, so friends arriving together don't land on each other.
 	local arrivals: { [MapBuilder.Plot]: CFrame } = {}
@@ -153,6 +193,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 		arrivals[plot] = arrival
 		local place = CFrame.new(plot.X, ground, plot.Spawn.Position.Z) * CFrame.new(PORTAL_OFFSET) * CFrame.Angles(0, math.rad(-90), 0)
 		local surface = IslandPortal(plot.Folder, place, "TOWN")
+		homePortals[plot] = place.Position
 		MapBuilder.settle(surface.Parent :: Instance, plot.X)
 		local portal = addPrompt(surface, Vector3.new(0, 4 - surface.Size.Y / 2 - 1.8, -3.2), "Go to town", "TOWN")
 		portal.HoldDuration = PORTAL_HOLD
@@ -168,6 +209,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 		end)
 	end
 
+	local wasNear: { [Player]: boolean } = {}
 	-- Falling off the town only takes you back to the plaza.
 	RunService.Heartbeat:Connect(function()
 		for _, player in Players:GetPlayers() do
@@ -179,6 +221,12 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 			end
 			local inTown = (root.Position - center.Position).Magnitude < TOWN_RADIUS
 			player:SetAttribute("InTown", inTown) -- for the goal at the top of the screen
+			local portal = if inTown then townPortal else homePortals[plot]
+			local isNear = ((root.Position - portal) * Vector3.new(1, 0, 1)).Magnitude < (if inTown then NEAR_TOWN_PORTAL else NEAR_HOME_PORTAL)
+			if isNear and wasNear[player] == false then
+				preload(player, if inTown then plot.Spawn.Position else arrivals[plot].Position)
+			end
+			wasNear[player] = isNear
 			if inTown and root.Position.Y < ground - RESCUE_DEPTH then
 				character:PivotTo(arrivals[plot])
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -189,6 +237,8 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	Players.PlayerRemoving:Connect(function(player)
 		lastTeleport[player] = nil
 		lastPreload[player] = nil
+		travelling[player] = nil
+		wasNear[player] = nil
 	end)
 	return spawnPad
 end

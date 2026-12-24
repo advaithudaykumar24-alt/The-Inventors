@@ -44,10 +44,12 @@ local LOOKS: { [number | string]: Look } = {
 		Atmosphere = { Color = Color3.fromRGB(160, 194, 240), Decay = Color3.fromRGB(110, 138, 204), Density = 0.25, Haze = 0.6 },
 		Grade = { Saturation = 0.05, Contrast = 0.08, TintColor = Color3.fromRGB(255, 251, 245) },
 	},
+	-- The sun is behind the player, so it shines on the faces in the cliff.
 	[1] = {
-		Lighting = { ClockTime = 15.2, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(46, 30, 8), OutdoorAmbient = Color3.fromRGB(66, 67, 77) },
+		Lighting = { ClockTime = 14.4, GeographicLatitude = 46, Brightness = 3.4, ColorShift_Top = Color3.fromRGB(46, 30, 8), OutdoorAmbient = Color3.fromRGB(66, 67, 77) },
 		Atmosphere = { Color = Color3.fromRGB(150, 194, 244), Decay = Color3.fromRGB(104, 138, 210), Density = 0.24, Haze = 0.6 },
-		Grade = { Saturation = 0.05, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 241) },
+		Grade = { Saturation = 0.07, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 241) },
+		Clouds = { Cover = 0.62, Density = 0.5 },
 	},
 	[2] = {
 		Sea = Color3.fromRGB(30, 118, 134),
@@ -260,12 +262,12 @@ local function islandOf(item: Instance): string?
 end
 
 local function show(item: Instance, isMine: boolean)
-	if item:IsA("BasePart") then
+	if item:IsA("BasePart") or item:IsA("Decal") then -- decals are the painted shade on walls
 		-- On the player's own island, low graphics decides.
 		if not isMine then
-			item.LocalTransparencyModifier = 1
+			(item :: any).LocalTransparencyModifier = 1
 		elseif not Settings.get("LowGraphics") then
-			item.LocalTransparencyModifier = 0
+			(item :: any).LocalTransparencyModifier = 0
 		end
 	elseif item:IsA("ParticleEmitter") or item:IsA("Beam") or item:IsA("Light") then
 		if not isMine and (item :: any).Enabled then
