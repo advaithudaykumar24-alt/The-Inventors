@@ -1,6 +1,6 @@
 --!strict
 -- The buttons on the right side of the screen, in one tidy block: Yen, the big Heroes button,
--- and small tiles below it. Clear of the chat, the leaderboard, the thumbstick and jump.
+-- small tiles below it, and the Shop button at the bottom. Clear of the chat, the leaderboard, the thumbstick and jump.
 -- Each menu's own script adds its button here.
 
 local Players = game:GetService("Players")
@@ -21,10 +21,25 @@ local frame = Instance.new("Frame")
 frame.Name = "Buttons"
 frame.AnchorPoint = Vector2.new(1, 0)
 frame.Position = UDim2.new(1, -10, 0.55, -166) -- just above jump on a small phone
-frame.Size = UDim2.fromOffset(WIDTH, YEN_HEIGHT + MAIN_HEIGHT + TILE_HEIGHT * 2 + GAP * 3)
+local HEIGHT = YEN_HEIGHT + MAIN_HEIGHT * 2 + TILE_HEIGHT * 2 + GAP * 4
+frame.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 frame.BackgroundTransparency = 1
 frame.Parent = gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- On a small phone, everything shrinks a little, so the last button stays above the jump button.
+local JUMP = 94 -- pixels at the bottom
+local fit = Instance.new("UIScale")
+fit.Name = "Fit"
+fit.Parent = frame
+local function fitScreen()
+	local screen = gui.AbsoluteSize.Y
+	local top = math.max(screen * 0.55 - 166, 2)
+	frame.Position = UDim2.new(1, -10, 0, top)
+	fit.Scale = math.clamp((screen - JUMP - top) / HEIGHT, 0.7, 1)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
+fitScreen()
 
 local Dock = {}
 
@@ -45,6 +60,14 @@ Dock.Yen = yen
 -- The big button on top.
 function Dock.addMain(name: string, color: Color3): TextButton
 	local button = Widgets.createButton(frame, name, UDim2.fromOffset(WIDTH, MAIN_HEIGHT), UDim2.fromOffset(0, YEN_HEIGHT + GAP), color)
+	button.Text = ""
+	return button
+end
+
+-- The big button at the bottom, the same size as the one on top.
+function Dock.addBottom(name: string, color: Color3): TextButton
+	local at = UDim2.fromOffset(0, HEIGHT - MAIN_HEIGHT)
+	local button = Widgets.createButton(frame, name, UDim2.fromOffset(WIDTH, MAIN_HEIGHT), at, color)
 	button.Text = ""
 	return button
 end

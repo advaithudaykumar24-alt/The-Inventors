@@ -14,6 +14,7 @@ local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local PassService = require(script.Parent.PassService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -70,6 +71,11 @@ local function distanceTo(zone: BasePart, position: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
+-- A gamepass allows bigger stacks than the list has. Those pay as much for each hero as the last one.
+local function getStackMultiplier(count: number): number
+	return Config.StackMultipliers[math.min(count, #Config.StackMultipliers)]
+end
+
 local function getReward(player: Player, delivery: Delivery): number
 	local total = 0
 	for _, fighter in delivery.Stack do
@@ -77,7 +83,7 @@ local function getReward(player: Player, delivery: Delivery): number
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
 	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
-	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
+	return math.floor(total * getStackMultiplier(#delivery.Stack) * multiplier)
 end
 
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
@@ -89,6 +95,9 @@ end
 local function getCarrySpeed(player: Player, delivery: Delivery): number
 	local slow = 0
 	for index, fighter in delivery.Stack do
+		if index > Config.MaxStack then
+			break -- the extra heroes of a gamepass weigh nothing, or nobody could finish in time
+		end
 		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
 	end
 	for slot = 1, Config.AbilitySlots do
@@ -205,7 +214,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	end
 
 	local delivery = deliveries[player]
-	if delivery and (delivery.Character ~= character or #delivery.Stack >= Config.MaxStack) then
+	if delivery and (delivery.Character ~= character or #delivery.Stack >= PassService.getMaxStack(player)) then
 		return
 	end
 
@@ -323,7 +332,7 @@ local function checkPlayer(player: Player)
 			end
 			local text = if count == 1
 				then `Delivered! +¥{reward}`
-				else `{count} heroes delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
+				else `{count} heroes delivered! x{getStackMultiplier(count)} bonus! +¥{reward}`
 			notify:FireClient(player, "Success", text)
 		end
 		return

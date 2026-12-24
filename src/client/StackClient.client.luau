@@ -110,7 +110,7 @@ end)
 local function updatePanel()
 	local count = player:GetAttribute("StackCount") or 0
 	panel.Visible = count > 0
-	stack.Text = `Stack {count}/{Config.MaxStack}`
+	stack.Text = `Stack {count}/{player:GetAttribute("MaxStack") or Config.MaxStack}`
 	reward.Text = `¥{player:GetAttribute("StackReward") or 0}`
 	luck.Text = `Luck {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
 end
@@ -151,4 +151,5 @@ player:GetAttributeChangedSignal("StackCount"):Connect(onCountChanged)
 player:GetAttributeChangedSignal("StackReward"):Connect(updatePanel)
 player:GetAttributeChangedSignal("ModifierChance"):Connect(updatePanel)
 player:GetAttributeChangedSignal("Carrying"):Connect(updatePanel)
+player:GetAttributeChangedSignal("MaxStack"):Connect(updatePanel)
 onCountChanged()
