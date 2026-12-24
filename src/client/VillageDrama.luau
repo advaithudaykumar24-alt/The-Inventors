@@ -20,6 +20,9 @@ local NINJA = { Along = VillageData.Finish.Along + 14, Up = 112, Scale = 1.6 } -
 local SHADOW_SCALE = 1.6
 local MOON = { X = 0, Along = 1150, Up = 450, Scale = 26 } -- behind the cliff
 local INK = Color3.fromRGB(16, 12, 22)
+local MOON_RED, CRATER = Color3.fromRGB(255, 26, 18), Color3.fromRGB(120, 3, 8)
+-- The dark spots on the moon: across, up, how wide and how tall, all as a share of the moon.
+local CRATERS = { { 0.21, 0.11, 0.29, 0.29 }, { -0.27, 0.14, 0.14, 0.14 }, { 0.015, 0.175, 0.1, 0.1 }, { 0.17, 0.42, 0.12, 0.06 }, { 0.35, 0.25, 0.1, 0.17 }, { -0.2, 0.33, 0.2, 0.14 }, { -0.1, -0.15, 0.22, 0.2 } }
 local PALE, RED = Color3.fromRGB(150, 164, 220), Color3.fromRGB(255, 36, 24)
 
 local VillageDrama = {}
@@ -45,6 +48,16 @@ local function clone(model: string, scale: number): BasePart
 		(part :: MeshPart).DoubleSided = false -- an outline only shows its inside
 	end
 	return part
+end
+
+-- A glowing model in one colour. The painted picture goes off, because it hides the glow of Neon.
+local function light(part: BasePart, color: Color3)
+	local paint = part:FindFirstChildOfClass("SurfaceAppearance")
+	if paint then
+		paint:Destroy()
+	end
+	part.Material = Enum.Material.Neon
+	part.Color = color
 end
 
 -- Where a model has to be to stand on this place.
@@ -107,8 +120,7 @@ function VillageDrama.addFire(folder: Instance, at: CFrame, scale: number, hasSm
 	for _, model in if hasOutline then { "FlameOut", "FlameIn", "FlameOutInk" } else { "FlameOut", "FlameIn" } do
 		local part = clone(model, scale)
 		if model ~= "FlameOutInk" then
-			part.Material = Enum.Material.Neon
-			part.Color = if model == "FlameOut" then FIRE else FIRE_CORE
+			light(part, if model == "FlameOut" then FIRE else FIRE_CORE)
 			part.Transparency = if model == "FlameOut" then 0.35 else 0 -- the yellow one shines through
 		end
 		part.CFrame = stand(model, scale, at)
@@ -193,9 +205,16 @@ function VillageDrama.addShadows(folder: Instance, place: (x: number, along: num
 	ring.Material = Enum.Material.SmoothPlastic
 	ring.Parent = folder
 	local face = clone("Moon", MOON.Scale)
-	face.Material = Enum.Material.Neon
-	face.CFrame = stand("Moon", MOON.Scale, at)
+	light(face, MOON_RED)
+	-- Flat, so the dark spots can lie on it. It has one colour, so nobody sees that.
+	face.Size = Vector3.new(wide, wide, 1)
+	face.CFrame = at * CFrame.new(0, 0, 5) * CFrame.Angles(0, math.pi, 0)
 	face.Parent = folder
+	for _, crater in CRATERS do
+		local spot = disc(1, at * CFrame.new(crater[1] * wide, crater[2] * wide, 18), CRATER)
+		spot.Size = Vector3.new(1, crater[4] * wide, crater[3] * wide)
+		spot.Parent = folder
+	end
 	-- Red light that shines out from behind it: a wide soft glow, a brighter one close to the edge, and
 	-- long soft rays that turn slowly and get stronger and weaker.
 	local back = holder(at)
@@ -206,6 +225,11 @@ function VillageDrama.addShadows(folder: Instance, place: (x: number, along: num
 		local turn = math.pi * (index + 0.35 * math.sin(index * 2.4)) / 9
 		local beam, from, to = glow(back, long, wide * (0.2 + index * 3 % 4 * 0.06), turn, RED, 0.4, 34)
 		table.insert(rays, { Beam = beam, From = from, To = to, Turn = turn, Long = long })
+	end
+	for _, beam in back:GetChildren() do
+		if beam:IsA("Beam") then
+			beam.ZOffset = -300 -- drawn behind the moon, also where the light leans forward
+		end
 	end
 	back.Parent = folder
 end

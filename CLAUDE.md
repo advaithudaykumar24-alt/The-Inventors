@@ -566,7 +566,7 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). 
 
 ### The higher stages of the Ninja Village
 
-Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages`, on top of `r15-moves`). **Not in the live place yet.** It waits for AsianPo's yes to the changes below, and for 63 new models to be uploaded.
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages`, on top of `r15-moves`). **In the live place since 2026-12-24 (version 238), not published yet.** AsianPo agreed to the changes in `Simulation`, `CarryService` and `WorldSky` (told to us by Crisp1237).
 
 - **Stages 2 to 10 have their own roofs:** more of them, smaller, and with wider gaps in every stage. Shurikens also come faster, from every 4 seconds in Stage 1 to every 2.4 in Stage 10.
 - **From Stage 3: trap doors and wet spots.** A trap door drops the player into the house, which counts as a fall. On a wet spot they slip and drop every hero, and pick them up again by walking to them. `Shared/Simulation/Trips` decides both.
@@ -574,10 +574,13 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages
 - **From Stage 8: a red moon,** ten shadows on the stone wall, and the village turned around, so players run away from them.
 - `Client/VillageDrama` draws the ninja, shadows, moon and fires. `Client/VillageHazards` draws the doors, puddles, the slip and the fall. It adds its pose on top of `PlayerAnimator`'s, right after it, and never moves the real character.
 - **`Trips` keeps only two numbers on the `HumanoidRootPart`** (`TripAt` and `TripInfo`, 42 bytes together), because of the limit of 1,024 bytes. It never changes `WalkSpeed`: it takes back the steps of a player who is down.
-- **Still needed in AsianPo's scripts, and not in this branch:** `Simulation` has to load `Trips`. `CarryService` has to drop the heroes after a slip, let players pick them up, and count a trap door as a fall. `WorldSky` needs the night and the red sky. All three are written and tested in the separate copy.
+- **Changed in AsianPo's scripts:** `Simulation` loads `Trips`. `CarryService` drops the heroes after a slip, lets players pick them up again without resetting the run timer, and counts a trap door as a fall. `WorldSky` has a night (`1 night`) and a red sky (`1 red`). The live `Simulation` and `CarryService` also have changes from other open pull requests, so don't copy them from this branch into the live place.
+- **The 63 new models** are in `ReplicatedStorage.NinjaVillageModels` too, only in the live place. **Don't delete or rename them.** They get their colours from a `SurfaceAppearance`, which hides the glow of `Neon`: take it off a model that has to glow, as `light` in `VillageDrama` does.
+- **The live place is darker than a new test place** at night, because `Land` takes half of the light from the sky. So look at a night there, not only in a copy.
 - **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, made every jump of Stages 4 to 10 without shurikens. It then finished all three routes of Stages 4 to 10, and the right one of Stage 3, with shurikens and no hits, in 33 to 46 seconds. The time limit is 50.
 - **Tested in a copy with the R15 players:** falling through a trap door with one, two and five heroes, slipping with two, delivering on Stage 8, World 2 and back, to town and back by dying, and low graphics. No script errors.
-- **Not tested:** the live place, the way home through the town portal, reduced motion, two or more players, a real phone, and how easy dash and double jump make it. The crash of the trap door hasn't been approved by ear.
+- **Tested by Claude in the live place with one player:** a slip, picking a hero up again, a trap door, a shuriken hit and a delivery on Stage 9, where the test moved the player to those places. Stages 3, 6 and 9 by eye or by measuring, World 2 and back, 56 to 60 frames per second, and no script errors.
+- **Not tested:** a whole run in the live place, the way home through the town portal, reduced motion, two or more players, a real phone, the published game, and how easy dash and double jump make it. Crisp1237 hasn't approved the crash of the trap door by ear yet.
 
 ### Iwagao Village (Level 1), second design
 
