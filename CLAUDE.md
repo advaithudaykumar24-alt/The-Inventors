@@ -416,7 +416,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## How players move
 
-Asked for by AsianPo, built by AsianPo's Claude (`r15-moves`, on top of `hero-roles`). **In the live place since 2026-12-24, not merged and not published yet.**
+Asked for by AsianPo, built by AsianPo's Claude (#99, on top of `hero-roles`). **In the live place since 2026-12-24, not merged and not published yet.**
 
 - **Everyone can dash and jump twice,** without any hero. Dash with Q, R2 or the Dash button beside the hotbar (`Client/DashButton`), which is above the jump button on a phone. Press jump again in the air for the second jump. The numbers are in `Config.Moves`, and `Simulation/BasicMoves` does it on the server and the player's device.
 - **The parkours were made without these two moves,** so they are easier now. Nobody has changed the parkours or the time limits for that.
@@ -599,7 +599,7 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 
 **Merged (#47):** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
 
-**In the live place, not merged yet (`r15-moves`):** R15 players with new animations, and dash and double jump for everyone, by AsianPo. See **How players move**.
+**In the live place, not merged yet (#99):** R15 players with new animations, and dash and double jump for everyone, by AsianPo. See **How players move**.
 
 **Asked for by AsianPo, not started:**
 - Nothing at the moment. The worlds and sub-levels are built: see **How worlds and stages work**.
