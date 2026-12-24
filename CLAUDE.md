@@ -356,6 +356,18 @@ Requested by AsianPo. In the live place, not merged yet. **The models in `Worksp
 - **Tested by Claude in the live place with one player and a real Studio save:** all 56 models match the old ones part by part (3,749 parts), every hero with two modifiers builds, and a pickup and delivery of two heroes, with the house, cards and reveal by eye (the test moved the player to the stand and the safe zone). On copies: a hero scaled up, one without a `Root`, one with grouped and extra parts and a script, a moved spinning part, and a missing model.
 - **Not tested:** an edit made by a person, meshes or a whole avatar as a hero, pets by eye, two or more players, and a real phone.
 
+### Placeholder dummies (worlds 2 to 5)
+
+Asked for by AsianPo, built by AsianPo's Claude (`placeholder-dummies`). **In the live place since 2026-12-24, not published yet.** Each of the 44 heroes of worlds 2 to 5 is a plain grey R6 dummy until its real model is made. World 1 and `MysteryHero` have not changed. Names, rarities, abilities, prices and saves are the same.
+
+- **To give a hero its real model,** delete its dummy and put the new model in the same folder, with the same name. Dummies have the attribute `Placeholder`, to find the ones that are left.
+- **The old models are in `ServerStorage.OldHeroModels`,** sorted by level. They are the same as what the design scripts build. To bring one back, delete its dummy and drag the old model to the same folder in `Workspace.HeroModels`.
+- The dummies have no effects and no idle. They are 5% smaller than a normal R6 body, so their eyes are where hero cards expect them: 1.6 studs above the middle.
+- A place without `Workspace.HeroModels`, such as a test place, still builds the old designs.
+- **Tested by Claude in the live place with one player and the real Studio save, without script errors:** the game builds 44 dummies and the 11 heroes of world 1. By eye: the Heroes menu, the Index, the hotbar, a full house of 20 dummies, two followers set by hand, and a delivery that was only shown.
+- Only checked in Edit mode: the final size (they were 5% bigger in that test), and the five modifiers.
+- **Not tested:** a real delivery of one, two or more players, and a real phone.
+
 ## How hero idles work
 
 Requested by AsianPo. In the live place, not merged yet. Seven heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Slug Princess) and NightOwl (Crow Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side). AsianPo wants idles exaggerated, like in Anime Vanguards.
