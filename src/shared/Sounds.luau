@@ -72,6 +72,37 @@ Sounds.List = {
 		Volume = 0.9,
 		Creator = "ProSoundEffects",
 	},
+	-- Falling off in Level 1: a hard landing on debris.
+	FallThud = {
+		Title = "Body Impact 3 (SFX)",
+		Asset = "rbxassetid://9113524242",
+		Volume = 1,
+		Creator = "ProSoundEffects",
+	},
+	FallWood = {
+		Title = "Wood Drop Various Pieces Falling To Concrete (SFX)",
+		Asset = "rbxassetid://9126260819",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	FallRubble = {
+		Title = "Rocks Tumble 1 (SFX)",
+		Asset = "rbxassetid://9118693444",
+		Volume = 0.3,
+		Creator = "ProSoundEffects",
+	},
+	BoneCrack1 = {
+		Title = "Bone Cracks 21 (SFX)",
+		Asset = "rbxassetid://9113544113",
+		Volume = 1.5,
+		Creator = "ProSoundEffects",
+	},
+	BoneCrack2 = {
+		Title = "Bone Cracks 4 (SFX)",
+		Asset = "rbxassetid://9113538757",
+		Volume = 1.4,
+		Creator = "ProSoundEffects",
+	},
 	HurryTick = {
 		Title = "Roblox_UI_Bright_Click",
 		Asset = "rbxassetid://15675059323",

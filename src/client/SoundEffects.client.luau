@@ -19,7 +19,17 @@ local reveal = Shared:WaitForChild("Reveal") :: RemoteEvent
 local HURRY_SECONDS = 10 -- the same as the time bar in StackClient
 local LAST_SECONDS, LAST_SPEED = 3, 1.3 -- the ticks are higher at the very end
 local SPLASH_START = 0.13 -- seconds to skip, because the recording starts with silence
-local SPLASH_GAP = 1 -- seconds, so one fall never splashes twice
+local FALL_GAP = 1 -- seconds, so one fall is never heard twice
+-- A fall in Level 1 ends on debris between the houses. After is the seconds from the thud, and From
+-- skips the silence at the start of a recording. The bones crack while the thud is quiet.
+local LANDING = {
+	{ Sound = "FallThud", After = 0, From = 0.18 },
+	{ Sound = "FallWood", After = 0.04, From = 0.1 },
+	{ Sound = "FallRubble", After = 0.08, From = 0.3 },
+	{ Sound = "BoneCrack1", After = 0.16, From = 0.1 },
+	{ Sound = "BoneCrack2", After = 0.4, From = 0.1 },
+}
+local TOWN_FROM = 1000 -- studs. The town is farther away than this, and has the sea below it.
 local SELL_START = 0.35 -- seconds to skip, because the recording starts quietly
 local ARRIVE_TIME, SHAKE_TIME = 0.45, 2 -- seconds, the same as in CrateOpening
 local SPLINTER_START = 0.6 -- seconds to skip, because the recording starts quietly
@@ -60,6 +70,10 @@ end
 
 local deliver = createSound("Deliver")
 local splash = createSound("Splash")
+local landing: { AudioPlayer } = {}
+for index, layer in LANDING do
+	landing[index] = createSound(layer.Sound)
+end
 local hurryTick = createSound("HurryTick")
 local timeUp = createSound("TimeUp")
 local buy = createSound("Buy")
@@ -89,14 +103,27 @@ for _, names in Sounds.Relics do
 end
 
 local lastHeight = -math.huge
-local lastSplash = -math.huge
+local lastFall = -math.huge
 local lastSecond: number? = nil
 
--- Every fall off an island makes a splash, with or without fighters.
+local function isInLevel1(): boolean
+	local character = player.Character
+	return player:GetAttribute("PlayLevel") == 1 and character ~= nil and math.abs(character:GetPivot().Position.Z) < TOWN_FROM
+end
+
+-- Every fall off an island is heard, with or without fighters: a crash on debris in Level 1, and a
+-- splash everywhere else.
 local function fall()
-	if os.clock() - lastSplash > SPLASH_GAP then
-		lastSplash = os.clock()
+	if os.clock() - lastFall <= FALL_GAP then
+		return
+	end
+	lastFall = os.clock()
+	if not isInLevel1() then
 		play(splash, SPLASH_START)
+		return
+	end
+	for index, layer in LANDING do
+		task.delay(layer.After, play, landing[index], layer.From)
 	end
 end
 
