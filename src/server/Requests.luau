@@ -44,24 +44,30 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 	end,
 	OpenCrate = function(player, crateName)
-		local relicName = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
-		if relicName then
-			notify:FireClient(player, "Crate", crateName, relicName) -- CrateOpening shows it
+		local relicId = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
+		if relicId then
+			notify:FireClient(player, "Crate", crateName, relicId) -- CrateOpening shows it
 		end
 	end,
-	EquipRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.equipRelic(player, key, relicName)
+	EquipRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.equipRelic(player, key, relicId)
 		end
 	end,
-	RemoveRelic = function(player, key, relicName)
-		if type(key) == "string" and type(relicName) == "string" then
-			PlayerData.removeRelic(player, key, relicName)
+	RemoveRelic = function(player, key, relicId)
+		if type(key) == "string" and type(relicId) == "string" then
+			PlayerData.removeRelic(player, key, relicId)
 		end
 	end,
 	Follow = function(player, key, follow)
 		if type(key) == "string" and type(follow) == "boolean" and not PlayerData.setPet(player, key, follow) and follow then
 			notify:FireClient(player, "Fail", `Only {Config.MaxPets} heroes can follow you at once.`)
+		end
+	end,
+	-- slot is the number of a hotbar slot, or false to take the ability out.
+	EquipAbility = function(player, key, slot)
+		if type(key) == "string" and (type(slot) == "number" or slot == false) then
+			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
 		end
 	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
@@ -80,7 +86,7 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 		local text = `{item.Name} bought!`
 		if item.Id == "Level" then
-			text = `Level {PlayerData.getUpgrades(player).HighestLevel} unlocked!`
+			text = `{item.Describe(item.Levels[PlayerData.getUpgrades(player).Progress], 0)} unlocked!`
 			-- The course never changes in the middle of a run.
 			if player:GetAttribute("Carrying") then
 				text ..= " It starts after this run."

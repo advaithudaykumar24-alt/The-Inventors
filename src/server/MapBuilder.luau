@@ -7,8 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
-local Models = require(ReplicatedStorage.Shared.Models)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
@@ -17,6 +17,7 @@ local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
+local VillageCourse = require(script.Parent.VillageCourse)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
 
@@ -37,10 +38,9 @@ export type Plot = {
 	HouseSize: number,
 	House: Folder, -- walls and gate, replaced with the house
 
-	-- Replaced whenever the level changes, so always read them from the plot.
-	Level: number,
-	Layout: number, -- which of the level's parkours
-	Mirrored: boolean,
+	-- Replaced whenever the stage changes, so always read them from the plot.
+	Level: number, -- the number of the world
+	Stage: number,
 	Course: Folder,
 	SafeZone: BasePart,
 
@@ -53,7 +53,6 @@ export type Map = {
 }
 
 type Step = CourseLayouts.Step
-type Course = CourseLayouts.Course
 
 local GROUND = 60 -- height of the island's surface. Keep it a multiple of 4, for the terrain's cells.
 local SEA_REACH = 1024 -- how far the sea goes on each side
@@ -88,7 +87,7 @@ local GREEN = Color3.fromRGB(80, 230, 130)
 
 local MapBuilder = {}
 
-MapBuilder.LevelCount = CourseLayouts.LevelCount
+MapBuilder.LevelCount = CourseLayouts.WorldCount
 
 local function setup(part: BasePart, parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?)
 	part.Name = name
@@ -131,66 +130,6 @@ local function addMotion(part: BasePart, motion: string, step: Step)
 	part:SetAttribute("Phase", step.Phase or 0)
 	part:SetAttribute("Distance", step.Slide or 0)
 	CollectionService:AddTag(part, "MovingPart")
-end
-
-local PAD_LENGTH = 6
-local ENTRY_GAP = 3.5 -- the jump sideways from the first step
-
--- finish is the Z of the end platform's front edge, and finalTop is its height.
-local function buildShortcut(folder: Folder, x: number, course: Course, color: Color3, finish: number, finalTop: number)
-	local shortcut, first = course.Shortcut, course.Steps[1]
-	local count = 0
-	local function addPad(padX: number, z: number, top: number, width: number, length: number)
-		count += 1
-		local pad = Instance.new("Part")
-		setup(pad, folder, `Shortcut{count}`, Vector3.new(width, 1.2, length), Vector3.new(padX, top - 0.6, z), Color3.fromRGB(70, 66, 80), Enum.Material.Slate)
-		-- For show: a glowing rim below, and two arrows that point the way.
-		local function show(size: Vector3, place: CFrame, material: Enum.Material)
-			local part = Instance.new("Part")
-			part.Name = "ShortcutLook"
-			part.Anchored = true
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.CastShadow = false
-			part.Material = material
-			part.Color = color
-			part.Size = size
-			part.CFrame = place
-			part.Parent = folder
-		end
-		local middle = CFrame.new(padX, top, z)
-		show(Vector3.new(width + 0.5, 0.35, length + 0.5), middle * CFrame.new(0, -1, 0), Enum.Material.Neon)
-		-- A stone that hangs below, so the pad looks broken off from something bigger.
-		local rock = Instance.new("Part")
-		rock.Name = "ShortcutLook"
-		rock.Anchored = true
-		rock.CanCollide, rock.CanTouch, rock.CanQuery = false, false, false
-		rock.Size = Vector3.new(width * 0.8, 3.2, length * 0.75)
-		rock.CFrame = middle * CFrame.new(0, -2.6, 0) * CFrame.Angles(math.pi, count, 0)
-		Models.dress(rock, if count % 2 == 0 then "Rock4" else "Rock1", Color3.fromRGB(104, 98, 114))
-		rock.Parent = folder
-		for _, along in { -0.9, 0.9 } do
-			for _, side in { -1, 1 } do
-				show(Vector3.new(0.5, 0.16, 2), middle * CFrame.new(side * 0.6, 0.02, along) * CFrame.Angles(0, side * math.pi / 4, 0), Enum.Material.Neon)
-			end
-		end
-	end
-
-	-- The first pad is beside the first step, and reaches out to the others.
-	local firstTop = GROUND + first.Rise
-	local firstZ = START_EDGE - first.Gap - first.Length / 2
-	local inner = first.X - first.Width / 2 - ENTRY_GAP
-	local outer = shortcut.X - shortcut.Width / 2
-	local length = math.min(first.Length, 8)
-	addPad(x + (inner + outer) / 2, firstZ, firstTop, inner - outer, length)
-
-	local start = firstZ - length / 2
-	local distance = start - finish
-	local pads = math.max(math.round((distance - shortcut.Gap) / (PAD_LENGTH + shortcut.Gap)), 1)
-	local gap = (distance - pads * PAD_LENGTH) / (pads + 1)
-	for index = 1, pads do
-		local z = start - index * gap - (index - 0.5) * PAD_LENGTH
-		addPad(x + shortcut.X, z, firstTop + (finalTop - firstTop) * index / (pads + 1), shortcut.Width, PAD_LENGTH)
-	end
 end
 
 -- What the end platform stands on, and its worn edge. at is the middle of its front edge.
@@ -253,16 +192,75 @@ local function dressBar(folder: Folder, bar: BasePart)
 	look.Parent = folder
 end
 
+-- In World 1 the island is the roof of a house in the village, so the floating land and everything
+-- that grew on it is put away. It comes back, exactly as it was, in the other worlds.
+type Floating = {
+	Ground: BasePart, -- what players walk on
+	Items: { Instance },
+	Land: TerrainRegion,
+	Corner: Vector3int16, -- in the terrain's cells
+	Area: Region3,
+	House: Folder?,
+}
+local floating: { [Instance]: Floating } = {}
+
+local function rememberLand(folder: Instance, ground: BasePart, items: { Instance }, x: number)
+	-- Above the sea, and as wide and long as Land.island can make it.
+	local low = Vector3.new(Land.snap(x - ISLAND_WIDTH / 2 - 16), 8, -44)
+	local high = Vector3.new(Land.snap(x + ISLAND_WIDTH / 2 + 16), GROUND + 4, 72)
+	local first, last = low / 4, high / 4
+	local corner = Vector3int16.new(first.X, first.Y, first.Z)
+	floating[folder] = {
+		Ground = ground,
+		Items = items,
+		Land = Workspace.Terrain:CopyRegion(Region3int16.new(corner, Vector3int16.new(last.X - 1, last.Y - 1, last.Z - 1))),
+		Corner = corner,
+		Area = Region3.new(low, high),
+	}
+end
+
+local function setFloating(folder: Instance, x: number, isFloating: boolean)
+	local island = floating[folder]
+	if (island.House == nil) == isFloating then
+		return
+	end
+	if isFloating then
+		Workspace.Terrain:PasteRegion(island.Land, island.Corner, true)
+	else
+		local house = VillageCourse.buildHome(Vector3.new(x, GROUND, START_EDGE))
+		house.Parent = folder
+		island.House = house
+		Workspace.Terrain:FillRegion(island.Area, 4, Enum.Material.Air)
+	end
+	island.Ground.CanCollide, island.Ground.CanQuery = isFloating, isFloating
+	for _, item in island.Items do
+		item.Parent = if isFloating then folder else nil
+	end
+	if isFloating and island.House then
+		island.House:Destroy()
+		island.House = nil
+	end
+end
+
 -- The course runs in the -Z direction, which is the way players face on spawning.
-local function buildCourse(parent: Instance, x: number, level: number, layout: number, mirrored: boolean): (Folder, BasePart)
-	local course = CourseLayouts.get(level, layout, mirrored)
+local function buildCourse(parent: Instance, x: number, level: number, stage: number): (Folder, BasePart)
+	local course = CourseLayouts.get(level, stage)
 	local world = CourseWorlds.List[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "Course"
 
 	local edge = START_EDGE
 	local top = GROUND
-	for index, step in course.Steps do
+	-- World 1 has rooftops with three routes. Client/NinjaVillage draws the village around them.
+	local isVillage = level == VillageCourse.World and VillageCourse.isReady()
+	if isVillage then
+		local along, up = VillageCourse.build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
+		edge -= along
+		top += up
+	end
+	parent:SetAttribute("Village", isVillage)
+	setFloating(parent, x, not isVillage)
+	for index, step in if isVillage then {} else course.Steps do
 		edge -= step.Gap
 		top += step.Rise
 		local part = Instance.new("Part")
@@ -289,20 +287,24 @@ local function buildCourse(parent: Instance, x: number, level: number, layout: n
 		end
 		edge -= step.Length
 	end
-	edge -= course.LastGap
-	buildShortcut(folder, x, course, world.Glow, edge, top)
+	if not isVillage then
+		edge -= course.LastGap
+	end
 
-	setup(Instance.new("Part"), folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
+	local endPlatform = Instance.new("Part")
+	setup(endPlatform, folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
+	endPlatform.Transparency = if isVillage then 1 else 0 -- the village has its own court there
 
 	local safeZone = Instance.new("Part")
 	setup(safeZone, folder, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(x, top + 0.1, edge - 17), GREEN)
 	safeZone.Material = Enum.Material.Neon
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
-	dressEnd(folder, CFrame.new(x, top, edge))
-	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 220)
-
-	CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
+	if not isVillage then
+		dressEnd(folder, CFrame.new(x, top, edge))
+		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+	end
 	folder.Parent = parent
 	return folder, safeZone
 end
@@ -456,7 +458,7 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextSize = 46
+	label.TextSize = 44
 	label.RichText = true
 	UiStyle.text(label, 4)
 	label.Parent = gui
@@ -464,10 +466,11 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	return label
 end
 
-local function showOdds(label: TextLabel, level: number)
-	local lines = { `LEVEL {level} HEROES` }
+local function showOdds(label: TextLabel, level: number, stage: number)
+	local info = Economy.getStage(level, stage)
+	local lines = { info.World, `<font color="#{UiStyle.Colors.Yellow:ToHex()}">STAGE {stage}</font>` }
 	for index, rarity in Config.Rarities do
-		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {Config.Levels[level].Odds[index]}%</font>`)
+		table.insert(lines, `<font color="#{rarity.Color:ToHex()}">{rarity.Name}  {info.Odds[index]}%</font>`)
 	end
 	label.Text = table.concat(lines, "\n")
 end
@@ -495,6 +498,7 @@ local function buildIsland(
 	local folder = Instance.new("Folder")
 	folder.Name = `Island{index}`
 	folder:SetAttribute("Level", 1) -- Client/PortalWorlds matches the portal to it
+	folder:SetAttribute("Middle", x) -- for Client/NinjaVillage
 
 	-- What players walk on is a plain block that can't be seen, exactly under the terrain's
 	-- surface. The terrain gives it its look, with rock narrowing away underneath.
@@ -505,6 +509,7 @@ local function buildIsland(
 	folder:SetAttribute("Moss", theme.Moss or Brush.Moss) -- for houses that are built later
 	local hasGrass = theme.Land == Enum.Material.Grass
 	Land.island(Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land, index, if hasGrass then isWorn else nil)
+	local before = #folder:GetChildren()
 	local below = Brush.tool(folder, CFrame.new(x, GROUND, 4), 1, random, false, theme.Moss)
 	for side = 0, 6 do
 		local turn = CFrame.Angles(0, side * math.pi / 3.5 + random:NextNumber(-0.3, 0.3), 0)
@@ -512,6 +517,7 @@ local function buildIsland(
 		below.Model(if side % 2 == 0 then "Rock2" else "Rock1", Vector3.new(wide, random:NextNumber(15, 24), wide), turn * CFrame.new(0, -18, random:NextNumber(14, 21)) * CFrame.Angles(math.pi + random:NextNumber(-0.12, 0.12), side, 0), theme.Rock)
 	end
 	Decorations.build(folder, Vector3.new(x, GROUND, 0), theme, random)
+	local items = { table.unpack(folder:GetChildren(), before + 1) }
 
 	local spawnPad = Instance.new("SpawnLocation")
 	setup(
@@ -537,7 +543,7 @@ local function buildIsland(
 	local standLabel = addLabel(stand, "", 9.5, Color3.new(1, 1, 1), 100)
 	standLabel.RichText = true -- for the smaller title
 	local odds = addOddsBoard(folder, x)
-	showOdds(odds, 1)
+	showOdds(odds, 1, 1)
 
 	local promptPoint = Instance.new("Attachment")
 	promptPoint.Name = "PromptPoint"
@@ -552,14 +558,17 @@ local function buildIsland(
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPoint
 
+	before = #folder:GetChildren()
 	MapBuilder.settle(folder, x)
 	Land.backupIsland(folder, Vector3.new(x, GROUND, 0), Vector2.new(ISLAND_WIDTH / 2, 25), 28, theme.Land)
+	table.move(folder:GetChildren(), before + 1, #folder:GetChildren(), #items + 1, items) -- the shades on the ground
+	rememberLand(folder, ground, items, x)
 
 	local house, beam, places = buildHouse(folder, x, 1)
 	local sign = addSign(beam)
 	local spots: { BasePart } = {}
 	placeSpots(folder, spots, places)
-	local course, safeZone = buildCourse(folder, x, 1, 1, false)
+	local course, safeZone = buildCourse(folder, x, 1, 1)
 	folder.Parent = parent
 
 	local plot: Plot = {
@@ -575,8 +584,7 @@ local function buildIsland(
 		HouseSize = 1,
 		House = house,
 		Level = 1,
-		Layout = 1,
-		Mirrored = false,
+		Stage = 1,
 		Course = course,
 		SafeZone = safeZone,
 		Folder = folder,
@@ -601,19 +609,25 @@ function MapBuilder.setHouse(plot: Plot, size: number)
 	plot.HouseSize = size
 end
 
--- Swaps one island's course for another level's, or for another parkour of the same level.
--- Every other island stays as it is.
-function MapBuilder.setCourse(plot: Plot, level: number, layout: number, mirrored: boolean)
+-- Swaps one island's course for another stage's. Every other island stays as it is.
+function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	level = math.clamp(level, 1, MapBuilder.LevelCount)
-	layout = math.clamp(layout, 1, CourseLayouts.getCount(level))
-	if plot.Level == level and plot.Layout == layout and plot.Mirrored == mirrored then
+	stage = math.clamp(stage, 1, Economy.StagesPerWorld)
+	if plot.Level == level and plot.Stage == stage then
 		return
 	end
 	plot.Course:Destroy()
-	plot.Level, plot.Layout, plot.Mirrored = level, layout, mirrored
+	if level == VillageCourse.World and plot.Level ~= level and VillageCourse.isReady() then
+		-- The other world's land would stick out of the village's streets. This is all of it that is
+		-- above the sea, in the box that CourseWorlds writes.
+		local low = Vector3.new(Land.snap(plot.X - 68), 8, Land.snap(START_EDGE - 480))
+		local high = Vector3.new(Land.snap(plot.X + 68), GROUND + 24, Land.snap(START_EDGE - 16))
+		Workspace.Terrain:FillRegion(Region3.new(low, high), 4, Enum.Material.Air)
+	end
+	plot.Level, plot.Stage = level, stage
 	plot.Folder:SetAttribute("Level", level)
-	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, layout, mirrored)
-	showOdds(plot.Odds, level)
+	plot.Course, plot.SafeZone = buildCourse(plot.Folder, plot.X, level, stage)
+	showOdds(plot.Odds, level, stage)
 end
 
 function MapBuilder.build(fighter: Fighters.Fighter): Map

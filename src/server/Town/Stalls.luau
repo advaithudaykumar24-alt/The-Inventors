@@ -104,16 +104,16 @@ function Stalls.buildUpgrades(parent: Instance, place: CFrame): BasePart
 end
 
 function Stalls.buildRelics(parent: Instance, place: CFrame): BasePart
-	local stall, counter, t = build(parent, "RelicShop", place, UiStyle.Colors.Purple, "RELIC CRATES", Fighters.InkWitch)
-	for index, name in { "Wooden Crate", "Golden Crate", "Silver Crate" } do
+	local stall, counter, t = build(parent, "RelicShop", place, UiStyle.Colors.Purple, "RELIC CHESTS", Fighters.InkWitch)
+	for index, name in { "Ninja Wooden Chest", "Ninja Golden Chest", "Ninja Silver Chest" } do
 		local crate = RelicModels.create(name)
 		crate:PivotTo(place * C((index - 2) * 6, 5.5, -2.5))
 		crate.Parent = stall
 	end
-	local crown = RelicModels.create("Phoenix Crown")
-	crown:ScaleTo(1.8)
-	crown:PivotTo(place * C(0, 19, -7.4))
-	crown.Parent = stall
+	local sign = RelicModels.create("Twin Dawn Rings")
+	sign:ScaleTo(1.8)
+	sign:PivotTo(place * C(0, 19, -7.4))
+	sign.Parent = stall
 	for index = -3, 3 do -- potions and old boxes
 		local color = ({ RGB(120, 80, 170), RGB(70, 150, 150), RGB(190, 90, 120) })[index % 3 + 1]
 		t.Oval(V(1.1, 1.1, 1.1), V(index * 2.9, 5.7, 5.2), color, nil, M.Glass)

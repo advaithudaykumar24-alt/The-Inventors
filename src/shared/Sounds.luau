@@ -219,10 +219,10 @@ Sounds.Run = {
 -- What plays when a crate reveals a relic, by rarity, on top of the crash. The rarer, the grander.
 -- Rare isn't here, because it only gets the crash.
 Sounds.Relics = {
-	Epic = { "RelicShimmer" },
-	Legendary = { "RelicTaDah" },
-	Ascendant = { "RelicOrchestra" },
-	Arcane = { "RelicGong", "RelicAngels" },
+	Uncommon = { "RelicShimmer" },
+	Rare = { "RelicTaDah" },
+	Fabled = { "RelicOrchestra" },
+	Divine = { "RelicGong", "RelicAngels" },
 } :: { [string]: { string } }
 
 return Sounds

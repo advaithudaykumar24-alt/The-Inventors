@@ -13,8 +13,9 @@ local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("U
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local TAG = "IncomeTag"
-local SIZE = Vector2.new(5, 1.25) -- studs, for a full-size hero
-local SMALLEST = 0.55 -- of that, so a small follower's number can still be read
+local FONT = Enum.Font.FredokaOne -- only for these numbers. The rest of the game has UiStyle.Font
+local SIZE = Vector2.new(3, 0.75) -- studs, for a full-size hero
+local SMALLEST = 0.75 -- of that, so a small follower's number can still be read
 local GAP = 0.35 -- studs between the head and the number
 local HOUSE_DISTANCE, FOLLOWER_DISTANCE = 90, 55 -- studs. Further away it is hidden.
 local HEAD_WIDTH = 1.4 -- studs. Wings and weapons further out don't push the number up.
@@ -75,6 +76,7 @@ local function add(model: Instance)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	UiStyle.text(label, 0.1)
+	label.Font = FONT
 	label.TextColor3 = UiStyle.Colors.Yellow
 	-- The outline shrinks with the number, so it doesn't fill the letters from far away.
 	local outline = label:FindFirstChildOfClass("UIStroke")

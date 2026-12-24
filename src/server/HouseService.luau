@@ -63,11 +63,15 @@ local function refresh(player: Player)
 	local placedCount, waitingCount, income = 0, 0, 0
 	local pets: { string } = {}
 	local petIncomes: { number } = {}
+	local abilities: { [number]: PlayerData.OwnedFighter } = {}
 	for _, fighter in owned do
 		FighterPictures.add(fighter.Id, fighter.Modifier)
 		if fighter.Pet then
 			table.insert(pets, FighterPictures.getName(fighter.Id, fighter.Modifier))
 			table.insert(petIncomes, Economy.getIncome(fighter))
+		end
+		if fighter.Ability then
+			abilities[fighter.Ability] = fighter
 		end
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
@@ -112,6 +116,13 @@ local function refresh(player: Player)
 		player:SetAttribute(`Pet{index}`, pets[index])
 		player:SetAttribute(`PetIncome{index}`, petIncomes[index])
 	end
+	-- Simulation/PlayerMovement and CarryService use these too.
+	for slot = 1, Config.AbilitySlots do
+		local hero = abilities[slot]
+		player:SetAttribute(`AbilityPower{slot}`, if hero then Economy.getAbilityPower(hero) else nil)
+		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then Fighters[hero.Id].Class else nil)
+	end
+	player:SetAttribute("CanEquip", #owned > 0 and next(abilities) == nil)
 	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))
 	inventoryEvent:FireClient(player, owned, PlayerData.getRelics(player), PlayerData.getIndex(player))
 end

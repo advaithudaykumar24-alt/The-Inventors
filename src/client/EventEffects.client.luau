@@ -30,7 +30,7 @@ gui.ResetOnSpawn = false
 local banner = Instance.new("TextLabel")
 banner.Name = "Banner"
 banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.new(0.5, 0, 0, 62)
+banner.Position = UDim2.new(0.5, 0, 0, 94)
 banner.Size = UDim2.new(0.42, 0, 0, 36)
 banner.TextScaled = true
 banner.Visible = false
@@ -194,9 +194,6 @@ local function update()
 end
 Workspace:GetAttributeChangedSignal("ActiveEvent"):Connect(update)
 Settings.onChanged("LowGraphics", update)
-player:GetAttributeChangedSignal("Parkours"):Connect(function()
-	task.delay(0.5, polish) -- the new parkour is icy too, once it is here
-end)
 update()
 
 RunService.RenderStepped:Connect(function()

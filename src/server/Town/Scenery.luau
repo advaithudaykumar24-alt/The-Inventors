@@ -185,6 +185,8 @@ local function statue(t: Tool, parent: Instance, place: CFrame)
 				item.Color = bronze:Lerp(green, t.Random:NextNumber(0.15, 0.5)):Lerp(BLACK, math.clamp(0.24 - light * 0.4, 0, 0.24))
 				item.Material = M.SmoothPlastic
 				item.Reflectance = 0.06
+				-- Heroes with a painted mesh lose their picture. Only the face still shows a little.
+				FighterModels.addCoat(item, item.Material, item.Color, if item.Name == "Head" then 0.12 else 0)
 			end
 		end
 		local scale = if index == 1 then 2.6 else 1.7
