@@ -557,12 +557,27 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). In the live place since version 183. AsianPo agreed to the line in `Shared/Simulation` and the change in `CarryService` (told to us by Crisp1237).
 
 - On the course of World 1 a puff of smoke appears beside the player, and 0.9 seconds later a shuriken flies out of it across where they are heading. The first smoke comes 1.5 seconds after they step onto the course, then one every 4 seconds.
-- **Nothing is random**, because Crisp1237 wants players to be able to learn or macro a run. Keep it that way.
+- **Nothing is random**, so players can learn a run. Crisp1237 decided on 2026-12-25 that runs no longer have to be macroable, so this may change.
 - A hit knocks the player aside and one hero away, the last one picked up. The run ends with the last hero.
 - `Shared/Simulation/Shurikens` decides everything and holds the numbers. `Client/ShurikenEffects` draws the smoke and the shuriken. There is no sound yet.
 - **Tested in a separate copy with one player:** a bot with the real controls and one hero dodged everything on the left and right routes of Stage 1 and the left and middle routes of Stage 10. Three heroes were lost one by one. World 2 has no shurikens.
 - **Tested in the live place with one player:** all three routes of Stage 1, and losing three heroes.
 - **Not tested:** two or more players, a real phone, and a slow connection.
+
+### The higher stages of the Ninja Village
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages`, on top of `r15-moves`). **Not in the live place yet.** It waits for AsianPo's yes to the changes below, and for 63 new models to be uploaded.
+
+- **Stages 2 to 10 have their own roofs:** more of them, smaller, and with wider gaps in every stage. Shurikens also come faster, from every 4 seconds in Stage 1 to every 2.4 in Stage 10.
+- **From Stage 3: trap doors and wet spots.** A trap door drops the player into the house, which counts as a fall. On a wet spot they slip and drop every hero, and pick them up again by walking to them. `Shared/Simulation/Trips` decides both.
+- **From Stage 5: night,** with ruined and burning houses, worse in every stage. In Stages 5 to 7 a red-haired ninja floats high above the finish.
+- **From Stage 8: a red moon,** ten shadows on the stone wall, and the village turned around, so players run away from them.
+- `Client/VillageDrama` draws the ninja, shadows, moon and fires. `Client/VillageHazards` draws the doors, puddles, the slip and the fall. It adds its pose on top of `PlayerAnimator`'s, right after it, and never moves the real character.
+- **`Trips` keeps only two numbers on the `HumanoidRootPart`** (`TripAt` and `TripInfo`, 42 bytes together), because of the limit of 1,024 bytes. It never changes `WalkSpeed`: it takes back the steps of a player who is down.
+- **Still needed in AsianPo's scripts, and not in this branch:** `Simulation` has to load `Trips`. `CarryService` has to drop the heroes after a slip, let players pick them up, and count a trap door as a fall. `WorldSky` needs the night and the red sky. All three are written and tested in the separate copy.
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, made every jump of Stages 4 to 10 without shurikens. It then finished all three routes of Stages 4 to 10, and the right one of Stage 3, with shurikens and no hits, in 33 to 46 seconds. The time limit is 50.
+- **Tested in a copy with the R15 players:** falling through a trap door with one, two and five heroes, slipping with two, delivering on Stage 8, World 2 and back, to town and back by dying, and low graphics. No script errors.
+- **Not tested:** the live place, the way home through the town portal, reduced motion, two or more players, a real phone, and how easy dash and double jump make it. The crash of the trap door hasn't been approved by ear.
 
 ### Iwagao Village (Level 1), second design
 
