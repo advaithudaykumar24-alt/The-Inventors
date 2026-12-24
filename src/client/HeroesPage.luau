@@ -459,6 +459,13 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		if picture ~= shownPicture then
 			shownPicture = picture
 			stage:ClearAllChildren()
+			local backdrop = Instance.new("Frame")
+			backdrop.Name = "Backdrop"
+			backdrop.Position = UDim2.fromOffset(6, 6)
+			backdrop.Size = UDim2.new(1, -10, 1, -6)
+			UiStyle.box(backdrop, Colors.Dark, 14, 3)
+			backdrop.Parent = stage
+			HeroCards.light(backdrop, fighter.Id)
 			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromOffset(200, 200), UDim2.new(0, -28, 1, -198))
 		end
 		local rarity = Economy.getRarity(fighter.Id)
@@ -563,7 +570,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			shown.Card.setCount(entry.Count)
 			local isPicked = selling and picks[id] ~= nil
 			shown.Card.setSelected(if selling then isPicked else entry.Selected)
-			shown.Card.Button.BackgroundColor3 = if isPicked then Colors.Red else Colors.Dark
+			shown.Card.setPicked(isPicked)
 		end
 
 		local spots = getSpotCount()

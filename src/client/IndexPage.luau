@@ -1,6 +1,6 @@
 --!strict
--- The Anime Index: every fighter by level. Ones the player hasn't found are dark shapes, and
--- the rarest stay a complete secret. Display only.
+-- The Anime Index: every fighter by level, on the neon colour of its rarity. Ones the player hasn't
+-- found are dark shapes with the light off, and the rarest stay a complete secret. Display only.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,7 +13,6 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local SECRET = Config.Rarities[#Config.Rarities].Name
-local CARD = Color3.fromRGB(58, 44, 104) -- light enough to see a dark shape on it
 local PICTURE = 110 -- pixels, bigger than the card
 local TAP_HINT = "Tap a hero to learn more!"
 local COLUMNS = 5
@@ -34,9 +33,10 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 	local list = Widgets.createList(page, "Levels", UDim2.new(1, 0, 1, -46), UDim2.fromOffset(0, 46), false)
 
 	local function addCard(grid: Frame, order: number, rarity: { Name: string, Color: Color3 }, fighter: Fighters.Fighter)
-		local card = Widgets.createButton(grid, fighter.Id, UDim2.new(), UDim2.new(), CARD)
+		local card = Widgets.createButton(grid, fighter.Id, UDim2.new(), UDim2.new(), Colors.Dark)
 		card.LayoutOrder = order
 		card.Text = ""
+		local neon = HeroCards.light(card, fighter.Id)
 		local name = Widgets.createLabel(card, "FighterName", UDim2.new(1, 8, 0, 32), UDim2.new(0, -4, 1, -30))
 		name.ZIndex = 2
 		local picture = HeroCards.createPicture(card, fighter.Id, nil, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 6))
@@ -44,7 +44,7 @@ function IndexPage.create(page: Frame): ({ [string]: boolean }) -> ()
 		local function update()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
-			name.TextColor3 = if isFound then rarity.Color else Colors.White
+			neon.setLit(isFound)
 			name.Text = if isFound then fighter.Name else "???"
 			picture.Visible = not isSecret
 			picture.ImageColor3 = if isFound then Colors.White else Color3.new(0, 0, 0)

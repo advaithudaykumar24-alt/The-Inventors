@@ -315,8 +315,9 @@ end
 ----------------------------------------------------------------------
 -- Cards
 ----------------------------------------------------------------------
--- They look like the slots of the hotbar, but filled with deep purple, with the hero standing out of it.
-local FILL = Color3.fromRGB(62, 22, 118)
+-- They look like the slots of the hotbar, with the hero standing out of it. A card is dark until it
+-- flips, so its colour doesn't give away what is inside. Then it fills with the neon colour of its rarity.
+local FILL = Colors.Outline
 local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 138 -- pixels on the right that the menu buttons need
 
@@ -451,7 +452,7 @@ local function flip(card: Card)
 	turnCard(card, 0.04)
 	card.Mark:Destroy()
 	if not card.Look then
-		card.Box.BackgroundColor3 = FILL -- a cutscene fills it with light
+		HeroCards.light(card.Box, hero.Id)
 		HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(PICTURE, PICTURE), UDim2.fromScale((1 - PICTURE) / 2, 0.985 - PICTURE))
 	end
 
@@ -461,8 +462,8 @@ local function flip(card: Card)
 		label.TextColor3 = color
 		return label
 	end
-	local name = addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, rarity.Color)
-	local kind = addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, Colors.Yellow)
+	local name = addLine("HeroName", 1.06, -0.03, 0.79, fighter.Name, Colors.White)
+	local kind = addLine("Rarity", PICTURE, (1 - PICTURE) / 2, 1.03, if hero.Modifier then `{hero.Modifier} {rarity.Name}` else rarity.Name, rarity.Color)
 	local new = if hero.New then addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow) else nil
 	if new then
 		new.TextXAlignment = Enum.TextXAlignment.Left

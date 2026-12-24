@@ -26,6 +26,15 @@ local FURTHEST = 1.35 -- how much further away the camera goes for big hats and 
 local BEAST_FIT, BEAST_BOTTOM = 2.7, -4
 local LONGEST_FRAME = 1 / 20 -- as in HeroIdle
 local PICTURE = 120 -- pixels, on a card. Bigger than the card, so the hero stands out of it.
+-- The two colours that the backdrop of each rarity blends between. Config has the soft ones, for text.
+local NEON: { [string]: { Color3 } } = {
+	Rare = { Color3.fromRGB(50, 225, 255), Color3.fromRGB(35, 90, 255) },
+	Epic = { Color3.fromRGB(255, 90, 235), Color3.fromRGB(125, 50, 255) },
+	Legendary = { Color3.fromRGB(255, 236, 60), Color3.fromRGB(255, 125, 15) },
+	Ascendant = { Color3.fromRGB(255, 125, 45), Color3.fromRGB(255, 15, 65) },
+	Arcane = { Color3.fromRGB(150, 255, 100), Color3.fromRGB(0, 225, 215) },
+}
+local DOTS = string.rep(string.rep("● ", 30) .. "\n" .. string.rep(" ●", 30) .. "\n", 20) -- like a printed comic
 
 type Picture = {
 	Camera: Camera,
@@ -175,6 +184,93 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	return frame
 end
 
+export type Neon = {
+	setLit: (lit: boolean) -> (), -- off is a dark version of the same colours, without the glow
+	setPicked: () -> (), -- plain red, until setLit
+	setSelected: (selected: boolean) -> (), -- a white edge
+	destroy: () -> (), -- back to a plain box
+}
+
+-- Fills a box from UiStyle with glowing neon in the colours of the hero's rarity. Call it before
+-- createPicture and before adding text, because the light has to be behind them. Text on it is easiest
+-- to read in white.
+function HeroCards.light(box: GuiObject, id: string): Neon
+	local rarity = Economy.getRarity(id)
+	local colors = NEON[if rarity then rarity.Name else "Rare"] or NEON.Rare
+	local first, last = colors[1], colors[2]
+	local White, Ink = UiStyle.Colors.White, UiStyle.Colors.Outline
+	local added: { Instance } = {}
+
+	local shine = box:FindFirstChild("Shine") :: UIGradient
+	local border = box:FindFirstChild("Border") :: UIStroke
+	local before = { Color = shine.Color, Rotation = shine.Rotation, Thickness = border.Thickness, Edge = border.Color }
+	shine.Rotation = 55
+	border.Thickness = 2.5
+	border.Color = White
+	local tube = Instance.new("UIGradient") -- the edge is the brightest, like the tube of a neon sign
+	tube.Rotation = 55
+	tube.Parent = border
+	table.insert(added, tube)
+
+	local halo = Instance.new("UIShadow") -- the light that shines out of the box
+	halo.Name = "Glow"
+	halo.Color = first:Lerp(last, 0.5)
+	halo.BlurRadius = UDim.new(0, 18)
+	halo.Spread = UDim2.fromOffset(6, 6)
+	halo.ZIndex = -1
+	table.insert(added, halo)
+
+	local dots = Instance.new("TextLabel")
+	dots.Name = "Dots"
+	dots.Position = UDim2.fromOffset(4, 3)
+	dots.Size = UDim2.new(1, -8, 1, -6)
+	dots.BackgroundTransparency = 1
+	dots.ClipsDescendants = true
+	dots.Font = Enum.Font.Code
+	dots.TextSize = 9
+	dots.LineHeight = 0.62
+	dots.TextXAlignment = Enum.TextXAlignment.Left
+	dots.TextYAlignment = Enum.TextYAlignment.Top
+	dots.TextColor3 = last:Lerp(Ink, 0.6)
+	dots.Text = DOTS
+	local fade = Instance.new("UIGradient") -- strong in one corner, gone in the other
+	fade.Rotation = 55
+	fade.Transparency = NumberSequence.new(0.25, 1)
+	fade.Parent = dots
+	dots.Parent = box
+	table.insert(added, dots)
+
+	local function setLit(lit: boolean)
+		local dark = if lit then 0.2 else 0.7
+		box.BackgroundColor3 = White
+		box.BackgroundTransparency = 0
+		shine.Color = ColorSequence.new(first:Lerp(Ink, dark), last:Lerp(Ink, dark))
+		local bright, edge = if lit then White else Ink, if lit then 0.15 else 0.45
+		tube.Color = ColorSequence.new(first:Lerp(bright, edge), last:Lerp(bright, edge))
+		halo.Parent = if lit then box else nil
+	end
+	setLit(true)
+	return {
+		setLit = setLit,
+		setPicked = function()
+			setLit(false)
+			shine.Color = ColorSequence.new(White)
+			box.BackgroundColor3 = UiStyle.Colors.Red
+		end,
+		setSelected = function(selected: boolean)
+			tube.Enabled = not selected
+			border.Thickness = if selected then 3.5 else 2.5
+		end,
+		destroy = function()
+			for _, item in added do
+				item:Destroy()
+			end
+			shine.Color, shine.Rotation = before.Color, before.Rotation
+			border.Color, border.Thickness = before.Edge, before.Thickness
+		end,
+	}
+end
+
 -- Heroes made of meshes would stay empty or grey for a few seconds the first time they are shown,
 -- which spoils the reveal. So their meshes and pictures load in the background from the start.
 task.spawn(function()
@@ -192,20 +288,21 @@ export type Card = {
 	Button: TextButton,
 	setCount: (count: number) -> (),
 	setSelected: (selected: boolean) -> (),
+	setPicked: (picked: boolean) -> (), -- to sell: red instead of neon
 }
 
--- A plain box with the fighter standing out of it, a short name in the colour of its rarity, and
--- Yen per second. The full name with its modifier belongs in the details, because the picture
+-- A neon box in the colour of the fighter's rarity, with the fighter standing out of it, a short name
+-- and Yen per second. The full name with its modifier belongs in the details, because the picture
 -- already shows the look. Leave HeroCards.Above pixels free above a card for the hero's head.
 function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned, size: UDim2): Card
 	local button = Widgets.createButton(parent, name, size, UDim2.new(), UiStyle.Colors.Dark)
 	button.Text = ""
+	local neon = HeroCards.light(button, fighter.Id)
 	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
 
 	local design = Fighters[fighter.Id]
 	local title = Widgets.createText(button, "FighterName", UDim2.new(1, 8, 0, 14), UDim2.new(0, -4, 1, -27), 12)
 	title.Text = if design then design.Name else fighter.Id
-	title.TextColor3 = Widgets.getColor(fighter)
 	local money = Widgets.createText(button, "Money", UDim2.new(1, 8, 0, 15), UDim2.new(0, -4, 1, -13), 14)
 	money.TextColor3 = UiStyle.Colors.Yellow
 	money.Text = `¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
@@ -225,7 +322,6 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 		slot.Text = tostring(fighter.Ability)
 		UiStyle.box(slot, UiStyle.Colors.Accent, 7, 2.5)
 	end
-	local border = button:FindFirstChild("Border") :: UIStroke
 
 	return {
 		Button = button,
@@ -233,8 +329,13 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 			badge.Visible = count > 1
 			badge.Text = `x{count}`
 		end,
-		setSelected = function(selected: boolean)
-			border.Color = if selected then UiStyle.Colors.White else UiStyle.Colors.Outline
+		setSelected = neon.setSelected,
+		setPicked = function(picked: boolean)
+			if picked then
+				neon.setPicked()
+			else
+				neon.setLit(true)
+			end
 		end,
 	}
 end
