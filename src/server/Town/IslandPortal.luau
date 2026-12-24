@@ -1,11 +1,13 @@
 --!strict
 -- The gateway on each player's island: a deep arch of old, dark stone with round columns, on
 -- round steps. On each player's device, Portals paints the swirl inside it wherever it finds the
--- tag, and PortalWorlds adds the lights and the pieces of the island's world.
+-- tag, and PortalWorlds adds the lights and the pieces of the island's world. The frame is made of 3D
+-- models (Shared/PortalKit), with plain parts under them, like the great portal in town.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PortalKit = require(ReplicatedStorage.Shared.PortalKit)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Brush = require(script.Parent.Parent.Decorations.Brush)
 local addSign = require(script.Parent.addSign)
@@ -34,6 +36,15 @@ return function(parent: Instance, place: CFrame, text: string): BasePart
 		part.Name = called
 		return part
 	end
+	local hasModels = PortalKit.isHere()
+	-- For players to bump into. The model is in front of it.
+	local function core(part: BasePart): BasePart
+		if hasModels then
+			part.Transparency = 1
+			part.CastShadow = false
+		end
+		return part
+	end
 
 	-- What players walk on is a block. The steps look round.
 	name(t.Round(V(wide + 5.4, 0.6, 13.4), V(0, 0.3, -0.9), STONE, nil, M.Slate), "Base")
@@ -46,10 +57,14 @@ return function(parent: Instance, place: CFrame, text: string): BasePart
 	-- The frame: a solid core, with a round column at every corner.
 	local side = wide / 2 - BLOCK / 2
 	for _, x in { -1, 1 } do
-		name(t.Put(V(BLOCK, high, deep - 1.6), V(x * side, high / 2, 0), DARK, "Solid", M.Slate), "FrameBlock")
+		name(core(t.Put(V(BLOCK, high, deep - 1.6), V(x * side, high / 2, 0), DARK, "Solid", M.Slate)), "FrameBlock")
 		for _, z in { -1, 1 } do
 			local foot = C(x * side, 0, z * (deep / 2 - BLOCK / 2))
-			name(t.Round(V(BLOCK, high, BLOCK), foot * C(0, high / 2, 0), DARK_LIGHT, "Solid", M.Slate), "FrameBlock")
+			name(core(t.Round(V(BLOCK, high, BLOCK), foot * C(0, high / 2, 0), DARK_LIGHT, "Solid", M.Slate)), "FrameBlock")
+			if hasModels then
+				name(PortalKit.put(portal, "Column", place * foot, V(0.62, high / 19.2, 0.62)), "Frame")
+				continue
+			end
 			t.Round(V(2.5, 0.9, 2.5), foot * C(0, 1.4, 0), DARK, nil, M.Slate)
 			t.Round(V(2.2, 0.35, 2.2), foot * C(0, 2, 0), BRASS, nil, M.Metal)
 			t.Round(V(2.2, 0.3, 2.2), foot * C(0, high * 0.52, 0), DARK, nil, M.Slate)
@@ -59,10 +74,16 @@ return function(parent: Instance, place: CFrame, text: string): BasePart
 		end
 	end
 	for _, y in { BLOCK / 2, high - BLOCK / 2 } do
-		name(t.Put(V(wide - BLOCK * 2, BLOCK, deep - 0.6), V(0, y, 0), DARK, "Solid", M.Slate), "FrameBlock")
+		name(core(t.Put(V(wide - BLOCK * 2, BLOCK, deep - 0.6), V(0, y, 0), DARK, "Solid", M.Slate)), "FrameBlock")
 	end
 	-- Rounded edges along the top, and a keystone.
 	for _, z in { -1, 1 } do
+		if hasModels then
+			local turn = A(0, if z < 0 then 0 else PI, 0)
+			name(PortalKit.put(portal, "HomeGate", place * turn), "Frame")
+			name(PortalKit.put(portal, "HomeSide", place * turn), "Frame")
+			continue
+		end
 		Brush.bar(t, V(-wide / 2 + BLOCK, high - 0.55, z * (deep / 2 - 0.55)), V(wide / 2 - BLOCK, high - 0.55, z * (deep / 2 - 0.55)), 1.1, DARK_LIGHT, nil, M.Slate)
 		Brush.bar(t, V(-wide / 2 + BLOCK, high - BLOCK + 0.1, z * (deep / 2 - 0.4)), V(wide / 2 - BLOCK, high - BLOCK + 0.1, z * (deep / 2 - 0.4)), 0.4, BRASS, nil, M.Metal)
 	end
