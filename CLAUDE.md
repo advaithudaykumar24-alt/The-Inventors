@@ -420,13 +420,14 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 
 ### Shurikens in the Ninja Village
 
-Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). **Not switched on and not in the live place yet.** It waits for AsianPo's yes to one line in `Shared/Simulation` and a change in `CarryService`. Both are in the pull request.
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). In the live place since version 183. AsianPo agreed to the line in `Shared/Simulation` and the change in `CarryService` (told to us by Crisp1237).
 
 - On the course of World 1 a puff of smoke appears beside the player, and 0.9 seconds later a shuriken flies out of it across where they are heading. The first smoke comes 1.5 seconds after they step onto the course, then one every 4 seconds.
 - **Nothing is random**, because Crisp1237 wants players to be able to learn or macro a run. Keep it that way.
 - A hit knocks the player aside and one hero away, the last one picked up. The run ends with the last hero.
 - `Shared/Simulation/Shurikens` decides everything and holds the numbers. `Client/ShurikenEffects` draws the smoke and the shuriken. There is no sound yet.
 - **Tested in a separate copy with one player:** a bot with the real controls and one hero dodged everything on the left and right routes of Stage 1 and the left and middle routes of Stage 10. Three heroes were lost one by one. World 2 has no shurikens.
+- **Tested in the live place with one player:** all three routes of Stage 1, and losing three heroes.
 - **Not tested:** two or more players, a real phone, and a slow connection.
 
 ### Iwagao Village (Level 1), second design
