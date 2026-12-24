@@ -302,7 +302,7 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
 - **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Not tested: the box on a real run, a full delivery, two or more players, and a real phone. Something worn on the back shows inside the box.
-- A run lasts the level's `RunTime` in `Config.Levels` (50, 55, 60, 65 and 75 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
+- A run lasts the level's `RunTime` in `Config.Levels` (50, 55, 60, 65 and 75 seconds). Every pickup starts the full time again, so building a stack doesn't use up the run (Mokeesan's request, for AsianPo to check). Tested by Claude in Mokeesan's copy of the place with one player: five pickups each went back to 50 seconds, a sixth try changed nothing, and running out of time still lost the stack. Not tested: this branch by itself, two or more players, a real phone, and the live place. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
 ## How heroes work
@@ -797,7 +797,7 @@ The smallest version of the whole loop: one short parkour level, Rookie Ninja on
 
 **Luck is gone**, see **Variations of heroes are gone**. The time limit is still there.
 
-- **Player sees:** a countdown that starts at the first pickup, and the current modifier chance falling as time passes.
+- **Player sees:** a countdown that starts at the first pickup and again at each later one, and the current modifier chance falling as time passes.
 - **Rule:** luck is only the chance of getting a modifier. It never changes fighter rarity or which modifier is rolled.
 - **Save:** nothing. **Depends on:** `CarryService`.
 - **Tasks:**
@@ -938,7 +938,7 @@ On the older, shorter Level 1 course, an automatic test runner took 10.6 seconds
 - **Q4. Inventory:** a limit of 50 unplaced fighters, and fighters can be sold. Proposed: a sale pays 60 seconds of income without relics, and pickups that would not fit are blocked.
 - **Q5. Modifiers:** one at most for each fighter.
 - **Q6. Speed and jump boosts:** permanent.
-- **Q7. Timer:** starts at the first pickup. Proposed: adding more fighters does not reset it.
+- **Q7. Timer:** starts at the first pickup. Proposed: adding more fighters does not reset it. Mokeesan proposes that it does, and built it. AsianPo decides.
 - **Q8. Levels:** a fighter must out-earn the level before only at the same rarity.
 - **Q9. Dropped fighters:** anyone can pick them up. The new carrier starts their own timer. This leaves room for sabotage abilities.
 

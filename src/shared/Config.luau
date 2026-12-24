@@ -31,7 +31,7 @@ return {
 
 	-- The worlds. The code calls a world a level. Each has ten stages, unlocked one by one with
 	-- Yen, and the last stage leads to the next world. CourseLayouts has their parkours.
-	-- RunTime is the seconds to reach the safe zone, counted from the first pickup.
+	-- RunTime is the seconds to reach the safe zone, counted from the last pickup.
 	-- Income multiplies what the world's fighters earn and pay on delivery.
 	-- Prices has one for each stage. Odds are the percent chance of each rarity on the first
 	-- stage, in the same order as Rarities. Every stage gets a tenth closer to the next world's

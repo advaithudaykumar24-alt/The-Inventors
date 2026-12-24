@@ -23,8 +23,7 @@ type Delivery = {
 	Models: { Model },
 	Character: Model,
 	EarliestFinish: number,
-	RunTime: number, -- seconds this run lasts, from its level
-	EndsAt: number, -- when the run times out, in server time
+	EndsAt: number, -- when the run times out, in server time. Every pickup resets it.
 }
 
 local CHECK_INTERVAL = 0.1
@@ -175,15 +174,13 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		return
 	end
 
-	local runTime = Config.Levels[plot.Level].RunTime
 	local current: Delivery = delivery
 		or {
 			Stack = {},
 			Models = {},
 			Character = character,
 			EarliestFinish = 0,
-			RunTime = runTime,
-			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
+			EndsAt = 0,
 		}
 
 	local below = current.Models[#current.Models]
@@ -206,6 +203,8 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 
 	table.insert(current.Stack, fighter)
 	table.insert(current.Models, model)
+	-- The full time again, so building a bigger stack doesn't use up the run.
+	current.EndsAt = Workspace:GetServerTimeNow() + Config.Levels[plot.Level].RunTime
 	deliveries[player] = current
 
 	local speed = getCarrySpeed(player, current)
