@@ -45,7 +45,7 @@ export type Page = {
 
 function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 	-- Above the cards: searching, which heroes to show, and how many fit in the house.
-	local search = Widgets.createSearch(content, "Search", UDim2.fromOffset(281, 28), UDim2.fromOffset(18, 61.5), VIEWS[1].Hint, UiStyle.Themes.Gold)
+	local search = Widgets.createSearch(content, "Search", UDim2.fromOffset(281, 28), UDim2.fromOffset(18, 61.5), VIEWS[1].Hint, UiStyle.Themes.Sakura)
 	local viewButton = Widgets.createRound(content, "View", 29.5, UDim2.fromOffset(304.75, 60.75), "three-sliders-horizontal", "選", Colors.Grey)
 	local plate, spotsText = Widgets.createPlate(content, "Spots", UDim2.fromOffset(108, 29), UDim2.fromOffset(344, 61), 14)
 	UiStyle.icon(plate, "house", "家", 16, Colors.Soft).Position = UDim2.fromOffset(12, 6)
@@ -291,7 +291,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 
 		local minus = Widgets.createRound(frame, "Minus", 30, UDim2.new(1, -106, 0, 10), "minus", "-", Colors.Grey)
 		local plus = Widgets.createRound(frame, "Plus", 30, UDim2.new(1, -38, 0, 10), "plus-large", "+", Colors.Grey)
-		local amount = Widgets.createSearch(frame, "Amount", UDim2.fromOffset(34, 26), UDim2.new(1, -74, 0, 12), "", UiStyle.Themes.Gold)
+		local amount = Widgets.createSearch(frame, "Amount", UDim2.fromOffset(34, 26), UDim2.new(1, -74, 0, 12), "", UiStyle.Themes.Sakura)
 		amount.TextXAlignment = Enum.TextXAlignment.Center
 		amount.TextSize = 15
 		amount.ClearTextOnFocus = true

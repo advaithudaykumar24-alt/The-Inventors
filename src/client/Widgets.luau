@@ -74,10 +74,10 @@ function Widgets.createButton(parent: Instance, name: string, size: UDim2, posit
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Position = position + UDim2.new(size.X.Scale / 2, size.X.Offset / 2, size.Y.Scale / 2, size.Y.Offset / 2)
 	UiStyle.box(button, color, 14, 3)
-	-- Low and wide buttons are pills.
+	-- Low and wide buttons are leaves.
 	local low = size.Y.Scale == 0 and size.Y.Offset <= 48
 	if low and (size.X.Offset >= 60 or size.X.Scale >= 0.3) then
-		UiStyle.round(button)
+		UiStyle.leaf(button, 13, 5)
 	end
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 6)
@@ -165,7 +165,7 @@ function Widgets.addName(card: GuiObject, name: string): TextLabel
 	return label
 end
 
--- A black pill with a thin rim to type in.
+-- A black field with a thin rim to type in.
 function Widgets.createSearch(parent: Instance, name: string, size: UDim2, position: UDim2, hint: string, theme: UiStyle.Theme): TextBox
 	local box = Instance.new("TextBox")
 	box.Name = name
@@ -184,7 +184,7 @@ function Widgets.createSearch(parent: Instance, name: string, size: UDim2, posit
 	box.PlaceholderColor3 = HINT
 	box.Text = ""
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = box
 	local rim = Instance.new("UIStroke")
 	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -203,7 +203,7 @@ function Widgets.createSearch(parent: Instance, name: string, size: UDim2, posit
 	return box
 end
 
--- A black pill that shows something, such as "3/5".
+-- A black plate that shows something, such as "3/5".
 function Widgets.createPlate(parent: Instance, name: string, size: UDim2, position: UDim2, textSize: number): (Frame, TextLabel)
 	local plate = Instance.new("Frame")
 	plate.Name = name
@@ -213,7 +213,7 @@ function Widgets.createPlate(parent: Instance, name: string, size: UDim2, positi
 	plate.BackgroundTransparency = 0.1
 	plate.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = plate
 	local label = Widgets.createText(plate, "Label", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), textSize)
 	UiStyle.fadeLetters(label)

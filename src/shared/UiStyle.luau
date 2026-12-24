@@ -40,17 +40,19 @@ local function theme(first: string, last: string, dark: string, bright: string):
 	return { First = Color3.fromHex(first), Last = Color3.fromHex(last), Dark = Color3.fromHex(dark), Bright = Color3.fromHex(bright) }
 end
 UiStyle.Themes = {
-	Gold = theme("ef8637", "f6c948", "eb743c", "f9d362"),
-	Yellow = theme("fcef6f", "fae070", "ea9b39", "f3f98f"),
-	Green = theme("87ec5a", "76ec86", "3a8022", "b2fa55"),
-	Teal = theme("7ff5b4", "4f8cf2", "4598f2", "76f9fc"),
-	Blue = theme("3b58f6", "5fb9f9", "2c64d3", "5cbaf4"),
+	Sakura = theme("f062ac", "ffc35c", "e24a74", "ffbd5e"),
+	Gold = theme("ee8f3a", "f7c25a", "dd7a36", "fcc866"),
+	Yellow = theme("ffe27a", "f7b955", "d9802e", "ffe07a"),
+	Green = theme("83ea86", "4fd9a4", "1f7d4a", "7df08a"),
+	Teal = theme("7ae8e0", "5a7cf0", "3f7fe0", "86ebf2"),
+	Blue = theme("5a5cf5", "7fb2fb", "3c52cf", "7ab0fb"),
 	Violet = theme("4653f6", "7f4af6", "4a3ad0", "a98bff"),
-	Pink = theme("e74b5c", "c05fee", "d93a78", "ffa0e0"),
-	Sunset = theme("bd67f7", "f5c261", "a04af0", "ffb35a"),
-	Red = theme("ec5d4c", "ed6b45", "e0402c", "ff9d62"),
+	Pink = theme("f0568c", "a868f0", "c23a9a", "ff9fd0"),
+	Sunset = theme("9a6cf7", "ffb27a", "7d4ff0", "ff9fb0"),
+	Red = theme("ea5a5a", "f08a4c", "c93a3a", "ffb070"),
 }
-UiStyle.Themes.Sunset.Middle = Color3.fromHex("ea4f46")
+UiStyle.Themes.Sakura.Middle = Color3.fromHex("f2664f")
+UiStyle.Themes.Sunset.Middle = Color3.fromHex("d957c8")
 
 -- How a button is lit: the rim and the middle, each at the top and at the bottom.
 export type Shades = { RimTop: Color3, RimBottom: Color3, Top: Color3, Bottom: Color3 }
@@ -257,6 +259,15 @@ function UiStyle.box(item: GuiObject, color: Color3, radius: number?, thickness:
 	if isButton then
 		makeSquashy(item :: GuiButton)
 	end
+end
+
+-- The shape of our buttons, like a leaf: the top left and bottom right corners are rounder than the
+-- other two.
+function UiStyle.leaf(item: GuiObject, big: number, small: number)
+	local corner = item:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	corner.TopLeftRadius, corner.BottomRightRadius = UDim.new(0, big), UDim.new(0, big)
+	corner.TopRightRadius, corner.BottomLeftRadius = UDim.new(0, small), UDim.new(0, small)
+	corner.Parent = item
 end
 
 -- Makes a box as round as it can be: a pill, or a circle if it is square.

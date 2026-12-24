@@ -146,7 +146,7 @@ function Column.addPill(parent: Instance, name: string, size: UDim2, position: U
 	pill.BackgroundTransparency = 0.1
 	local corner, rim = pill:FindFirstChildOfClass("UICorner"), pill:FindFirstChildOfClass("UIStroke")
 	if corner then
-		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.CornerRadius = UDim.new(0, 8)
 	end
 	if rim and isBright then
 		pill.BackgroundColor3 = Color3.fromRGB(20, 40, 58)

@@ -21,6 +21,7 @@ local WIDTH, MAIN_HEIGHT = TILE * 2 + GAP, 44
 local GEAR = 34
 local OUTLINE = 2
 local LEFT = 9 -- from the side of the screen
+local BIG_CORNER, SMALL_CORNER = 13, 4 -- see UiStyle.leaf
 local INSET = 4 -- from the outside of the rim to the striped middle
 local SMALL_SCREEN = 500 -- pixels high
 local LIGHT_TIME = 2.8 -- seconds from one light on the wide button to the next
@@ -111,6 +112,7 @@ local function addLayer(parent: Instance, name: string): (Frame, UIGradient)
 	local gradient = Instance.new("UIGradient")
 	gradient.Rotation = 45
 	gradient.Parent = layer
+	UiStyle.leaf(layer, BIG_CORNER - INSET + 1, 1)
 	layer.Parent = parent
 	return layer, gradient
 end
@@ -155,16 +157,15 @@ local function addPattern(middle: Frame, size: Vector2, pattern: Pattern, theme:
 	checker.Parent = middle
 	for row = 0, pattern.Checker - 2 do
 		local wide = pattern.Checker - row
-		UiStyle.addChecker(checker, 0, wide, row, 0.3)
-		UiStyle.addChecker(checker, size.X - wide, size.X, size.Y - 1 - row, 0.3)
+		UiStyle.addChecker(checker, size.X - wide, size.X, row, 0.3)
+		UiStyle.addChecker(checker, 0, wide, size.Y - 1 - row, 0.3)
 	end
 end
 
 local function addButton(parent: Instance, name: string, size: Vector2, position: UDim2, theme: UiStyle.Theme): TextButton
 	local button = Widgets.createButton(parent, name, UDim2.fromOffset(size.X, size.Y), position, White)
 	Widgets.makeCard(button)
-	local round = button:FindFirstChildOfClass("UICorner") :: UICorner
-	round.CornerRadius = UDim.new(0, 5)
+	UiStyle.leaf(button, BIG_CORNER, SMALL_CORNER)
 	button:SetAttribute("OwnRim", true)
 	local gap = button:FindFirstChild("Shine") :: UIGradient -- the dark part inside the rim
 	gap.Rotation = 45

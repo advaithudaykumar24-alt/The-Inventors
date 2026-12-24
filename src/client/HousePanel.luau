@@ -21,7 +21,7 @@ local HousePanel = {}
 
 function HousePanel.start(request: RemoteEvent, inventoryEvent: RemoteEvent)
 	-- The Heroes menu is still called House inside the game, because other scripts use that name.
-	local open = Dock.addMain("Heroes", "star", "忍", Themes.Sunset)
+	local open = Dock.addMain("Heroes", "ninja", "忍", Themes.Sakura)
 	local heroes = HeroesPage.create(Menus.create("House", "Heroes", Menus.Wide, "Wide"), request)
 	open.Activated:Connect(function()
 		Menus.toggle("House")

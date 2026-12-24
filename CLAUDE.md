@@ -191,9 +191,9 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of 
 - **`Shared/UiStyle` holds the look,** so a new screen gets it by itself:
   - `box` draws a box that is lit from above, with a rim in a brighter shade of its own colour. The rim follows `BackgroundColor3`. To colour a rim yourself, set the attribute `OwnRim` on the box. A radius of 20 or more makes a panel: see-through black with a glowing rim.
   - `text` is white, round letters (Fredoka One) with an ink outline. The font has small letters. `TravelLook` has its own copy of the font, because it can't wait for `UiStyle`.
-  - `round` makes a pill or a circle, `icon` an icon with an ink outline, `addRays` soft rays of light, and `fadeLetters` makes letters greyer towards the bottom.
+  - `leaf` makes the shape of our buttons, `round` a pill or a circle, `icon` an icon with an ink outline, `addRays` soft rays of light, and `fadeLetters` makes letters greyer towards the bottom.
   - `Colors.Accent` is gold now, not pink. Use `Colors.Red` for what needs attention.
-- **`Menus.create`** gives every menu its banner, a line below it and a round red X. `Widgets.createButton` makes low and wide buttons into pills.
+- **`Menus.create`** gives every menu its banner, a line below it and a round red X. `Widgets.createButton` makes low and wide buttons into leaves.
 - **Fixed on the way:** in a small window, Roblox's player list covered the X of the Heroes menu and took its clicks. `Menus` hides the list while a menu is open. The goal at the top hides then too.
 - **The big hero in the Heroes menu has no neon behind it** (SenzTenBoi's request). The small cards do.
 - **`Client/NeonBox` draws the neon squares** of heroes and relics (SenzTenBoi's request). Relics have two colours for each rarity too: silver, green, blue, purple and gold. They show in the Items menu (dark until the player has one), in the relic slots and in the list of spare relics.
@@ -207,7 +207,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of 
 
 ### Closer to the reference (`ui-reference`)
 
-Asked for by SenzTenBoi, who wants it as close to the pictures as possible. Built by SenzTenBoi's Claude, on top of `ui-redesign`. **Not in the live place yet.** Sizes, places and colours were measured in SenzTenBoi's pictures. Every shape is drawn by our own code, and the icons are Roblox's: no artwork of the other game is used.
+Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTenBoi's Claude, on top of `ui-redesign`. **Not in the live place yet.** The layout follows the pictures. **The shapes and colours are our own on purpose** (SenzTenBoi's request), so keep them that way: the banner is two slanted blades with a throwing star, buttons are leaves (`UiStyle.leaf`: two rounder corners and two sharper ones), and the colours are in `UiStyle.Themes`. Everything is drawn by our own code, and the icons are Roblox's: no artwork of the other game is used.
 
 - **`Client/Menus` makes three kinds of menu:** `"Wide"` with columns (Heroes, Items, Index, Worlds), a normal one with a banner (Music, both shops, the cafe), and `"Plain"` in black without a banner (Settings). Everything in a menu has one fixed size, and `Menus` scales the whole menu to the screen.
 - **`Client/Banner` is the long title banner.** Two smooth colours slide along it all the time, one wave every 3.5 seconds without a pause (SenzTenBoi's request). It is not the dot pattern of the hero squares. The wide Heroes button has a soft light that crosses it.
@@ -224,6 +224,7 @@ Asked for by SenzTenBoi, who wants it as close to the pictures as possible. Buil
   - The tabs of Items, Index and Worlds, unlocking Stage 2 (1,000 Yen once), playing Stage 1 again, and a locked stage that is refused. The music switches in both menus, the volume, a song, and Low graphics on and off.
   - Both shops and the cafe through their doors, a speed boost, two chests, the food timers, an event banner and five made-up delivery cards.
   - Every menu by eye on a computer, on a simulated 1080p screen and on a simulated iPhone 7, where all text fits. With 29 heroes in the list, 58 to 60 frames per second in the Heroes menu on both the computer window and the iPhone 7 size.
+  - After the shapes and colours became our own: the six buttons on the left and their menus' X again, placing, taking out, following, the filter and the search, and every menu by eye on a computer and a simulated iPhone 7. The rest was tested just before that.
 - **Not tested:** the live place, real touch, two or more players, a real phone, a controller, reduced motion, and the Japanese signs by eye.
 
 ## How the loading screen works

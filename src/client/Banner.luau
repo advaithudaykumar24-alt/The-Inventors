@@ -1,6 +1,6 @@
 --!strict
--- The long banner with the title of a menu: a star with hollow sides, a band, and a point, with two
--- lines of ink around them. Two colours run through all of it in waves that slide to the right, like
+-- The long banner with the title of a menu: two blades on top of each other, cut off at a slant, with
+-- a throwing star beside the title. The shape is our own design. Two colours run through all of it in waves that slide to the right, like
 -- light over metal. The thin line below the title bar has the same waves.
 -- Roblox can't fill a curved shape, so rows of one pixel do it, and the ink hides their steps.
 -- Everything is in pixels from the top left corner of the menu.
@@ -20,64 +20,48 @@ type Corner = { Vector2 } -- the outer and the inner side of the ink
 local function corner(x: number, y: number, innerX: number, innerY: number): Corner
 	return { Vector2.new(x, y), Vector2.new(innerX, innerY) }
 end
-local TIP = corner(-54.4, 12.2, -45.1, 12.6)
-local SPIKE = corner(13.9, -18.75, 12.1, -14)
-local LEFT, RIGHT = corner(13.4, -10.6, 11.6, -9.2), corner(303.4, -16.25, 302, -12.8)
-local POINT = corner(326.25, 13.25, 321.9, 12.8)
-local LOW_RIGHT, LOW_LEFT = corner(281.6, 40, 281.25, 38), corner(-1.7, 36.6, -2.5, 34.2)
-local FOOT = corner(-5, 42.5, -3.9, 38)
--- The second line starts and ends as thin as a hair.
-local FAR_TOP, FAR, FAR_LOW = corner(305.6, -15, 305.6, -15), corner(336.9, 13.6, 330.1, 13.55), corner(282.2, 41.6, 282.2, 41.6)
-local DEEP_RIGHT, DEEP_LEFT = corner(281.6, 39.6, 281.6, 39.2), corner(-0.3, 42.9, -1, 39.3)
-local DEEP, DEEP_TIP = corner(-7.6, 54.1, -6.1, 48.75), corner(-54.4, 12.2, -54.4, 12.2)
+local TIP = corner(-50, 12.5, -46.61, 12.57)
+local LEFT, RIGHT = corner(6, -15.5, 6.127, -13.1), corner(318, -17.5, 313.7, -15.07)
+local LOW_RIGHT, LOW_LEFT = corner(284, 39, 282.6, 36.6), corner(0, 38, 0.104, 35.6)
+-- A second blade lies under it, a little to the right.
+local FAR_TOP, FAR = corner(318, -17.5, 317, -15.3), corner(331, -17.5, 326, -14.7)
+local DEEP_RIGHT, DEEP_LEFT = corner(293.5, 44.5, 291.9, 41.69), corner(3, 43.5, 3.086, 41.1)
+local DEEP_TIP = corner(-50, 12.5, -49, 12.5)
 
 -- A line of ink from one corner to the next, clockwise. A curved one has a handle for each end, and how
 -- thick it is on the way.
 type Ink = { From: Corner, To: Corner, Handles: { Vector2 }?, Wide: { number }? }
 local TOP: { Ink } = {
-	{ From = TIP, To = SPIKE, Handles = { Vector2.new(-22, 8.9), Vector2.new(-8.5, 7.6) }, Wide = { 1.8, 2.2, 2.6, 2.6, 2.4 } },
-	{ From = SPIKE, To = LEFT },
+	{ From = TIP, To = LEFT, Handles = { Vector2.new(-38, 1), Vector2.new(-14, -13.5) }, Wide = { 2.2, 2.6, 2.8, 2.7, 2.5 } },
 	{ From = LEFT, To = RIGHT },
 }
 local FIRST: { Ink } = {
-	{ From = RIGHT, To = POINT, Handles = { Vector2.new(306, -3.5), Vector2.new(313, 9) }, Wide = { 3.2, 3.3, 3.2, 2.9, 2.5 } },
-	{ From = POINT, To = LOW_RIGHT, Handles = { Vector2.new(309, 17), Vector2.new(291, 28) }, Wide = { 1.8, 2, 2.2, 2.4, 2.3 } },
+	{ From = RIGHT, To = LOW_RIGHT },
 	{ From = LOW_RIGHT, To = LOW_LEFT },
-	{ From = LOW_LEFT, To = FOOT },
-	{ From = FOOT, To = TIP, Handles = { Vector2.new(-9.5, 20.5), Vector2.new(-22, 15.2) }, Wide = { 2.2, 2.4, 2.5, 2.3, 2.2 } },
+	{ From = LOW_LEFT, To = TIP, Handles = { Vector2.new(-18, 36.5), Vector2.new(-38, 25) }, Wide = { 2.5, 2.7, 2.8, 2.6, 2.2 } },
 }
 local SECOND: { Ink } = {
-	{ From = FAR_TOP, To = FAR, Handles = { Vector2.new(308.3, -6.2), Vector2.new(318, 6.2) }, Wide = { 1.1, 1.9, 2.8, 3.4, 3.7 } },
-	{ From = FAR, To = FAR_LOW, Handles = { Vector2.new(315, 18.5), Vector2.new(297, 27.8) }, Wide = { 3.6, 3.1, 2.9, 2.2, 1.2 } },
+	{ From = FAR_TOP, To = FAR },
+	{ From = FAR, To = DEEP_RIGHT },
 	{ From = DEEP_RIGHT, To = DEEP_LEFT },
-	{ From = DEEP_LEFT, To = DEEP },
-	{ From = DEEP, To = DEEP_TIP, Handles = { Vector2.new(-10.2, 26.4), Vector2.new(-23, 17.2) }, Wide = { 2.4, 2.5, 2.2, 1.7, 1.4 } },
+	{ From = DEEP_LEFT, To = DEEP_TIP, Handles = { Vector2.new(-19, 42), Vector2.new(-40, 28) }, Wide = { 2.4, 2.4, 2.2, 1.8, 1.4 } },
 }
--- The small black star is two long diamonds, from tip to tip. These are both sides of each.
-local STAR = {
-	{
-		{ Vector2.new(-17.9, 12.5), Vector2.new(0.3, 11.2), Vector2.new(7.8, 11), Vector2.new(17.8, 12.5) },
-		{ Vector2.new(-17.9, 12.5), Vector2.new(-1, 13.9), Vector2.new(6.8, 13.8), Vector2.new(17.8, 12.5) },
-	},
-	{
-		{ Vector2.new(9.6, -7), Vector2.new(3.1, 8.3), Vector2.new(0.2, 16), Vector2.new(-2.6, 32.5) },
-		{ Vector2.new(9.6, -7), Vector2.new(6.7, 8.3), Vector2.new(4.2, 15.8), Vector2.new(-2.6, 32.5) },
-	},
+-- The throwing star beside the title: one of its four blades, as its two sides from the middle to the
+-- tip, and the round hole.
+local STAR = { Middle = Vector2.new(8, 12.4), Hole = 6.2 }
+local BLADE = {
+	{ Vector2.new(-4.6, 0), Vector2.new(-3.4, -7.5), Vector2.new(3.4, -16) },
+	{ Vector2.new(4.6, 0), Vector2.new(5, -7), Vector2.new(3.4, -16) },
 }
--- The fine pattern fills the star, but stays away from the top of the band and from the point.
-local PATTERN_END = {
-	Vector2.new(12, -8.2), Vector2.new(298.75, -8.2), Vector2.new(306.25, 2.5), Vector2.new(311.9, 7.5),
-	Vector2.new(318.75, 12.5), Vector2.new(262.5, 33), Vector2.new(-3, 35.5),
-}
+-- The fine pattern fills the blade, but stays away from its edges.
+local PATTERN_END = { Vector2.new(8, -11), Vector2.new(301, -12), Vector2.new(274, 33.5), Vector2.new(2, 34) }
 -- Where light shines out from behind: a middle, and half of the width and height.
 local LIGHTS = {
-	{ Vector2.new(156, 13), Vector2.new(142, 21) },
-	{ Vector2.new(-1, 14), Vector2.new(13, 13) },
-	{ Vector2.new(-24, 12.4), Vector2.new(4, 2.5) },
-	{ Vector2.new(-6, 41), Vector2.new(1.5, 5) },
-	{ Vector2.new(312, 13), Vector2.new(8, 3) },
+	{ Vector2.new(152, 13), Vector2.new(142, 21) },
+	{ Vector2.new(-14, 13), Vector2.new(18, 11) },
+	{ Vector2.new(303, 8), Vector2.new(10, 14) },
 }
-local TITLE = { Left = 31, Right = 285, Middle = 12.6, Size = 27.6 }
+local TITLE = { Left = 37, Right = 283, Middle = 12.6, Size = 27.6 }
 local SHIFT = 1.15 -- pixels to the right of the menu's corner
 local LINE, FADE = 0.32, 0.38 -- how bright the thin line is, and which share of it fades out on the right
 
@@ -316,16 +300,27 @@ function Banner.create(menu: GuiObject, title: string): Banner
 				end
 			end
 		end
-		for _, sides in STAR do
-			local count = math.ceil((sides[1][2] - sides[2][2]).Magnitude * scale / PEN / 0.5)
+		for turn = 0, 3 do
+			local function turned(point: Vector2): Vector2
+				local angle = math.rad(turn * 90)
+				return STAR.Middle + Vector2.new(point.X * math.cos(angle) - point.Y * math.sin(angle), point.X * math.sin(angle) + point.Y * math.cos(angle))
+			end
+			local count = math.ceil((BLADE[1][1] - BLADE[2][1]).Magnitude * scale / PEN / 0.5)
 			for index = 0, count do
 				local places = {}
-				for place, point in sides[1] do
-					places[place] = point:Lerp(sides[2][place], index / count)
+				for place, point in BLADE[1] do
+					places[place] = turned(point:Lerp(BLADE[2][place], index / count))
 				end
 				stroke(lines, places, PEN)
 			end
 		end
+		local wide = STAR.Hole * scale
+		local at = STAR.Middle * scale - Vector2.new(wide, wide) / 2
+		local hole = addRow(addLayer("Hole", 5), at.X, at.X + wide, at.Y, wide, White)
+		local circle = Instance.new("UICorner")
+		circle.CornerRadius = UDim.new(0.5, 0)
+		circle.Parent = hole
+		addWave(hole, at.X, at.X + wide, at.Y + wide / 2, 1)
 
 		label.Position = UDim2.fromOffset(TITLE.Left * scale, TITLE.Middle * scale)
 		label.Size = UDim2.fromOffset((TITLE.Right - TITLE.Left) * scale, TITLE.Size * 1.2 * scale)

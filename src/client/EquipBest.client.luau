@@ -16,7 +16,6 @@ local house = menus:WaitForChild("House"):WaitForChild("Body"):WaitForChild("Con
 -- Beside Sell Mode, as big as that one.
 local actions = house:WaitForChild("Strip"):WaitForChild("Actions")
 local button = Widgets.createButton(actions, "EquipBest", UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0.5, 2.5, 0, 0), UiStyle.Colors.Blue, 13)
-UiStyle.round(button)
 button.Text = "Place Best"
 button.Activated:Connect(function()
 	UiStyle.pop(button)

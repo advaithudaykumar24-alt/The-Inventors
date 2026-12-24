@@ -24,7 +24,7 @@ local SMALLEST, BIGGEST = 0.8, 1.5 -- how much a menu shrinks and grows, as long
 local OVERHANG = Vector2.new(54, 19) -- how far the banner sticks out of a menu, on the left and at the top
 local BANNER_WIDTH, BANNER_GAP = 337, 52 -- up to its point, and from there to the right side of the menu
 local OUTLINE, RIM = 2, 2 -- around a menu, from the outside in
-local CORNER = 10.5
+local CORNER = 13
 local LINE = { Top = 48.5, Height = 1.5 } -- below the title bar
 local PLAIN_HEADER = 46 -- the height of a title bar without a banner
 local STRIP = 40 -- the height of the black strip with the Yen
@@ -42,6 +42,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 -- The colours of each menu. Gold if it isn't here. The button in Dock has the same.
 local Themes = UiStyle.Themes
 local THEMES: { [string]: UiStyle.Theme } = {
+	House = Themes.Sakura,
 	Items = Themes.Green,
 	Index = Themes.Yellow,
 	Levels = Themes.Teal,
