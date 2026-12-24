@@ -1,6 +1,6 @@
 --!strict
--- For show only: energy in the town, made of real 3D models. Most of the time it is calm: gold flames
--- burn round the hero statue, and rune rings and crystals circle the gem on top of the great portal.
+-- For show only: energy in the town, made of real 3D models. Most of the time it is calm: rune
+-- rings and crystals circle the gem on top of the great portal.
 -- Every PERIOD seconds three comets hit the gem, each bigger and faster than the last. A storm grows
 -- above it with every hit. Then the gem lets it all go: a pillar of light tears the storm apart, a
 -- wave rolls over the plaza, and crystals shoot out of the ground behind it.
@@ -39,7 +39,6 @@ local BRIGHT: Paint = { Body = RGB(255, 255, 255), Light = RGB(205, 225, 255) }
 -- Every model was drawn 1 stud big round a point, such as the foot of a flame or the nose of a comet. A
 -- MeshPart only knows its own middle, so this says how big each was, and how far its middle is from there.
 local MODELS: { [string]: { Size: Vector3, Middle: Vector3 } } = {
-	Aura = { Size = V(1.0889, 1.2674, 1.1018), Middle = V(-0.0131, 0.6278, 0.0155) },
 	BoltA = { Size = V(0.2796, 1.0092, 0.3228), Middle = V(-0.0043, 0.5044, 0.1553) },
 	BoltB = { Size = V(0.3091, 1.0014, 0.2465), Middle = V(-0.0997, 0.5006, -0.1030) },
 	BoltGlowA = { Size = V(0.2847, 1.0294, 0.3364), Middle = V(-0.0018, 0.5139, 0.1486) },
@@ -50,7 +49,6 @@ local MODELS: { [string]: { Size: Vector3, Middle: Vector3 } } = {
 	CrystalA = { Size = V(0.9673, 1.1323, 0.7408), Middle = V(0.0345, 0.4244, 0.0656) },
 	CrystalB = { Size = V(0.7378, 1.1525, 0.8572), Middle = V(-0.0125, 0.4229, -0.0851) },
 	Pillar = { Size = V(2.0423, 1.0000, 2.1115), Middle = V(0.0729, 0.5000, -0.0152) },
-	Ribbon = { Size = V(1.0000, 1.0160, 0.9511), Middle = V(0.0000, 0.4581, 0.0000) },
 	Rune = { Size = V(2.6000, 0.1100, 2.6000), Middle = V(0.0000, 0.0000, 0.0000) },
 	Shard = { Size = V(0.3740, 1.0000, 0.3705), Middle = V(0.0359, 0.0500, 0.0088) },
 	Storm = { Size = V(2.1596, 0.6224, 2.1214), Middle = V(0.0602, -0.1061, 0.0491) },
@@ -62,7 +60,6 @@ local TURN = A(0, PI, 0) -- Roblox turned the models round when they were upload
 
 -- Places. Town/GrandPortal and Town/Scenery have the real ones.
 local TOWN_Z = 6000
-local STATUE = 20 -- studs from the middle of the plaza, away from the portal
 local SWIRL_HEIGHT = 12 -- the middle of the portal's swirls above the ground
 local GEM_HEIGHT = 28 -- the middle of the gem above the middle of the swirls
 local STORM_HEIGHT = 30 -- above the gem
@@ -97,9 +94,6 @@ type Stage = {
 	Folder: Folder,
 	Gem: Vector3,
 	Floor: Vector3,
-	Statue: Vector3,
-	Aura: Piece,
-	AuraRibbons: Piece,
 	Runes: { Piece },
 	Circling: { Piece },
 	Comets: { Comet },
@@ -270,9 +264,6 @@ local function build(middle: Vector3, models: Instance, isCalm: boolean): Stage
 		Folder = folder,
 		Gem = gem,
 		Floor = floor,
-		Statue = V(middle.X, floor.Y, TOWN_Z + STATUE),
-		Aura = piece("Aura", GOLD, 3.5), -- low, so it never hides the heroes on the statue
-		AuraRibbons = piece("Ribbon", GOLD, 5),
 		Runes = { piece("Rune", STONE, 9), piece("Rune", STONE, 9) },
 		Circling = circling,
 		Comets = comets,
@@ -301,11 +292,6 @@ end
 
 -- gather is how much the gem pulls everything in, from 0 to 1.
 local function moveCalm(self: Stage, now: number, gather: number)
-	local breath = math.sin(now * 2.1)
-	local flicker = math.sin(now * 7.3) * 0.04 + math.sin(now * 4.7) * 0.05
-	show(self.Aura, C(self.Statue + V(0, 1, 0)) * A(0, now * 0.7, 0), V(20, 7 * (1 + breath * 0.08 + flicker), 20), 0.15)
-	show(self.AuraRibbons, C(self.Statue + V(0, 2, 0)) * A(0, now * 1.6, 0), V(19, 36 + breath, 19), 0.05)
-
 	-- Two rings round the gem, each tilted its own way, like a globe in its stand.
 	local spin, close = now * 0.5, 1 - gather * 0.45
 	show(self.Runes[1], C(self.Gem) * A(0.35, 0, math.sin(now * 0.4) * 0.2) * A(0, spin, 0), V(1, 1, 1) * 11 * close, 0)
