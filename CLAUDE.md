@@ -716,6 +716,19 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squa
 - **Tested by Claude without a playtest,** in the stand-in for Roblox: when weeks begin, 150 friends in two reads, no more than one load a minute, counting and writing the score, the player at the end of a long board, a store that is down, no list of friends, a new week, broken saves, and 1,500 golden boxes for the share of the hero of the week. All earlier tests still pass, also merged with the live scripts. The tab by eye in a preview with made-up scores.
 - **Not tested:** a playtest of any kind, the real data store and the real list of friends, two or more players, and a phone.
 
+#### Legacy (step 7)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squad-weekly`). **Not in the live place yet.**
+
+- **With all 50 stages unlocked, a player can start again:** worlds and Yen go back to the beginning. Heroes, relics, the house, upgrades and boxes stay. Every Legacy gives 25% more Yen for good, ten times at most. The numbers are in `Config.Legacy`, and `On = false` hides it.
+- **The bonus counts for** heroes in the house, deliveries and the time away. `Economy.getLegacyYen(player)` gives it, from the player attribute `Legacy`. It works on the server and on the screen, so use it for anything new that pays Yen. `Widgets.getIncome` is what a hero earns for this player, bonus included.
+- **It isn't possible** during a run or while a squad is out or has fallen, because the squad's stage would be locked again and its boxes could never be saved.
+- The button is in the Worlds menu, above the Yen. It only shows once every stage is unlocked, or after the first Legacy. `Client/LegacyMenu` has the menu, which needs a second tap, and the golden moment afterwards. `PlayerData.startLegacy` checks and does it.
+- **Saving:** one new number, `Legacy`.
+- **The shared race isn't part of the squad steps,** because AsianPo wants SenzTenBoi's unfinished race kept separate.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: one stage too few, the most Legacies, a run, a trip, fallen boxes, many requests at once, what stays and what goes, buying Stage 2 again, broken saves, rejoining, the time away, and the off switch. All tests of steps 3 to 6 still pass, also merged with the live scripts. The menu, its button and the golden moment by eye in a preview.
+- **Not tested:** a playtest of any kind, real clicks (so also not the second tap), a real delivery with the bonus (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

@@ -104,6 +104,7 @@ local function getReward(player: Player, delivery: Delivery): number
 	if PlayerData.isDouble(player) then
 		total *= 2
 	end
+	total *= Economy.getLegacyYen(player)
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
 	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)

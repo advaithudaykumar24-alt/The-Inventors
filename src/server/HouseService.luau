@@ -58,6 +58,7 @@ local function refresh(player: Player)
 		MapBuilder.setHouse(house.Plot, houseSize)
 	end
 
+	local yen = Economy.getLegacyYen(player) -- every hero earns more with a Legacy
 	local owned = PlayerData.getFighters(player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
@@ -74,7 +75,7 @@ local function refresh(player: Player)
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1
-			income += Economy.getIncome(fighter)
+			income += Economy.getIncome(fighter) * yen
 		else
 			waitingCount += 1
 		end

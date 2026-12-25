@@ -39,6 +39,12 @@ for level, world in Config.Levels do
 	end
 end
 
+-- How much more Yen a player earns because of their Legacies. 1 is normal. PlayerData sets the attribute.
+function Economy.getLegacyYen(player: Player): number
+	local count = player:GetAttribute("Legacy")
+	return 1 + Config.Legacy.Yen * (if type(count) == "number" then count else 0)
+end
+
 function Economy.getProgress(level: number, stage: number): number
 	return (level - 1) * Economy.StagesPerWorld + stage
 end

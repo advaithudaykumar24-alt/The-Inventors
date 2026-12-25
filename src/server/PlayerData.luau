@@ -143,6 +143,7 @@ local function show(visit: Visit)
 		player:SetAttribute("MusicLobby", music.Lobby)
 		player:SetAttribute("MusicRun", music.Run)
 	end
+	player:SetAttribute("Legacy", data.Legacy)
 	player:SetAttribute("Yen", data.Yen)
 	for _, item in Economy.Shop do
 		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
@@ -295,6 +296,7 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
+	data.Legacy = math.min(wholeNumber(data.Legacy, 0), Config.Legacy.Most)
 	-- Their fastest delivery on each stage, in seconds, by its place in Economy.Stages: { ["1"] = 41.7 }
 	local times: { [string]: number } = {}
 	for progress, seconds in if type(data.BestTimes) == "table" then data.BestTimes :: any else {} do
@@ -320,6 +322,7 @@ local function payOffline(data: SaveStore.Data): (number, number)
 			income += Economy.getIncome(fighter)
 		end
 	end
+	income *= 1 + Config.Legacy.Yen * data.Legacy
 	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
 	local earned = math.floor(income * away * Config.OfflineShare)
 	data.Yen += earned
@@ -894,6 +897,31 @@ function PlayerData.buy(player: Player, itemId: string): boolean
 	show(visit)
 	announceChange(player)
 	return true
+end
+
+-- Starts the worlds and the Yen again, for more Yen for good. Only with every stage unlocked, and never during a
+-- run or while a squad is out, because its stage would be locked. Heroes, relics, the house, upgrades and boxes
+-- stay. Returns how many Legacies the player has now, or nothing if it wasn't possible.
+function PlayerData.startLegacy(player: Player): number?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local numbers = Config.Legacy
+	if not visit or not data or not numbers.On or data.Legacy >= numbers.Most or player:GetAttribute("Carrying") then
+		return nil
+	end
+	local squad = PlayerData.getSquad(player)
+	if squad and Squad.isOn() and (squad.Trip or squad.Fallen) then
+		return nil
+	end
+	if getOwnedLevel(data, "Level") < #Economy.Stages then
+		return nil
+	end
+	data.Legacy += 1
+	data.Yen = 0
+	data.HighestLevel, data.HighestStage = 1, 1
+	show(visit)
+	announceChange(player)
+	return data.Legacy
 end
 
 -- Remembers the player's music settings. Requests checks that the song exists.

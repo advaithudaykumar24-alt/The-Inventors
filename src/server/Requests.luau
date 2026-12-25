@@ -118,6 +118,14 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			end
 		end
 	end,
+	Legacy = function(player)
+		local count = PlayerData.startLegacy(player)
+		if count then
+			notify:FireClient(player, "Success", `Legacy {count}! +{math.round(Config.Legacy.Yen * count * 100)}% Yen for good.`)
+		else
+			notify:FireClient(player, "Fail", "Finish your run and bring your squad home first.")
+		end
+	end,
 	Buy = function(player, itemId)
 		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil
 		if not item or not PlayerData.buy(player, item.Id) then

@@ -346,7 +346,7 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 	money.TextXAlignment = Enum.TextXAlignment.Left
 	money.TextColor3 = UiStyle.Colors.Yellow
 	UiStyle.fadeLetters(money)
-	money.Text = `¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
+	money.Text = `¥{Widgets.shortNumber(Widgets.getIncome(fighter))}/s`
 	money.ZIndex = 4
 
 	local role = if design then ROLES[design.Role] else nil

@@ -1,6 +1,7 @@
 --!strict
 -- Buttons, search fields, labels, rows and lists shared by every menu.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -398,11 +399,16 @@ function Widgets.chooseRow(row: Frame, theme: UiStyle.Theme, isChosen: boolean)
 	end
 end
 
+-- What a fighter earns every second for this player. A Legacy makes it more.
+function Widgets.getIncome(fighter: Economy.Owned): number
+	return Economy.getIncome(fighter) * Economy.getLegacyYen(Players.LocalPlayer)
+end
+
 -- The same for fighters that look and earn the same, and both follow or both don't, so they can share a card. One in the hotbar never does.
 function Widgets.getKind(fighter: Economy.Owned): string
 	local relics = table.clone(fighter.Relics or {})
 	table.sort(relics)
-	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}/{fighter.Evolved == true}/{fighter.Training or 0}`
+	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}/{fighter.Evolved == true}/{fighter.Training or 0}/{Economy.getLegacyYen(Players.LocalPlayer)}`
 end
 
 -- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it

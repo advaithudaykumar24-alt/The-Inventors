@@ -224,7 +224,7 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		local most = if power >= Config.MaxAbilityPower then " max" else ""
 		ability.Text = `{design.Name} x{math.floor(power * 100 + 0.5) / 100}{most}`
 		setBar((power - 1) / (Config.MaxAbilityPower - 1))
-		pills[1].Text = `{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
+		pills[1].Text = `{Widgets.shortNumber(Widgets.getIncome(fighter))}/s`
 		pills[2].Text = `x{math.floor(power * 100 + 0.5) / 100}`
 		pills[3].Text = if design.Cooldown > 0 then `{design.Cooldown}s` else "None"
 		hint.Text = if class == "Robot" then `{design.Hint}, in any slot` else `{design.Hint}, from the hotbar`

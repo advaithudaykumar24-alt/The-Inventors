@@ -175,6 +175,14 @@ return {
 		StopBefore = 24, -- studs before the end platform, where it gives up
 	},
 
+	-- Legacy: with every stage of every world unlocked, players can start the worlds and their Yen again. They keep
+	-- everything else, and earn more for good.
+	Legacy = {
+		On = true, -- false hides it. Players keep what they have
+		Yen = 0.25, -- more Yen for each Legacy, from everything that heroes and deliveries earn
+		Most = 10,
+	},
+
 	-- One event at a time, the same for everyone on the server. EventService runs them.
 	-- Times are in seconds. Reward and Luck multiply deliveries and the modifier chance.
 	Events = {

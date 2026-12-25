@@ -51,6 +51,7 @@ local THEMES: { [string]: UiStyle.Theme } = {
 	Crates = Themes.Sunset,
 	Cafe = Themes.Red,
 	Squad = Themes.Violet,
+	Legacy = Themes.Gold,
 }
 
 -- Menus where players spend Yen have a black strip at the bottom that shows how much they have,
