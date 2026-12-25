@@ -1,6 +1,6 @@
 --!strict
--- Yen counter, current goal and pop-up messages. Display only. During a run StackClient's
--- panel takes the place of the goal.
+-- Yen counter and pop-up messages. Display only. The goal at the top is gone until Crisp1237 has a
+-- new design.
 -- Everything stays clear of the chat, mobile thumbstick and jump button.
 
 local Players = game:GetService("Players")
@@ -43,19 +43,9 @@ local function createLabel(parent: Instance, name: string, size: UDim2, position
 end
 
 function Hud.start(notify: RemoteEvent)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Hud"
-	gui.ResetOnSpawn = false
-
 	local yen = Dock.Yen
 
 	local top = Vector2.new(0.5, 0)
-	local goal = createLabel(gui, "Goal", UDim2.new(0.4, 0, 0, 34), UDim2.new(0.5, 0, 0, 8), top, Colors.Panel)
-	local widest = Instance.new("UISizeConstraint")
-	widest.MaxSize = Vector2.new(420, 34)
-	widest.Parent = goal
-	local rim = goal:FindFirstChild("Border") :: UIStroke
-	rim.Color = Colors.Accent
 	-- Messages go above the house panel, or it would hide what was bought or won.
 	local messageGui = Instance.new("ScreenGui")
 	messageGui.Name = "HudMessages"
@@ -64,38 +54,19 @@ function Hud.start(notify: RemoteEvent)
 	local message = createLabel(messageGui, "Message", UDim2.new(0.6, 0, 0, 40), UDim2.new(0.5, 0, 0, 94), top, Colors.Green)
 	message.Visible = false
 
-	gui.Parent = player:WaitForChild("PlayerGui")
-	messageGui.Parent = gui.Parent
+	messageGui.Parent = player:WaitForChild("PlayerGui")
 
 	local function updateYen()
 		-- Empty until the save has loaded.
 		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
 	end
-	local function updateGoal()
+	local function showYen()
 		yen.Visible = Menus.getOpen() == nil -- menus have their own
-		if player:GetAttribute("Carrying") or Menus.getOpen() then
-			goal.Visible = false
-			return
-		end
-		goal.Visible = true
-		if player:GetAttribute("CanEquip") then
-			goal.Text = "Open Heroes to equip an ability!"
-		elseif player:GetAttribute("CanPlace") then
-			goal.Text = "Open Heroes to put one in your house!"
-		elseif player:GetAttribute("InTown") then
-			goal.Text = "Use the big portal to go to your island!"
-		else
-			goal.Text = "Pick up the fighter"
-		end
 	end
 	player:GetAttributeChangedSignal("Yen"):Connect(updateYen)
-	player:GetAttributeChangedSignal("Carrying"):Connect(updateGoal)
-	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
-	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
-	player:GetAttributeChangedSignal("CanEquip"):Connect(updateGoal)
-	Menus.onChanged(updateGoal)
+	Menus.onChanged(showYen)
 	updateYen()
-	updateGoal()
+	showYen()
 
 	local latest = 0
 	local function showMessage(text: string, success: boolean, duration: number)
