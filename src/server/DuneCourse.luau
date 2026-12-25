@@ -26,7 +26,9 @@ local ROOF_RADIUS, ROOF_MIDDLE, ROOF_STRIP = 48.4, 38, 4
 
 -- What Simulation/Crumble needs, in the first and in the last stage.
 local WAIT_FIRST, WAIT_LAST = 1.5, 0.8 -- seconds that a cracked bone holds a player
-local LONG_RIB = 1.4 -- the longest rib holds this many times longer
+local LONG_WAIT = 1.4 -- those that a player runs along hold this many times longer
+local YELLOWED = { OldDrums = true, OldFemur = true } -- the others fall apart into grey stones
+local LONG = { OldToppled = true, OldFemur = true }
 local SLIDE_FIRST, SLIDE_LAST = 1.3, 2.8 -- studs per second that a round stone slips down
 
 local DuneCourse = {}
@@ -115,9 +117,9 @@ function DuneCourse.build(folder: Instance, start: Vector3, stage: number): (num
 			if falls then
 				bone:SetAttribute("Step", index)
 				bone:SetAttribute("Falls", falls)
-				bone:SetAttribute("IsGrey", not string.match(step.Model, "^Old")) -- the colour of its pieces
+				bone:SetAttribute("IsGrey", not YELLOWED[step.Model]) -- the colour of its pieces
 				bone:SetAttribute("Home", bone.CFrame)
-				bone:SetAttribute("Wait", (WAIT_FIRST + (WAIT_LAST - WAIT_FIRST) * share) * (if step.Model == "OldRibL" then LONG_RIB else 1))
+				bone:SetAttribute("Wait", (WAIT_FIRST + (WAIT_LAST - WAIT_FIRST) * share) * (if LONG[step.Model] then LONG_WAIT else 1))
 				bone:SetAttribute("Speed", SLIDE_FIRST + (SLIDE_LAST - SLIDE_FIRST) * share)
 				CollectionService:AddTag(bone, "CrumbleStep")
 			end
