@@ -47,7 +47,7 @@ local function isScenery(part: BasePart, map: Instance, mine: unknown): boolean
 	if top.Name == mine or type(mine) ~= "string" then
 		return false
 	end
-	if names.Decorations then
+	if names.Decorations or names.Rooftops then
 		return true
 	end
 	local holder = part.Parent

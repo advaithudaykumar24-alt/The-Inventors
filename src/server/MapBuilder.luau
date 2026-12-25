@@ -17,6 +17,7 @@ local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
+local Rooftops = require(script.Parent.Rooftops)
 local VillageCourse = require(script.Parent.VillageCourse)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
@@ -260,7 +261,14 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	end
 	parent:SetAttribute("Village", isVillage)
 	setFloating(parent, x, not isVillage)
-	for index, step in if isVillage then {} else course.Steps do
+	-- Worlds 2 to 5 have rooftops too, in their own styles.
+	local isRooftops = not isVillage and Rooftops.has(level)
+	if isRooftops then
+		local along, up = Rooftops.build(folder, Vector3.new(x, GROUND, START_EDGE), level, stage)
+		edge -= along
+		top += up
+	end
+	for index, step in if isVillage or isRooftops then {} else course.Steps do
 		edge -= step.Gap
 		top += step.Rise
 		local part = Instance.new("Part")
@@ -287,7 +295,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 		end
 		edge -= step.Length
 	end
-	if not isVillage then
+	if not isVillage and not isRooftops then
 		edge -= course.LastGap
 	end
 
@@ -303,7 +311,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
 	if not isVillage then
 		dressEnd(folder, CFrame.new(x, top, edge))
-		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND, isRooftops)
 	end
 	folder.Parent = parent
 	return folder, safeZone
@@ -620,7 +628,7 @@ function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 	if level == VillageCourse.World and plot.Level ~= level and VillageCourse.isReady() then
 		-- The other world's land would stick out of the village's streets. This is all of it that is
 		-- above the sea, in the box that CourseWorlds writes.
-		local low = Vector3.new(Land.snap(plot.X - 68), 8, Land.snap(START_EDGE - 480))
+		local low = Vector3.new(Land.snap(plot.X - 68), 8, Land.snap(START_EDGE - CourseWorlds.Reach))
 		local high = Vector3.new(Land.snap(plot.X + 68), GROUND + 24, Land.snap(START_EDGE - 16))
 		Workspace.Terrain:FillRegion(Region3.new(low, high), 4, Enum.Material.Air)
 	end

@@ -2,6 +2,7 @@
 -- Shows the event that is coming or on: a banner with a countdown, a tint, and what drifts
 -- through the air. For show only. EventService on the server decides everything.
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -170,10 +171,20 @@ local function polish()
 	local island = map and map:FindFirstChild(player:GetAttribute("Island") or "")
 	local course = island and island:FindFirstChild("Course")
 	if course then
-		for _, part in course:GetChildren() do
-			if part:IsA("BasePart") and not shiny[part] and string.match(part.Name, "^Step%d") then
+		local function polishPart(part: Instance)
+			if part:IsA("BasePart") and not shiny[part] then
 				shiny[part] = part.Reflectance
 				part.Reflectance = ICE
+			end
+		end
+		for _, part in course:GetChildren() do
+			if string.match(part.Name, "^Step%d") then
+				polishPart(part)
+			end
+		end
+		for _, part in CollectionService:GetTagged("Rooftop") do
+			if part:IsDescendantOf(course) then
+				polishPart(part)
 			end
 		end
 	end
