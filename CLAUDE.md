@@ -625,8 +625,8 @@ Designed by Crisp1237, built by Crisp1237's Claude (`bone-dunes`, on top of `r15
 - **A part can't be bigger than 2,048 studs.** Roblox squashes it without a warning. So the violet sky is a shell of about 1,020 studs around the course, and everything has to fit inside.
 - **Without the models** in the place, World 2 uses its old parkour and look (**Midnight Bellfall Dunes**) by itself.
 - A fall in World 2 sounds like landing in sand (`FallSand` and `FallSandSpray`).
-- **Tested by Claude in separate copies with one player and one hero:** see the pull request. An earlier layout was finished by a robot on most routes in 30 to 35 seconds (the time limit is 55). The newest layout was only checked by calculation, and by the robot on the right way of Stage 10.
-- **Not tested:** the other routes of the newest layout, the sounds by ear, big stacks, low graphics, reduced motion, going to other worlds and to town and back, two or more players, and a real phone.
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, finished both ways of all ten stages in 27 to 32 seconds (the time limit is 55). After the sky, giants and beams were added, it did both ways of Stages 8 to 10 and one way each of Stages 5 to 7 again, dodging every beam. All crumbled steps were back after each run. Also a beam that hits, a fall, World 1 and back, the shurikens of World 1, and about 48 to 60 frames per second. No script errors.
+- **Not tested:** the live place, big stacks, low graphics, reduced motion, to town and back, two or more players, a real phone, and people dodging the beams.
 
 ### Midnight Bellfall Dunes (Level 2)
 
