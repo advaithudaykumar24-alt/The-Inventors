@@ -674,6 +674,21 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squa
 - **By eye,** in a preview in Edit mode with made-up heroes: both pages, the scene and the crests of nine heroes. All 55 heroes build with a crest.
 - **Not tested:** a playtest of any kind, so also not the crest in a house or on the course, frames per second, a phone, low graphics, reduced motion, and the sounds in the scene (two of the relic sounds) by ear.
 
+#### Every day (step 4)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad-evolve`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+
+- **Boxes while away:** a player's heroes find one every 15 minutes, 32 at most (8 hours), from the highest stage of the Ninja Village that the player has bought. They need three heroes.
+- **A golden box every day,** with an Epic hero or better (`GoldenOdds`). It counts for the promise of an Arcane hero too.
+- **Double Yen for the first 5 deliveries of a day.** The stack panel already shows the doubled amount.
+- **Three missions a day** with 2 boxes each, the same for everyone. Two are for the squad and one is for playing, so nobody has to play for the others. There is no streak: a missed day costs nothing.
+- A new day starts at midnight in UTC. `Shared/Daily` has the rules, `Config.Squad` the numbers and the list of missions, and `Client/SquadDailyPage` is the tab. `PlayerData.countDaily` counts something for the missions.
+- **To add a mission,** put it in `Config.Squad.Missions`. A new `Kind` also needs a line that counts it. Don't change the `Id` of one that players can have: the save remembers claimed ones by it.
+- **Saving:** `Golden` and `Daily` in `Squad`. 40 unopened boxes, not 20, stop new trips now.
+- The brief also wanted style to raise the modifier chance. The live game has no modifiers any more, so that was left out.
+- **Tested by Claude without a playtest,** in the same stand-in for Roblox as step 3, from this branch and merged with the live scripts: 455 checks. The golden box once a day, also after rejoining and with quick requests, 20,000 rolls of its odds, missions that can't be claimed early or twice, made-up requests, the counters, the double deliveries, the time away from 0 to 30 days, an old save, and broken values. The tests of step 3 still pass. The tab was checked by eye in a preview.
+- **Not tested:** a playtest of any kind, so also not a real delivery with double Yen (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

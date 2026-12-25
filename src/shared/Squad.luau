@@ -7,6 +7,7 @@
 -- squad is going to fall must never be sent to a device before it happens.
 
 local Config = require(script.Parent.Config)
+local Daily = require(script.Parent.Daily)
 local Economy = require(script.Parent.Economy)
 local Fighters = require(script.Parent.Fighters)
 local VillageRoutes = require(script.Parent.VillageRoutes)
@@ -61,13 +62,15 @@ export type State = {
 	Promise: number, -- the most boxes until an Arcane hero
 	Trip: { Heroes: { string }, StartedAt: number, Stage: number, Row: number, Time: number, Cleared: boolean }?,
 	Fallen: { Boxes: number, Stage: number }?,
+	Daily: Daily.Progress,
+	Golden: number, -- golden boxes, with today's
 	OfferEndsAt: number?, -- in server time, like the next one
 	ChoiceEndsAt: number?,
 	News: News?,
 }
--- What just happened: Sent, Slipped, Cleared, Back, Fell, Gift, Saved, Lost, LetGo, Faster or Evolved. Next is a
--- stage that they could have gone on to, if the player had bought it. Free and Caught are boxes that a skill of
--- the squad added. Away means that it happened while the player was away.
+-- What just happened: Sent, Slipped, Cleared, Back, Fell, Gift, Saved, Lost, LetGo, Faster, Evolved, Found or
+-- Mission. Next is a stage that they could have gone on to, if the player had bought it. Free and Caught are boxes
+-- that a skill of the squad added. Away means that it happened while the player was away.
 export type News = {
 	Kind: string,
 	Key: string?,

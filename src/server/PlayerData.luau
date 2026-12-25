@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Squad = require(ReplicatedStorage.Shared.Squad)
@@ -69,6 +70,8 @@ export type SquadSave = {
 	Fallen: { Boxes: number, Stage: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
 	Sent: number, -- how many trips there were
 	SinceArcane: number, -- boxes opened since the last Arcane hero
+	Golden: number, -- golden boxes, without the one of today
+	Daily: Daily.Progress,
 	HadGift: boolean?, -- the first heroes, for players without any
 }
 
@@ -79,6 +82,7 @@ type Visit = {
 	Pending: number,
 	CanSave: boolean,
 	Closed: boolean, -- the player has left
+	Away: number, -- seconds since they last played, until the squad has used it
 }
 
 local AUTOSAVE_TIME = 60
@@ -181,6 +185,17 @@ local function prepareSquad(data: SaveStore.Data)
 	saved.Boxes = boxes
 	saved.Sent = wholeNumber(saved.Sent, 0)
 	saved.SinceArcane = wholeNumber(saved.SinceArcane, 0)
+	saved.Golden = wholeNumber(saved.Golden, 0)
+	local day = saved.Daily
+	if type(day) ~= "table" or type(day.Counts) ~= "table" or type(day.Claimed) ~= "table" then
+		saved.Daily = Daily.new(-1) -- renewed as soon as someone asks for it
+	else
+		day.Day = if type(day.Day) == "number" then day.Day else -1
+		day.Deliveries = wholeNumber(day.Deliveries, 0)
+		for kind, count in day.Counts do
+			day.Counts[kind] = wholeNumber(count, 0)
+		end
+	end
 	local trip = saved.Trip
 	if type(trip) ~= "table" or type(trip.Heroes) ~= "table" or type(trip.At) ~= "number" then
 		saved.Trip = nil
@@ -355,6 +370,7 @@ local function open(visit: Visit)
 		local earned, away = payOffline(data)
 		data.Yen += visit.Pending
 		visit.Pending = 0
+		visit.Away = if type(data.LastSeen) == "number" then math.max(os.time() - data.LastSeen, 0) else 0
 		visit.Data = data
 		if visit.Closed then
 			finalSave(visit) -- they left while it was loading
@@ -400,6 +416,7 @@ local function onPlayerAdded(player: Player)
 		Pending = 0,
 		CanSave = false,
 		Closed = false,
+		Away = 0,
 	}
 	visits[player] = visit
 
@@ -620,6 +637,56 @@ end
 function PlayerData.getSquad(player: Player): SquadSave?
 	local data = getData(player)
 	return if data then data.Squad else nil
+end
+
+-- How many seconds the player was away before this visit. Only once: the next time it is 0.
+function PlayerData.takeAway(player: Player): number
+	local visit = visits[player]
+	local away = if visit and visit.Data then visit.Away else 0
+	if visit then
+		visit.Away = 0
+	end
+	return away
+end
+
+-- What the player has done today, or nothing without a squad. It starts again every day.
+function PlayerData.getDaily(player: Player): Daily.Progress?
+	local squad = PlayerData.getSquad(player)
+	if not squad or not Squad.isOn() then
+		return nil
+	end
+	local today = Daily.getDay(os.time())
+	if squad.Daily.Day ~= today then
+		squad.Daily = Daily.new(today)
+	end
+	return squad.Daily
+end
+
+-- Counts something for today's missions.
+function PlayerData.countDaily(player: Player, kind: string, count: number)
+	local progress = PlayerData.getDaily(player)
+	if progress then
+		progress.Counts[kind] = (progress.Counts[kind] or 0) + count
+	end
+end
+
+-- Whether the next delivery pays double, as the first ones of a day do.
+function PlayerData.isDouble(player: Player): boolean
+	local progress = PlayerData.getDaily(player)
+	return progress ~= nil and Daily.isDouble(progress)
+end
+
+-- Call it once for every delivery, after its Yen has been worked out.
+function PlayerData.countDelivery(player: Player, heroes: number)
+	local progress = PlayerData.getDaily(player)
+	if progress then
+		progress.Deliveries += 1
+		PlayerData.countDaily(player, "Runs", 1)
+		PlayerData.countDaily(player, "Heroes", heroes)
+		if heroes >= 2 then
+			PlayerData.countDaily(player, "Pairs", 1)
+		end
+	end
 end
 
 -- Whether this fighter is on a trip. Then it can't be sold.

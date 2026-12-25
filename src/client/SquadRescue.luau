@@ -187,6 +187,10 @@ function SquadRescue.start(request: RemoteEvent)
 					say(`Your squad fell on Stage {news.Stage}!{caught} You can save the rest at home.`)
 				end
 			end)
+		elseif news.Kind == "Found" then
+			task.spawn(say, `Welcome back! Your heroes found {count(news.Boxes or 0)}.`)
+		elseif news.Kind == "Mission" then
+			task.spawn(say, `Mission done! +{count(news.Boxes or 0)}.`)
 		elseif news.Kind == "LetGo" then
 			task.spawn(say, "The boxes are gone. Your heroes are fine!")
 		end

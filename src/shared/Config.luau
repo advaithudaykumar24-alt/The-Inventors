@@ -98,7 +98,7 @@ return {
 		-- (Bank), or send the squad on to the next stage (Push). A fall drops the ones they had.
 		Rows = { 2, 3, 4, 6, 10 },
 		PushTime = 25, -- seconds to choose. Without an answer they are banked
-		MostBoxes = 20, -- with this many unopened, no new trip starts
+		MostBoxes = 40, -- with this many unopened, no new trip starts
 		OpenAtOnce = 5, -- boxes. More cards don't fit on a phone
 		-- The chance to clear a stage: Chance, and what each hero adds, less StageChance for every stage after the
 		-- first. Always between LeastChance and BestChance.
@@ -128,6 +128,30 @@ return {
 		GlideChance = 0.05, -- Sorcerer
 		MoreBoxes = { 1, 3 }, -- Robot, before and after evolving
 		Promise = 1000, -- the most boxes until an Arcane hero
+		-- Boxes that the heroes find while the player is away: one every FindTime seconds, FindMost at most. Players
+		-- need enough heroes for a squad.
+		FindTime = 900,
+		FindMost = 32, -- 8 hours
+		-- Every day: a golden box with better odds (the rarities in the order of Config.Rarities), double Yen for the
+		-- first deliveries, and three missions. Shared/Daily picks two from Squad and one from Play. SquadService
+		-- counts each Kind.
+		GoldenOdds = { 0, 70, 24, 5.5, 0.5 },
+		DoubleDeliveries = 5,
+		MissionBoxes = 2,
+		Missions = {
+			Squad = {
+				{ Id = "Send3", Text = "Send your squad 3 times", Kind = "Sent", Goal = 3, Icon = "person-running", Sign = "走" },
+				{ Id = "Open6", Text = "Open 6 boxes", Kind = "Opened", Goal = 6, Icon = "gift-box", Sign = "箱" },
+				{ Id = "Clear4", Text = "Clear 4 stages with your squad", Kind = "Cleared", Goal = 4, Icon = "crown", Sign = "勝" },
+				{ Id = "Train2", Text = "Train heroes 2 times", Kind = "Trained", Goal = 2, Icon = "lightning-bolt", Sign = "力" },
+				{ Id = "Bank5", Text = "Bring home 5 boxes", Kind = "Banked", Goal = 5, Icon = "house", Sign = "家" },
+			},
+			Play = {
+				{ Id = "Deliver3", Text = "Deliver 3 heroes yourself", Kind = "Heroes", Goal = 3, Icon = "star", Sign = "星" },
+				{ Id = "Pair1", Text = "Deliver 2 heroes in one run", Kind = "Pairs", Goal = 1, Icon = "backpack", Sign = "双" },
+				{ Id = "Runs2", Text = "Make 2 deliveries", Kind = "Runs", Goal = 2, Icon = "star", Sign = "星" },
+			},
+		},
 		OfferTime = 15, -- seconds to choose "Save them!"
 		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
 		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue

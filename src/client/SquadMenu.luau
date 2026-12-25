@@ -9,6 +9,7 @@ local Squad = require(Shared:WaitForChild("Squad"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
+local SquadDailyPage = require(script.Parent:WaitForChild("SquadDailyPage"))
 local SquadTrainPage = require(script.Parent:WaitForChild("SquadTrainPage"))
 local SquadTripPage = require(script.Parent:WaitForChild("SquadTripPage"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -23,7 +24,7 @@ export type Page = {
 type Tab = { Name: string, Button: TextButton, Dot: Frame, Frame: Frame, Page: Page }
 
 local SIZE = Vector2.new(620, 366) -- phones have no room for a higher one
-local TABS_AT = Vector2.new(300, 9.5) -- behind the point of the banner
+local TABS_AT = Vector2.new(310, 9.5) -- behind the point of the banner
 local TABS_END = SIZE.X - 54 -- before the X
 local TAB_GAP = 5
 
@@ -54,6 +55,7 @@ function SquadMenu.start(request: RemoteEvent)
 	local pages: { { Name: string, Create: (Frame, RemoteEvent) -> Page } } = {
 		{ Name = "Squad", Create = SquadTripPage.create },
 		{ Name = "Train", Create = SquadTrainPage.create },
+		{ Name = "Daily", Create = SquadDailyPage.create },
 	}
 	local wide = math.min((TABS_END - TABS_AT.X + TAB_GAP) / #pages - TAB_GAP, 92)
 	for index, page in pages do
@@ -115,10 +117,9 @@ end
 
 function SquadMenu.update(new: Squad.State)
 	state = new
-	-- The first page also remembers the last squad, so it always has to know. The others only while they show.
-	tabs[1].Page.update(new)
-	if current ~= 1 then
-		tabs[current].Page.update(new)
+	-- Also the hidden ones, because they may have news for the button.
+	for _, tab in tabs do
+		tab.Page.update(new)
 	end
 end
 

@@ -100,6 +100,9 @@ local function getReward(player: Player, delivery: Delivery): number
 	for _, fighter in delivery.Stack do
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
+	if PlayerData.isDouble(player) then
+		total *= 2
+	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
 	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
@@ -541,6 +544,7 @@ local function checkPlayer(player: Player)
 			rescue(count)
 			return
 		end
+		local isDouble = PlayerData.isDouble(player)
 		local style = Parkour.Ranks[Parkour.getRank(Parkour.getPoints(humanoid) - delivery.Points)]
 		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
@@ -559,6 +563,7 @@ local function checkPlayer(player: Player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			PlayerData.addTime(player, Economy.getProgress(plot.Level, plot.Stage), os.clock() - delivery.PickedAt)
+			PlayerData.countDelivery(player, count) -- before addFighters, which updates the screen
 			if PlayerData.addFighters(player, delivered) then
 				reveal:FireClient(player, shown)
 			else
@@ -569,6 +574,9 @@ local function checkPlayer(player: Player)
 				else `{count} heroes delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
 			if style.Bonus > 0 then
 				text ..= ` (Style {style.Name}: +{math.round(style.Bonus * 100)}%)`
+			end
+			if isDouble then
+				text ..= " Double Yen!"
 			end
 			notify:FireClient(player, "Success", text)
 		end

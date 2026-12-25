@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Daily = require(Shared:WaitForChild("Daily"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local Squad = require(Shared:WaitForChild("Squad"))
@@ -25,7 +26,7 @@ local SLOT, SLOT_GAP = 64, 20
 
 local SquadTripPage = {}
 
-local state: Squad.State = { Owned = {}, Boxes = 0, Unlocked = 1, Times = {}, Promise = Numbers.Promise }
+local state: Squad.State = { Owned = {}, Boxes = 0, Unlocked = 1, Times = {}, Promise = Numbers.Promise, Daily = Daily.new(0), Golden = 0 }
 local stage = 1 -- where the next squad goes
 local chosen: { string } = {} -- keys
 local refresh: () -> () = function() end

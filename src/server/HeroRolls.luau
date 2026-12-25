@@ -55,6 +55,11 @@ function HeroRolls.ofRarity(level: number, rarity: string): Fighters.Fighter
 	return list[random:NextInteger(1, #list)]
 end
 
+-- odds has a weight for every rarity, in the order of Config.Rarities.
+function HeroRolls.withOdds(level: number, odds: { number }): Fighters.Fighter
+	return HeroRolls.ofRarity(level, Config.Rarities[pick(odds)].Name)
+end
+
 function HeroRolls.fighter(level: number, stage: number): Fighters.Fighter
 	return HeroRolls.ofRarity(level, Config.Rarities[pick(Economy.getStage(level, stage).Odds)].Name)
 end

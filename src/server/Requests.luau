@@ -94,6 +94,12 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	SaveBoxes = function(player, wants)
 		SquadService.rescue(player, wants)
 	end,
+	OpenGolden = function(player)
+		SquadService.openGolden(player)
+	end,
+	ClaimMission = function(player, id)
+		SquadService.claim(player, id)
+	end,
 	TrainHero = function(player, key)
 		SquadService.train(player, key)
 	end,

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Squad = require(ReplicatedStorage.Shared.Squad)
@@ -49,6 +50,7 @@ local choices: { [Player]: number } = {} -- when the choice between Bank and Pus
 local joinedAt: { [Player]: number } = {}
 local isMoving: { [Player]: boolean } = {} -- a rescue is about to start on another course
 local times: { [Player]: { number } } = {} -- how long trips take on each stage
+local days: { [Player]: number } = {} -- the day that their screen shows
 
 -- Counts for Creator Hub. The names of the fields must stay the same, or the charts split.
 local function log(player: Player, event: string, value: number, field: string)
@@ -72,6 +74,15 @@ end
 
 local function isUnlocked(player: Player, stage: number): boolean
 	return Squad.isStage(stage) and Economy.getProgress(Numbers.Level, stage) <= PlayerData.getUpgrades(player).Progress
+end
+
+-- The highest stage that they have bought.
+local function getHighest(player: Player): number
+	local highest = 1
+	while isUnlocked(player, highest + 1) do
+		highest += 1
+	end
+	return highest
 end
 
 local function getTimes(player: Player): { number }
@@ -100,20 +111,20 @@ end
 
 local function send(player: Player, news: Squad.News?)
 	local saved = PlayerData.getSquad(player)
-	if not saved then
+	local today = PlayerData.getDaily(player)
+	if not saved or not today then
 		return
 	end
-	local unlocked = 1
-	while isUnlocked(player, unlocked + 1) do
-		unlocked += 1
-	end
+	days[player] = today.Day
 	local offer, choice = offers[player], choices[player]
 	local trip = saved.Trip
 	player:SetAttribute("SquadStage", if trip and not trip.Cleared then trip.Stage else nil) -- for Simulation/Shelter
 	local state: Squad.State = {
 		Owned = PlayerData.getFighters(player) :: { any },
 		Boxes = countBoxes(saved),
-		Unlocked = unlocked,
+		Unlocked = getHighest(player),
+		Daily = today,
+		Golden = saved.Golden + (if today.Golden then 0 else 1),
 		Times = getTimes(player), -- before the skills of a squad
 		Promise = Numbers.Promise - saved.SinceArcane,
 		-- Never the section where they fall.
@@ -154,6 +165,7 @@ local function bank(player: Player, saved: PlayerData.SquadSave, trip: PlayerDat
 	saved.Trip = nil
 	choices[player] = nil
 	addBoxes(saved, trip.Stage, boxes)
+	PlayerData.countDaily(player, "Banked", boxes)
 	log(player, "SquadBank", boxes, `Stages - {trip.Row}`)
 	send(player, {
 		Kind = "Back",
@@ -179,6 +191,9 @@ local function finishTrip(player: Player, saved: PlayerData.SquadSave, isAway: b
 	local length = if fall then Squad.getPlan(trip.Stage, trip.Time).Falls[fall].Time else trip.Time
 	if os.time() - trip.At < length then
 		return
+	end
+	if not fall then
+		PlayerData.countDaily(player, "Cleared", 1)
 	end
 	if fall then
 		local heroes = getHeroes(player, trip.Heroes)
@@ -277,6 +292,14 @@ local function begin(player: Player, saved: PlayerData.SquadSave)
 			return
 		end
 	end
+	-- What their heroes found while they were away.
+	local found = math.min(PlayerData.takeAway(player) // Numbers.FindTime, Numbers.FindMost)
+	if found > 0 and #PlayerData.getFighters(player) >= Numbers.Size then
+		addBoxes(saved, getHighest(player), found)
+		log(player, "SquadFound", found, "Found")
+		send(player, { Kind = "Found", Boxes = found })
+		return
+	end
 	send(player)
 end
 
@@ -339,6 +362,7 @@ function SquadService.send(player: Player, keys: unknown, stage: unknown)
 	end
 	startStage(player, saved, heroes, stage :: number, 1, false)
 	saved.Sent += 1
+	PlayerData.countDaily(player, "Sent", 1)
 	log(player, "SquadSent", 1, if saved.Sent == 1 then "Trip - First" else "Trip - Again")
 	send(player, { Kind = "Sent" })
 end
@@ -365,22 +389,78 @@ function SquadService.choose(player: Player, wantsPush: unknown)
 	send(player, { Kind = "Sent" })
 end
 
+-- How many of these boxes the player can open now. Says why if it is none.
+local function countOpening(player: Player, wanted: number): number
+	if player:GetAttribute("Carrying") then
+		notify:FireClient(player, "Fail", "Finish your run before you open a box.")
+		return 0
+	end
+	local count = math.min(wanted, Numbers.OpenAtOnce)
+	while count > 0 and not PlayerData.canHold(player, count) do
+		count -= 1
+	end
+	if count == 0 then
+		notify:FireClient(player, "Fail", "Your inventory is full, so the box stays closed. Sell or place a hero first.")
+	end
+	return count
+end
+
+-- Who is in a box. After enough boxes without one, it is an Arcane hero.
+local function roll(saved: PlayerData.SquadSave, rollHero: () -> Fighters.Fighter): Fighters.Fighter
+	saved.SinceArcane += 1
+	local fighter = if saved.SinceArcane >= Numbers.Promise then HeroRolls.ofRarity(Numbers.Level, "Arcane") else rollHero()
+	if fighter.Rarity == "Arcane" then
+		saved.SinceArcane = 0
+	end
+	return fighter
+end
+
+-- Today's golden box, or one that the player has won.
+function SquadService.openGolden(player: Player)
+	local saved, today = PlayerData.getSquad(player), PlayerData.getDaily(player)
+	if not isRunning or not saved or not today or (today.Golden and saved.Golden < 1) or countOpening(player, 1) == 0 then
+		return
+	end
+	local index, since = PlayerData.getIndex(player), saved.SinceArcane
+	local fighter = roll(saved, function()
+		return HeroRolls.withOdds(Numbers.Level, Numbers.GoldenOdds)
+	end)
+	if not PlayerData.addFighters(player, { { Id = fighter.Id } }) then
+		saved.SinceArcane = since
+		return
+	end
+	if today.Golden then
+		saved.Golden -= 1
+	else
+		today.Golden = true
+	end
+	PlayerData.countDaily(player, "Opened", 1)
+	log(player, "SquadGolden", 1, `Rarity - {fighter.Rarity}`)
+	reveal:FireClient(player, { { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = getHighest(player) } })
+	send(player)
+end
+
+-- The boxes for one of today's missions, once.
+function SquadService.claim(player: Player, id: unknown)
+	local saved, today = PlayerData.getSquad(player), PlayerData.getDaily(player)
+	local mission = if today then Daily.getMission(today.Day, id) else nil
+	if not isRunning or not saved or not today or not mission or today.Claimed[mission.Id] or not Daily.isDone(today, mission) then
+		return
+	end
+	today.Claimed[mission.Id] = true
+	addBoxes(saved, getHighest(player), Numbers.MissionBoxes)
+	log(player, "SquadMission", 1, `Mission - {mission.Id}`)
+	send(player, { Kind = "Mission", Boxes = Numbers.MissionBoxes })
+end
+
 -- Opens as many boxes as fit on the screen and in the inventory, the ones from the highest stages first.
 function SquadService.open(player: Player)
 	local saved = PlayerData.getSquad(player)
 	if not isRunning or not saved or countBoxes(saved) < 1 then
 		return
 	end
-	if player:GetAttribute("Carrying") then
-		notify:FireClient(player, "Fail", "Finish your run before you open a box.")
-		return
-	end
-	local count = math.min(countBoxes(saved), Numbers.OpenAtOnce)
-	while count > 0 and not PlayerData.canHold(player, count) do
-		count -= 1
-	end
+	local count = countOpening(player, countBoxes(saved))
 	if count == 0 then
-		notify:FireClient(player, "Fail", "Your inventory is full, so the box stays closed. Sell or place a hero first.")
 		return
 	end
 
@@ -395,18 +475,15 @@ function SquadService.open(player: Player)
 		end
 		local name = tostring(stage)
 		saved.Boxes[name] = if saved.Boxes[name] > 1 then saved.Boxes[name] - 1 else nil
-		saved.SinceArcane += 1
-		local fighter = if saved.SinceArcane >= Numbers.Promise
-			then HeroRolls.ofRarity(Numbers.Level, "Arcane")
-			else HeroRolls.fighter(Numbers.Level, stage)
-		if fighter.Rarity == "Arcane" then
-			saved.SinceArcane = 0
-		end
+		local fighter = roll(saved, function()
+			return (HeroRolls.fighter(Numbers.Level, stage))
+		end)
 		table.insert(heroes, { Id = fighter.Id })
 		table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = stage })
 		index[fighter.Id] = true
 	end
 	if PlayerData.addFighters(player, heroes) then
+		PlayerData.countDaily(player, "Opened", count)
 		reveal:FireClient(player, shown)
 	else
 		saved.Boxes, saved.SinceArcane = before, since
@@ -417,7 +494,9 @@ end
 -- Yen for the next level of training. key is one of the player's fighters.
 function SquadService.train(player: Player, key: unknown)
 	if isRunning and type(key) == "string" and PlayerData.trainFighter(player, key) then
+		PlayerData.countDaily(player, "Trained", 1)
 		log(player, "SquadTrain", getHeroes(player, { key })[1].Training or 0, "Train")
+		send(player)
 	end
 end
 
@@ -525,6 +604,7 @@ function SquadService.start()
 		joinedAt[player] = nil
 		isMoving[player] = nil
 		times[player] = nil
+		days[player] = nil
 	end)
 
 	task.spawn(function()
@@ -537,6 +617,10 @@ function SquadService.start()
 						begin(player, saved)
 					end
 					finishTrip(player, saved, isNew)
+					local today = PlayerData.getDaily(player)
+					if today and days[player] ~= today.Day then
+						send(player) -- a new day
+					end
 					updateChoice(player, saved)
 					updateOffer(player, saved)
 				end
