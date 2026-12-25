@@ -87,15 +87,15 @@ RaceConfig.Relics = {
 	Prices = { Common = 500, Uncommon = 1500, Rare = 5000, Fabled = 20000, Divine = 60000 }, -- the first one, times the Income of the player's highest world
 	Half = 1, -- with this much Power, a hero has half of what relics can ever give
 	-- What endless Power gets close to and never reaches. With these, the best heroes with three Divine ★★★
-	-- relics at +20 beat a 10% faster runner without relics in about 2 of 3 races, and lose to a 20% faster
-	-- one about as often. Higher numbers make collecting count more, and lower ones practice.
-	Most = { Cooldown = -0.35, Duration = 0.3, Percent = 0.25, Range = 0.35, Radius = 0.2, Force = 0.2, Warp = 0.25 },
+	-- relics at +20 are level with a runner without relics who is 30% faster. Higher numbers make collecting
+	-- count more, and lower ones practice.
+	Most = { Cooldown = -0.5, Duration = 0.5, Percent = 0.55, Range = 0.4, Radius = 0.25, Force = 0.25, Warp = 0.3 },
 }
 
 RaceConfig.Limits = { -- whatever the abilities and relics say
 	Stun = 1.5,
 	Slow = 0.55, -- nobody gets slower than 45% of their speed
-	Speed = 0.5,
+	Speed = 0.6,
 	WarpShare = 0.05, -- of the track, for one use
 	Cooldown = 0.5, -- the shortest, as a share of the normal one, with relics and catching up together
 }
