@@ -30,9 +30,16 @@ local LOW = { TreeA = true, TreeB = true, TreeC = true, Rubble = true, Backbone 
 local MOON = { X = -700, Along = 950, Up = 500, Scale = 13, Roll = 0.75 }
 local EYE = Vector3.new(0, 22, 0) -- where players see it from
 local NEARER, HIGHER = 0.7, 140 -- how far away it is in the violet sky, which is a shell of 2,048 studs: the limit for a part
-local MOON_WHITE = Color3.fromRGB(252, 252, 255)
+local MOON_WHITE = Color3.fromRGB(232, 236, 248) -- not pure white, or it glares
 local SHINE_WHITE = Color3.fromRGB(190, 206, 255)
-local DARK_WHITE = Color3.fromRGB(34, 36, 48) -- the part of the moon in shadow
+local NIGHT = Color3.fromRGB(10, 13, 25) -- the sky behind it up to Stage 4
+local FADES = { 0, 0.14, 0.3, 0.46, 0.62, 0.76, 0.87 } -- how much each band of it has of the sky
+-- Clouds in front of it, in units of the moon: it is 20 wide.
+local CLOUDS = {
+	{ X = -5, Y = -6.5, Long = 38, Tall = 7, Rise = 1.5 },
+	{ X = 9, Y = -2, Long = 30, Tall = 4.5, Rise = -1 },
+	{ X = 2, Y = -11, Long = 46, Tall = 9, Rise = 0.5 },
+}
 
 -- The violet sky from Stage 5, with banks of purple mist around the mountains and up in the sky.
 local SKY = Color3.fromRGB(83, 77, 97) -- looks right in the live place. A test copy has other light, and shows it greyer.
@@ -43,7 +50,10 @@ local BANKS, LOW_BANKS = 46, 16
 local DRIFT = 0.004 -- radians per second
 
 -- These glow in one colour. Their picture has to go before they are in the world, or they stay dull.
-local GLOWS = { Crescent = true, VioletSky = true }
+local GLOWS: { [string]: boolean } = { VioletSky = true, MoonDark = true, MoonSeas = true }
+for index in FADES do
+	GLOWS[`MoonBand{index}`] = true
+end
 
 -- What it looks like when a step crumbles or slips away. Simulation/Crumble decides when.
 local SHARDS = 12 -- pieces of one step
@@ -108,33 +118,57 @@ local function add(folder: Instance, model: string, frame: CFrame, scale: number
 	return part
 end
 
--- A crescent, the rest of the moon in shadow behind it, and soft light around it.
+-- A crescent that fades into the sky: seven bands from its bright edge to the dark side, which has nearly the colour
+-- of the sky. Around it soft light, and in front of it thin clouds in the colours of the sky.
 local function addMoon(folder: Instance, start: CFrame, near: number)
-	local size = MOON.Scale * near -- closer and smaller, so it looks the same
 	local isNear = near < 1
+	local size = MOON.Scale * near -- closer and smaller, so it looks the same
+	local sky = if isNear then SKY else NIGHT
 	local spot = EYE + (Vector3.new(MOON.X, MOON.Up + (if isNear then HIGHER else 0), -MOON.Along) - EYE) * near
 	local at = start * CFrame.lookAt(spot, spot * 2 - EYE) * CFrame.Angles(0, 0, MOON.Roll) -- its front looks at the players
-	local moon = add(folder, "Crescent", at, size)
-	if moon then
-		VillageDrama.light(moon, MOON_WHITE)
-		moon.CastShadow = false
+	local function layer(model: string, share: number)
+		local part = add(folder, model, at, size)
+		if part then
+			VillageDrama.light(part, MOON_WHITE:Lerp(sky, share))
+			part.CastShadow = false
+		end
 	end
-	local dark = Instance.new("Part")
-	dark.Name = "MoonShadow"
-	dark.Shape = Enum.PartType.Cylinder
-	dark.Anchored = true
-	dark.CanCollide, dark.CanQuery, dark.CanTouch, dark.CastShadow = false, false, false, false
-	dark.Material = Enum.Material.Neon
-	dark.Color = DARK_WHITE
-	dark.Size = Vector3.new(1, 19.7 * size, 19.7 * size)
-	dark.CFrame = at * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi / 2, 0)
-	dark.Parent = folder
+	layer("MoonDark", 0.95)
+	for index, share in FADES do
+		layer(`MoonBand{index}`, share)
+	end
+	layer("MoonSeas", 0.1)
 	-- Far behind it on the same line of sight, so the moon hides the bright middle.
-	local back = VillageDrama.holder(start * CFrame.new(spot + (spot - EYE).Unit * (if isNear then 70 else 260)))
-	for _, ring in if isNear then { { 34, 0.45 }, { 26, 0.5 } } else { { 84, 0.45 }, { 44, 0.6 } } do
-		VillageDrama.glow(back, ring[1] * size, ring[1] * size, 0, SHINE_WHITE, ring[2], 0)
+	local way = (spot - EYE).Unit
+	local back = VillageDrama.holder(start * CFrame.new(spot + way * (if isNear then 70 else 260)))
+	local shine = SHINE_WHITE:Lerp(sky, 0.35)
+	for _, ring in if isNear then { { 72, 0.86 }, { 48, 0.78 }, { 32, 0.66 } } else { { 120, 0.86 }, { 80, 0.78 }, { 48, 0.68 } } do
+		VillageDrama.glow(back, ring[1] * size, ring[1] * size, 0, shine, ring[2], 0)
 	end
 	back.Parent = folder
+
+	local front = VillageDrama.holder(start * CFrame.lookAlong(spot - way * 40 * near, way))
+	front.Name = "MoonClouds"
+	for index, cloud in CLOUDS do
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Position = Vector3.new(cloud.X - cloud.Long / 2, cloud.Y, 0) * size
+		to.Position = Vector3.new(cloud.X + cloud.Long / 2, cloud.Y + cloud.Rise, 0) * size
+		from.Parent, to.Parent = front, front
+		local bank = Instance.new("Beam")
+		bank.Name = `MoonCloud{index}`
+		bank.Texture = MIST_TEXTURE
+		bank.TextureMode = Enum.TextureMode.Stretch
+		bank.TextureSpeed = 0
+		bank.Attachment0, bank.Attachment1 = from, to
+		bank.Segments = 8
+		bank.Width0, bank.Width1 = cloud.Tall * size, cloud.Tall * size
+		bank.FaceCamera = true
+		bank.LightEmission, bank.LightInfluence = 0, 0
+		bank.Color = ColorSequence.new(sky:Lerp(shine, 0.22))
+		bank.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(0.7, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		bank.Parent = front
+	end
+	front.Parent = folder
 end
 
 -- Soft puffs that always face the camera. They all hang on one block, so turning it lets them drift.
