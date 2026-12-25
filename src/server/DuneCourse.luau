@@ -1,6 +1,9 @@
 --!strict
--- The course of World 2, by Crisp1237: winding ways over ribs, pillars and odd bones that stand in
--- white sand, and that meet on a small skull with its ribs behind it. Some of them crumble or slip away. MapBuilder uses it for World 2.
+-- The course of World 2, by Crisp1237: a parkour course like the one in the Ninja Village, but of bones and
+-- broken pillars that stand in white sand. Three routes run next to each other: from bone to bone, from side
+-- to side between walls, along long walls, on bars and ropes, and down a backbone. In the middle one there is
+-- a skull with its ribs behind it, and beams on both sides of it to change to another route. Some steps
+-- crumble or slip away. The moves are in Shared/Simulation/Parkour. MapBuilder uses this for World 2.
 --
 -- The models were made in Blender, and are in ReplicatedStorage.BoneDunesModels (only in the place, not
 -- in this repo). Without them isReady() is false, and MapBuilder builds the old parkour instead.
@@ -30,6 +33,11 @@ local LONG_WAIT = 1.4 -- those that a player runs along hold this many times lon
 local YELLOWED = { OldDrums = true, OldFemur = true } -- the others fall apart into grey stones
 local LONG = { OldToppled = true, OldFemur = true }
 local SLIDE_FIRST, SLIDE_LAST = 1.3, 2.8 -- studs per second that a round stone slips down
+
+-- For Simulation/Parkour: the bar between two ribs to swing on, and the ropes to slide down.
+local BAR = V(12.4, 0.5, 0.5)
+local BAR_UP = 7 -- above the way
+local ROPE, ROPE_COLOR = 0.35, Color3.fromRGB(150, 34, 38)
 
 local DuneCourse = {}
 
@@ -103,12 +111,25 @@ local function solids(parent: Instance, model: string, frame: CFrame, scale: num
 	return parts
 end
 
+-- A bar or a rope. Its tag is what makes players hold on to it.
+local function line(parent: Instance, name: string, tag: string, size: Vector3, at: CFrame): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.Size = size
+	part.CFrame = at
+	CollectionService:AddTag(part, tag)
+	part.Parent = parent
+	return part
+end
+
 -- start is the middle of the front edge of the start. Returns how far away the finish begins, and how
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
 function DuneCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
 	local share = (stage - 1) / (#DuneData.Stages - 1)
 	for index, step in DuneData.Stages[stage] do
-		local frame = CFrame.new(start + V(step.X, step.Up, -step.Along)) * CFrame.Angles(0, step.Turn, 0)
+		local frame = CFrame.new(start + V(step.X, step.Up, -step.Along)) * CFrame.Angles(0, step.Turn, 0) * CFrame.Angles(step.Pitch or 0, 0, 0) * CFrame.Angles(0, 0, -(step.Roll or 0))
 		local falls = DuneData.Falls[step.Model]
 		for _, look in show(folder, step.Model, `Step{index}`, frame, step.Scale) do
 			look:SetAttribute("LookOf", if falls then index else nil) -- Client/BoneDunes moves what players see
@@ -124,6 +145,15 @@ function DuneCourse.build(folder: Instance, start: Vector3, stage: number): (num
 				CollectionService:AddTag(bone, "CrumbleStep")
 			end
 		end
+		if step.Model == "BarGate" then -- the model shows its bar already
+			line(folder, "Bar", "SwingBar", BAR * step.Scale, frame * CFrame.new(0, BAR_UP * step.Scale, 0)).Transparency = 1
+		end
+	end
+	for _, ends in DuneData.Ropes[stage] do
+		local from, to = start + ends[1] * V(1, 1, -1), start + ends[2] * V(1, 1, -1)
+		local rope = line(folder, "Rope", "Zipline", V(ROPE, ROPE, (to - from).Magnitude), CFrame.lookAt((from + to) / 2, to))
+		rope.Color = ROPE_COLOR
+		rope.Material = Enum.Material.Fabric
 	end
 	local hub = CFrame.new(start + V(0, DuneData.Hub.Up, -DuneData.Hub.Along))
 	show(folder, "Beast", "Beast", hub, 1)
