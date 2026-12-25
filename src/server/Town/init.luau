@@ -194,7 +194,7 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local spot = Ground.RacePortal
 	local foot = Vector3.new(spot.X, Ground.getHeight(spot.X, spot.Y), -spot.Y)
 	local mouth = RaceGate(town, center * CFrame.lookAt(foot, Vector3.new(0, foot.Y, SPAWN_BACK)))
-	local race = addPrompt(mouth, Vector3.new(0, -2.6, -2.5), "Race!", "Race portal")
+	local race = addPrompt(mouth, Vector3.new(0, -2.6, -2.5), "PVP!", "PVP portal")
 	race.MaxActivationDistance = 14
 	race:AddTag("RaceGate")
 

@@ -148,10 +148,10 @@ return function(parent: Instance, place: CFrame): BasePart
 		Brush.bar(t, (board * V(side * 5.6, -2.8, 0)), (board * V(side * 5.6, 2.9, 0)), 0.5, BRASS, nil, M.Metal)
 		Brush.bar(t, (board * V(side * 4.2, -2.4, 0.4)), (around(side * 0.42, OUTER - 0.4, -0.6)).Position, 0.6, IRON, nil, M.Metal)
 	end
-	addSign(t.Put(V(10.6, 2.9, 0.3), board * C(0, 0.75, -0.25), UiStyle.Colors.Red:Lerp(Color3.new(), 0.18)), "RACE")
+	addSign(t.Put(V(10.6, 2.9, 0.3), board * C(0, 0.75, -0.25), UiStyle.Colors.Red:Lerp(Color3.new(), 0.18)), "PVP")
 	local status = t.Put(V(10.6, 1.35, 0.3), board * C(0, -1.45, -0.25), INK)
 	status.Name = "Status"
-	addSign(status, "STEP IN TO RACE")
+	addSign(status, "STEP IN TO PLAY")
 
 	for _, side in { -1, 1 } do
 		flag(t, side)

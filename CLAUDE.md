@@ -270,7 +270,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 
 **What players do**
 
-- They step into the **race portal** in town, or use its prompt. When two of them wait, 15 seconds count down (5 once six wait), and everyone who waits is taken to a random track. Up to six race. Nobody can join a race that has started.
+- They step into the **race portal** in town, or use its prompt. Players see it as the **PVP** portal (SenzTenBoi's request, 2026-12-25). When two of them wait, 15 seconds count down (5 once six wait), and everyone who waits is taken to a random track. Up to six race. Nobody can join a race that has started.
 - The track is three Ninja Village stages after each other, picked at random: an easy, a middle and a hard one at night. A race takes about a minute. It ends when every player has finished, 30 seconds after the winner, or after 150 seconds.
 - A fall costs about a second and leads back to the last checkpoint. It never ends the race.
 - **Prizes:** Yen by place (300, 200, 150, 100, 75, 50, times the income of the player's highest world, and half without finishing), trophies (30, 20, 12, 5, -5, -10), and for the winner one of three random chests (Wooden 72%, Silver 26%, Golden 2% each).

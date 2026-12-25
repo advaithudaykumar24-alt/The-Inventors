@@ -314,11 +314,11 @@ end
 local function getStatus(waiting: number, starts: number?, isRunning: boolean): string
 	local count = `{waiting}/{RaceConfig.Track.Racers}`
 	if isRunning then
-		return if waiting > 0 then `{count} WAIT FOR THE NEXT RACE` else "A RACE IS RUNNING"
+		return if waiting > 0 then `{count} WAIT FOR THE NEXT ONE` else "A MATCH IS RUNNING"
 	elseif starts then
-		return `{count} RACERS   {math.max(math.ceil(starts - Workspace:GetServerTimeNow()), 0)}`
+		return `{count} PLAYERS   {math.max(math.ceil(starts - Workspace:GetServerTimeNow()), 0)}`
 	end
-	return if waiting > 0 then `{count} WAITING` else "STEP IN TO RACE"
+	return if waiting > 0 then `{count} WAITING` else "STEP IN TO PLAY"
 end
 
 -- The lamps, arrows and words change a few times a second.

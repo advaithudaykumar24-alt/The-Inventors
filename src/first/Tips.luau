@@ -20,7 +20,7 @@ return {
 	"Press jump again in the air to jump twice.",
 	"Press Q to dash. On a phone, tap the Dash button.",
 	"Every hero has an ability of its own. Take three of them with you!",
-	"Step into the race portal in town to race against other players.",
+	"Step into the PVP portal in town to race against other players.",
 	"In a race you need both: heroes who attack and heroes who protect you.",
 	"The winner of a race picks one of three relic chests.",
 	"Up to five of your heroes can follow you around.",
