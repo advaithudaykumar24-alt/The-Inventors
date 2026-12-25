@@ -25,13 +25,16 @@ type State = Squad.State
 local WIDTH, HEIGHT, SHORT = 330, 116, 46 -- pixels
 local HINT = 20 -- pixels more for the line with the chance
 local TOP = 50 -- below the goal
+local MENU_GAP = 8 -- pixels between an open menu and a question below it
 local STAY = 5 -- seconds that a message stays
+local CALM = 0.5 -- seconds before a new question takes a tap, which could have been for something else
 local ABOVE_MENUS = 30
 local CAMERA_BACK, CAMERA_UP = 14, 6
 
 local SquadRescue = {}
 
 local endsAt: number? = nil -- of the question on the screen
+local askedAt = 0
 local isChoice = false -- Bank or Push, not "Save them!"
 local latest = 0
 local update: (State) -> () = function() end
@@ -66,16 +69,28 @@ function SquadRescue.start(request: RemoteEvent)
 	track.Parent = panel
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- In the middle, unless it would cover the buttons on the left.
+	-- In the middle, unless it would cover the buttons on the left. An open menu has its tabs at the top, so then a
+	-- question goes below the menu if there is room.
+	local menus = player:WaitForChild("PlayerGui"):WaitForChild("Menus")
 	local function place()
 		local middle = math.max(gui.AbsoluteSize.X / 2, Dock.Width + WIDTH / 2)
-		panel.Position = UDim2.fromOffset(middle, TOP)
+		local top = TOP
+		local name = Menus.getOpen()
+		local menu = if name then menus:FindFirstChild(name) else nil
+		local body = menu and menu:FindFirstChild("Body")
+		if body and body:IsA("GuiObject") then
+			local below = body.AbsolutePosition.Y + body.AbsoluteSize.Y - gui.AbsolutePosition.Y + MENU_GAP
+			if below + panel.Size.Y.Offset <= gui.AbsoluteSize.Y then
+				top = below
+			end
+		end
+		panel.Position = UDim2.fromOffset(middle, top)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	place()
 
 	local function answer(wants: boolean)
-		if endsAt then
+		if endsAt and os.clock() - askedAt > CALM then
 			endsAt = nil
 			panel.Visible = false
 			if isChoice then
@@ -118,6 +133,7 @@ function SquadRescue.start(request: RemoteEvent)
 			return
 		end
 		setButtons(false)
+		place()
 		title.Text = text
 		panel.Visible = Menus.getOpen() == nil
 		UiStyle.pop(panel)
@@ -159,6 +175,8 @@ function SquadRescue.start(request: RemoteEvent)
 			setButtons(true)
 			panel.Visible = true
 			if not before then
+				askedAt = os.clock()
+				place()
 				UiStyle.pop(panel)
 			end
 		elseif before then
@@ -202,6 +220,7 @@ function SquadRescue.start(request: RemoteEvent)
 			if ends then
 				local share = math.clamp((ends - Workspace:GetServerTimeNow()) / (if isChoice then Numbers.PushTime else Numbers.OfferTime), 0, 1)
 				track.Size = UDim2.new(share, -32 * share, 0, 5)
+				place() -- a menu may open or close meanwhile
 				task.wait()
 			else
 				task.wait(0.2)

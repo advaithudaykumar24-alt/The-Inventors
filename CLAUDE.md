@@ -653,7 +653,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-s
 
 #### Stronger squads (step 3)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squad-push`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squad-push`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there. Where it differs from the notes above, this is newer.
 
 - **Every hero has a skill for the whole squad,** by the ability it has. The better one comes on top once the hero has evolved. The same skill twice counts once, so a mixed squad is better. The numbers are in `Config.Squad`, and `Shared/Squad` works everything out for the server and the screen.
 
@@ -676,7 +676,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squa
 
 #### Every day (step 4)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad-evolve`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad-evolve`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there. Where it differs from the notes above, this is newer.
 
 - **Boxes while away:** a player's heroes find one every 15 minutes, 32 at most (8 hours), from the highest stage of the Ninja Village that the player has bought. They need three heroes.
 - **A golden box every day,** with an Epic hero or better (`GoldenOdds`). It counts for the promise of an Arcane hero too.
@@ -691,7 +691,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad
 
 #### The Lantern Maw (step 5)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-daily`). **Not in the live place yet.**
+Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-daily`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
 
 - **A boss chases players over Stage 10 of the Ninja Village** while they carry heroes: a giant paper lantern that tore open, with teeth, one eye and two hands of smoke. It is our own design.
 - **It only catches players who stop too long.** It is never more than 60 studs behind, and slower (5.5 studs a second) than a player with five heroes. Standing still for about 10 seconds is too long. A slip or a hard landing isn't. It gives up shortly before the finish.
@@ -706,7 +706,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-
 
 #### Every week (step 6)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squad-boss`). **Not in the live place yet.**
+Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squad-boss`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
 
 - **The hero of the week:** 80% of the heroes of its rarity in boxes are this one, which helps players who want to evolve it. The chances of the rarities don't change. Six heroes take turns (`Featured` in `Config.Squad`). Don't put a hero there that is the only one of its rarity.
 - **A board of friends:** how many boxes a squad brought home this week, also ones that the player saved. It shows friends who have played and everyone on the server, 20 at most.
@@ -718,7 +718,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squa
 
 #### Legacy (step 7)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squad-weekly`). **Not in the live place yet.**
+Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squad-weekly`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
 
 - **With all 50 stages unlocked, a player can start again:** worlds and Yen go back to the beginning. Heroes, relics, the house, upgrades and boxes stay. Every Legacy gives 25% more Yen for good, ten times at most. The numbers are in `Config.Legacy`, and `On = false` hides it.
 - **The bonus counts for** heroes in the house, deliveries and the time away. `Economy.getLegacyYen(player)` gives it, from the player attribute `Legacy`. It works on the server and on the screen, so use it for anything new that pays Yen. `Widgets.getIncome` is what a hero earns for this player, bonus included.
@@ -728,6 +728,15 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
 - **The shared race isn't part of the squad steps,** because AsianPo wants SenzTenBoi's unfinished race kept separate.
 - **Tested by Claude without a playtest,** in the stand-in for Roblox: one stage too few, the most Legacies, a run, a trip, fallen boxes, many requests at once, what stays and what goes, buying Stage 2 again, broken saves, rejoining, the time away, and the off switch. All tests of steps 3 to 6 still pass, also merged with the live scripts. The menu, its button and the golden moment by eye in a preview.
 - **Not tested:** a playtest of any kind, real clicks (so also not the second tap), a real delivery with the bonus (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
+
+#### Steps 3 to 7 in the live place
+
+- **Tested by Claude in the live place with one player and the real Studio save** (2026-12-25), without script errors:
+  - With real clicks: all four tabs, Best Squad, sending, a trip that Speed Rush made shorter, Push, a golden box, evolving a hero and finding it again after rejoining, claiming a mission, and the Legacy button with its menu. Boxes found while away.
+  - The real data store and friends list of the board loaded, with only one player on it.
+  - The Lantern Maw on the real course: the chase, the bar, a bite after standing still in an alley (about 11 seconds), and an escape. That delivery of two heroes paid double Yen and a golden box. The test moved the player along the roofs. 58 frames per second during the chase.
+- **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, if there is room, and it ignores taps in its first half second. On a small phone there is no room, so there it still covers the tabs.
+- **Not tested:** starting a Legacy (the save was left alone), training with Yen, the squad chased on Stage 10, whether a person running normally can escape, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and the sounds of the evolving scene by ear.
 
 ### Iwagao Village (Level 1), second design
 
