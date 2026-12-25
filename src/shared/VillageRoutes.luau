@@ -750,7 +750,7 @@ end
 -- Where the trap doors and wet spots of a stage are, written like Traps and Wet in VillageData: for
 -- Simulation/Trips and Client/VillageHazards, by Crisp1237.
 local hazards: { Traps: { { { number } } }, Wet: { { { number } } } } = { Traps = {}, Wet = {} }
-for stage = 1, #STAGES do
+for stage = 1, if VillageRoutes.On then #STAGES else 0 do
 	local traps, wet = {}, {}
 	for _, piece in VillageRoutes.get(stage).Pieces do
 		if piece.Kind == "Trap" then

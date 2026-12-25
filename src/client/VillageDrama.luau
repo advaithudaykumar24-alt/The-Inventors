@@ -109,6 +109,9 @@ local function holder(at: CFrame): BasePart
 	return part
 end
 
+-- Client/BoneDunes uses these for its moon.
+VillageDrama.light, VillageDrama.glow, VillageDrama.holder = light, glow, holder
+
 function VillageDrama.clear()
 	table.clear(flames)
 	table.clear(rays)

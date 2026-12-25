@@ -95,6 +95,9 @@ local function aim(root: BasePart, middle: number, count: number)
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	if player:GetAttribute("PlayLevel") == 2 then
+		return -- GiantBeams uses the same attributes there
+	end
 	local now = time()
 	local start = getNumber(root, "ShurikenStart")
 	local middle = group.getMiddle(player)

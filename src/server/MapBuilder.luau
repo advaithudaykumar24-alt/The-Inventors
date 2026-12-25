@@ -17,6 +17,7 @@ local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
+local DuneCourse = require(script.Parent.DuneCourse)
 local VillageCourse = require(script.Parent.VillageCourse)
 local VillageRoofs = require(script.Parent.VillageRoofs)
 local Brush = require(script.Parent.Decorations.Brush)
@@ -193,8 +194,8 @@ local function dressBar(folder: Folder, bar: BasePart)
 	look.Parent = folder
 end
 
--- In World 1 the island is the roof of a house in the village, so the floating land and everything
--- that grew on it is put away. It comes back, exactly as it was, in the other worlds.
+-- In Worlds 1 and 2 the island is the roof of a house, so the floating land and everything that grew
+-- on it is put away. It comes back, exactly as it was, in the other worlds.
 type Floating = {
 	Ground: BasePart, -- what players walk on
 	Items: { Instance },
@@ -202,6 +203,7 @@ type Floating = {
 	Corner: Vector3int16, -- in the terrain's cells
 	Area: Region3,
 	House: Folder?,
+	Course: any, -- the course that the house belongs to
 }
 local floating: { [Instance]: Floating } = {}
 
@@ -220,27 +222,45 @@ local function rememberLand(folder: Instance, ground: BasePart, items: { Instanc
 	}
 end
 
-local function setFloating(folder: Instance, x: number, isFloating: boolean)
+-- special is VillageCourse or DuneCourse, or nil for a world with floating islands.
+local function setFloating(folder: Instance, x: number, special: any)
 	local island = floating[folder]
-	if (island.House == nil) == isFloating then
+	local isFloating = special == nil
+	if island.Course == special then
 		return
+	end
+	local hadHouse = island.House ~= nil
+	island.Course = special
+	if island.House then
+		island.House:Destroy()
+		island.House = nil
 	end
 	if isFloating then
 		Workspace.Terrain:PasteRegion(island.Land, island.Corner, true)
 	else
-		local house = VillageCourse.buildHome(Vector3.new(x, GROUND, START_EDGE))
+		local house = special.buildHome(Vector3.new(x, GROUND, START_EDGE))
 		house.Parent = folder
 		island.House = house
+		if hadHouse then
+			return -- the land is away already
+		end
 		Workspace.Terrain:FillRegion(island.Area, 4, Enum.Material.Air)
 	end
 	island.Ground.CanCollide, island.Ground.CanQuery = isFloating, isFloating
 	for _, item in island.Items do
 		item.Parent = if isFloating then folder else nil
 	end
-	if isFloating and island.House then
-		island.House:Destroy()
-		island.House = nil
+end
+
+-- The worlds with a course of their own, made of models: World 1 has rooftops, and World 2 has bones.
+-- Without its models a world has the old parkour.
+local function getSpecial(level: number): any
+	for _, special in { VillageCourse, DuneCourse } :: { any } do
+		if special.World == level and special.isReady() then
+			return special
+		end
 	end
+	return nil
 end
 
 -- The course runs in the -Z direction, which is the way players face on spawning.
@@ -252,17 +272,19 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 
 	local edge = START_EDGE
 	local top = GROUND
-	-- World 1 has rooftops with three routes. Client/NinjaVillage draws the village around them.
-	local isVillage = level == VillageCourse.World and VillageCourse.isReady()
-	if isVillage then
-		local build = if VillageRoofs.isOn() then VillageRoofs.build else VillageCourse.build
+	-- Client/NinjaVillage and Client/BoneDunes draw what is around these. World 1 has the routes of
+	-- Shared/VillageRoutes, as long as they are on.
+	local special = getSpecial(level)
+	if special then
+		local build = if special == VillageCourse and VillageRoofs.isOn() then VillageRoofs.build :: any else special.build
 		local along, up = build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
 		edge -= along
 		top += up
 	end
-	parent:SetAttribute("Village", isVillage)
-	setFloating(parent, x, not isVillage)
-	for index, step in if isVillage then {} else course.Steps do
+	parent:SetAttribute("Village", special == VillageCourse)
+	parent:SetAttribute("Dunes", special == DuneCourse)
+	setFloating(parent, x, special)
+	for index, step in if special then {} else course.Steps do
 		edge -= step.Gap
 		top += step.Rise
 		local part = Instance.new("Part")
@@ -289,13 +311,13 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 		end
 		edge -= step.Length
 	end
-	if not isVillage then
+	if not special then
 		edge -= course.LastGap
 	end
 
 	local endPlatform = Instance.new("Part")
 	setup(endPlatform, folder, "EndPlatform", Vector3.new(44, 4, 40), Vector3.new(x, top - 2, edge - 20), STONE, Enum.Material.Cobblestone)
-	endPlatform.Transparency = if isVillage then 1 else 0 -- the village has its own court there
+	endPlatform.Transparency = if special then 1 else 0 -- these have their own court there
 
 	local safeZone = Instance.new("Part")
 	setup(safeZone, folder, "SafeZone", Vector3.new(36, 0.2, 26), Vector3.new(x, top + 0.1, edge - 17), GREEN)
@@ -303,7 +325,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
 	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
-	if not isVillage then
+	if not special then
 		dressEnd(folder, CFrame.new(x, top, edge))
 		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
 	end
@@ -619,8 +641,8 @@ function MapBuilder.setCourse(plot: Plot, level: number, stage: number)
 		return
 	end
 	plot.Course:Destroy()
-	if level == VillageCourse.World and plot.Level ~= level and VillageCourse.isReady() then
-		-- The other world's land would stick out of the village's streets. This is all of it that is
+	if plot.Level ~= level and getSpecial(level) then
+		-- The other world's land would stick out of the streets or the sand. This is all of it that is
 		-- above the sea, in the box that CourseWorlds writes.
 		local low = Vector3.new(Land.snap(plot.X - 68), 8, Land.snap(START_EDGE - 480))
 		local high = Vector3.new(Land.snap(plot.X + 68), GROUND + 24, Land.snap(START_EDGE - 16))
