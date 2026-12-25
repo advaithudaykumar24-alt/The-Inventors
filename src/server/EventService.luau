@@ -1,5 +1,5 @@
 --!strict
--- Runs an event every few minutes: Gravity Surge, Spirit Storm or Slippery Course. The numbers
+-- Runs an event every few minutes: Gravity Surge or Slippery Course. The numbers
 -- are in Shared/Config. What is happening is kept in attributes on Workspace:
 --   Event          the name, from the start of the countdown until the event ends
 --   EventStartsAt  in server time
@@ -28,12 +28,6 @@ end
 function EventService.getReward(): number
 	local event = getActive()
 	return if event then event.Reward else 1
-end
-
--- What the chance of a modifier is multiplied by right now.
-function EventService.getLuck(): number
-	local event = getActive()
-	return if event then event.Luck else 1
 end
 
 function EventService.onChanged(callback: () -> ())

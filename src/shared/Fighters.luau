@@ -10,7 +10,7 @@ export type Fighter = {
 	World: boolean, -- made for its level's world
 	Retired: boolean, -- no longer appears. Players who own one keep it.
 	Role: string, -- Offensive or Defensive. Players see this one.
-	Class: string, -- Ninja, Swordsman, Sorcerer or Robot: which ability of Config.Abilities it has. Never shown.
+	Class: string, -- Ninja, Swordsman, Sorcerer or Robot. Only picks its look now, never shown. Abilities: Race/RaceConfig.
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
 	BaseIncome: number, -- Yen per second before rarity, level and modifier
@@ -52,11 +52,11 @@ add(1, "Legendary", "Defensive", "Sorcerer", "InkWitch", "Zuna", rgb(50, 45, 60)
 add(1, "Ascendant", "Offensive", "Robot", "GearGuardian", "Raging Fox Ninja", rgb(150, 110, 70), rgb(255, 200, 80))
 add(1, "Arcane", "Offensive", "Ninja", "MoonlitMaster", "Ancient Ninja", rgb(225, 230, 250), rgb(110, 130, 255))
 
-add(2, "Rare", "Defensive", "Swordsman", "DuskSquire", "Dusk Squire", rgb(110, 85, 150), rgb(240, 180, 200))
-add(2, "Epic", "Defensive", "Sorcerer", "PetalMage", "Petal Mage", rgb(245, 150, 190), rgb(120, 200, 120))
-add(2, "Legendary", "Offensive", "Robot", "ClockworkRonin", "Clockwork Ronin", rgb(130, 70, 60), rgb(230, 190, 110))
-add(2, "Ascendant", "Offensive", "Ninja", "VioletViper", "Violet Viper", rgb(90, 40, 140), rgb(170, 255, 90))
-add(2, "Arcane", "Offensive", "Swordsman", "TwilightEdge", "Twilight Edge", rgb(40, 30, 80), rgb(255, 130, 220))
+add(2, "Rare", "Defensive", "Swordsman", "DuskSquire", "Snow Blade Reaper", rgb(110, 85, 150), rgb(240, 180, 200))
+add(2, "Epic", "Defensive", "Sorcerer", "PetalMage", "Red Serpent Reaper", rgb(245, 150, 190), rgb(120, 200, 120))
+add(2, "Legendary", "Offensive", "Robot", "ClockworkRonin", "Petal Blade Captain", rgb(130, 70, 60), rgb(230, 190, 110))
+add(2, "Ascendant", "Offensive", "Ninja", "VioletViper", "Masked Hollow", rgb(90, 40, 140), rgb(170, 255, 90))
+add(2, "Arcane", "Offensive", "Swordsman", "TwilightEdge", "Illusion Master", rgb(40, 30, 80), rgb(255, 130, 220))
 
 add(3, "Rare", "Defensive", "Sorcerer", "CloudAcolyte", "Cloud Acolyte", rgb(200, 225, 245), rgb(90, 160, 230))
 add(3, "Epic", "Offensive", "Robot", "KiteDrone", "Kite Drone", rgb(240, 120, 70), rgb(250, 240, 230))
@@ -84,13 +84,13 @@ add(1, "Epic", "Defensive", "Swordsman", "BeetleGuard", "Depressed Ninja", rgb(4
 add(1, "Legendary", "Offensive", "Ninja", "NightOwl", "Crow Ninja", rgb(95, 80, 125), rgb(255, 190, 80), nil, true)
 add(1, "Ascendant", "Defensive", "Sorcerer", "RootQueen", "Wood Ninja", rgb(110, 75, 55), rgb(255, 130, 190), nil, true)
 add(1, "Arcane", "Offensive", "Ninja", "LeafShadow", "Kaede", rgb(45, 105, 70), rgb(255, 130, 50), "the Thousand-Leaf Shadow")
--- Bellfall Dunes
-add(2, "Rare", "Offensive", "Ninja", "DuneRunner", "Sefu", rgb(215, 165, 100), rgb(60, 150, 170), "the Dune Runner")
-add(2, "Rare", "Defensive", "Sorcerer", "ChimeMonk", "Old Bao", rgb(200, 110, 60), rgb(250, 225, 170), "the Chime Monk")
-add(2, "Epic", "Offensive", "Swordsman", "GlassLancer", "Isolde", rgb(90, 205, 215), rgb(245, 160, 195), "the Glass Lancer")
-add(2, "Legendary", "Defensive", "Robot", "BuriedEngine", "Khepra-9", rgb(45, 110, 125), rgb(110, 240, 230), "the Buried Engine")
-add(2, "Ascendant", "Defensive", "Sorcerer", "MirageDancer", "Zahira", rgb(170, 50, 110), rgb(255, 140, 200), "the Mirage Dancer")
-add(2, "Arcane", "Offensive", "Swordsman", "LastBell", "Shiro", rgb(225, 225, 240), rgb(120, 245, 215), "the Last Bell of the Dead")
+-- Spirit Realm (called Bellfall Dunes before)
+add(2, "Rare", "Offensive", "Ninja", "DuneRunner", "Iron Fist Fighter", rgb(215, 165, 100), rgb(60, 150, 170), nil, true)
+add(2, "Rare", "Defensive", "Sorcerer", "ChimeMonk", "Shield Maiden", rgb(200, 110, 60), rgb(250, 225, 170), nil, true)
+add(2, "Epic", "Offensive", "Swordsman", "GlassLancer", "Spirit Archer", rgb(90, 205, 215), rgb(245, 160, 195), nil, true)
+add(2, "Legendary", "Defensive", "Robot", "BuriedEngine", "Eyepatch Berserker", rgb(45, 110, 125), rgb(110, 240, 230), nil, true)
+add(2, "Ascendant", "Defensive", "Sorcerer", "MirageDancer", "White Wolf", rgb(170, 50, 110), rgb(255, 140, 200), nil, true)
+add(2, "Secret", "Defensive", "Swordsman", "LastBell", "The All-Seeing", rgb(225, 225, 240), rgb(120, 245, 215), nil, true)
 -- Shardmoon
 add(3, "Rare", "Defensive", "Robot", "SporeCadet", "Button", rgb(210, 80, 120), rgb(255, 235, 150), "the Spore Cadet")
 add(3, "Rare", "Offensive", "Ninja", "CraterBoxer", "Bram", rgb(130, 175, 160), rgb(255, 170, 70), "the Crater Boxer")

@@ -387,7 +387,7 @@ function Menus.showYen(label: TextLabel)
 	label.TextColor3 = Colors.Yellow
 	local function update()
 		local yen = player:GetAttribute("Yen")
-		label.Text = if type(yen) == "number" then `¥{yen}` else "¥..."
+		label.Text = if type(yen) == "number" then Widgets.showYen(yen) else "¥..."
 	end
 	player:GetAttributeChangedSignal("Yen"):Connect(update)
 	update()

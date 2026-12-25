@@ -37,6 +37,7 @@ local LANTERN_RED = RGB(216, 112, 88)
 local WARM = Build.Paper
 local WATER = RGB(98, 162, 178)
 local FOAM = RGB(226, 240, 246)
+local PORTAL_ROOM = 17 -- studs round the race portal without trees and bushes
 
 local THEMES = {}
 for _, theme in Props.Themes do
@@ -172,7 +173,7 @@ local function statue(t: Tool, parent: Instance, place: CFrame)
 	end)
 
 	local y = 5.5
-	for index, hero in { Fighters.RookieNinja, Fighters.GearGuardian, Fighters.InkWitch } do
+	for index, hero in { Fighters.RookieNinja, Fighters.BeetleGuard, Fighters.InkWitch } do
 		local model = FighterModels.create(hero, true)
 		model.Name = "StatueHero"
 		for _, item in model:GetDescendants() do
@@ -552,13 +553,13 @@ end
 function Scenery.build(parent: Instance, center: CFrame, random: Random)
 	-- Draws a design somewhere on the island, standing on the ground. turn is in degrees, and
 	-- 0 faces away from someone who has just arrived.
-	local function put(x: number, forward: number, turn: number, draw: Props.Design, scale: number?, height: number?)
+	local function put(x: number, forward: number, turn: number, draw: Props.Design, scale: number?, height: number?): (CFrame, Model)
 		local model = Instance.new("Model")
 		model.Name = "Scenery"
 		local place = center * C(x, height or Ground.getHeight(x, forward), -forward) * A(0, math.rad(turn), 0)
 		draw(Brush.tool(model, place, scale or 1, random, true))
 		model.Parent = parent
-		return place
+		return place, model
 	end
 
 	-- Plaza.
@@ -569,7 +570,8 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 		put(side * 38, -20, side * 90, bench)
 		put(side * 32, -29, side * 122, bench)
 		put(side * 17, 39, 0, carpFlags)
-		put(side * 21, -42, 0, carpFlags)
+		-- The one on the left makes room for the race portal.
+		put(if side > 0 then 21 else -49, if side > 0 then -42 else -33, 0, carpFlags)
 	end
 	-- Strings of lanterns around the edge, with gaps over the paths.
 	put(0, 0, 0, function(t)
@@ -577,12 +579,13 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 		local function getTop(index: number): Vector3
 			return (A(0, (index + 0.5) * 2 * PI / poles, 0) * C(0, 11, 43.5)).Position
 		end
-		for index = 1, poles - 2 do -- the portal stands in the gap
+		local last = poles - 3
+		for index = 1, last do -- both portals stand in the gap
 			local from, to = getTop(index), getTop(index + 1)
 			t.Round(V(1.5, 0.7, 1.5), from - V(0, 11.1, 0), STONE, nil, M.Slate)
 			t.Round(V(0.6, 11.4, 0.6), from - V(0, 5.5, 0), vary(t, DARK_WOOD), "Solid", M.Wood)
 			t.Oval(V(0.95, 0.95, 0.95), from + V(0, 0.4, 0), BRASS, "Flat", M.Metal)
-			if index < poles - 2 then
+			if index < last then
 				local points = Build.hang(from, to, 1.8, 8)
 				for step = 1, 8 do
 					bar(t, points[step], points[step + 1], 0.14, RGB(70, 58, 50), "Flat", M.Fabric)
@@ -592,6 +595,7 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 				end
 			end
 		end
+		t.Random:NextNumber() -- for a pole that made room for the race portal, so the trees below stay where they were
 	end, 1, 0.4)
 
 	-- The way up to the shrine: a bridge, then worn stairs between low walls.
@@ -657,7 +661,7 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 	put(0, -84, 0, function(t)
 		Build.torii(t, 13, 12)
 	end)
-	put(-32, -46, 150, signpost({ "CAMPFIRE", "MARKET" }))
+	put(-29, -64, 150, signpost({ "CAMPFIRE", "MARKET" }))
 	put(32, -46, 210, signpost({ "HOT SPRING", "KOI POND" }))
 	put(12, -78, 180, signpost({ "LOOKOUT" }))
 
@@ -678,7 +682,10 @@ function Scenery.build(parent: Instance, center: CFrame, random: Random)
 			end
 			if clear then
 				local design, scale = getDesign(x, forward)
-				put(x, forward, random:NextNumber(0, 360), design, scale)
+				local _, model = put(x, forward, random:NextNumber(0, 360), design, scale)
+				if (Vector2.new(x, forward) - Ground.RacePortal).Magnitude < PORTAL_ROOM then
+					model:Destroy() -- instead of looking for another place, which would move every tree after it
+				end
 				table.insert(taken, { x, forward, gap })
 				count -= 1
 			end

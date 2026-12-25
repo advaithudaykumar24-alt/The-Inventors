@@ -11,6 +11,9 @@
 -- to stop. If that ever isn't enough, Land.backup has a picture of the ground underneath. PortalPull
 -- and PortalSounds wait for the screen (isUp), so nobody misses the landing. Starts the first time
 -- that a script requires it.
+--
+-- Trips to a race and back start with Shared.Race.RaceEvent instead of a portal. The race waits until
+-- everyone's screen is open, so this script tells the server (RaceReady).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -40,6 +43,7 @@ local TOWN_TIME, TOWN_LONGEST = 4, 6
 local BLIND_TIME = 7 -- HOME_TIME, on a device that doesn't tell how much memory it uses
 local DRAWN = 2.5 -- seconds in which the memory of the ground may not grow. It grows in bursts, with breaks of up to 2.
 local GROWTH = 1 -- megabytes. Less than this isn't new ground.
+local RACE_TIME, RACE_LONGEST = 2, 9 -- seconds after arriving at a race track, at least and at most
 local LONGEST_JOIN = 25 -- seconds until the character and the save are there, at most
 local QUIET = 0.8 -- seconds in which hardly anything new may arrive close by
 local CLOSE = 90 -- studs
@@ -185,6 +189,44 @@ local function openAfter(wait: () -> ())
 	screen.Hide(FADE_OUT)
 end
 
+-- Waits until the track and what stands around it are there (RaceScenes).
+local function waitForTrack()
+	local start = os.clock()
+	local races = Workspace:FindFirstChild("Race")
+	while os.clock() - start < RACE_LONGEST do
+		RunService.Heartbeat:Wait()
+		local track = races and races:FindFirstChild("Track")
+		local scene = Workspace:FindFirstChild("RaceScene1")
+		if track and scene and scene:GetAttribute("IsDone") and os.clock() - start > RACE_TIME then
+			break
+		end
+	end
+end
+
+-- To a race track, or back to town.
+local function travelToRace(kind: string, name: string)
+	local root = getRoot()
+	while isUp do -- never two trips at once
+		RunService.Heartbeat:Wait()
+	end
+	isUp = true
+	setControls(false)
+	screen.Show(if kind == "Race" then "Get ready to race!" else TRAVELLING, if kind == "Race" then name else TOWN, if kind == "Race" then "Race" else name, FADE_IN)
+	local from = if root then root.Position else Vector3.zero
+	openAfter(function()
+		if waitForTrip(from) then
+			if kind == "Race" then
+				waitForTrack()
+			else
+				waitUntilLoaded(false)
+			end
+		end
+	end)
+	if kind == "Race" then
+		(Shared:WaitForChild("Request") :: RemoteEvent):FireServer("RaceReady")
+	end
+end
+
 local function travel(from: Vector3)
 	isUp = true
 	setControls(false)
@@ -220,6 +262,13 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	-- The server refuses the trip while the player carries fighters.
 	if not isUp and root and marker and marker:HasTag(TAG) and not player:GetAttribute("Carrying") then
 		travel(root.Position)
+	end
+end)
+
+local raceEvent = Shared:WaitForChild("Race"):WaitForChild("RaceEvent") :: RemoteEvent
+raceEvent.OnClientEvent:Connect(function(message: string, kind: string, name: string)
+	if message == "Travel" then
+		travelToRace(kind, name)
 	end
 end)
 

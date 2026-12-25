@@ -70,6 +70,7 @@ local function showStage(progress: number)
 	local odds, isLucky = Luck.getOdds(stage.Level, stage.Stage), Luck.isOn()
 	for index, chance in chances do
 		chance.Text = `{odds[index]}%`
+		(chance.Parent :: GuiObject).Visible = odds[index] > 0 -- Secret only exists in some worlds
 		chance.TextColor3 = if isLucky and odds[index] > stage.Odds[index] then Colors.Green else Colors.White
 	end
 	if progress == playing then

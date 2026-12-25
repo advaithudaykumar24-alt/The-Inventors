@@ -157,7 +157,7 @@ RunService.PreRender:Connect(function()
 		return
 	end
 	local from = camera.CFrame.Position
-	local isInTown = (from * Vector3.new(1, 0, 1)).Magnitude >= TOWN_DISTANCE
+	local isInTown = (from * Vector3.new(1, 0, 1)).Magnitude >= TOWN_DISTANCE and from.Z > 0 -- race tracks are on the other side
 	local isOn = isInTown and not Settings.get("LowGraphics") and not GuiService.ReducedMotionEnabled
 	if isOn ~= (holder.Parent ~= nil) then
 		holder.Parent = if isOn then Workspace else nil

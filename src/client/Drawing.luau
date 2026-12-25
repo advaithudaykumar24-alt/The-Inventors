@@ -1,7 +1,8 @@
 --!strict
--- Flat shapes made of plain frames, so there are no pictures that have to load. FoxCard and FoxEye draw
--- with these. Places and sizes are shares of what a shape is in, from its top left corner. They need a
--- ScreenGui with the ZIndexBehavior Sibling: an order only counts between shapes in the same thing.
+-- Flat shapes made of plain frames, so there are no pictures that have to load. FoxCard, FoxEye,
+-- ForestCard and Twigs draw with these. Places and sizes are shares of what a shape is in, from its top left
+-- corner. They need a ScreenGui with the ZIndexBehavior Sibling: an order only counts between shapes in the
+-- same thing.
 
 local V2 = Vector2.new
 local sin, cos = math.sin, math.cos
@@ -82,6 +83,16 @@ function Drawing.cutTip(item: Frame, way: number, half: number): UIGradient
 	local cut = Drawing.addGradient(item, Enum.GradientType.Conical, nil, { { 0, 1 }, { 0.16, 1 }, { 0.17, 0 }, { 0.83, 0 }, { 0.84, 1 }, { 1, 1 } })
 	turnTip(cut, way, half)
 	return cut
+end
+
+-- A drop in the middle of a square holder, with its tip up. A radius of 1 fits the holder. reach is how
+-- far away the tip is.
+function Drawing.addDrop(holder: Frame, radius: number, reach: number, color: Color3, order: number)
+	local half = math.asin(1 / reach)
+	local tall = radius * (reach - 1 / reach)
+	Drawing.round(Drawing.draw(holder, "Drop", V2(0.5, 0.5), V2(radius, radius) * 2, color, order), Drawing.CIRCLE)
+	local tip = Drawing.draw(holder, "Tip", V2(0.5, 0.5 - radius / reach - tall / 2), V2(radius * 2 * cos(half), tall), color, order)
+	Drawing.cutTip(tip, 90, math.deg(half))
 end
 
 -- A long triangle that points any way. root is the middle of its flat side, and half is half as wide as

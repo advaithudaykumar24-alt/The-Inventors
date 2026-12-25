@@ -31,6 +31,7 @@ local Ground = {}
 
 -- The plaza, and round places where the ground is different.
 Ground.PlazaRadius = 42
+Ground.RacePortal = at(-34, -46) -- beside the great portal, on the right for players who join
 local HILLS: { Hill } = {
 	{ Place = { X = 0, Forward = 112, Wide = 54, Long = 41 }, Height = 12, Flat = 0.6 }, -- the shrine
 	{ Place = { X = -72, Forward = 92, Wide = 26, Long = 24 }, Height = 4, Flat = 0.7 }, -- the pagoda

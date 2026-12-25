@@ -2,7 +2,8 @@
 -- The ability slots at the bottom, three or with a gamepass five: who is in them, the key to press, and under each one the
 -- seconds until it can be used again. Heroes are put in them in the Heroes menu.
 -- Pressing one goes through the input actions of Shared/Simulation, so the server and this
--- device both work it out in Simulation/PlayerMovement. Nothing here uses an ability itself.
+-- device both work it out in Simulation/HeroPowers. Nothing here uses an ability itself. In a race only the
+-- first three count, and one of them may have to rest: see RaceMath.getResting.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,9 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local RaceConfig = require(Shared:WaitForChild("Race"):WaitForChild("RaceConfig"))
+local RaceMath = require(Shared:WaitForChild("Race"):WaitForChild("RaceMath"))
+local HeroPowers = require(Shared:WaitForChild("Simulation"):WaitForChild("HeroPowers"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local HeroesPage = require(script.Parent:WaitForChild("HeroesPage"))
@@ -38,7 +42,8 @@ type Slot = {
 	Picture: ViewportFrame?,
 	Neon: HeroCards.Neon?,
 	Shown: string, -- the hero in the picture
-	Class: string?,
+	Hero: string?, -- the id of the hero in it
+	Shade: Frame, -- over a hero who rests in this race
 	Waiting: boolean,
 }
 
@@ -47,6 +52,9 @@ local Hotbar = {}
 -- How many slots this player has. PassService sets the attribute.
 function Hotbar.getSlots(): number
 	local slots = player:GetAttribute("AbilitySlots")
+	if player:GetAttribute("Racing") then
+		return RaceConfig.Loadout.Slots
+	end
 	return if type(slots) == "number" then slots else Config.AbilitySlots
 end
 
@@ -107,10 +115,25 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		key.TextXAlignment = Enum.TextXAlignment.Left
 		key.TextColor3 = Colors.Yellow
 		key.ZIndex = 4
-		slots[index] = { Button = button, Key = key, Name = name, Plus = plus, Seconds = seconds, Shown = "", Waiting = false }
+		local shade = Instance.new("Frame")
+		shade.Name = "Resting"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.new()
+		shade.BackgroundTransparency = 0.3
+		shade.ZIndex = 3
+		shade.Visible = false
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 14)
+		corner.Parent = shade
+		local rests = Widgets.createText(shade, "Words", UDim2.new(1, -8, 0, 40), UDim2.new(0, 4, 0.5, -26), 16)
+		rests.TextWrapped = true
+		rests.Text = "Rests this race"
+		rests.ZIndex = 4
+		shade.Parent = button
+		slots[index] = { Button = button, Key = key, Name = name, Plus = plus, Seconds = seconds, Shade = shade, Shown = "", Waiting = false }
 
 		button.Activated:Connect(function()
-			if not slots[index].Class then
+			if not slots[index].Hero and not player:GetAttribute("Racing") then
 				onEmpty()
 			end
 		end)
@@ -125,9 +148,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	local function updateKeys()
 		local input = UserInputService.PreferredInput
 		for index, slot in slots do
-			slot.Key.Text = if slot.Class == "Robot"
-				then "AUTO"
-				elseif input == Enum.PreferredInput.Gamepad then GAMEPAD_KEYS[index]
+			slot.Key.Text = if input == Enum.PreferredInput.Gamepad then GAMEPAD_KEYS[index]
 				elseif input == Enum.PreferredInput.Touch then ""
 				else tostring(index)
 		end
@@ -137,10 +158,13 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		for index, slot in slots do
 			slot.Button.Visible = index <= Hotbar.getSlots()
 			slot.Seconds.Visible = slot.Button.Visible
+			slot.Shade.Visible = slot.Hero ~= nil and player:GetAttribute("RaceRest") == index
 		end
 		fit()
 	end
 	player:GetAttributeChangedSignal("AbilitySlots"):Connect(updateSlots)
+	player:GetAttributeChangedSignal("Racing"):Connect(updateSlots)
+	player:GetAttributeChangedSignal("RaceRest"):Connect(updateSlots)
 	updateSlots()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		updateKeys()
@@ -154,10 +178,9 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	RunService.PreRender:Connect(function()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		for _, slot in slots do
-			local class = slot.Class
-			local ready = if root and class then root:GetAttribute(`{class}Ready`) else nil
-			local left = if type(ready) == "number" then ready - time() else 0
+		for index, slot in slots do
+			local hero = slot.Hero
+			local left = if root and hero then HeroPowers.getReady(player, root, index) - time() else 0
 			if left > 0 then
 				slot.Waiting = true
 				-- Rounded up, so it never says 0.0 while the ability can't be used yet.
@@ -165,7 +188,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			elseif slot.Waiting then
 				slot.Waiting = false
 				slot.Seconds.Text = ""
-				if class then
+				if hero then
 					UiStyle.pop(slot.Button)
 				end
 			end
@@ -183,9 +206,9 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		for index, slot in slots do
 			local hero = heroes[index]
 			local design = if hero then Fighters[hero.Id] else nil
-			slot.Class = if design then design.Class else nil
+			slot.Hero = if hero and design then hero.Id else nil
 			slot.Plus.Visible = design == nil
-			slot.Name.Text = if design then (Config.Abilities :: any)[design.Class].Name else "Empty"
+			slot.Name.Text = if hero and design then RaceMath.getDesign(hero.Id).Name else "Empty"
 			slot.Name.TextColor3 = if design then Colors.White else Colors.Soft
 			local wanted = if hero then `{hero.Id}/{hero.Modifier or ""}` else ""
 			if wanted ~= slot.Shown then
@@ -206,6 +229,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			end
 		end
 		updateKeys()
+		updateSlots()
 	end
 end
 

@@ -17,17 +17,17 @@ local STEPS = 100 -- pictures in that time
 local REACH = 0.8 -- how far the thick part fades out, as a share of the box
 local GAP = 1.45 -- from one thick part to the next. Less than REACH * 2, so there are always some dots.
 local DELAY = 0.0011 -- seconds for each pixel to the right and down, so the shine crosses a whole list
--- The same dots three times, each layer with a thicker line around them, and how strong the pattern
--- has to be there before the layer shows. Together they look like dots that grow and shrink.
-local LAYERS = { { Line = 0, From = 0.04, To = 0.3 }, { Line = 0.25, From = 0.35, To = 0.6 }, { Line = 0.5, From = 0.66, To = 0.92 } }
--- The dots are letters: a dot and a space, and the other way round on every second line. Letters only
--- come in whole sizes, so this one is measured, and bigger ones are for boxes that are scaled up.
-local TEXT_SIZE, LINE_HEIGHT = 5, 0.5475
-local LETTER, LINE = 2.757, 2.717 -- pixels from one to the next
-local START = Vector2.new(-2, -4) -- where the letters begin, from the corner of the box
-local FIRST = START + Vector2.new(LETTER / 2, 3.1) -- the middle of the first letter
+-- The same dots three times, each layer a little bigger, and how strong the pattern has to be there
+-- before the layer shows. Together they look like dots that grow and shrink. They are pictures that
+-- repeat, because letters made the menus slow.
+local LAYERS = {
+	{ Picture = "rbxassetid://134962697737045", From = 0.04, To = 0.3 },
+	{ Picture = "rbxassetid://102331681749096", From = 0.35, To = 0.6 },
+	{ Picture = "rbxassetid://108920242503476", From = 0.66, To = 0.92 },
+}
+local TILE = Vector2.new(220.56, 217.36) -- pixels, of 80 by 80 places for a dot
+local STEP = 5 -- in a menu that is scaled up, the dots grow in steps of one part in this many
 local MANY = 6 -- with more boxes than this on screen, only half of them change in each frame
-local KEEP_IN = 1.6 -- pixels between the middle of a dot and the edge of a round corner
 local INSIDE = 0.5 -- how bright the box is next to its edge, and the dots next to the box
 local OFF = 0.4 -- how bright everything is with the light off
 local HERO_EDGE, RELIC_EDGE, CHOSEN_EDGE = 2.5, 2.1, 0.5 -- pixels, and how much thicker a chosen one gets
@@ -39,6 +39,7 @@ local HEROES: { [string]: { Color3 } } = {
 	Legendary = { Color3.fromRGB(255, 236, 60), Color3.fromRGB(255, 125, 15) },
 	Ascendant = { Color3.fromRGB(255, 125, 45), Color3.fromRGB(255, 15, 65) },
 	Arcane = { Color3.fromRGB(150, 255, 100), Color3.fromRGB(0, 225, 215) },
+	Secret = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 120, 170) },
 }
 local RELICS: { [string]: { Color3 } } = {
 	Common = { Color3.fromRGB(226, 234, 248), Color3.fromRGB(112, 126, 160) },
@@ -55,32 +56,6 @@ export type Neon = {
 	setSelected: (selected: boolean) -> (), -- a thicker edge
 	destroy: () -> (), -- back to a plain box
 }
-
--- As many dots as fit, because drawing more costs speed. Roblox can't cut them off along a round
--- corner, so the ones outside of it are left out. The size is for letters of TEXT_SIZE.
-local patterns: { [string]: string } = {}
-local function getPattern(size: Vector2, radius: number): string
-	local key = `{size.X} {size.Y} {radius}`
-	local known = patterns[key]
-	if known then
-		return known
-	end
-	local half = size / 2
-	local lines: { string } = {}
-	for line = 0, math.ceil((size.Y - FIRST.Y) / LINE) do
-		local letters: { string } = {}
-		for letter = 0, math.ceil((size.X - FIRST.X) / LETTER) do
-			local place = FIRST + Vector2.new(letter * LETTER, line * LINE)
-			-- How far it is past the middle of the nearest round corner.
-			local past = (place - half):Abs() - half + Vector2.new(radius, radius)
-			local isOutside = past.X > 0 and past.Y > 0 and past.Magnitude > radius - KEEP_IN
-			table.insert(letters, if (letter + line) % 2 == 0 and not isOutside then "●" else " ")
-		end
-		table.insert(lines, table.concat(letters))
-	end
-	patterns[key] = table.concat(lines, "\n")
-	return patterns[key]
-end
 
 type Dots = { Box: GuiObject, Parents: { GuiBase2d }, Fades: { UIGradient }, Step: number, Lit: boolean, Turn: number }
 
@@ -179,39 +154,32 @@ local function addDots(box: GuiObject): (Frame, Dots)
 	frame.ClipsDescendants = true
 
 	local fades: { UIGradient } = {}
-	local labels: { TextLabel } = {}
+	local labels: { ImageLabel }, rounds: { UICorner } = {}, {}
 	for _, layer in LAYERS do
-		local label = Instance.new("TextLabel")
+		local label = Instance.new("ImageLabel")
 		label.Name = "Layer"
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.Code
-		label.LineHeight = LINE_HEIGHT
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextYAlignment = Enum.TextYAlignment.Top
-		label.TextColor3 = UiStyle.Colors.White -- the gradient has the colour
+		label.Size = UDim2.fromScale(1, 1)
+		label.ScaleType = Enum.ScaleType.Tile
+		label.Image = layer.Picture
+		local round = Instance.new("UICorner")
+		round.Parent = label
+		table.insert(rounds, round)
 		table.insert(labels, label)
-		local fade = Instance.new("UIGradient")
+		local fade = Instance.new("UIGradient") -- the colour, and where the dots show
 		fade.Rotation = ANGLE
-		if layer.Line > 0 then
-			label.TextTransparency = 1 -- only the line, around the dots of the first layer
-			local line = Instance.new("UIStroke")
-			line.Color = UiStyle.Colors.White
-			line.Parent = label
-			fade.Parent = line
-		else
-			fade.Parent = label
-		end
+		fade.Parent = label
 		table.insert(fades, fade)
 		label.Parent = frame
 	end
 	frame.Parent = box
 	local parents = NeonBox.getParents(frame)
 	local corner = box:FindFirstChildOfClass("UICorner")
-	-- Undoes the scale of a menu for the letters, which would be rounded down to a smaller size.
+	-- Undoes the scale of a menu, so that the dots don't get too small to see on a phone.
 	local undo = Instance.new("UIScale")
 	undo.Parent = frame
 	local function fit()
-		-- The letters do grow and shrink with a box that is pressed or pops, so that part doesn't count.
+		-- The dots do grow and shrink with a box that is pressed or pops, so that part doesn't count.
 		local lasting, passing = 1, 1
 		for _, parent in parents do
 			local resize = parent:FindFirstChildOfClass("UIScale")
@@ -227,28 +195,13 @@ local function addDots(box: GuiObject): (Frame, Dots)
 		if lasting < 0.01 or passing < 0.01 then
 			return
 		end
-		local letters = math.max(math.floor(TEXT_SIZE * lasting + 0.01), TEXT_SIZE)
-		local zoom = letters / TEXT_SIZE
-		local size = box.AbsoluteSize / passing / zoom
-		size = Vector2.new(math.round(size.X), math.round(size.Y))
-		if size.X < 1 or size.Y < 1 or size.X > 500 or size.Y > 500 then
-			return
-		end
+		local zoom = math.max(math.floor(STEP * lasting + 0.01), STEP) / STEP
 		undo.Scale = 1 / lasting
 		cover(frame, box, lasting)
-		local radius = if corner
-			then corner.CornerRadius.Offset * lasting / zoom + corner.CornerRadius.Scale * math.min(size.X, size.Y)
-			else 0
-		local pattern = getPattern(size, radius)
+		local radius = if corner then corner.CornerRadius else UDim.new()
 		for index, label in labels do
-			label.Position = UDim2.fromOffset(START.X * zoom, START.Y * zoom)
-			label.Size = UDim2.new(1, -2 * START.X * zoom, 1, -2 * START.Y * zoom)
-			label.TextSize = letters + 0.05 -- or a tiny bit too little becomes a whole size less
-			label.Text = pattern
-			local line = label:FindFirstChildOfClass("UIStroke")
-			if line then
-				line.Thickness = LAYERS[index].Line * zoom
-			end
+			label.TileSize = UDim2.fromOffset(TILE.X * zoom, TILE.Y * zoom)
+			rounds[index].CornerRadius = UDim.new(radius.Scale, radius.Offset * lasting)
 		end
 	end
 	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)

@@ -1,5 +1,6 @@
 --!strict
--- For show only: what flies around a player who dashes, jumps in the air or uses an ability.
+-- For show only: what flies around a player who dashes or jumps in the air, and the tools for it. The
+-- abilities of heroes are in PowerEffects, which uses the same tools.
 -- PlayerAnimator starts these on every device. Nothing here can be bumped into, and low graphics turns it
 -- all off. Other players get fewer lines and shadows than your own.
 
@@ -15,17 +16,12 @@ local SPARKLE, SMOKE = TEXTURES .. "sparkles_main.dds", TEXTURES .. "smoke_main.
 local WHITE = Color3.new(1, 1, 1)
 local COLORS = {
 	Basic = Color3.fromRGB(84, 190, 255), -- what everyone can do
-	Ninja = Color3.fromRGB(96, 255, 160),
-	Swordsman = Color3.fromRGB(255, 176, 62),
-	Sorcerer = Color3.fromRGB(186, 128, 255),
-	Robot = Color3.fromRGB(255, 142, 66),
 }
 local FEET = 3.2 -- studs below the middle of a player
 local THICK = 0.3 -- studs, a line of the biggest rings
 local OVERLAP = 4 -- degrees. A circle is four bows, and small gaps would show between them.
 local BEND = 4 / 3 * math.tan(math.rad(90 + OVERLAP) / 4) -- how far the handles of a bow reach, for each stud of radius
 local RIBBON_LIFE = 0.26 -- seconds
-local HANDS, FOOTS = { "RightHand", "LeftHand" }, { "RightFoot", "LeftFoot" }
 local ALL_FOUR = { "RightHand", "LeftHand", "RightFoot", "LeftFoot" }
 local NOT_SHOWN = { HumanoidRootPart = true, CollisionPart = true }
 
@@ -376,111 +372,6 @@ local EFFECTS: { [string]: Effect } = {
 			ghost(character, color, 0.28, 0.65)
 		end
 	end,
-
-	-- A High Jump: springs of light on the floor, and sparks that rise around the feet while it lasts.
-	Ninja = function(character, root, isOn, isOwn)
-		local color = COLORS.Ninja
-		pause(0.12)
-		local feet = getFeet(root)
-		flash(root, color, 0.5)
-		for step = 0, 2 do
-			task.delay(step * 0.07, function()
-				ring(feet * CFrame.new(0, 0.2 + step * 1.3, 0), 8 - step * 1.8, 0.45, color:Lerp(WHITE, step * 0.25), 0.26 - step * 0.05)
-			end)
-		end
-		lines(feet.Position + Vector3.new(0, 1, 0), Vector3.yAxis, if isOwn then 12 else 5, color, 2.2, 6)
-		sparks(feet, color, 16, 15, Vector2.new(35, 35))
-		local source = createHub(Vector3.new(2.2, 0.2, 2.2), feet)
-		local emitter = createEmitter({ Texture = SPARKLE, Color = color, Count = 0, Size = 0.4, Speed = 5, Life = 0.8, Spread = Vector2.new(12, 12), Up = 7, Glow = 1 })
-		emitter.Rate = if isOwn then 20 else 10
-		emitter.Enabled = true
-		emitter.Parent = source
-		source.Parent = folder
-		task.spawn(ribbons, character, FOOTS, color, 0.14, isOn)
-		while isOn() and root.Parent do
-			RunService.PreRender:Wait()
-			source.CFrame = getFeet(root)
-		end
-		emitter.Enabled = false
-		task.delay(1, source.Destroy, source)
-	end,
-	-- Every jump while it lasts.
-	Leap = function(_, root, _, isOwn)
-		local color, feet = COLORS.Ninja, getFeet(root)
-		ring(feet, 10, 0.45, color, THICK)
-		ring(feet * CFrame.new(0, 0.6, 0), 6, 0.4, WHITE, 0.16)
-		puff(feet, if isOwn then 10 else 5, 12, Vector2.new(88, 88))
-		lines(feet.Position + Vector3.new(0, 1.5, 0), Vector3.yAxis, if isOwn then 9 else 4, color, 1.9, 6)
-	end,
-
-	-- A Speed Rush: bursts off, then ribbons, dust and lines follow the player until it ends.
-	Swordsman = function(character, root, isOn, isOwn)
-		local color = COLORS.Swordsman
-		pause(0.12)
-		local ahead = getAhead(root)
-		local back = CFrame.lookAt(root.Position, root.Position + ahead) * CFrame.Angles(math.rad(90), 0, 0)
-		flash(root, color, 0.5)
-		ring(back, 9, 0.42, color, THICK)
-		ring(getFeet(root), 7, 0.45, color:Lerp(WHITE, 0.4), 0.18)
-		lines(root.Position + ahead * 2, -ahead, if isOwn then 10 else 5, color, 2.6, 6)
-		sparks(CFrame.new(root.Position) * back.Rotation, color, 16, 13, Vector2.new(45, 45))
-		task.spawn(ribbons, character, HANDS, color, 0.2, isOn)
-		task.spawn(ribbons, character, FOOTS, color:Lerp(WHITE, 0.3), 0.12, isOn)
-		while isOn() and root.Parent do
-			pause(0.13)
-			local speed = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
-			if speed > 10 then
-				ahead = getAhead(root)
-				lines(root.Position + ahead * 3, -ahead, if isOwn then 3 else 1, color, 3, 7)
-				if root:GetAttribute("InAir") ~= true then
-					puff(getFeet(root) * CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(math.rad(70), 0, 0), 2, 8, Vector2.new(25, 40))
-				end
-			end
-		end
-	end,
-
-	-- A magic circle that turns slowly under the feet, with sparks that drift upwards.
-	Sorcerer = function(_, root, isOn)
-		local color = COLORS.Sorcerer
-		local hub = createHub(Vector3.new(5, 0.1, 5), getFeet(root))
-		local outlines: { Outline } = {}
-		-- radius, thickness, and the squares are turned
-		for _, shape in { { 3, 0.17 }, { 2.7, 0.08 }, { 1.2, 0.12 }, { 2.62, 0.1, 0 }, { 2.62, 0.1, 45 } } do
-			local outline = createOutline(hub, shape[1] * 0.3, 0, if shape[3] then color:Lerp(WHITE, 0.45) else color, shape[3])
-			widen(outline, shape[1], 0.35)
-			thicken(outline, shape[2], 0.2)
-			table.insert(outlines, outline)
-		end
-		local drops = createEmitter({ Texture = SPARKLE, Color = color, Count = 0, Size = 0.42, Speed = 3, Life = 1, Spread = Vector2.new(20, 20), Up = 5, Glow = 1 })
-		drops.Rate = 22
-		drops.Enabled = true
-		drops.Parent = hub
-		hub.Parent = folder
-		ring(hub.CFrame, 9, 0.5, color, 0.18)
-
-		local turned = 0
-		while isOn() and root.Parent do
-			turned += RunService.PreRender:Wait() * 1.6
-			hub.CFrame = CFrame.new(root.Position - Vector3.new(0, FEET + 0.25, 0)) * CFrame.Angles(0, turned, 0)
-		end
-		drops.Enabled = false
-		for _, outline in outlines do
-			thicken(outline, 0, 0.3)
-		end
-		task.delay(1.1, hub.Destroy, hub)
-	end,
-
-	-- A heavy ring along the floor with dust, then steam and sparks as the weight goes up.
-	Robot = function(_, root)
-		local color = COLORS.Robot
-		local floor = getFeet(root)
-		task.wait(0.12)
-		ring(floor, 8, 0.5, color, THICK)
-		burst(floor, { Texture = SMOKE, Color = Color3.fromRGB(226, 214, 200), Count = 12, Size = 1.1, Speed = 9, Life = 0.7, Spread = Vector2.new(88, 88), Glow = 0.1 })
-		task.wait(0.2)
-		sparks(floor, color, 12, 15, Vector2.new(35, 35))
-		lines(root.Position - Vector3.new(0, 1.5, 0), Vector3.yAxis, 8, color, 2.4, 4)
-	end,
 }
 
 -- isOn says if what started this is still going on.
@@ -490,5 +381,31 @@ function AbilityEffects.play(name: string, character: Model, root: BasePart, isO
 		task.spawn(effect, character, root, isOn, character == Players.LocalPlayer.Character)
 	end
 end
+
+AbilityEffects.Kit = {
+	Folder = folder,
+	Smoke = SMOKE,
+	Sparkle = SPARKLE,
+	createPart = createPart,
+	createHub = createHub,
+	createOutline = createOutline,
+	createEmitter = createEmitter,
+	widen = widen,
+	thicken = thicken,
+	tween = tween,
+	ring = ring,
+	airStep = airStep,
+	burst = burst,
+	puff = puff,
+	sparks = sparks,
+	lines = lines,
+	flash = flash,
+	ghost = ghost,
+	ribbons = ribbons,
+	during = during,
+	pause = pause,
+	getAhead = getAhead,
+	getFeet = getFeet,
+}
 
 return AbilityEffects

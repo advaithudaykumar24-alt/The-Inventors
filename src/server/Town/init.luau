@@ -14,12 +14,15 @@ local Workspace = game:GetService("Workspace")
 local Brush = require(script.Parent.Decorations.Brush)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
+local CafeService = require(script.Parent.CafeService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local Cafe = require(script.Cafe)
 local GrandPortal = require(script.GrandPortal)
 local Ground = require(script.Ground)
 local IslandPortal = require(script.IslandPortal)
 local Mountains = require(script.Mountains)
 local Ruins = require(script.Ruins)
+local RaceGate = require(script.RaceGate)
 local Scenery = require(script.Scenery)
 local Stalls = require(script.Stalls)
 
@@ -48,6 +51,7 @@ local Town = {}
 local lastTeleport: { [Player]: number } = {}
 local lastPreload: { [Player]: number } = {}
 local travelling: { [Player]: boolean } = {}
+local arrivals: { [MapBuilder.Plot]: CFrame } = {}
 
 local function addPrompt(parent: BasePart, offset: Vector3, action: string, object: string): ProximityPrompt
 	local point = Instance.new("Attachment")
@@ -64,8 +68,41 @@ local function addPrompt(parent: BasePart, offset: Vector3, action: string, obje
 	return prompt
 end
 
--- Loads the other end, then moves the player there. home is their own island's spawn, for trips
--- without a goal.
+-- Loads a place far away while Client/TravelScreen covers the screen, then runs move. isAllowed is asked
+-- before and after, because a lot can happen in that time. Returns whether the player moved.
+function Town.travel(player: Player, place: Vector3, isAllowed: () -> boolean, move: (character: Model, root: BasePart) -> ()): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if travelling[player] or not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 or not isAllowed() then
+		return false
+	end
+	local start = os.clock()
+	travelling[player] = true
+	player:SetAttribute("Travelling", true) -- Client/TravelScreen waits as long as this is set
+	local isLoaded = false
+	task.spawn(function()
+		pcall(function()
+			player:RequestStreamAroundAsync(place, LONGEST_LOAD)
+		end)
+		isLoaded = true
+	end)
+	repeat
+		task.wait()
+		local waited = os.clock() - start
+	until (isLoaded and waited > SCREEN_TIME) or waited > LONGEST_LOAD
+	travelling[player] = nil
+	player:SetAttribute("Travelling", nil)
+	if not player.Parent or player.Character ~= character or humanoid.Health <= 0 or not isAllowed() then
+		return false
+	end
+	lastTeleport[player] = os.clock()
+	move(character, root)
+	root.AssemblyLinearVelocity = Vector3.zero
+	return true
+end
+
+-- Through a portal. home is their own island's spawn, for trips without a goal.
 local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?, home: Vector3?)
 	local now = os.clock()
 	if travelling[player] or now - (lastTeleport[player] or 0) < TELEPORT_COOLDOWN then
@@ -85,35 +122,29 @@ local function teleport(player: Player, prompt: ProximityPrompt, goal: CFrame?, 
 		notify:FireClient(player, "Fail", "Deliver your fighters first!")
 		return
 	end
-	local place = if goal then goal.Position else home
-	if place then
-		travelling[player] = true
-		player:SetAttribute("Travelling", true) -- Client/TravelScreen waits as long as this is set
-		local isLoaded = false
-		task.spawn(function()
-			pcall(function()
-				player:RequestStreamAroundAsync(place, LONGEST_LOAD)
-			end)
-			isLoaded = true
-		end)
-		repeat
-			task.wait()
-			local waited = os.clock() - now
-		until (isLoaded and waited > SCREEN_TIME) or waited > LONGEST_LOAD
-		travelling[player] = nil
-		player:SetAttribute("Travelling", nil)
-		-- A lot can happen in that time.
-		if not player.Parent or player.Character ~= character or humanoid.Health <= 0 or player:GetAttribute("Carrying") then
-			return
+	local function isAllowed(): boolean
+		return not player:GetAttribute("Carrying")
+	end
+	local function move(moved: Model)
+		if goal then
+			moved:PivotTo(goal)
+		else
+			IslandService.sendHome(player)
 		end
 	end
-	lastTeleport[player] = os.clock()
-	if goal then
-		character:PivotTo(goal)
-		root.AssemblyLinearVelocity = Vector3.zero
+	local place = if goal then goal.Position else home
+	if place then
+		Town.travel(player, place, isAllowed, move)
 	else
-		IslandService.sendHome(player)
+		lastTeleport[player] = now
+		move(character)
 	end
+end
+
+-- Where a player arrives in town. Everyone has their own place, so nobody lands on someone else.
+function Town.getArrival(player: Player): CFrame?
+	local plot = HouseService.getPlot(player)
+	return if plot then arrivals[plot] else nil
 end
 
 -- Loads the other end when a player comes near a portal, and when they start to hold its prompt,
@@ -152,6 +183,21 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local relics = Stalls.buildRelics(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
 	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open chests", "Relic shop"):SetAttribute("Menu", "Crates")
 
+	-- The cafe, beside the market street.
+	task.wait() -- a short pause, so Roblox doesn't stop the script for running too long
+	local cafe = Cafe.build(town, center)
+	addPrompt(cafe, Vector3.new(0, 2.5, -2), "Order", "Last Drop Cafe"):SetAttribute("Menu", "Cafe")
+	CafeService.start(cafe)
+	task.wait()
+
+	-- The race portal, turned to where players join. Server/Race looks for the tag of the prompt.
+	local spot = Ground.RacePortal
+	local foot = Vector3.new(spot.X, Ground.getHeight(spot.X, spot.Y), -spot.Y)
+	local mouth = RaceGate(town, center * CFrame.lookAt(foot, Vector3.new(0, foot.Y, SPAWN_BACK)))
+	local race = addPrompt(mouth, Vector3.new(0, -2.6, -2.5), "PVP!", "PVP portal")
+	race.MaxActivationDistance = 14
+	race:AddTag("RaceGate")
+
 	-- Behind the arrival spot, with a way home on every side.
 	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, PORTAL_BACK), "MY ISLAND") do
 		local home = addPrompt(marker, Vector3.new(0, 4 - marker.Size.Y / 2, -3), "Go home", "MY ISLAND")
@@ -187,7 +233,6 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	local homePortals: { [MapBuilder.Plot]: Vector3 } = {}
 
 	-- Side by side, so friends arriving together don't land on each other.
-	local arrivals: { [MapBuilder.Plot]: CFrame } = {}
 	for index, plot in map.Plots do
 		local arrival = floor * CFrame.new((index - (#map.Plots + 1) / 2) * 6, 4, ARRIVE_BACK)
 		arrivals[plot] = arrival

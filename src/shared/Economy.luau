@@ -4,6 +4,7 @@
 
 local Config = require(script.Parent.Config)
 local Fighters = require(script.Parent.Fighters)
+local RaceMath = require(script.Parent.Race.RaceMath)
 
 export type ShopItem = {
 	Id: string,
@@ -26,14 +27,28 @@ local Economy = {}
 -- the number of the last one they own.
 Economy.Stages = {} :: { Stage }
 Economy.StagesPerWorld = #Config.Levels[1].Prices
+
+local function hasHero(level: number, rarity: string): boolean
+	for _, fighter in Fighters do
+		if fighter.Level == level and fighter.Rarity == rarity and not fighter.Retired then
+			return true
+		end
+	end
+	return false
+end
+
 for level, world in Config.Levels do
 	local goal = if Config.Levels[level + 1] then Config.Levels[level + 1].Odds else Config.BestOdds
 	for number, price in world.Prices do
 		local odds: { number } = {}
-		for index, chance in world.Odds do
+		local rest = 100
+		for index = 2, #Config.Rarities do
+			local chance = world.Odds[index]
 			local exact = chance + (goal[index] - chance) * (number - 1) / #world.Prices
-			odds[index] = math.round(exact * 100) / 100
+			odds[index] = if hasHero(level, Config.Rarities[index].Name) then math.round(exact * 1000) / 1000 else 0
+			rest -= odds[index]
 		end
+		odds[1] = math.round(rest * 1000) / 1000
 		table.insert(Economy.Stages, { Level = level, Stage = number, World = world.World, Price = price, Odds = odds })
 	end
 end
@@ -149,7 +164,8 @@ export type Relic = {
 	Id: string,
 	Name: string,
 	Star: number,
-	Title: string, -- the name with its stars
+	Upgrades: number, -- as many as the owner pays for
+	Title: string, -- the name with its stars and upgrades
 	Level: number, -- the number of its world
 	Rarity: { Name: string, Color: Color3, [string]: any },
 	Yen: number,
@@ -167,6 +183,7 @@ for _, rarity in Config.RelicRarities do
 					Id = `{relic.Name}|{star}`,
 					Name = relic.Name,
 					Star = star,
+					Upgrades = 0,
 					Title = `{relic.Name} {string.rep("★", star)}`,
 					Level = relic.Level,
 					Rarity = rarity :: any,
@@ -180,12 +197,42 @@ for _, rarity in Config.RelicRarities do
 	end
 end
 
+-- An upgraded relic is saved as "Stray Scroll|2|14". Without the last number it has no upgrades.
 function Economy.getRelic(id: string): Relic?
-	return relicsById[id]
+	local parts = id:split("|")
+	local relic = relicsById[`{parts[1]}|{parts[2]}`]
+	if not relic or #parts == 2 then
+		return relic
+	end
+	local upgrades = tonumber(parts[3])
+	if #parts > 3 or not upgrades or upgrades < 1 or upgrades % 1 ~= 0 or upgrades > 1000 then
+		return nil
+	end
+	local upgraded = table.clone(relic)
+	local growth = RaceMath.getGrowth(upgrades)
+	upgraded.Id, upgraded.Upgrades = id, upgrades
+	upgraded.Title = `{relic.Title} +{upgrades}`
+	upgraded.Yen, upgraded.Power = relic.Yen * growth, relic.Power * growth
+	return upgraded
 end
 
 function Economy.getCrate(name: string): { [string]: any }?
 	return findNamed(Config.Crates :: any, name)
+end
+
+-- The name of a world's chest, such as the "Golden" one. A world without its own has the ones of the
+-- first world.
+function Economy.findCrate(level: number, kind: string): string?
+	local first: string? = nil
+	for _, crate in Config.Crates :: { any } do
+		if crate.Kind == kind then
+			if crate.Level == level then
+				return crate.Name
+			end
+			first = first or crate.Name
+		end
+	end
+	return first
 end
 
 -- Turns a random number from 0 to 1 into a place in a list of chances. A chance of 0 never wins.
@@ -240,7 +287,7 @@ function Economy.getRelicChance(crate: { [string]: any }, relic: Relic): number
 end
 
 -- The same name, or nil if the game no longer has that modifier. Saves can still hold old ones,
--- such as Frozen, and those heroes count as normal.
+-- and those heroes count as normal.
 function Economy.getModifier(name: string?): string?
 	return if findNamed(Config.Modifiers :: any, name) then name else nil
 end
@@ -272,18 +319,21 @@ function Economy.hasPower(fighterId: string, relic: Relic): boolean
 	return fighter ~= nil and fighter.Level == relic.Level
 end
 
--- How strong a fighter's ability is, from its rarity and its relics. 1 is normal.
+-- The Power of a fighter's relics together. It has no limit, but every bit helps a little less: see
+-- RaceMath.getAbility.
 function Economy.getAbilityPower(owned: Owned): number
-	local fighter = Fighters[owned.Id]
-	if not fighter then
-		return 1
-	end
-	local bonus = 0
+	local power = 0
 	for _, id in owned.Relics or {} do
 		local relic = Economy.getRelic(id)
-		bonus += if relic and Economy.hasPower(owned.Id, relic) then relic.Power else 0
+		power += if relic and Economy.hasPower(owned.Id, relic) then relic.Power else 0
 	end
-	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + bonus), Config.MaxAbilityPower)
+	return power
+end
+
+-- An upgrade's price in Yen, and the id of the relic after it. level is the player's highest world.
+function Economy.getUpgrade(relic: Relic, level: number): (number, string)
+	local income = Config.Levels[math.clamp(level, 1, #Config.Levels)].Income
+	return RaceMath.getUpgradePrice(relic.Rarity.Name, relic.Upgrades, income), `{relic.Name}|{relic.Star}|{relic.Upgrades + 1}`
 end
 
 -- Yen for selling a fighter. Relics don't count, because the player gets them back.

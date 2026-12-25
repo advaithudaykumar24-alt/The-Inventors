@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local RaceMath = require(Shared:WaitForChild("Race"):WaitForChild("RaceMath"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Catalog = require(script.Parent:WaitForChild("Catalog"))
 local Column = require(script.Parent:WaitForChild("Column"))
@@ -17,7 +18,7 @@ local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
-local SECRET = Config.Rarities[#Config.Rarities].Name
+local SECRET = { Arcane = true, Secret = true } -- stay hidden until the player finds one
 local PICTURE = Vector2.new(86, 72) -- pixels, on a card, and a little bigger than it
 local BIG = 215 -- pixels, on the right
 local UNKNOWN = Color3.new() -- a black shape
@@ -68,8 +69,8 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 		local card: Catalog.Card
 		card = catalog.addCard(world, fighter.Id, order, "???", function()
 			local isFound = found[fighter.Id] == true
-			local isSecret = rarity.Name == SECRET and not isFound
-			local ability = (Config.Abilities :: any)[fighter.Class]
+			local isSecret = SECRET[rarity.Name] == true and not isFound
+			local ability = RaceMath.getDesign(fighter.Id)
 			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false), if isFound then Column.Vibrant else nil)
 			catalog.Column.Name.Text = if isFound then Widgets.getFullName(fighter.Id) else "???"
 			catalog.Column.Kind.Text = rarity.Name
@@ -78,7 +79,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			showRole(if isSecret then nil else fighter.Role, look.Icon, look.Sign, look.Color)
 			local worldName = Config.Levels[fighter.Level].World
 			catalog.About.Text = if isFound
-				then `<font color="#{Colors.Yellow:ToHex()}">{ability.Name}</font>\n{ability.Hint}.\n\nLives in {worldName}.`
+				then `<font color="#{Colors.Yellow:ToHex()}">{ability.Name}</font>\n{ability.Text}\n\nLives in {worldName}.`
 				elseif isSecret then `A secret hero is hiding in {worldName}...`
 				else `Deliver one from {worldName} to find it!`
 		end)
@@ -89,7 +90,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 			neon.setLit(isFound)
 			card.Name.Text = if isFound then fighter.Name else "???"
 			card.Search = if isFound then `{fighter.Name} {fighter.Rarity} {fighter.Role}` else `??? {fighter.Rarity} {fighter.Role}`
-			small.Visible = isFound or rarity.Name ~= SECRET
+			small.Visible = isFound or not SECRET[rarity.Name]
 			small.ImageColor3 = if isFound then Colors.White else UNKNOWN
 		end
 		table.insert(updates, update)

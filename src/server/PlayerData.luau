@@ -13,6 +13,8 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local RaceConfig = require(ReplicatedStorage.Shared.Race.RaceConfig)
+local RaceMath = require(ReplicatedStorage.Shared.Race.RaceMath)
 local PassService = require(script.Parent.PassService)
 local SaveStore = require(script.Parent.SaveStore)
 
@@ -47,6 +49,9 @@ export type Upgrades = {
 	HighestStage: number, -- and how far they are in it
 	Progress: number, -- both in one number: the place in Economy.Stages
 }
+
+-- What someone won in a race. Chests is there for the winner, who picks one of them.
+export type RacePrize = { Yen: number, Trophies: number, Total: number, Chests: { string }? }
 
 type Visit = {
 	Id: string,
@@ -118,7 +123,15 @@ local function show(visit: Visit)
 	for _, item in Economy.Shop do
 		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
 	end
+	player:SetAttribute("Trophies", data.Trophies)
+	for choice = 1, RaceConfig.Chests.Choices do -- one attribute each, because they can only be short
+		player:SetAttribute(`RacePrize{choice}`, if data.RacePrize then data.RacePrize[choice] else nil)
+	end
 	local leaderstats = player:FindFirstChild("leaderstats")
+	local trophies = leaderstats and leaderstats:FindFirstChild("Trophies")
+	if trophies and trophies:IsA("IntValue") then
+		trophies.Value = data.Trophies
+	end
 	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
 	if yen and yen:IsA("IntValue") then
 		yen.Value = data.Yen
@@ -160,11 +173,11 @@ local function prepare(data: SaveStore.Data)
 	local usedSlots: { [any]: boolean } = {}
 	local pets = 0
 	for key, fighter in data.Fighters do
-		-- One hero for each hotbar slot, and one slot for each class.
+		-- One hero for each hotbar slot, and never the same hero twice.
 		local slot, design = fighter.Ability, Fighters[fighter.Id]
 		if slot ~= nil then
-			if design and table.find(ABILITY_SLOTS, slot) and not usedSlots[slot] and not usedSlots[design.Class] then
-				usedSlots[slot], usedSlots[design.Class] = true, true
+			if design and table.find(ABILITY_SLOTS, slot) and not usedSlots[slot] and not usedSlots[design.Id] then
+				usedSlots[slot], usedSlots[design.Id] = true, true
 			else
 				fighter.Ability = nil
 			end
@@ -203,6 +216,18 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
+
+	-- Races
+	data.Trophies = wholeNumber(data.Trophies, 0)
+	data.RaceWins = wholeNumber(data.RaceWins, 0)
+	-- The chests that a winner still has to pick one from: names in Config.Crates.
+	local prize = {}
+	for _, name in if type(data.RacePrize) == "table" then data.RacePrize else {} do
+		if type(name) == "string" and Economy.getCrate(name) and #prize < RaceConfig.Chests.Choices then
+			table.insert(prize, name)
+		end
+	end
+	data.RacePrize = if #prize > 0 then prize else nil
 end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
@@ -329,6 +354,9 @@ local function onPlayerAdded(player: Player)
 	local yen = Instance.new("IntValue")
 	yen.Name = "Yen"
 	yen.Parent = leaderstats
+	local trophies = Instance.new("IntValue")
+	trophies.Name = "Trophies"
+	trophies.Parent = leaderstats
 	leaderstats.Parent = player
 
 	unfinished += 1
@@ -369,6 +397,19 @@ end
 local function getData(player: Player): SaveStore.Data?
 	local visit = visits[player]
 	return visit and visit.Data
+end
+
+-- Takes Yen for something that isn't saved, such as food. Returns false, and takes nothing, if the
+-- player can't afford it.
+function PlayerData.spendYen(player: Player, amount: number): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data or amount ~= amount or amount < 0 or data.Yen < amount then
+		return false
+	end
+	data.Yen -= amount
+	show(visit)
+	return true
 end
 
 -- True once the save is ready. Block pickups and purchases until then.
@@ -487,7 +528,7 @@ function PlayerData.setPet(player: Player, key: string, follow: boolean): boolea
 end
 
 -- Puts an owned hero's ability in a hotbar slot, or takes it out with nil. Works for placed
--- heroes too. Whoever was in that slot leaves it, and so does another hero of the same class.
+-- heroes too. Whoever was in that slot leaves it, and so does another copy of the same hero.
 function PlayerData.setAbility(player: Player, key: string, slot: number?): boolean
 	local data = getData(player)
 	local chosen = data and data.Fighters[key]
@@ -500,8 +541,7 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 			return false
 		end
 		for _, fighter in data.Fighters do
-			local other = Fighters[fighter.Id]
-			if fighter.Ability == slot or (fighter.Ability and other and other.Class == design.Class) then
+			if fighter.Ability == slot or (fighter.Ability and fighter.Id == chosen.Id) then
 				fighter.Ability = nil
 			end
 		end
@@ -583,6 +623,89 @@ function PlayerData.removeRelic(player: Player, key: string, relicId: string): b
 	data.Relics[relicId] = (data.Relics[relicId] or 0) + 1
 	announceChange(player)
 	return true
+end
+
+-- Buys one upgrade for a relic. The next one costs more, and there is no last one. key is the fighter who
+-- wears it, or nil for a spare one. Returns the id of the relic as it is now.
+function PlayerData.upgradeRelic(player: Player, relicId: string, key: string?): string?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local relic = Economy.getRelic(relicId)
+	if not visit or not data or not relic then
+		return nil
+	end
+	local price, better = Economy.getUpgrade(relic, data.HighestLevel)
+	if data.Yen < price or not Economy.getRelic(better) then
+		return nil
+	end
+	if key then
+		local wearer = data.Fighters[key]
+		local worn = wearer and wearer.Relics
+		local place = worn and table.find(worn, relicId)
+		if not worn or not place then
+			return nil
+		end
+		worn[place] = better
+	else
+		local spare = data.Relics[relicId] or 0
+		if spare < 1 then
+			return nil
+		end
+		data.Relics[relicId] = if spare > 1 then spare - 1 else nil
+		data.Relics[better] = (data.Relics[better] or 0) + 1
+	end
+	data.Yen -= price
+	show(visit)
+	announceChange(player)
+	return better
+end
+
+-- Pays for a race. standing is the place among all six prizes, and may lie between two of them, because a
+-- race with fewer racers spreads them out. share makes the Yen less, for someone who didn't finish.
+-- isWinner adds three chests of the race's world, of which they may pick one.
+function PlayerData.finishRace(player: Player, standing: number, share: number, isWinner: boolean, world: number): RacePrize?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data then
+		return nil
+	end
+	local place = math.clamp(math.round(standing), 1, #RaceConfig.Yen)
+	local yen = math.floor(RaceConfig.Yen[place] * Config.Levels[math.clamp(data.HighestLevel, 1, #Config.Levels)].Income * share)
+	local before = data.Trophies
+	data.Yen += yen
+	data.Trophies = math.max(before + RaceConfig.Trophies[place], 0)
+	local chests: { string }? = nil
+	if isWinner then
+		data.RaceWins += 1
+		local picked = {}
+		for _ = 1, RaceConfig.Chests.Choices do
+			local name = Economy.findCrate(world, RaceMath.pickChest(random:NextNumber()))
+			if name then
+				table.insert(picked, name)
+			end
+		end
+		chests = if #picked > 0 then picked else nil
+		data.RacePrize = chests or data.RacePrize -- an older one that was never picked is gone
+	end
+	show(visit)
+	return { Yen = yen, Trophies = data.Trophies - before, Total = data.Trophies, Chests = chests }
+end
+
+-- The winner's choice. Returns the name of the chest and the relic that was in it.
+function PlayerData.pickRacePrize(player: Player, choice: number): (string?, string?)
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local name = data and data.RacePrize and data.RacePrize[choice]
+	local crate = if name then Economy.getCrate(name) else nil
+	if not visit or not data or not crate then
+		return nil, nil
+	end
+	local relic = Economy.pickRelic(crate, random:NextNumber(), random:NextNumber(), random:NextNumber())
+	data.RacePrize = nil -- first, so it can never pay twice
+	data.Relics[relic] = (data.Relics[relic] or 0) + 1
+	show(visit)
+	announceChange(player)
+	return name, relic
 end
 
 -- Sells fighters from the inventory together, and returns the Yen paid and how many were sold. Skips

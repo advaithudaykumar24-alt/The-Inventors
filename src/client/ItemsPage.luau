@@ -67,11 +67,21 @@ function ItemsPage.create(content: Frame): ({ HeroesPage.OwnedFighter }, { [stri
 		local stars: { Economy.Relic } = { relic }
 		local card = catalog.addCard("Relics", relic.Name, index, relic.Name, function()
 			local total, lines = 0, {}
-			for _, version in stars do
+			local versions = table.clone(stars)
+			for id in owned do -- the upgraded ones
+				local version = Economy.getRelic(id)
+				if version and version.Name == relic.Name and version.Upgrades > 0 then
+					table.insert(versions, version)
+				end
+			end
+			table.sort(versions, function(a: Economy.Relic, b: Economy.Relic)
+				return a.Yen < b.Yen
+			end)
+			for _, version in versions do
 				local count = owned[version.Id] or 0
 				total += count
 				local color = if count > 0 then "#FFFFFF" else "#8C8C92"
-				table.insert(lines, `<font color="{color}">{string.rep("★", version.Star)}  {Widgets.describeRelic(version, nil)}{if count > 0 then `  x{count}` else ""}</font>`)
+				table.insert(lines, `<font color="{color}">{string.rep("★", version.Star)}{if version.Upgrades > 0 then ` +{version.Upgrades}` else ""}  {Widgets.describeRelic(version, nil)}{if count > 0 then `  x{count}` else ""}</font>`)
 			end
 			catalog.Column.setColor(NeonBox.getColor(relic.Rarity.Name, true), BRIGHT)
 			catalog.Column.Name.Text = relic.Name
@@ -143,18 +153,25 @@ function ItemsPage.create(content: Frame): ({ HeroesPage.OwnedFighter }, { [stri
 		end
 		for _, entry in relicCards do
 			local total = 0
-			for _, relic in entry.Stars do
-				total += owned[relic.Id] or 0
+			for id, count in owned do
+				if id:split("|")[1] == entry.Stars[1].Name then
+					total += count
+				end
 			end
 			entry.Card.Corner.Text = if total > 0 then `{total}x` else ""
 			entry.Neon.setLit(total > 0)
 		end
 		if isFirst and next(owned) then
 			isFirst = false
-			for _, relic in Economy.Relics do -- starts with the best one the player has
-				if owned[relic.Id] then
-					catalog.choose("Relics", relic.Name)
+			local best: Economy.Relic? = nil -- starts with the best one the player has
+			for id in owned do
+				local relic = Economy.getRelic(id)
+				if relic and (not best or relic.Yen > best.Yen) then
+					best = relic
 				end
+			end
+			if best then
+				catalog.choose("Relics", best.Name)
 			end
 		end
 		catalog.refresh()

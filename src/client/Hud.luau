@@ -10,6 +10,7 @@ local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("U
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
+local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
@@ -69,11 +70,12 @@ function Hud.start(notify: RemoteEvent)
 
 	local function updateYen()
 		-- Empty until the save has loaded.
-		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
+		local owned = player:GetAttribute("Yen")
+		yen.Text = if type(owned) == "number" then Widgets.showYen(owned) else "¥..."
 	end
 	local function updateGoal()
 		yen.Visible = Menus.getOpen() == nil -- menus have their own
-		if player:GetAttribute("Carrying") or Menus.getOpen() then
+		if player:GetAttribute("Carrying") or Menus.getOpen() or player:GetAttribute("Racing") or player:GetAttribute("RaceQueued") then
 			goal.Visible = false
 			return
 		end
@@ -83,7 +85,7 @@ function Hud.start(notify: RemoteEvent)
 		elseif player:GetAttribute("CanPlace") then
 			goal.Text = "Open Heroes to put one in your house!"
 		elseif player:GetAttribute("InTown") then
-			goal.Text = "Use the big portal to go to your island!"
+			goal.Text = "Go home through the big portal, or join a race!"
 		else
 			goal.Text = "Pick up the fighter"
 		end
@@ -93,6 +95,8 @@ function Hud.start(notify: RemoteEvent)
 	player:GetAttributeChangedSignal("CanPlace"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("InTown"):Connect(updateGoal)
 	player:GetAttributeChangedSignal("CanEquip"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("Racing"):Connect(updateGoal)
+	player:GetAttributeChangedSignal("RaceQueued"):Connect(updateGoal) -- RaceHud is there then
 	Menus.onChanged(updateGoal)
 	updateYen()
 	updateGoal()
@@ -129,7 +133,7 @@ function Hud.start(notify: RemoteEvent)
 			while TravelScreen.isUp() do -- the loading screen would cover it
 				task.wait()
 			end
-			showMessage(`Welcome back! Your fighters earned ¥{earned} while you were away.`, true, 6)
+			showMessage(`Welcome back! Your fighters earned {Widgets.showYen(earned)} while you were away.`, true, 6)
 		end
 	end
 	player:GetAttributeChangedSignal("OfflineYen"):Connect(showOffline)

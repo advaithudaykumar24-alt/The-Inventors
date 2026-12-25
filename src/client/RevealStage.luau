@@ -53,6 +53,7 @@ function RevealStage.new(id: string, modifier: string?, main: Color3, accent: Co
 		Cues = {} :: { string }, -- for sounds: HeroReveal passes them on, one in each frame
 		NoGlow = Instance.new("BloomEffect"),
 		Paused = {} :: { PostEffect }, -- what setInk turned off
+		Lights = {} :: { [string]: { Before: any, Now: any } }, -- what setLight changed
 	}, RevealStage)
 	-- Neon parts glow by themselves. Only a bloom effect without any strength takes that away.
 	self.NoGlow.Name = "NoGlow"
@@ -118,6 +119,14 @@ end
 
 function RevealStage.move(_: any, part: BasePart, at: CFrame)
 	part.CFrame = ORIGIN * at
+end
+
+-- Many parts at once, which is much faster. Changes places.
+function RevealStage.moveAll(_: any, parts: { BasePart }, places: { CFrame })
+	for index, place in places do
+		places[index] = ORIGIN * place
+	end
+	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- For circles from disc.
@@ -296,6 +305,19 @@ function RevealStage.setInk(self: any, isInk: boolean)
 	end
 end
 
+-- Changes the light of the whole world, on this device only, until the scene is over.
+function RevealStage.setLight(self: any, goals: { [string]: any })
+	for property, value in goals do
+		local change = self.Lights[property]
+		if not change then
+			change = { Before = (Lighting :: any)[property] }
+			self.Lights[property] = change
+		end
+		(Lighting :: any)[property] = value
+		change.Now = (Lighting :: any)[property]
+	end
+end
+
 function RevealStage.boom(self: any, shake: number, flash: number, color: Color3?)
 	self.Shake = math.max(self.Shake, shake)
 	self.Flash = math.max(self.Flash, flash)
@@ -318,6 +340,12 @@ end
 
 function RevealStage.destroy(self: any)
 	self:setInk(false)
+	for property, change in self.Lights do
+		-- Unless something else, such as Client/WorldSky, has changed it in the meantime.
+		if (Lighting :: any)[property] == change.Now then
+			(Lighting :: any)[property] = change.Before
+		end
+	end
 	self.NoGlow:Destroy()
 	self.Folder:Destroy()
 end

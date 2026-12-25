@@ -191,7 +191,9 @@ local function update()
 		return
 	end
 	local isHome = (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude < HOME_DISTANCE
-	local isThere = island:GetAttribute("Village") == true and player:GetAttribute("PlayLevel") == WORLD
+	-- During a race RaceScenes draws a village of its own, so this one is taken away. It comes back afterwards.
+	local isRacing = player:GetAttribute("Racing") == true or camera.CFrame.Position.Z < -3000
+	local isThere = island:GetAttribute("Village") == true and player:GetAttribute("PlayLevel") == WORLD and not isRacing
 	local playing = player:GetAttribute("PlayStage")
 	local stage = if type(playing) == "number" then playing else 1
 	local wanted = `{island.Name} {stage} {Settings.get("LowGraphics")}`

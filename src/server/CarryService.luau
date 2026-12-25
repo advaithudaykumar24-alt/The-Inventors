@@ -8,6 +8,8 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local RaceConfig = require(ReplicatedStorage.Shared.Race.RaceConfig)
+local CafeService = require(script.Parent.CafeService)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -16,6 +18,7 @@ local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PassService = require(script.Parent.PassService)
 local PlayerData = require(script.Parent.PlayerData)
+local HeroPowers = require(ReplicatedStorage.Shared.Simulation.HeroPowers)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
 local Trips = require(ReplicatedStorage.Shared.Simulation.Trips)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
@@ -32,16 +35,16 @@ type Delivery = {
 	Character: Model,
 	EarliestFinish: number,
 	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
-	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- in os.clock()
-	EndsAt: number, -- when the run times out, in server time
+	EndsAt: number, -- when the run times out, in server time. Every pickup resets it.
 }
 
 local CHECK_INTERVAL = 0.1
 local DASH_ROOM = 6 -- studs per second that dashes can add, on average
+local THROW_ROOM = 60 -- studs that abilities can throw a player forward in one run, for the honest time
 local TRIP_TIME = 1.1 -- seconds after a trip before heroes can be picked up again
 local REACH = 3.6 -- studs to a dropped hero to pick it up
-local FASTEST = 1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPower -- with the strongest Speed Rush
+local FASTEST = 1 + RaceConfig.Limits.Speed -- with every ability that makes players faster
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
 local FIRST_OFFSET = CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -81,6 +84,11 @@ local function distanceTo(zone: BasePart, position: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
+-- The soonest that an honest player can be at the safe zone, in os.clock().
+local function getEarliest(zone: BasePart, position: Vector3, speed: number): number
+	return os.clock() + math.max(distanceTo(zone, position) - THROW_ROOM, 0) / (speed * FASTEST + DASH_ROOM)
+end
+
 -- A gamepass allows bigger stacks than the list has. Those pay as much for each hero as the last one.
 local function getStackMultiplier(count: number): number
 	return Config.StackMultipliers[math.min(count, #Config.StackMultipliers)]
@@ -95,14 +103,18 @@ local function getReward(player: Player, delivery: Delivery): number
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
-	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * PassService.getYen(player)
+	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * (1 + CafeService.getBonus(player, "Yen")) * PassService.getYen(player)
 	return math.floor(total * getStackMultiplier(#delivery.Stack) * multiplier)
 end
 
--- Walking speed with the player's speed boost, before any slowdown from carrying.
+-- Walking speed with the player's speed boost and food, before any slowdown from carrying. Nothing that was
+-- bought counts in a race.
 local function getWalkSpeed(player: Player): number
+	if player:GetAttribute("Racing") then
+		return Config.BaseWalkSpeed
+	end
 	local boost = Config.SpeedBoosts[PlayerData.getUpgrades(player).Speed]
-	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0))
+	return Config.BaseWalkSpeed * (1 + (if boost then boost.Bonus else 0) + CafeService.getBonus(player, "Speed"))
 end
 
 local function getCarrySpeed(player: Player, delivery: Delivery): number
@@ -113,26 +125,13 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 		end
 		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
 	end
-	for slot = 1, Config.MaxAbilitySlots do
-		if player:GetAttribute(`Ability{slot}`) == "Robot" then
-			local power = player:GetAttribute(`AbilityPower{slot}`)
-			slow *= 1 - Config.Abilities.Robot.Strength * (if type(power) == "number" then power else 1)
-		end
-	end
 	return math.max(getWalkSpeed(player) * (1 - slow), Config.MinCarrySpeed)
-end
-
--- The chance of a modifier if the run ended now.
-local function getLuck(delivery: Delivery): number
-	local left = delivery.EndsAt - Workspace:GetServerTimeNow()
-	return math.min(HeroRolls.modifierChance(1 - left / delivery.RunTime) * EventService.getLuck(), 1)
 end
 
 -- Attributes are display copies for the client. The delivery table is the truth.
 local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
 	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
-	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
 end
@@ -226,7 +225,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
 	-- They are faster now, so they can honestly arrive sooner.
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot.SafeZone, root.Position, speed))
 	showStack(player, delivery)
 	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
 end
@@ -294,7 +293,7 @@ local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, r
 	delivery.TrippedAt = os.clock()
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot.SafeZone, root.Position, speed))
 	showStack(player, delivery)
 	notify:FireClient(player, "Fail", "You slipped! Walk to your heroes to pick them up.")
 end
@@ -312,7 +311,7 @@ local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Human
 			addToStack(delivery, root, dropped.Fighter, dropped.Lucky)
 			local speed = getCarrySpeed(player, delivery)
 			humanoid.WalkSpeed = speed
-			delivery.EarliestFinish = os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
+			delivery.EarliestFinish = getEarliest(plot.SafeZone, root.Position, speed)
 			showStack(player, delivery)
 			return
 		end
@@ -357,7 +356,6 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		return
 	end
 
-	local runTime = Config.Levels[plot.Level].RunTime
 	local current: Delivery = delivery
 		or {
 			Stack = {},
@@ -368,21 +366,36 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			Character = character,
 			EarliestFinish = 0,
 			LastHit = getHit(root),
-			RunTime = runTime,
-			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
+			EndsAt = 0,
 		}
 
 	addToStack(current, root, plot.Fighter, plot.Lucky == true)
+	-- The full time again, so building a bigger stack doesn't use up the run.
+	current.EndsAt = Workspace:GetServerTimeNow() + Config.Levels[plot.Level].RunTime
 	deliveries[player] = current
 
 	local speed = getCarrySpeed(player, current)
 	humanoid.WalkSpeed = speed
 
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
-	-- time has passed. This leaves room for lag, dashing and a Speed Rush.
-	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
+	-- time has passed. This leaves room for lag, dashing and abilities.
+	current.EarliestFinish = getEarliest(plot.SafeZone, root.Position, speed)
 	showStack(player, current)
 	IslandService.nextFighter(plot)
+end
+
+-- The All-Seeing saw it coming: a fall while his ability is on puts the player back where they last stood.
+local lastPlaces: { [Player]: Vector3 } = {}
+local function undoFall(player: Player, character: Model, humanoid: Humanoid, root: BasePart): boolean
+	local place = lastPlaces[player]
+	if not place or not HeroPowers.findActive(player, root, "Undo") then
+		return false
+	end
+	root:SetAttribute("Spent", time())
+	root:SetAttribute("TripAt", 0) -- out of a trap door
+	character:PivotTo(CFrame.new(place + Vector3.new(0, 1, 0)) * root.CFrame.Rotation)
+	root.AssemblyLinearVelocity = Vector3.zero
+	return true
 end
 
 local function checkPlayer(player: Player)
@@ -394,12 +407,21 @@ local function checkPlayer(player: Player)
 		return
 	end
 
+	if player:GetAttribute("Racing") then
+		return -- Server/Race looks after them
+	end
+	if (root.Position.Y < Config.FallHeight or Trips.isGone(root)) and undoFall(player, character, humanoid, root) then
+		return
+	end
 	if root.Position.Y < Config.FallHeight or Trips.isGone(root) or MapBuilder.isBesideCourse(root.Position) then
 		fail(player)
 		IslandService.sendHome(player)
 		return
 	end
 
+	if humanoid.FloorMaterial ~= Enum.Material.Air and Trips.getTrap(root) == 0 then
+		lastPlaces[player] = root.Position
+	end
 	local plot = HouseService.getPlot(player)
 	if not delivery or not plot then
 		return
@@ -428,13 +450,11 @@ local function checkPlayer(player: Player)
 		local count = #delivery.Stack
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
-		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Lucky: boolean } } = {}
+		local shown: { { Id: string, New: boolean, Level: number, Stage: number, Lucky: boolean } } = {}
 		local index = PlayerData.getIndex(player)
 		for place, fighter in delivery.Stack do
-			local modifier = HeroRolls.modifier(luck)
-			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage, Lucky = delivery.Lucky[place] })
+			table.insert(delivered, { Id = fighter.Id })
+			table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage, Lucky = delivery.Lucky[place] })
 			index[fighter.Id] = true
 		end
 
@@ -455,8 +475,6 @@ local function checkPlayer(player: Player)
 		return
 	end
 
-	player:SetAttribute("ModifierChance", getLuck(delivery))
-
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
 		stopCarrying(player)
@@ -469,7 +487,8 @@ local function updateMovement(player: Player)
 	local _, humanoid = getLivingCharacter(player)
 	if humanoid then
 		local jump = Config.JumpBoosts[PlayerData.getUpgrades(player).Jump]
-		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + (if jump then jump.Bonus else 0))
+		local bonus = if player:GetAttribute("Racing") then 0 else (if jump then jump.Bonus else 0) + CafeService.getBonus(player, "Jump")
+		humanoid.JumpHeight = Config.BaseJumpHeight * (1 + bonus)
 		local delivery = deliveries[player]
 		humanoid.WalkSpeed = if delivery then getCarrySpeed(player, delivery) else getWalkSpeed(player)
 	end
@@ -485,13 +504,8 @@ local function onPlayerAdded(player: Player)
 	player:GetAttributeChangedSignal("DeliveryLevel"):Connect(function()
 		showStack(player, deliveries[player]) -- the reward on screen includes the bonus
 	end)
-	-- These change when the save loads, a boost is bought or a hero's ability is equipped.
-	local boosts = { "SpeedLevel", "JumpLevel" }
-	for slot = 1, Config.MaxAbilitySlots do
-		table.insert(boosts, `Ability{slot}`)
-		table.insert(boosts, `AbilityPower{slot}`)
-	end
-	for _, boost in boosts do
+	-- These change when the save loads, a boost is bought, or a race starts or ends.
+	for _, boost in { "SpeedLevel", "JumpLevel", "Racing" } do
 		player:GetAttributeChangedSignal(boost):Connect(function()
 			updateMovement(player)
 		end)
@@ -520,6 +534,12 @@ function CarryService.start(map: MapBuilder.Map)
 		showStack(player, deliveries[player])
 	end)
 
+	-- Food from the cafe can change all of these.
+	CafeService.onChanged(function(player)
+		updateMovement(player)
+		showStack(player, deliveries[player])
+	end)
+
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
@@ -528,6 +548,7 @@ function CarryService.start(map: MapBuilder.Map)
 	Players.PlayerRemoving:Connect(function(player)
 		stopCarrying(player)
 		lastPickup[player] = nil
+		lastPlaces[player] = nil
 	end)
 
 	task.spawn(function()

@@ -104,8 +104,9 @@ local function buildRoundHouse(folder: Instance, frame: CFrame)
 end
 
 -- start is the middle of the island's front edge. Returns how far away the finish begins, and how
--- much higher it is. MapBuilder adds the end platform and the safe zone there.
-function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
+-- much higher it is. MapBuilder adds the end platform and the safe zone there. isOpen leaves out the wall
+-- behind the finish, for Server/Race/Maps, which puts several stages in a row.
+function VillageCourse.build(folder: Instance, start: Vector3, stage: number, isOpen: boolean?): (number, number)
 	for index, roof in VillageData.Stages[stage] do
 		-- What players see, and the simple invisible shapes they stand on.
 		local at = start + V(roof.X, roof.Up, -roof.Along)
@@ -134,7 +135,9 @@ function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (
 	for _, side in { -1, 1 } do
 		wall(folder, V(2, WALL_HIGH - WALL_LOW, length), middle + V(side * WALL_X, 0, 0))
 	end
-	wall(folder, V(WALL_X * 2 + 2, WALL_HIGH - WALL_LOW, 2), middle + V(0, 0, -length / 2 - 1))
+	if not isOpen then
+		wall(folder, V(WALL_X * 2 + 2, WALL_HIGH - WALL_LOW, 2), middle + V(0, 0, -length / 2 - 1))
+	end
 	return finish.Along, finish.Up
 end
 

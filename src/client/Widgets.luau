@@ -1,9 +1,11 @@
 --!strict
 -- Buttons, search fields, labels, rows and lists shared by every menu.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local Passes = require(Shared:WaitForChild("Passes"))
@@ -304,13 +306,21 @@ function Widgets.createText(parent: Instance, name: string, size: UDim2, positio
 end
 
 -- 7.5 and 750 stay the same, 4000 becomes 4K and 1200000 becomes 1.2M, so prices fit on a phone.
+local UNITS = {
+	{ Size = 1e15, Sign = "Qa" }, { Size = 1e12, Sign = "T" }, { Size = 1e9, Sign = "B" }, { Size = 1e6, Sign = "M" }, { Size = 1000, Sign = "K" },
+}
 function Widgets.shortNumber(value: number): string
-	if value >= 1e6 then
-		return `{math.floor(value / 1e5) / 10}M`
-	elseif value >= 1000 then
-		return `{math.floor(value / 100) / 10}K`
+	for _, unit in UNITS do
+		if value >= unit.Size then
+			return `{math.floor(value / unit.Size * 10) / 10}{unit.Sign}`
+		end
 	end
 	return tostring(math.floor(value * 10) / 10)
+end
+
+-- The player's own Yen: every digit up to 10 million, and then such as 5.2T, or it gets too small to read.
+function Widgets.showYen(yen: number): string
+	return `¥{if yen >= 1e7 then Widgets.shortNumber(yen) else yen}`
 end
 
 -- A hero's title, such as "the Star Breaker". Only some have one.
@@ -411,15 +421,30 @@ end
 -- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it
 -- doesn't count for that fighter.
 function Widgets.describeRelic(relic: Economy.Relic, fighterId: string?): string
-	local text = `+{math.round(relic.Yen * 100)}% Yen`
+	local text = `+{Widgets.shortNumber(math.round(relic.Yen * 100))}% Yen`
 	if not fighterId or Economy.hasPower(fighterId, relic) then
-		text ..= `  +{math.round(relic.Power * 100)}% Power`
+		text ..= `  +{Widgets.shortNumber(math.round(relic.Power * 100))}% Power`
 	end
 	return text
 end
 
--- A small picture of a relic or chest.
-function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+-- Roblox gets a texture ready when it is first drawn, which takes seconds, and draws a still picture
+-- only once. So relics stayed white in menus. Two things help: drawing the pictures again now and
+-- then, by moving the camera by a hair, and Widgets.keepRelics.
+local REDRAW_TIME = 0.5 -- seconds
+local pictures: { [Camera]: CFrame } = {}
+task.spawn(function()
+	local nudge = 0.001
+	while true do
+		task.wait(REDRAW_TIME)
+		nudge = -nudge
+		for camera, place in pictures do
+			camera.CFrame = place * CFrame.new(0, 0, nudge)
+		end
+	end
+end)
+
+local function createPicture(size: UDim2, position: UDim2, view: CFrame): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Icon"
 	frame.Size = size
@@ -428,11 +453,56 @@ function Widgets.createIcon(parent: Instance, name: string, size: UDim2, positio
 	frame.Ambient = Color3.fromRGB(190, 190, 200)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0))
+	camera.CFrame = view
 	camera.Parent = frame
 	frame.CurrentCamera = camera
+	pictures[camera] = view
+	frame.Destroying:Connect(function()
+		pictures[camera] = nil
+	end)
+	return frame
+end
+
+-- A small picture of a relic or chest.
+function Widgets.createIcon(parent: Instance, name: string, size: UDim2, position: UDim2)
+	local frame = createPicture(size, position, CFrame.lookAt(Vector3.new(-1.2, 1, -5), Vector3.new(0, 0.1, 0)))
 	RelicModels.create(name).Parent = frame
 	frame.Parent = parent
+end
+
+-- Keeps every relic and chest on the screen in a small corner, almost invisible, so their textures are
+-- ready before a menu or a chest shows them. getMore gives other pieces that need the same.
+function Widgets.keepRelics(getMore: () -> { Instance })
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RelicKeeper"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -10
+	local frame = createPicture(UDim2.fromOffset(60, 36), UDim2.fromScale(0, 0), CFrame.lookAt(Vector3.new(0, 0, -30), Vector3.zero))
+	frame.ImageTransparency = 0.99
+	local place = 0
+	local function getPlace(): CFrame
+		place += 1
+		return CFrame.new(((place - 1) % 6 - 2.5) * 4, (math.floor((place - 1) / 6) - 1.5) * 4, 0)
+	end
+	for _, list in { Config.Relics, Config.Crates } :: { { { Name: string } } } do
+		for _, item in list do
+			local model = RelicModels.create(item.Name)
+			model:PivotTo(getPlace())
+			model.Parent = frame
+		end
+	end
+	for _, item in getMore() do
+		if item:IsA("BasePart") then
+			item.CFrame = getPlace()
+			item.Parent = frame
+		elseif item:IsA("ImageLabel") then
+			item.Size = UDim2.fromOffset(8, 8)
+			item.ImageTransparency = 0.99
+			item.Parent = gui
+		end
+	end
+	frame.Parent = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
 return Widgets

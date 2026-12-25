@@ -123,6 +123,8 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 	local view = 1 -- a place in VIEWS
 	local selected: string? = nil -- a key that is gone means nothing is selected
 	local choosing = false -- picking a relic for the selected fighter
+	local looking: string? = nil -- the id of a relic that the selected fighter wears, to upgrade it or take it off
+	local expected: string? = nil -- its id after the upgrade that was just asked for
 	local selling = false -- sell mode
 	local picks: { [string]: number } = {} -- how many to sell of each kind (Widgets.getKind)
 	local sureAt, sureTotal = -math.huge, 0 -- the first tap on Sell, and the Yen it was for
@@ -160,10 +162,9 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		end,
 		tapRelic = function(relic: Economy.Relic?)
 			local fighter = getSelected()
-			if fighter and relic then
-				request:FireServer("RemoveRelic", fighter.Key, relic.Id)
-			elseif fighter then
+			if fighter then
 				choosing = true
+				looking, expected = if relic then relic.Id else nil, nil
 				show()
 			end
 		end,
@@ -188,26 +189,98 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 	local tapHint = Widgets.createLabel(column.Frame, "TapHint", UDim2.new(1, -40, 0, 70), UDim2.new(0, 20, 0.45, -35))
 	tapHint.Text = "Tap a hero!"
 
+	-- The player's highest world. Upgrades cost more in the later ones.
+	local function getWorld(): number
+		local progress = player:GetAttribute("Progress")
+		local stage = if type(progress) == "number" then Economy.Stages[progress] else nil
+		return if stage then stage.Level else 1
+	end
+
+	-- A green button with the price of the next upgrade. Upgrades never end, but each costs more.
+	local function addUpgrade(parent: GuiObject, relic: Economy.Relic, key: string | false, size: UDim2, position: UDim2, words: string): TextButton
+		local price, better = Economy.getUpgrade(relic, getWorld())
+		local yen = player:GetAttribute("Yen")
+		local canPay = type(yen) == "number" and yen >= price
+		local button = Widgets.createButton(parent, "Upgrade", size, position, if canPay then Colors.Green else Colors.Grey, 13)
+		button.Text = `{words}¥{Widgets.shortNumber(price)}`
+		button.ZIndex = 4
+		button.Activated:Connect(function()
+			if canPay then
+				expected = better
+				request:FireServer("UpgradeRelic", relic.Id, key)
+			else
+				say(`An upgrade costs ¥{Widgets.shortNumber(price)}.`)
+			end
+		end)
+		return button
+	end
+
+	-- One relic that the hero wears.
+	local function showRelic(fighter: OwnedFighter, relic: Economy.Relic)
+		local card = Instance.new("Frame")
+		card.Name = "Worn"
+		card.Size = UDim2.new(1, -8, 0, 270)
+		card.BackgroundTransparency = 1
+		card.Parent = relicList
+		local square = Widgets.createSquare(card, 96, UDim2.new(0.5, -48, 0, 6))
+		NeonBox.relic(square, relic.Rarity.Name)
+		Widgets.createIcon(square, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
+		local title = Widgets.createText(card, "RelicName", UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 110), 16)
+		title.Text = relic.Title
+		local about = Widgets.createText(card, "About", UDim2.new(1, -12, 0, 17), UDim2.fromOffset(6, 133), 13)
+		about.TextColor3 = Colors.Yellow
+		about.Text = Widgets.describeRelic(relic, fighter.Id)
+		local _, better = Economy.getUpgrade(relic, getWorld())
+		local after = Economy.getRelic(better)
+		local following = Widgets.createText(card, "Next", UDim2.new(1, -12, 0, 17), UDim2.fromOffset(6, 153), 13)
+		following.TextColor3 = Colors.Green
+		following.Text = if after then `Next: {Widgets.describeRelic(after, fighter.Id)}` else ""
+		addUpgrade(card, relic, fighter.Key, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 180), "Upgrade  ")
+		local off = Widgets.createButton(card, "TakeOff", UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 228), Colors.Red, 13)
+		off.Text = "Take off"
+		off.Activated:Connect(function()
+			request:FireServer("RemoveRelic", fighter.Key, relic.Id)
+			choosing, looking = false, nil
+			show()
+		end)
+	end
+
 	local function showChooser(fighter: OwnedFighter)
 		for _, child in relicList:GetChildren() do
-			if child:IsA("TextButton") then
+			if child:IsA("TextButton") or child:IsA("Frame") then
 				child:Destroy()
 			end
 		end
+		local worn = if looking then Economy.getRelic(looking) else nil
+		if worn then
+			showRelic(fighter, worn)
+			return
+		end
 		noRelics.Visible = next(spare) == nil
-		for index, relic in Economy.Relics do
+		local relics: { Economy.Relic } = {}
+		for id in spare do
+			local relic = Economy.getRelic(id)
+			if relic then
+				table.insert(relics, relic)
+			end
+		end
+		table.sort(relics, function(a: Economy.Relic, b: Economy.Relic) -- best first
+			return if a.Yen == b.Yen then a.Id < b.Id else a.Yen > b.Yen
+		end)
+		for index, relic in relics do
 			local count = spare[relic.Id]
 			if count then
 				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 50), UDim2.new(), Colors.Dark)
 				Widgets.makeCard(row)
-				row.LayoutOrder = -index -- best first
+				row.LayoutOrder = index
+				addUpgrade(row, relic, false, UDim2.fromOffset(62, 32), UDim2.new(1, -68, 0, 9), "▲ ")
 				local square = Widgets.createSquare(row, 40, UDim2.fromOffset(6, 5))
 				NeonBox.relic(square, relic.Rarity.Name)
 				Widgets.createIcon(square, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
-				local title = Widgets.createText(row, "RelicName", UDim2.new(1, -62, 0, 17), UDim2.fromOffset(54, 6), 14)
+				local title = Widgets.createText(row, "RelicName", UDim2.new(1, -128, 0, 17), UDim2.fromOffset(54, 6), 14)
 				title.TextXAlignment = Enum.TextXAlignment.Left
 				title.Text = `{relic.Title} x{count}`
-				local about = Widgets.createText(row, "About", UDim2.new(1, -62, 0, 16), UDim2.fromOffset(54, 26), 12)
+				local about = Widgets.createText(row, "About", UDim2.new(1, -128, 0, 16), UDim2.fromOffset(54, 26), 12)
 				about.TextXAlignment = Enum.TextXAlignment.Left
 				about.TextColor3 = Colors.Yellow
 				about.Text = Widgets.describeRelic(relic, fighter.Id)
@@ -398,8 +471,8 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		column.setColor(NeonBox.getColor(rarityName, false), if choosing then nil else Column.Vibrant)
 		column.Kind.TextColor3 = Widgets.getColor(fighter)
 		if choosing then
-			column.Name.Text = "Choose a relic"
-			column.Kind.Text = `for {Widgets.describe(fighter)}`
+			column.Name.Text = if looking then "Relic" else "Choose a relic"
+			column.Kind.Text = `{if looking then "of" else "for"} {Widgets.describe(fighter)}`
 			showChooser(fighter)
 			showMain("Back", "Back", Colors.Grey, false)
 			return
@@ -432,8 +505,13 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 	local cards: { [string]: { Card: HeroCards.Card, Key: string } } = {}
 
 	function show()
-		if not getSelected() then
+		local chosen = getSelected()
+		if not chosen then
 			choosing = false
+		elseif looking and not table.find(chosen.Relics or {}, looking) then
+			-- It was upgraded, so it has another id now. Or it is gone.
+			looking = if expected and table.find(chosen.Relics or {}, expected) then expected else nil
+			choosing = choosing and looking ~= nil
 		end
 		-- The inventory may have changed.
 		local kinds = getWaiting()
@@ -606,6 +684,11 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		end
 	end)
 	player:GetAttributeChangedSignal("HouseSize"):Connect(show)
+	player:GetAttributeChangedSignal("Yen"):Connect(function()
+		if choosing then
+			show() -- the colour of the upgrade buttons
+		end
+	end)
 	show()
 
 	return {
