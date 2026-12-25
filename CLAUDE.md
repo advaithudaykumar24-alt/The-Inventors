@@ -631,7 +631,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `roofto
 
 #### Bank or Push (step 2)
 
-Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-squad`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-squad`). **In the live place since 2026-12-25 (version 254), not published yet.** Where it differs from the notes above, this is newer.
 
 - **All ten stages:** the player picks the stage in the Squad menu, from the ones they have bought. **Stages are still bought with Yen, and nothing else unlocks them** (AsianPo's decision, 2026-12-25).
 - **Bank or Push:** after a cleared stage the player has 25 seconds to take the boxes, or to send the squad on to the next stage. 1 to 5 stages in a row bring 2, 3, 4, 6 or 10 boxes. Without an answer they are banked. A fall drops the boxes that the squad had. The choice waits while the player is on a run, travels or has just joined.
@@ -640,6 +640,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-s
 - **The chance** is 5% lower for every stage after the first, but never below 5%.
 - **Boxes remember their stage,** and heroes are rolled with the chances of that stage. Old saves, which only had a number of boxes, get them as Stage 1 boxes.
 - **Rescues work from any stage of World 1:** `IslandService.play` changes the player's course first. They hold three boxes at most, and each can stand for several.
+- **No quick time events while only the squad runs** (AsianPo's request): on the stage where the squad is running, a player who carries nothing gets no shurikens and no prompts. `Simulation/Shelter` decides it (`isWatching`), from the player attribute `SquadStage`. A player who jumps at the seals still gets their keys, because the jump needs them.
 - **Analytics:** also `SquadChoice` (Push, Bank or None) and `SquadBank` (how many stages in a row).
 - **Tested by Claude in a separate copy of the live version with one player:**
   - A robot's real delivery in 39.5 seconds made the squad's trips 40 seconds long.
@@ -647,7 +648,8 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-s
   - A choice during a run, which came back after dying. A choice that was still open after joining. An old save, and saves with broken values.
   - Rescues on Stages 2, 4 and 10 from another stage: one saved all 6 boxes (the test moved the player to the safe zone), and one was lost by resetting.
   - The squad on Stage 3 by eye, at 60 frames per second, and its path on all ten stages by calculation. The menu and the choice on a computer and a simulated iPhone 7. No script errors.
-- **Not tested:** the live place, losing some of the boxes in a rescue where each stands for several, a robot's or person's whole rescue on the later stages, low graphics and reduced motion with these changes, a controller, two or more players, a real phone, and whether the rewards feel right with short trips.
+- **Tested by Claude in the live place with one player:** the 2 boxes of the old save, two real 2-minute trips, a rescue that shurikens ended, a choice without an answer that banked 2 boxes, and no script errors. On the same roof the shuriken prompt came without a squad and while carrying, and never while only the squad ran.
+- **Not tested:** pushing to the next stage and a rescue that works in the live place, losing some of the boxes in a rescue where each stands for several, a robot's or person's whole rescue on the later stages, low graphics and reduced motion with these changes, a controller, two or more players, a real phone, and whether the rewards feel right with short trips.
 
 ### Iwagao Village (Level 1), second design
 

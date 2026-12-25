@@ -105,6 +105,7 @@ local function send(player: Player, news: News?)
 	end
 	local offer, choice = offers[player], choices[player]
 	local trip = saved.Trip
+	player:SetAttribute("SquadStage", if trip and not trip.Cleared then trip.Stage else nil) -- for Simulation/Shelter
 	stateEvent:FireClient(player, {
 		Owned = owned,
 		Boxes = countBoxes(saved),

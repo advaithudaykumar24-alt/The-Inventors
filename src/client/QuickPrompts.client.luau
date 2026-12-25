@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
+local Shelter = require(Shared:WaitForChild("Simulation"):WaitForChild("Shelter"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local QuickFocus = require(script.Parent:WaitForChild("QuickFocus"))
@@ -226,6 +227,9 @@ local function getPrompt(character: Model, humanoid: Humanoid, root: BasePart, s
 		return {
 			Key = key, Title = "", Color = CHAKRA, Left = left, From = seconds, Good = seconds, Perfect = perfect, More = getRest(keys, number + 1), IsDone = state.C.Z ~= 0,
 		}
+	end
+	if Shelter.isWatching(player) then
+		return nil -- their squad is running here, not they
 	end
 	local parry = Numbers.Parry
 	local left = Parkour.getShuriken(player, root, now)
