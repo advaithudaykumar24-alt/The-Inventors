@@ -74,7 +74,7 @@ type Runner = {
 
 local BAR_ABOVE, BAR_AHEAD, BAR_SPACE = 7, 10, 15 -- studs from the roof, from its edge, and between two poles
 local LINE_ABOVE = 7
-local PANEL_LOW, PANEL_HIGH = 7, 12.5 -- how far a wall goes below and above the roofs
+local PANEL_LOW, PANEL_HIGH = 14, 21 -- how far a wall goes below and above the roofs
 local PAD = 7 -- studs wide
 local SHORTEST = 7.5 -- studs of a roof
 local BRIDGE = 9.6 -- how wide the bridges in an alley are
@@ -336,8 +336,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		s.Rise = 1.5
 		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 10)
-		v.wall(high, s.get(21, 29), 1); v.deck(high, 11)
-		v.jump(high, s.get(5.5, 8), 2); v.tiles(high, 11)
+		v.wall(high, s.get(33, 42), 1); v.deck(high, 14)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.bars(alley, 1); v.bridge(alley, 12)
 		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.55, 0, true)
@@ -355,8 +354,8 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.jump(high, 4); v.deck(high, 11); s.trap(high, 0.35, 0, true)
 		v.bars(high, 2, s.get(14, 15.5)); v.tiles(high, 13)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.wall(alley, s.get(20, 26), -1); v.bridge(alley, 17); s.wet(alley, 0.35, 2.4)
-		v.bounce(alley, 4, 8); v.tiles(alley, 11)
+		v.dive(alley, 10); v.wall(alley, s.get(31, 36), -1); v.bridge(alley, 14); s.wet(alley, 0.35, 2.4)
+		v.bounce(alley, 4, 8); v.tiles(alley, 9)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, -1.5); v.tiles(roofs, 13)
 		v.jump(roofs, 4, 0, 1.5); v.plank(roofs, 14, s.get(4.6, 3.4))
@@ -388,9 +387,9 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6), 2); v.bridge(alley, 10); s.wet(alley, 0.72, 0, true)
 		s.seals(alley, 17, 1, 4); v.deck(alley, 9)
 		local high = s.lane("High", s.Side, 15)
-		v.jump(high, 4); v.deck(high, 10); s.wet(high, 0.6, 0, true)
-		v.wall(high, s.get(21, 27), -1); v.deck(high, 17)
-		v.bounce(high, 4, 11); v.tiles(high, 12)
+		v.jump(high, 4); v.deck(high, 8.5); s.wet(high, 0.6, 0, true)
+		v.wall(high, s.get(33, 39), -1); v.deck(high, 14)
+		v.bounce(high, 4, 11); v.tiles(high, 8.5)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5), 3, 1.5); v.tiles(roofs, 10)
 		v.jump(roofs, s.get(3.5, 5), 2.5, -3); v.deck(roofs, 10); s.trap(roofs, 0.5, 2.5)
@@ -436,8 +435,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 	Zigzag = function(s)
 		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 9)
-		v.zigzag(high, s.get(30, 34), 1); v.deck(high, 12)
-		v.jump(high, s.get(5.5, 8), 1.5); v.tower(high)
+		v.zigzag(high, s.get(41, 46), 1); v.deck(high, 14)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.pads(alley, 2, s.get(13, 14.5)); v.bridge(alley, 12)
 		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.5, -2.4)
@@ -471,8 +469,8 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.bounce(high, s.get(3, 4.5), 10); v.deck(high, 9, 10)
 		v.bars(high, 1, nil, -10); v.deck(high, 13, 16); s.trap(high, 0.7, 2.6, true)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.wall(alley, s.get(20, 26), 1); v.bridge(alley, 17)
-		v.bounce(alley, 4, 8); v.deck(alley, 11); s.wet(alley, 0.5, 0, true)
+		v.dive(alley, 9); v.wall(alley, s.get(31, 36), 1); v.bridge(alley, 13)
+		v.bounce(alley, 4, 8); v.deck(alley, 9); s.wet(alley, 0.5, 0, true)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, 1.5); v.deck(roofs, 14); v.fence(roofs, 0.45)
 		v.climb(roofs, 7); v.deck(roofs, 12); s.trap(roofs, 0.5, 2.5)
@@ -518,12 +516,13 @@ local SHARED: { [string]: { Wide: number, Long: number } } = {
 }
 local START_WIDE = 15.2 -- studs from its middle to its side
 local WING = { Wide = 13, Long = 12 }
-local LEAST_GROW, MOST_GROW = 0.8, 1.6
+local LEAST_GROW, MOST_GROW = 0.78, 1.6
 local SIDE = 46 -- studs from the middle to the outer routes
 local OUTER = 9 -- half of how wide those are at most
 -- The rows of plain roofs on both sides of the middle.
 local BETWEEN = { From = 5, To = SIDE - OUTER - 6.5, Rows = 2 }
 local FINISH_WIDE = 17 -- studs from the middle where players land on the end platform
+local PUDDLES = false -- true brings back Crisp1237's wet spots. AsianPo asked to take them out on 2026-12-25
 local PUDDLE = 2.2 -- studs from the middle of a wet spot to its edge
 
 local VillageRoutes = {}
@@ -570,7 +569,7 @@ local function draw(name: string, hard: number, side: number, along: number, up:
 	local own: { Piece } = {}
 	local runners: { Runner } = {}
 	local function hazard(kind: string, r: Runner, share: number, out: number, isLate: boolean?)
-		if traps < (if isLate then 2 else 1) then
+		if traps < (if isLate then 2 else 1) or (kind == "Wet" and not PUDDLES) then
 			return
 		end
 		local on = r.Last :: Piece
@@ -762,7 +761,7 @@ for stage = 1, if VillageRoutes.On then #STAGES else 0 do
 	hazards.Traps[stage], hazards.Wet[stage] = traps, wet
 end
 if not VillageRoutes.On then
-	hazards = { Traps = VillageData.Traps, Wet = VillageData.Wet }
+	hazards = { Traps = VillageData.Traps, Wet = if PUDDLES then VillageData.Wet else {} }
 end
 
 function VillageRoutes.getTraps(stage: number): { { number } }

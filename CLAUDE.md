@@ -605,6 +605,17 @@ Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r
 - **Not tested:** people playing it, so nobody knows yet if 95 seconds feels right. The two new sounds (`TimeSlow` and `TimeWhoosh`) by ear, the prompts for shurikens and landings by eye, touch, a controller, reduced motion, a slow connection, two or more players, six villages at once, the bone desert next to a village, and a real phone.
 - The branch `rooftop-worlds` has parkours like this for Worlds 2 to 5. They are on hold until those worlds have their new maps.
 
+#### Longer, taller walls and no puddles
+
+Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, on top of `squad-legacy`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+
+- **Walls to run along** are 33 to 38 studs long instead of 21 to 25 on the High route, and 31 to 35 instead of 20 to 25 in the alleys. Two walls in a row are 41 to 45 instead of 30 to 33. They reach 21 studs above the roofs instead of 12.5, and 14 below instead of 7.
+- **A wall run** lasts 2.1 seconds instead of 1.25, and goes up to about 9 studs up the wall instead of 4 (`WallRun` in `Numbers`). This counts for every wall in the village, not only for these.
+- The roofs before and after the walls are a bit shorter, and Banners and Zigzag have one roof less on the High route. The course is as long as before, and no other jump got longer.
+- **Crisp1237's puddles are switched off, not deleted:** set `PUDDLES` in `Shared/VillageRoutes` to `true` to bring them back. Trap doors stay.
+- **Tested by Claude without a playtest:** the lengths of all ten stages, how far a wall run gets by calculation (47 studs with one hero, 29 with five, both before the jump at the end), and the rule tests of the hero squad.
+- **Not tested:** a playtest of any kind, so also not whether five heroes can still make the longest walls, how the taller walls look, and the camera beside them.
+
 ### The hero squad
 
 Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.

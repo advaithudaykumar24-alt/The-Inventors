@@ -195,23 +195,24 @@ function Look.panel(t: Tool, long: number, low: number, high: number, thick: num
 	for wave = 1, waves do
 		local z = -(wave - 0.5) * long / waves
 		for ring = 0, 3 do
-			disc(5.4 - ring * 1.35, low + 3.2, z, ring + 1, paint[ring % 2 == 0 and 2 or 1])
+			disc(8 - ring * 2, low + 4.6, z, ring + 1, paint[ring % 2 == 0 and 2 or 1])
 		end
 	end
-	disc(5, high - 4, -long * 0.72, 1, if paint[1] == DEEP then CREAM else RED)
+	disc(7, high - 5, -long * 0.78, 1, if paint[1] == DEEP then CREAM else RED)
 	for line = 1, 3 do
-		t.Box(V(0.08, 0.3, long * 0.3), C(face - side * 0.02, high - 1.6 - line * 1.15, -long * (0.2 + line * 0.06)), paint[2], "Extra")
+		t.Box(V(0.08, 0.4, long * 0.3), C(face - side * 0.02, high - 1.8 - line * 1.5, -long * (0.2 + line * 0.06)), paint[2], "Extra")
 	end
-	-- Arrows where players run.
+	-- Arrows where players run: up, and down again.
 	local count = math.max(2, math.round(long / 7))
 	for index2 = 1, count do
-		arrow(t, C(face - side * 0.06, 3.6, -(index2 - 0.5) * long / count) * A(0, 0, side * PI / 2), 2.6)
+		local share = (index2 - 0.5) / count
+		arrow(t, C(face - side * 0.06, 4 + 5 * math.sin(share * PI), -share * long) * A(0, 0, side * PI / 2), 2.6)
 	end
 	if not isOnHouse then
 		for _, share in { 0.1, 0.5, 0.9 } do
 			bamboo(t, side * 0.35, -long * share, -TO_STREET, high + 1, 0.8)
 		end
-		for _, y in { low - 2, low + 6 } do
+		for _, y in { low - 2, low + 10 } do
 			t.Tube(0.5, long + 2, C(side * 0.9, y, -long / 2) * A(PI / 2, 0, 0), BAMBOO, "Extra")
 		end
 	end

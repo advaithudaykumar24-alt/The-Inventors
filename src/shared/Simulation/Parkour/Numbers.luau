@@ -50,9 +50,9 @@ return {
 		FromSpeed = 9,
 		Speed = 22,
 		MostSpeed = 31,
-		Time = 1.25,
-		Up = 7.5, -- upwards at the start
-		Falls = 15, -- a second, each second
+		Time = 2.1, -- long enough for the walls in VillageRoutes, with a jump at the end
+		Up = 8.5, -- upwards at the start
+		Falls = 9, -- a second, each second
 		Away = 1.15,
 		Reach = 2,
 		Facing = 0.55, -- how much the player has to go along the wall
