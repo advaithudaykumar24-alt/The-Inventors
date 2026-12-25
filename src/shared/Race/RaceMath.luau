@@ -26,19 +26,25 @@ local CURVES: { [string]: string } = {
 
 -- Relics ---------------------------------------------------------------------------------------------
 
+-- How many times stronger this many upgrades make a relic.
+function RaceMath.getGrowth(upgrades: number): number
+	return (1 + Relics.PerUpgrade) ^ upgrades
+end
+
 -- All Power of a hero's relics together. It has no limit.
 function RaceMath.getRelicPower(relics: { Relic }): number
 	local total = 0
 	for _, relic in relics do
-		total += relic.Power * (1 + Relics.PerUpgrade * (relic.Upgrades or 0))
+		total += relic.Power * RaceMath.getGrowth(relic.Upgrades or 0)
 	end
 	return total
 end
 
--- How much of what relics can ever give a hero has: 0 without relics, half with a Power of 1, and
--- always a little closer to 1, but never there.
+-- How much of what relics can ever give a hero has: 0 without relics, 0.37 with three new Divine ★★★ ones,
+-- 0.68 with those at +20, 0.83 at +50, and always a little closer to 1, but never there.
 function RaceMath.getShare(power: number): number
-	return power / (power + Relics.Half)
+	local size = math.log(1 + power) -- because Power multiplies with every upgrade
+	return size / (size + Relics.Half)
 end
 
 -- The price in Yen of the next upgrade of a relic. worldIncome is the Income of the player's highest world,
@@ -99,7 +105,11 @@ end
 -- The cooldown for a racer who is this many studs behind the leader.
 function RaceMath.getCooldown(ability: Scaled, gap: number): number
 	local help = RaceConfig.CatchUp.Most * math.clamp(gap / RaceConfig.CatchUp.Gap, 0, 1)
-	return math.max(ability.Cooldown / (1 + help), rarities[ability.Rarity].Cooldown * Limits.Cooldown)
+	return math.max(
+		ability.Cooldown / (1 + help),
+		rarities[ability.Rarity].Cooldown * Limits.Cooldown,
+		(ability.Duration or 0) + Limits.Rest
+	)
 end
 
 -- Which of these heroes has to rest in a race, by its place in the list: only two may have the same role.

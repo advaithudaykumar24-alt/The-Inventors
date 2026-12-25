@@ -206,11 +206,11 @@ function Economy.getRelic(id: string): Relic?
 		return relic
 	end
 	local upgrades = tonumber(parts[3])
-	if #parts > 3 or not upgrades or upgrades < 1 or upgrades % 1 ~= 0 or upgrades > 1e6 then
+	if #parts > 3 or not upgrades or upgrades < 1 or upgrades % 1 ~= 0 or upgrades > 1000 then
 		return nil
 	end
 	local upgraded = table.clone(relic)
-	local growth = 1 + RaceConfig.Relics.PerUpgrade * upgrades
+	local growth = RaceMath.getGrowth(upgrades)
 	upgraded.Id, upgraded.Upgrades = id, upgrades
 	upgraded.Title = `{relic.Title} +{upgrades}`
 	upgraded.Yen, upgraded.Power = relic.Yen * growth, relic.Power * growth

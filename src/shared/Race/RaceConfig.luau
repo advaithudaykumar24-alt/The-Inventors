@@ -82,14 +82,15 @@ RaceConfig.Rarities = {
 }
 
 RaceConfig.Relics = {
-	PerUpgrade = 0.1, -- each upgrade adds this share of the relic's own Yen and Power. No limit.
+	PerUpgrade = 0.15, -- each upgrade multiplies the relic's Yen and Power by 1.15, so five of them double it. No limit.
+	-- Keep it below PriceGrowth: then the next upgrade always takes longer to pay back than the last one.
 	PriceGrowth = 1.25, -- each upgrade costs this much more than the one before
 	Prices = { Common = 500, Uncommon = 1500, Rare = 5000, Fabled = 20000, Divine = 60000 }, -- the first one, times the Income of the player's highest world
-	Half = 1, -- with this much Power, a hero has half of what relics can ever give
+	Half = 1.5, -- higher means that more of what relics can give comes from later upgrades. See RaceMath.getShare.
 	-- What endless Power gets close to and never reaches. With these, the best heroes with three Divine ★★★
 	-- relics at +20 are level with a runner without relics who is 30% faster. Higher numbers make collecting
 	-- count more, and lower ones practice.
-	Most = { Cooldown = -0.5, Duration = 0.5, Percent = 0.55, Range = 0.4, Radius = 0.25, Force = 0.25, Warp = 0.3 },
+	Most = { Cooldown = -0.6, Duration = 0.6, Percent = 0.65, Range = 0.45, Radius = 0.3, Force = 0.3, Warp = 0.35 },
 }
 
 RaceConfig.Limits = { -- whatever the abilities and relics say
@@ -97,7 +98,8 @@ RaceConfig.Limits = { -- whatever the abilities and relics say
 	Slow = 0.55, -- nobody gets slower than 45% of their speed
 	Speed = 0.6,
 	WarpShare = 0.05, -- of the track, for one use
-	Cooldown = 0.5, -- the shortest, as a share of the normal one, with relics and catching up together
+	Cooldown = 0.4, -- the shortest, as a share of the normal one, with relics and catching up together
+	Rest = 2, -- seconds between the end of an ability and its next use, so that no effect lasts forever
 }
 
 RaceConfig.Hits = {

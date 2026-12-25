@@ -284,7 +284,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 - Rarer heroes have stronger abilities that take longer to come back.
 - **Nobody can be locked down:** a stun lasts 1.5 seconds at most, a slow 55%, and after every hit there is a shield. The limits are in `RaceConfig.Limits` and `Hits`.
 - **Relic Power** makes the time before the next use shorter and the ability a little stronger, only for heroes of the relic's own world. More Power always helps, but less and less, so it never decides a race.
-- **Relics can be upgraded with Yen** without a limit: +10% of its own numbers each time, and the next one costs 25% more. An upgraded relic is saved as `Stray Scroll|2|14`. Tap a relic that a hero wears to upgrade it or take it off.
+- **Relics can be upgraded with Yen** without a limit: each one multiplies its Yen and Power by 1.15, so **five upgrades double the relic**, and the next one costs 25% more. SenzTenBoi asked for this on 2026-12-25, because upgrades cost trillions later and gave a flat 10% before. By calculation, a World 5 player earns 6 times as much after 10 hours of upgrading (1.7 times before) and about 400 times after 200 hours. Never let `PerUpgrade` reach `PriceGrowth`, or income grows without a brake. An upgraded relic is saved as `Stray Scroll|2|14`. Tap a relic that a hero wears to upgrade it or take it off.
 
 **The Spirit Realm** is the new name of Bellfall Dunes, with 11 new hero names. The All-Seeing (`LastBell`) has the new sixth rarity, **Secret**: 0.02% on its first stage. The ids are the same, so nobody loses a hero. **AsianPo:** some of the names SenzTenBoi chose are close to those of characters from a real anime. SenzTenBoi knows and wants to keep them. The abilities, effects and models are our own.
 
@@ -323,7 +323,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 - All 21 abilities by eye. On a parkour: a pickup, abilities, a hit by a shuriken, and a delivery (the test moved the player to the safe zone).
 - Upgrading a relic that is worn and one that isn't, and taking one off, with real clicks and the right price. The Heroes, Items, Index and Worlds menus by eye.
 - On a simulated iPhone 7: the queue, the race, the results and the chests. 59 frames per second in a race, 60 with low graphics.
-- **By calculation, not by playing:** the best heroes with three Divine ★★★ relics at +20 are level with a runner who is 30% faster but has plain Rares (50% each), and finish ahead of one who is 10% faster in 94% of the races. SenzTenBoi asked for this on 2026-12-25, so that grinding pays off. `RaceConfig.Relics.Most` changes how much it counts. A new player against five such racers wins almost never (0.2%), and races don't sort players by rank yet.
+- **By calculation, not by playing:** the best heroes with three new Divine ★★★ relics are level with a runner who is 15% faster but has plain Rares, with those relics at +20 with one who is 30% faster, and at +50 with one who is about 37% faster. SenzTenBoi asked for this on 2026-12-25, so that grinding pays off. `RaceConfig.Relics.Most` changes how much it counts. A new player against five such racers wins almost never (0.2%), and races don't sort players by rank yet.
 
 **Not tested:** two or more real players (so nobody has been hit by a real rival, or seen lag), the live place and real saves, a real phone, a controller, reduced motion, a player who leaves during a race, the new abilities on every world's parkours, and people playing it.
 

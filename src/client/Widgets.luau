@@ -306,11 +306,14 @@ function Widgets.createText(parent: Instance, name: string, size: UDim2, positio
 end
 
 -- 7.5 and 750 stay the same, 4000 becomes 4K and 1200000 becomes 1.2M, so prices fit on a phone.
+local UNITS = {
+	{ Size = 1e15, Sign = "Qa" }, { Size = 1e12, Sign = "T" }, { Size = 1e9, Sign = "B" }, { Size = 1e6, Sign = "M" }, { Size = 1000, Sign = "K" },
+}
 function Widgets.shortNumber(value: number): string
-	if value >= 1e6 then
-		return `{math.floor(value / 1e5) / 10}M`
-	elseif value >= 1000 then
-		return `{math.floor(value / 100) / 10}K`
+	for _, unit in UNITS do
+		if value >= unit.Size then
+			return `{math.floor(value / unit.Size * 10) / 10}{unit.Sign}`
+		end
 	end
 	return tostring(math.floor(value * 10) / 10)
 end
@@ -413,9 +416,9 @@ end
 -- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it
 -- doesn't count for that fighter.
 function Widgets.describeRelic(relic: Economy.Relic, fighterId: string?): string
-	local text = `+{math.round(relic.Yen * 100)}% Yen`
+	local text = `+{Widgets.shortNumber(math.round(relic.Yen * 100))}% Yen`
 	if not fighterId or Economy.hasPower(fighterId, relic) then
-		text ..= `  +{math.round(relic.Power * 100)}% Power`
+		text ..= `  +{Widgets.shortNumber(math.round(relic.Power * 100))}% Power`
 	end
 	return text
 end
