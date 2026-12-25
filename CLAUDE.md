@@ -588,12 +588,12 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages
 
 Crisp1237's request, built by Crisp1237's Claude (`village-toad`, on top of `dune-parkour`). From Stage 5 a massive toad in a dark blue jacket with white trim, with a bandage around its waist, comes out of a cloud of smoke now and then. Our own design, so don't make it look like a character from a real anime.
 
-- **Two of them in each stage,** one on each side, beside the shared roof after each gorge. Each comes every 8 seconds and stays for 5.5: smoke, a croak, its mouth opens and a red line shows on the roof, and then its tongue lies across the whole roof for about 3 seconds. Players jump over it or wait.
-- **Whoever touches it is swallowed and spat out** at the beginning of the same roof, 2.35 seconds later. They keep their heroes, so it only costs time.
+- **Two of them in each stage, at random places** (`toad-start`). Every 9 seconds they pick two of the three long flat roofs, a side, and a place along the roof. Not the roofs before a gorge, and not the market, whose middle is higher. The number of the visit decides it, so the server and the device always agree. They stay for 5.5 seconds: smoke, a croak, the mouth opens and a red line shows on the roof, and then the tongue lies across the whole roof for about 3 seconds. Players jump over it or wait.
+- **Whoever touches it is swallowed and spat out all the way back to the start** (Crisp1237's request), 3.1 seconds later. They keep their heroes, but the time of the run goes on. `PERIOD` has to stay longer than `PULLS + REACHES + TIME`, or a toad moves away with a player inside.
 - `Shared/Simulation/Toad` decides everything from `time()`, so nothing is random. `ToadAt` and `ToadFrom` on the `Humanoid` are when and where a player was caught. `Client/ToadScene` draws it, and turns the camera to it (not with reduced motion). The numbers are at the top of `Toad`.
-- `Client/NinjaVillage` leaves out the houses and trees where a toad sits (`isAtToad`).
-- **Changed in AsianPo's scripts:** `Simulation` loads `Toad`. `Parkour` and `Shelter` leave a player alone who was swallowed: no moves and no shurikens.
-- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught. In the live place since 2026-12-26 (version 273). Tested there with one player: caught in Stage 9 and spat out in the right place.
+- `Client/ToadScene` takes the houses and trees away while a toad sits there, and puts them back when it leaves. `Client/NinjaVillage` marks what always stays with `Stays`.
+- **Changed in AsianPo's scripts:** `Simulation` loads `Toad`. `Parkour` and `Shelter` leave a player alone who was swallowed: no moves and no shurikens. `BossChase` ends the chase then, and it begins again from the start. Otherwise the Lantern Maw would catch everyone who is spat back.
+- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught. The first version is in the live place since 2026-12-26 (version 273). The random places and the way back to the start (`toad-start`) are **not in the live place yet**.
 
 ### Free running in the Ninja Village
 

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
+local Toad = require(ReplicatedStorage.Shared.Simulation.Toad)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
 
@@ -39,6 +40,12 @@ end
 -- Moves it. Call this again and again while the player carries heroes. Returns whether it has caught them.
 function BossChase.step(player: Player, root: BasePart, level: number, stage: number): boolean
 	if not Numbers.On or not VillageSize.On or level ~= Numbers.Level or stage ~= Numbers.Stage or not Shurikens.getMiddle(player) then
+		BossChase.clear(player)
+		return false
+	end
+	-- A giant toad spits them back to the start, so it begins again there.
+	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if humanoid and Toad.getCaught(humanoid) > 0 then
 		BossChase.clear(player)
 		return false
 	end
