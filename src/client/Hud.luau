@@ -10,6 +10,7 @@ local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("U
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
+local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
@@ -69,7 +70,8 @@ function Hud.start(notify: RemoteEvent)
 
 	local function updateYen()
 		-- Empty until the save has loaded.
-		yen.Text = `¥{player:GetAttribute("Yen") or "..."}`
+		local owned = player:GetAttribute("Yen")
+		yen.Text = if type(owned) == "number" then Widgets.showYen(owned) else "¥..."
 	end
 	local function updateGoal()
 		yen.Visible = Menus.getOpen() == nil -- menus have their own
@@ -131,7 +133,7 @@ function Hud.start(notify: RemoteEvent)
 			while TravelScreen.isUp() do -- the loading screen would cover it
 				task.wait()
 			end
-			showMessage(`Welcome back! Your fighters earned ¥{earned} while you were away.`, true, 6)
+			showMessage(`Welcome back! Your fighters earned {Widgets.showYen(earned)} while you were away.`, true, 6)
 		end
 	end
 	player:GetAttributeChangedSignal("OfflineYen"):Connect(showOffline)

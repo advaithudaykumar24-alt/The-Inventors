@@ -318,6 +318,11 @@ function Widgets.shortNumber(value: number): string
 	return tostring(math.floor(value * 10) / 10)
 end
 
+-- The player's own Yen: every digit up to 10 million, and then such as 5.2T, or it gets too small to read.
+function Widgets.showYen(yen: number): string
+	return `¥{if yen >= 1e7 then Widgets.shortNumber(yen) else yen}`
+end
+
 -- A hero's title, such as "the Star Breaker". Only some have one.
 function Widgets.getTitle(id: string): string?
 	local design = Fighters[id]

@@ -4,7 +4,6 @@
 
 local Config = require(script.Parent.Config)
 local Fighters = require(script.Parent.Fighters)
-local RaceConfig = require(script.Parent.Race.RaceConfig)
 local RaceMath = require(script.Parent.Race.RaceMath)
 
 export type ShopItem = {
