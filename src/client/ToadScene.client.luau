@@ -1,7 +1,7 @@
 --!strict
 -- What players see of the giant toads in World 1, by Crisp1237: they come in a cloud of smoke, open their mouth,
 -- and lay their tongue across the roof. A player who touches it flies along it into the mouth, is swallowed, and is
--- spat out again. For show only: Simulation/Toad decides when all of that happens, and holds the player meanwhile.
+-- spat out all the way back to the start. For show only: Simulation/Toad decides when all of that happens, and holds the player meanwhile.
 --
 -- The models are in ReplicatedStorage.ToadModels, only in the place and not in this repo.
 
@@ -25,6 +25,7 @@ local WORLD = 1
 local UP = Vector3.yAxis
 local EDGE = 1 -- studs outside the roof where the tongue bends down onto it
 local OPEN, GAPE = math.rad(30), math.rad(38) -- how far the head goes up for its tongue, and to spit
+local ARC = 150 -- how high they fly back to the start: a quarter of it, over the roofs
 local HEARD_FROM = 260 -- studs along the course
 local SMOKE, SMOKE_DARK = Color3.fromRGB(250, 244, 236), Color3.fromRGB(150, 138, 150)
 local WARN = Color3.fromRGB(255, 72, 110)
@@ -42,7 +43,8 @@ local limb, turned, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Po
 
 type Piece = { Part: BasePart, Size: Vector3, Middle: Vector3 }
 type Giant = {
-	Spot: Toad.Spot,
+	Index: number,
+	Spot: Toad.Spot, -- of this visit
 	Frame: CFrame, -- its feet. Its front looks at the course
 	Start: Vector3, -- the middle of the start of the course
 	Folder: Folder,
@@ -54,6 +56,8 @@ type Giant = {
 	Smoke: Part,
 	Clouds: { ParticleEmitter },
 	Age: number, -- in the last frame
+	Hidden: { BasePart }, -- the houses that stand where it sits
+	Village: Instance?, -- and where they belong
 	IsShown: boolean,
 }
 local giants: { Giant } = {}
@@ -162,30 +166,73 @@ local function flat(name: string, transparency: number): Part
 	return part
 end
 
+-- The houses on its lot go in its smoke, and come back when it leaves. So it can sit anywhere.
+local function hideHouses(giant: Giant)
+	local village = Workspace:FindFirstChild("NinjaVillage")
+	if not village then
+		return
+	end
+	giant.Village = village
+	local spot, start = giant.Spot, giant.Start
+	for _, part in village:GetChildren() do
+		if part:IsA("BasePart") and part.Size.X < 120 and not part:GetAttribute("Stays") then
+			local reach = math.max(part.Size.X, part.Size.Z) * 0.42 -- it can be turned any way
+			local x, along = (part.Position.X - start.X) * spot.Side, start.Z - part.Position.Z
+			if x + reach > Toad.LOT_FROM and x - reach < Toad.LOT_TO and math.abs(along - spot.Along) < Toad.LOT + reach then
+				table.insert(giant.Hidden, part)
+			end
+		end
+	end
+	for _, part in giant.Hidden do
+		part.Parent = nil
+	end
+end
+local function showHouses(giant: Giant)
+	local village = giant.Village
+	for _, part in giant.Hidden do
+		if village and village.Parent then
+			part.Parent = village
+		else
+			part:Destroy() -- another stage has begun
+		end
+	end
+	table.clear(giant.Hidden)
+end
+
+-- Puts it where it comes this time.
+local function move(giant: Giant, spot: Toad.Spot)
+	giant.Spot = spot
+	local at = giant.Start + Vector3.new(spot.Side * Toad.AWAY, Toad.GROUND, -spot.Along)
+	giant.Frame = CFrame.new(at) * CFrame.Angles(0, -spot.Side * math.pi / 2, 0)
+	giant.Smoke.CFrame = CFrame.new(at + UP * 26)
+	giant.Mark.CFrame = CFrame.new(giant.Start + Vector3.new(0, spot.Up + 0.08, -spot.Along)) -- across the roof
+end
+
+local stageNow = 0
 local function build(middle: number, stage: number, isLow: boolean)
+	stageNow = stage
 	local folder = Instance.new("Folder")
 	folder.Name = "Toads"
 	folder.Parent = Workspace
 	home = folder
 	local start = Vector3.new(middle, VillageData.Start.Y, VillageData.Start.Z)
-	for _, spot in Toad.getSpots(stage) do
+	for index = 1, Toad.getCount(stage) do
+		local spot, age = Toad.getSpot(stage, index, time())
 		local own = Instance.new("Folder")
 		own.Name = "Toad"
-		local at = start + Vector3.new(spot.Side * Toad.AWAY, Toad.GROUND, -spot.Along)
 		local smoke = flat("Smoke", 1)
 		smoke.Size = Vector3.new(50, 50, 62)
-		smoke.CFrame = CFrame.new(at + UP * 26)
 		smoke.Parent = folder
 		-- A line across the roof where the tongue will be.
 		local mark = flat("Mark", 1)
 		mark.Material = Enum.Material.Neon
 		mark.Color = WARN
 		mark.Size = Vector3.new(Toad.HALF * 2, 0.1, 4.2)
-		mark.CFrame = CFrame.new(start + Vector3.new(0, spot.Up + 0.08, -spot.Along))
 		mark.Parent = folder
-		table.insert(giants, {
+		local giant: Giant = {
+			Index = index,
 			Spot = spot,
-			Frame = CFrame.new(at) * CFrame.Angles(0, -spot.Side * math.pi / 2, 0),
+			Frame = CFrame.identity,
 			Start = start,
 			Folder = own,
 			Body = add(own, "ToadBody", isLow),
@@ -198,9 +245,12 @@ local function build(middle: number, stage: number, isLow: boolean)
 				cloud(smoke, "DarkTwin", SMOKE_DARK, 10, -4, NumberRange.new(0.8, 1.5), NumberRange.new(10, 26)),
 				cloud(smoke, "Body", SMOKE, 10, 2, NumberRange.new(0.6, 1.2), NumberRange.new(8, 24)),
 			},
-			Age = 0,
+			Age = age,
+			Hidden = {},
 			IsShown = false,
-		})
+		}
+		move(giant, spot)
+		table.insert(giants, giant)
 	end
 end
 
@@ -211,6 +261,7 @@ local function clear()
 	end
 	for _, giant in giants do
 		giant.Folder:Destroy()
+		showHouses(giant)
 	end
 	table.clear(giants)
 end
@@ -323,7 +374,8 @@ end
 
 -- The camera turns to the toad and back. With reduced motion, or when something else has it, it stays.
 local isFilming, view = false, 70
-local function film(giant: Giant, landing: Vector3, age: number)
+-- place is where the player is drawn. On the way out it flies along with them, so they see the toad get smaller.
+local function film(giant: Giant, place: Vector3, age: number)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
@@ -338,12 +390,12 @@ local function film(giant: Giant, landing: Vector3, age: number)
 	local side, up = giant.Spot.Side, giant.Spot.Up
 	local eye = giant.Start + Vector3.new(side * 16, up + 19, -giant.Spot.Along + 30)
 	local shot = CFrame.lookAt(eye, giant.Frame * Vector3.new(0, 36, 18))
-	local aim = landing + UP * 1.6
+	local aim = place + UP * 1.6
 	local after = CFrame.lookAt(aim, aim + Vector3.new(0, -1.1, -4)) * CFrame.new(0, 0, 14)
-	local back = smooth((age - Toad.SPIT - 0.12) / (Toad.TIME - Toad.SPIT - 0.12))
+	local back = smooth((age - Toad.SPIT - 0.12) / 0.6)
 	-- Frame by frame towards it, so it starts from wherever the camera was.
 	camera.CFrame = if back > 0 then shot:Lerp(after, back) else camera.CFrame:Lerp(shot, math.min(0.14 + age * 0.5, 1))
-	camera.Focus = CFrame.new(landing)
+	camera.Focus = CFrame.new(place)
 end
 local function stopFilm()
 	if isFilming then
@@ -382,7 +434,11 @@ end
 
 -- caught is how long this toad has had the player, or nil.
 local function drawGiant(giant: Giant, now: number, character: Model?, root: BasePart?, caught: number?, from: Vector3?)
-	local age = Toad.getAge(giant.Spot, now)
+	local spotNow, age = Toad.getSpot(stageNow, giant.Index, now)
+	if spotNow.Visit ~= giant.Spot.Visit and not caught then
+		showHouses(giant)
+		move(giant, spotNow)
+	end
 	local before = giant.Age
 	giant.Age = age
 	local isNear = root ~= nil and math.abs(giant.Start.Z - giant.Spot.Along - root.Position.Z) < HEARD_FROM
@@ -403,6 +459,11 @@ local function drawGiant(giant: Giant, now: number, character: Model?, root: Bas
 	if isShown ~= giant.IsShown then
 		giant.IsShown = isShown
 		giant.Folder.Parent = if isShown then home else nil
+		if isShown then
+			hideHouses(giant)
+		else
+			showHouses(giant)
+		end
 		if not isShown and age < Toad.LEAVES then
 			emit(giant, 110) -- it only stayed for the player
 		end
@@ -418,7 +479,7 @@ local function drawGiant(giant: Giant, now: number, character: Model?, root: Bas
 	local open, out, tall = 0, 0, 1
 	if caught and from and character and root then
 		local spot = giant.Spot
-		local landing = Toad.getLanding(spot, giant.Start.X, from)
+		local shown = giant.Frame * ToadData.Belly -- where they are drawn
 		local first = (bendAt - mouth).Magnitude
 		local across = math.max(math.abs(bendAt.X - from.X), 0)
 		if caught < Toad.PULL_TIME then
@@ -427,7 +488,7 @@ local function drawGiant(giant: Giant, now: number, character: Model?, root: Bas
 			local left = (first + across) * (1 - share * share)
 			local place = if left > first then Vector3.new(bendAt.X - spot.Side * (left - first), bendAt.Y + 1.6, bendAt.Z) else mouth + (bendAt - mouth).Unit * left + UP * 1.6 * (left / first)
 			place = from:Lerp(place, smooth(share / 0.2))
-			open, out = OPEN, left
+			open, out, shown = OPEN, left, place
 			drawPlayer(character, root, place, 0, getPose(share, false), smooth(share / 0.2))
 			setHidden(character, false)
 		elseif caught < Toad.SPIT then
@@ -435,18 +496,18 @@ local function drawGiant(giant: Giant, now: number, character: Model?, root: Bas
 			open = OPEN * (1 - smooth(inside / 0.12))
 			-- It gulps, swells, and squeezes down before it spits.
 			tall = 1 + 0.05 * math.sin(smooth(inside / 0.4) * math.pi * 2) - 0.08 * smooth((inside - 0.65) / 0.35)
-			drawPlayer(character, root, giant.Frame * ToadData.Belly, 0, getPose(0, false), 1)
+			drawPlayer(character, root, shown, 0, getPose(0, false), 1)
 			setHidden(character, true)
 		else
 			local share = math.clamp((caught - Toad.SPIT) / (Toad.TIME - Toad.SPIT), 0, 1)
-			open = GAPE * smooth(share / 0.08) * (1 - smooth((share - 0.45) / 0.3))
-			tall = 1 + 0.07 * (1 - smooth(share / 0.4))
-			local place = mouth:Lerp(landing, share) + UP * 34 * share * (1 - share)
-			local spin = if GuiService.ReducedMotionEnabled then 0 else -2 * math.pi * 2 * smooth(share)
-			drawPlayer(character, root, place, spin, getPose(share, true), 1 - smooth((share - 0.86) / 0.14))
+			open = GAPE * smooth(share / 0.05) * (1 - smooth((share - 0.3) / 0.2))
+			tall = 1 + 0.07 * (1 - smooth(share / 0.25))
+			shown = mouth:Lerp(Toad.getLanding(giant.Start.X), share) + UP * ARC * share * (1 - share)
+			local spin = if GuiService.ReducedMotionEnabled then 0 else -3 * math.pi * 2 * smooth(share)
+			drawPlayer(character, root, shown, spin, getPose(share, true), 1 - smooth((share - 0.92) / 0.08))
 			setHidden(character, false)
 		end
-		film(giant, landing, caught)
+		film(giant, shown, caught)
 	else
 		out = whole * Toad.getReach(age)
 		open = OPEN * smooth((age - Toad.OPENS) / 0.45) * (1 - smooth((age - Toad.PULLS - Toad.REACHES) / 0.25))
