@@ -11,6 +11,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
 local SquadBox = require(ReplicatedStorage.Shared.SquadBox)
+local BossChase = require(script.Parent.BossChase)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -157,6 +158,7 @@ local function stopCarrying(player: Player): Delivery?
 		return nil
 	end
 	deliveries[player] = nil
+	BossChase.clear(player)
 
 	for _, model in delivery.Models do
 		model:Destroy()
@@ -509,6 +511,15 @@ local function checkPlayer(player: Player)
 		return
 	end
 
+	-- Not for the boxes of a squad: a rescue starts in the middle of the course.
+	if not delivery.Rescue and BossChase.step(player, root, plot.Level, plot.Stage) then
+		local what = describe(delivery)
+		stopCarrying(player)
+		IslandService.sendHome(player)
+		notify:FireClient(player, "Fail", `The Lantern Maw caught you! You lost {what}.`)
+		return
+	end
+
 	local hit = getHit(root)
 	if hit ~= delivery.LastHit then
 		delivery.LastHit = hit
@@ -545,6 +556,7 @@ local function checkPlayer(player: Player)
 			return
 		end
 		local isDouble = PlayerData.isDouble(player)
+		local hasEscaped = BossChase.isOn(player)
 		local style = Parkour.Ranks[Parkour.getRank(Parkour.getPoints(humanoid) - delivery.Points)]
 		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
@@ -563,7 +575,9 @@ local function checkPlayer(player: Player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
 			PlayerData.addTime(player, Economy.getProgress(plot.Level, plot.Stage), os.clock() - delivery.PickedAt)
-			PlayerData.countDelivery(player, count) -- before addFighters, which updates the screen
+			-- These two are before addFighters, which updates the screen.
+			PlayerData.countDelivery(player, count)
+			local hasWon = hasEscaped and PlayerData.countBoss(player)
 			if PlayerData.addFighters(player, delivered) then
 				reveal:FireClient(player, shown)
 			else
@@ -577,6 +591,9 @@ local function checkPlayer(player: Player)
 			end
 			if isDouble then
 				text ..= " Double Yen!"
+			end
+			if hasWon then
+				text ..= " You escaped the Lantern Maw: +1 golden box!"
 			end
 			notify:FireClient(player, "Success", text)
 		end

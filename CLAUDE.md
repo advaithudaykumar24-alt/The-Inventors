@@ -689,6 +689,21 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad
 - **Tested by Claude without a playtest,** in the same stand-in for Roblox as step 3, from this branch and merged with the live scripts: 455 checks. The golden box once a day, also after rejoining and with quick requests, 20,000 rolls of its odds, missions that can't be claimed early or twice, made-up requests, the counters, the double deliveries, the time away from 0 to 30 days, an old save, and broken values. The tests of step 3 still pass. The tab was checked by eye in a preview.
 - **Not tested:** a playtest of any kind, so also not a real delivery with double Yen (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
 
+#### The Lantern Maw (step 5)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-daily`). **Not in the live place yet.**
+
+- **A boss chases players over Stage 10 of the Ninja Village** while they carry heroes: a giant paper lantern that tore open, with teeth, one eye and two hands of smoke. It is our own design.
+- **It only catches players who stop too long.** It is never more than 60 studs behind, and slower (5.5 studs a second) than a player with five heroes. Standing still for about 10 seconds is too long. A slip or a hard landing isn't. It gives up shortly before the finish.
+- **Being caught is a fall:** the carried heroes are lost, and nothing else.
+- **The first escape of a day pays a golden box.** The Daily tab says so.
+- It doesn't chase rescues of a squad. When the squad runs Stage 10, it chases them for show.
+- **To switch it off,** set `Config.Boss.On` to `false`. The numbers are there too.
+- `Server/BossChase` decides where it is, as one number along the course, and `CarryService` asks it whether it has caught the player. `Client/LanternMaw` is the model and how it moves, and `Client/BossClient` the chase on the screen: the bar with its face, the glow at the edges, and the teeth that shut when it bites. Low graphics takes away its smoke and light. With reduced motion it glides, and the teeth are just a short dark screen.
+- **For Crisp1237:** it has no sounds yet. The player attributes `BossAt` (there during a chase) and `BossBite` (when it bites) are the signals.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: a fast runner, five heroes, a slip of 3 seconds, a stop of 8 seconds, standing still, waiting at the start, stopping right before the finish, Stage 9 and World 2 without a boss, and one golden box a day. The tests of steps 3 and 4 still pass, also merged with the live scripts. The model, bar and bite by eye in a preview.
+- **Not tested:** a playtest of any kind, so nobody has seen it chase anyone yet: how it looks between the houses, its size, the camera when it is close, frames per second (it has about 130 parts), low graphics and reduced motion. The part in `CarryService` was only type-checked.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

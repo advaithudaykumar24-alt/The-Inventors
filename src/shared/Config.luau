@@ -159,6 +159,18 @@ return {
 		Gift = { "RookieNinja", "MossScout", "PaperFox" }, -- once, for players without any heroes
 	},
 
+	-- The Lantern Maw: a giant paper lantern that chases players over the last stage of the Ninja Village while
+	-- they carry heroes. Server/BossChase decides where it is, and Client/BossClient draws it.
+	Boss = {
+		On = true, -- false turns it off
+		Level = 1,
+		Stage = 10,
+		Behind = 60, -- studs. It is never farther behind the player than this
+		Speed = 5.5, -- studs per second, slower than five heroes. So it only catches players who stop too long
+		Reach = 6, -- how close it has to come
+		StopBefore = 24, -- studs before the end platform, where it gives up
+	},
+
 	-- One event at a time, the same for everyone on the server. EventService runs them.
 	-- Times are in seconds. Reward and Luck multiply deliveries and the modifier chance.
 	Events = {

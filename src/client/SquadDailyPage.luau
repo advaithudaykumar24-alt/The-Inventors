@@ -61,8 +61,8 @@ local function createBox(parent: Frame): (isHere: boolean) -> ()
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Box"
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
-	view.Position = UDim2.fromOffset(LEFT / 2, 132)
-	view.Size = UDim2.fromOffset(170, 170)
+	view.Position = UDim2.fromOffset(LEFT / 2, 126)
+	view.Size = UDim2.fromOffset(160, 160)
 	view.BackgroundTransparency = 1
 	view.Ambient = Color3.fromRGB(196, 176, 150)
 	view.LightColor = Color3.fromRGB(255, 244, 220)
@@ -104,6 +104,10 @@ function SquadDailyPage.create(content: Frame, request: RemoteEvent): { update: 
 	local setBox = createBox(golden)
 	local open = Widgets.createButton(golden, "Open", UDim2.fromOffset(LEFT - 20, 44), UDim2.fromOffset(10, 238), Colors.Accent, 20)
 	open.ZIndex = 3
+	-- How to get one more.
+	local more = Widgets.createText(golden, "More", UDim2.fromOffset(LEFT - 20, 28), UDim2.fromOffset(10, 206), 11.5)
+	more.TextWrapped = true
+	more.ZIndex = 3
 
 	-- Double Yen.
 	local double = Widgets.createRow(content, "Double", 1, UiStyle.Themes.Green)
@@ -177,6 +181,9 @@ function SquadDailyPage.create(content: Frame, request: RemoteEvent): { update: 
 		open.BackgroundColor3 = if now.Golden > 0 then Colors.Accent else Colors.Grey
 
 		local today = now.Daily
+		more.Visible = Config.Boss.On
+		more.Text = if today.Boss then "You escaped the Lantern Maw today!" else `Escape the Lantern Maw on Stage {Config.Boss.Stage} for one more`
+		more.TextColor3 = if today.Boss then Colors.Green else Colors.Soft
 		local left = math.max(Numbers.DoubleDeliveries - today.Deliveries, 0)
 		words.Text = "Double Yen"
 		words.TextColor3 = if left > 0 then Colors.White else Colors.Grey

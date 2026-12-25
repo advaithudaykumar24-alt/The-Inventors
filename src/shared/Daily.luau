@@ -11,6 +11,7 @@ export type Progress = {
 	Day: number,
 	Deliveries: number,
 	Golden: boolean?, -- today's golden box is open
+	Boss: boolean?, -- they got away from the Lantern Maw, which pays one more
 	Counts: { [string]: number }, -- by the Kind of a mission
 	Claimed: { [string]: boolean }, -- by the Id of a mission
 }

@@ -689,6 +689,17 @@ function PlayerData.countDelivery(player: Player, heroes: number)
 	end
 end
 
+-- They got away from the Lantern Maw. The first time every day it pays a golden box. Returns whether it did.
+function PlayerData.countBoss(player: Player): boolean
+	local progress, squad = PlayerData.getDaily(player), PlayerData.getSquad(player)
+	if not progress or not squad or progress.Boss then
+		return false
+	end
+	progress.Boss = true
+	squad.Golden += 1
+	return true
+end
+
 -- Whether this fighter is on a trip. Then it can't be sold.
 local function isAway(data: SaveStore.Data, key: string): boolean
 	local squad: SquadSave? = data.Squad

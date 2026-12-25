@@ -322,6 +322,16 @@ local function update(deltaTime: number)
 	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- How far along the course the last hero of the squad is, and which stage they run, while the player can see them.
+-- Client/BossClient lets the Lantern Maw chase them too.
+function SquadRun.getLast(): (number?, number)
+	if not startedAt or ending or folder.Parent == nil then
+		return nil, stage
+	end
+	local own = Workspace:GetServerTimeNow() - startedAt - (Numbers.Size - 1) * BEHIND
+	return if own > 0 and own < whole then Squad.getPlace(Squad.getPlan(stage, whole), own).Z else nil, stage
+end
+
 function SquadRun.start()
 	RunService.PreRender:Connect(update)
 end
