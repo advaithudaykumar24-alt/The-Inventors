@@ -76,6 +76,15 @@ local LOOKS: { [number | string]: Look } = {
 		Sky = { MoonAngularSize = 0, StarCount = 2600 },
 		Clouds = { Cover = 0.45, Density = 0.14, Color = Color3.fromRGB(96, 98, 112) },
 	},
+	-- And from Stage 5, when the giants come: a violet sky. Client/BoneDunes draws its sky and mist.
+	["2 violet"] = {
+		Sea = Color3.fromRGB(122, 104, 160),
+		Lighting = { ClockTime = 0, GeographicLatitude = 40, Brightness = 2.6, ColorShift_Top = Color3.fromRGB(70, 40, 84), OutdoorAmbient = Color3.fromRGB(226, 208, 250), Ambient = Color3.fromRGB(172, 154, 204) },
+		Atmosphere = { Color = Color3.fromRGB(104, 84, 146), Decay = Color3.fromRGB(110, 76, 140), Density = 0.22, Offset = 0, Haze = 1 },
+		Grade = { Saturation = 0.06, Contrast = 0.12, TintColor = Color3.fromRGB(248, 238, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 900 },
+		Clouds = { Cover = 0, Density = 0 },
+	},
 	[3] = {
 		Sea = Color3.fromRGB(40, 112, 138),
 		Lighting = { ClockTime = 0.6, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(40, 24, 70), OutdoorAmbient = Color3.fromRGB(107, 94, 134), Ambient = Color3.fromRGB(74, 64, 93) },
@@ -257,6 +266,8 @@ local function updateSky()
 		local stage = player:GetAttribute("PlayStage")
 		if level == 1 and type(stage) == "number" and stage >= 5 then
 			wanted = if stage >= 8 then "1 red" else "1 night"
+		elseif level == 2 and type(stage) == "number" and stage >= 5 then
+			wanted = "2 violet"
 		end
 	end
 	if wanted == current then

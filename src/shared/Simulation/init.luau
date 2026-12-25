@@ -18,6 +18,7 @@ local GROUPS: { any } = {
 	require(script.Shurikens),
 	require(script.Trips),
 	require(script.Crumble),
+	require(script.GiantBeams),
 }
 
 local CONTEXT = "GameplayContext"

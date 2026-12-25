@@ -18,6 +18,7 @@ local DuneData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Crumble = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("Crumble"))
 local Sounds = require(ReplicatedStorage.Shared:WaitForChild("Sounds"))
 local VillageDrama = require(script.Parent:WaitForChild("VillageDrama"))
+local DuneGiants = require(script.Parent:WaitForChild("DuneGiants"))
 
 local WORLD = 2
 local HOME_DISTANCE = 2000 -- studs. The town is much farther away.
@@ -28,9 +29,18 @@ local LOW = { TreeA = true, TreeB = true, TreeC = true, Rubble = true, Backbone 
 -- It hangs in the open sky to the left, beside the giant ribs. Roll turns its opening.
 local MOON = { X = -700, Along = 950, Up = 500, Scale = 13, Roll = 0.75 }
 local EYE = Vector3.new(0, 22, 0) -- where players see it from
+local NEARER, HIGHER = 0.7, 140 -- how far away it is in the violet sky, which is a shell of 2,048 studs: the limit for a part
 local MOON_WHITE = Color3.fromRGB(252, 252, 255)
 local SHINE_WHITE = Color3.fromRGB(190, 206, 255)
 local DARK_WHITE = Color3.fromRGB(34, 36, 48) -- the part of the moon in shadow
+
+-- The violet sky from Stage 5, with banks of purple mist around the mountains and up in the sky.
+local SKY = Color3.fromRGB(80, 74, 104)
+local MIST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local MIST = { Color3.fromRGB(150, 104, 196), Color3.fromRGB(112, 78, 164), Color3.fromRGB(176, 132, 214), Color3.fromRGB(88, 62, 136) }
+local MIST_MIDDLE = 150 -- studs along the course: the mist is a wide ring around this place
+local BANKS, LOW_BANKS = 46, 16
+local DRIFT = 0.004 -- radians per second
 
 -- What it looks like when a step crumbles or slips away. Simulation/Crumble decides when.
 local SHARDS = 12 -- pieces of one step
@@ -93,10 +103,12 @@ local function add(folder: Instance, model: string, frame: CFrame, scale: number
 end
 
 -- A crescent, the rest of the moon in shadow behind it, and soft light around it.
-local function addMoon(folder: Instance, start: CFrame)
-	local spot = Vector3.new(MOON.X, MOON.Up, -MOON.Along)
+local function addMoon(folder: Instance, start: CFrame, near: number)
+	local size = MOON.Scale * near -- closer and smaller, so it looks the same
+	local isNear = near < 1
+	local spot = EYE + (Vector3.new(MOON.X, MOON.Up + (if isNear then HIGHER else 0), -MOON.Along) - EYE) * near
 	local at = start * CFrame.lookAt(spot, spot * 2 - EYE) * CFrame.Angles(0, 0, MOON.Roll) -- its front looks at the players
-	local moon = add(folder, "Crescent", at, MOON.Scale)
+	local moon = add(folder, "Crescent", at, size)
 	if moon then
 		VillageDrama.light(moon, MOON_WHITE)
 		moon.CastShadow = false
@@ -108,15 +120,54 @@ local function addMoon(folder: Instance, start: CFrame)
 	dark.CanCollide, dark.CanQuery, dark.CanTouch, dark.CastShadow = false, false, false, false
 	dark.Material = Enum.Material.Neon
 	dark.Color = DARK_WHITE
-	dark.Size = Vector3.new(1, 19.7 * MOON.Scale, 19.7 * MOON.Scale)
+	dark.Size = Vector3.new(1, 19.7 * size, 19.7 * size)
 	dark.CFrame = at * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi / 2, 0)
 	dark.Parent = folder
 	-- Far behind it on the same line of sight, so the moon hides the bright middle.
-	local back = VillageDrama.holder(start * CFrame.new(spot + (spot - EYE).Unit * 260))
-	for _, ring in { { 84, 0.45 }, { 44, 0.6 } } do
-		VillageDrama.glow(back, ring[1] * MOON.Scale, ring[1] * MOON.Scale, 0, SHINE_WHITE, ring[2], 0)
+	local back = VillageDrama.holder(start * CFrame.new(spot + (spot - EYE).Unit * (if isNear then 70 else 260)))
+	for _, ring in if isNear then { { 34, 0.45 }, { 26, 0.5 } } else { { 84, 0.45 }, { 44, 0.6 } } do
+		VillageDrama.glow(back, ring[1] * size, ring[1] * size, 0, SHINE_WHITE, ring[2], 0)
 	end
 	back.Parent = folder
+end
+
+-- Soft puffs that always face the camera. They all hang on one block, so turning it lets them drift.
+local mist: BasePart? = nil
+local mistHome = CFrame.identity
+
+local function addMist(folder: Instance, start: CFrame, isLow: boolean)
+	local random = Random.new(5) -- the same mist every time
+	mistHome = start * CFrame.new(0, 0, -MIST_MIDDLE)
+	local middle = VillageDrama.holder(mistHome)
+	middle.Name = "Mist"
+	for index = 1, if isLow then LOW_BANKS else BANKS do
+		local turn = index * 2.39996 -- spread evenly, without a pattern
+		local isLowBank = index % 2 == 0 -- half of it lies along the mountains
+		local up = if isLowBank then random:NextNumber(60, 190) else random:NextNumber(220, 620)
+		local away = if isLowBank then random:NextNumber(560, 820) else random:NextNumber(700, 880) - up * 0.35
+		local long, tall = random:NextNumber(420, 760), random:NextNumber(120, 240)
+		local at = Vector3.new(math.sin(turn) * away, up, math.cos(turn) * away)
+		local side = Vector3.new(math.cos(turn), random:NextNumber(-0.12, 0.12), -math.sin(turn)) * long / 2
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Position, to.Position = at - side, at + side
+		from.Parent, to.Parent = middle, middle
+		local bank = Instance.new("Beam")
+		bank.Name = "MistBank"
+		bank.Texture = MIST_TEXTURE
+		bank.TextureMode = Enum.TextureMode.Stretch
+		bank.TextureSpeed = 0
+		bank.Attachment0, bank.Attachment1 = from, to
+		bank.CurveSize0, bank.CurveSize1 = 0, 0
+		bank.Segments = 1
+		bank.Width0, bank.Width1 = tall, tall
+		bank.FaceCamera = true
+		bank.LightEmission, bank.LightInfluence = 0.15, 0
+		bank.Color = ColorSequence.new(MIST[index % #MIST + 1])
+		bank.Transparency = NumberSequence.new(random:NextNumber(0.25, 0.5))
+		bank.Parent = middle
+	end
+	middle.Parent = folder
+	mist = middle
 end
 
 local function build(island: Instance, stage: number, isLow: boolean)
@@ -137,9 +188,14 @@ local function build(island: Instance, stage: number, isLow: boolean)
 		return
 	end
 	VillageDrama.clear()
+	DuneGiants.clear()
 
 	local start = CFrame.new(Vector3.new(island:GetAttribute("Middle") :: number, DuneData.Start.Y, DuneData.Start.Z))
-	addMoon(folder, start)
+	addMoon(folder, start, if stage >= 5 then NEARER else 1)
+	mist = nil
+	if stage >= 5 then
+		addMist(folder, start, isLow)
+	end
 	local count, skipped = 0, 0
 	for line in string.gmatch(DuneData.Scenery, "[^\n]+") do
 		local piece = string.split(line, ",")
@@ -163,7 +219,16 @@ local function build(island: Instance, stage: number, isLow: boolean)
 		if run ~= mine then
 			return
 		end
-		if part then
+		if part and name == "VioletSky" then
+			VillageDrama.light(part, SKY)
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
+			part.CastShadow = false
+		elseif part and string.match(name, "^Giant") then
+			part.CastShadow = false
+			DuneGiants.add(part, frame, start, stage)
+		elseif part then
 			part.CastShadow = not isLow and math.abs(x) < SHADOWS and not string.match(name, "^Dune") and name ~= "Peaks"
 		end
 		if not isLow and DuneData.Models[`{name}Ink`] then
@@ -277,6 +342,9 @@ end
 RunService.RenderStepped:Connect(function()
 	local now = time()
 	local isCalm = GuiService.ReducedMotionEnabled
+	if mist and not isCalm then
+		mist.CFrame = mistHome * CFrame.Angles(0, now * DRIFT, 0)
+	end
 	for _, step in steps do
 		local fallAt = step.Solid:GetAttribute("FallAt")
 		local offset, isGone, isCracked = Vector3.zero, false, false
@@ -350,6 +418,8 @@ local function update()
 			if player:GetAttribute("PlayLevel") ~= 1 then
 				VillageDrama.clear() -- in World 1 NinjaVillage does it, before it makes its own
 			end
+			DuneGiants.clear()
+			mist = nil
 			desert:Destroy()
 			desert = nil
 			builtFor = ""

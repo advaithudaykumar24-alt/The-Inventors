@@ -110,6 +110,19 @@ Sounds.List = {
 		Volume = 1.2,
 		Creator = "ProSoundEffects",
 	},
+	-- The giants of World 2: the light in their mouth grows, and then the beam, with FallThud under it.
+	GiantCharge = {
+		Title = "Spaceship Blast High Pitch Energy Charge Up 1 (SFX)",
+		Asset = "rbxassetid://9125973882",
+		Volume = 0.45,
+		Creator = "ProSoundEffects",
+	},
+	GiantBeam = {
+		Title = "Laser Zap",
+		Asset = "rbxassetid://115842676995967",
+		Volume = 1,
+		Creator = "DailySoundsFX",
+	},
 	HurryTick = {
 		Title = "Roblox_UI_Bright_Click",
 		Asset = "rbxassetid://15675059323",
