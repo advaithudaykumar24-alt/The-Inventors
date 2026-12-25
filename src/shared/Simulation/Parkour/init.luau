@@ -1,10 +1,13 @@
 --!strict
--- Free running, for every player on every map: jumping over things, running up and along walls, hanging from
--- edges, swinging on bars, riding lines, sliding, rolling and tricks. It is made to feel like a parkour game with
--- realistic movement: speed is kept, and landing well matters.
+-- Free running: jumping over things, running up and along walls, hanging from edges, swinging on bars, riding
+-- lines, sliding, rolling and tricks. It is made to feel like a parkour game with realistic movement: speed is
+-- kept, and landing well matters. Only in the Ninja Village for now, because the other worlds are waiting for
+-- their new maps: see isAllowed. Everywhere else players just run, jump twice and dash.
 --
 --   Numbers  every speed, time and distance
---   Probe    finds walls, edges, bars and lines
+--   Probe    finds walls, edges, bars, lines and seals
+--   Seals    the keys of the quick time event with the seals
+--   Parry    kicking shurikens away
 --   Style    points, combos and flow
 --   State    what is remembered from one step to the next
 --
@@ -14,14 +17,18 @@
 -- To use it on a map: anything solid works. A part with the tag SwingBar is a bar, Zipline a line, and Bounce
 -- throws players up. The attribute NoParkour on a part switches it off.
 --
--- Client/ParkourPoses draws the moves, Client/ParkourEffects their light and dust, and Client/ParkourHud the
--- points. They read Parkour.look.
+-- Client/ParkourPoses draws the moves, Client/ParkourEffects their light and dust, Client/ParkourHud the points,
+-- and Client/QuickPrompts the keys of the quick time events. They read Parkour.look.
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
+local VillageData = require(script.Parent.Parent.VillageData)
+local Shurikens = require(script.Parent.Shurikens)
 local Numbers = require(script.Numbers)
+local Parry = require(script.Parry)
 local Probe = require(script.Probe)
+local Seals = require(script.Seals)
 local State = require(script.State)
 local Style = require(script.Style)
 
@@ -38,9 +45,11 @@ type Input = {
 	RollNow: boolean,
 	TrickNow: boolean,
 	DashNow: boolean,
+	QuickNow: boolean, -- tapped on what Client/QuickPrompts shows, which is always the right key
 }
 -- Everything about one player in one step.
 type Me = {
+	Player: Player,
 	Humanoid: Humanoid,
 	Root: BasePart,
 	State: State.State,
@@ -72,13 +81,18 @@ local MOVES = {
 	Zip = 10, -- A and B: the ends of the line, C.X: the speed
 	Stumble = 11, -- a bad landing. A.X: how long
 	Bail = 12, -- a fall. A: the speed over the ground
+	Seals = 13, -- from seal to seal. A and B: from where to where, C: which seal, its key, and the answer, D: the seconds, and how many were perfect
 }
 group.Moves = MOVES
+-- How a quick time event went. Parries are 10 more.
+group.Results = { Missed = -1, Good = 1, Perfect = 2, Parry = 10 }
+local RESULTS = group.Results
 
 -- Moves that need the Humanoid switched off.
 local OWN = {
 	[MOVES.Vault] = true, [MOVES.PullUp] = true, [MOVES.Climb] = true, [MOVES.Hang] = true, [MOVES.WallRun] = true,
 	[MOVES.Slide] = true, [MOVES.Roll] = true, [MOVES.Swing] = true, [MOVES.Zip] = true, [MOVES.Bail] = true,
+	[MOVES.Seals] = true,
 }
 
 -- In PkKeys. The first five are keys that were held in the last step.
@@ -87,12 +101,15 @@ local STEPPED_OFF = 16 -- left the ground without a jump
 local HIGHER = 32 -- still holds the jump that they left the ground with
 local TOOK_JUMP = 64 -- this press of the jump key was used here, so it is no double jump
 local FRESH = 128 -- touched a wall, bar or line, which gives the double jump back
+local MISSED = 256 -- missed a seal in this jump
+local QUICK = 512
 
 group.Actions = {
 	{ Name = "ParkourAction", Keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.LeftControl, Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonL2 } },
 	{ Name = "RollAction", Keys = { Enum.KeyCode.C, Enum.KeyCode.ButtonB } },
 	{ Name = "TrickAction", Keys = { Enum.KeyCode.F, Enum.KeyCode.ButtonX } },
 	{ Name = "AutoParkourAction", Keys = {} }, -- Client/ParkourHud switches it on, from the settings
+	{ Name = "QuickAction", Keys = {} }, -- a tap on the prompt of Client/QuickPrompts
 }
 
 local function has(state: State.State, flag: number): boolean
@@ -112,6 +129,7 @@ local function readInput(player: Player, humanoid: Humanoid, state: State.State)
 	local own, contexts = player:FindFirstChild("GameplayContext"), player:FindFirstChild("InputContexts")
 	local jump = isHeld(contexts and contexts:FindFirstChild("CharacterContext"), "JumpAction")
 	local roll, trick, dash = isHeld(own, "RollAction"), isHeld(own, "TrickAction"), isHeld(own, "DashAction")
+	local quick = isHeld(own, "QuickAction")
 	local way = flat(humanoid.MoveDirection)
 	local input: Input = {
 		Way = if way.Magnitude > 0.1 then way.Unit else Vector3.zero,
@@ -123,11 +141,13 @@ local function readInput(player: Player, humanoid: Humanoid, state: State.State)
 		RollNow = roll and not has(state, ROLL),
 		TrickNow = trick and not has(state, TRICK),
 		DashNow = dash and not has(state, DASH),
+		QuickNow = quick and not has(state, QUICK),
 	}
 	set(state, JUMP, jump)
 	set(state, ROLL, roll)
 	set(state, TRICK, trick)
 	set(state, DASH, dash)
+	set(state, QUICK, quick)
 	set(state, TOOK_JUMP, false)
 	set(state, FRESH, false)
 	return input
@@ -404,6 +424,11 @@ GOES[MOVES.Roll] = function(me: Me)
 		local way = state.A.Unit:Lerp(input.Way, math.min(me.Step * 4, 1))
 		state.A = if way.Magnitude > 0.1 then way.Unit * state.A.Magnitude else state.A
 	end
+	if input.JumpNow and me.Now - state.At > numbers.JumpAfter and not Probe.isLow(me.Place - UP * numbers.Height, state.A.Unit, me.Sees) then
+		set(state, TOOK_JUMP, true)
+		launch(me, state.A + UP * math.sqrt(2 * Workspace.Gravity * me.Humanoid.JumpHeight))
+		return
+	end
 	if me.Now - state.At > numbers.Time or not glide(me, state.A, numbers.Height) then
 		leave(me, state.A)
 	end
@@ -453,6 +478,80 @@ GOES[MOVES.Zip] = function(me: Me)
 		return
 	end
 	steerTo(me, state.A + way * gone - UP * numbers.Under, flat(way), 60)
+end
+
+-- Whether they pressed the right key (true), another one (false), or nothing.
+local function getAnswer(input: Input, wanted: number): boolean?
+	local pressed = { input.JumpNow, input.DashNow, input.TrickNow, input.RollNow }
+	if input.QuickNow or pressed[wanted] then
+		return true
+	end
+	return if table.find(pressed, true) then false else nil
+end
+
+local function flyToSeal(me: Me, chain: Probe.Chain, number: number, perfect: number)
+	local spot = chain.Spots[number]
+	local key, seconds = 0, Numbers.Seals.Throw
+	if spot then
+		key = Seals.getKeys(me.Player, me.State.Quick.Z, #chain.Spots, chain.Kinds)[number]
+		seconds = chain.Seconds + (if number == 1 then Numbers.Seals.First else 0)
+	end
+	enter(me, MOVES.Seals, me.Place, spot or chain.Exit, Vector3.new(number, key, 0), Vector3.new(seconds, perfect, 0))
+end
+
+GOES[MOVES.Seals] = function(me: Me)
+	local state, numbers = me.State, Numbers.Seals
+	local number, wanted, result = state.C.X, state.C.Y, state.C.Z
+	local seconds, perfect, age = state.D.X, state.D.Y, me.Now - state.At
+	local chain = Probe.chainWith(state.B)
+	if not chain then
+		leave(me, Vector3.zero) -- the course has just changed
+		return
+	end
+	local share = math.clamp((age + me.Step) / seconds, 0, 1)
+	if wanted == 0 then -- from the last seal to the roof
+		if age >= seconds then
+			leave(me, chain.Way * numbers.Out * me.Pace - UP * 4)
+			set(state, FRESH, true)
+			state.Quick += Vector3.new(0, 0, 1)
+			Style.add(state, me.Now, if perfect == #chain.Spots then 17 else 16)
+			return
+		end
+		steerTo(me, state.A:Lerp(state.B, share) + UP * numbers.ThrowArc * 4 * share * (1 - share), chain.Way)
+		return
+	end
+
+	if result == 0 then
+		local answer = if age < numbers.Deaf then nil else getAnswer(me.Input, wanted)
+		if answer then
+			result = if age >= seconds - numbers.Perfect then RESULTS.Perfect else RESULTS.Good
+			Style.add(state, me.Now, if result == RESULTS.Perfect then 12 else 11)
+		elseif answer == false or age > seconds + numbers.Late then
+			result = RESULTS.Missed
+		end
+		if result ~= 0 then
+			state.C = Vector3.new(number, wanted, result)
+			state.Quick = Vector3.new(me.Now, result, state.Quick.Z)
+		end
+	end
+	if result == RESULTS.Missed then
+		-- They slip off the wall. A double jump, or the walls beside them, can still save them.
+		local side = chain.Way:Cross(UP)
+		local away = -side * math.sign((state.B - chain.Exit):Dot(side))
+		leave(me, away * 5 + chain.Way * 7 - UP * 6)
+		set(state, FRESH, true)
+		set(state, MISSED, true)
+		state.Wall = Vector3.zero
+		state.Quick += Vector3.new(0, 0, 1)
+		Style.fail(state)
+		return
+	elseif result ~= 0 and age >= seconds then
+		flyToSeal(me, chain, number + 1, perfect + (if result == RESULTS.Perfect then 1 else 0))
+		GOES[MOVES.Seals](me)
+		return
+	end
+	local eased = 1 - (1 - share) ^ numbers.Ease
+	steerTo(me, state.A:Lerp(state.B, eased) + UP * numbers.Arc * math.sin(eased * math.pi), chain.Way)
 end
 
 GOES[MOVES.Stumble] = function(me: Me)
@@ -620,6 +719,38 @@ local function tryZip(me: Me): boolean
 	return true
 end
 
+local function trySeals(me: Me, toward: Vector3): boolean
+	local numbers = Numbers.Seals
+	if has(me.State, MISSED) then
+		return false
+	end
+	local chain = Probe.chainAhead(me.Place, numbers.Reach)
+	if not chain or toward:Dot(chain.Way) < numbers.Toward then
+		return false
+	end
+	flyToSeal(me, chain, 1, 0)
+	return true
+end
+
+-- Kicks a shuriken away. The key has to come just before it hits, and then the kick waits for it.
+local function tryParry(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Parry
+	local left = Parry.getTime(me.Player, me.Root, me.Now)
+	if not left or left > numbers.Early then
+		return
+	end
+	local isKicking = state.Quick.Y > RESULTS.Parry and me.Now - state.Quick.X < numbers.Early + 0.05
+	if not isKicking and (input.TrickNow or input.QuickNow) then
+		isKicking = true
+		input.TrickNow, input.QuickNow = false, false
+		state.Quick = Vector3.new(me.Now, RESULTS.Parry + (if left <= numbers.Perfect then RESULTS.Perfect else RESULTS.Good), state.Quick.Z)
+	end
+	if isKicking and left <= numbers.Hits then
+		Parry.block(me.Root)
+		Style.add(state, me.Now, if state.Quick.Y == RESULTS.Parry + RESULTS.Perfect then 19 else 18)
+	end
+end
+
 -- A jump off any wall that is close enough, before it counts as a double jump.
 local function tryWallJump(me: Me): boolean
 	local ahead = getToward(me) or me.Root.CFrame.LookVector
@@ -735,6 +866,7 @@ local function watchAir(me: Me)
 		end
 		if not me.InAir and state.Move ~= MOVES.Launch then
 			state.Wall, state.Trick = Vector3.zero, Vector3.zero
+			set(state, MISSED, false)
 		end
 		return
 	end
@@ -795,6 +927,9 @@ local function start(me: Me)
 	if not wants or tricks then
 		return
 	end
+	if toward and trySeals(me, toward) then
+		return
+	end
 	if tryBar(me) or tryZip(me) then
 		return
 	end
@@ -818,7 +953,24 @@ local function isHeldElsewhere(root: BasePart, now: number): boolean
 	return type(trip) == "number" and (trip < 0 or (trip > 0 and now < trip + 1.1))
 end
 
+-- Whether this place belongs to the player's own Ninja Village.
+local AROUND, BEHIND = 60, 110 -- studs around the course, and behind its start, where the house is
+local function isInVillage(player: Player, place: Vector3): boolean
+	local middle = Shurikens.getMiddle(player)
+	if not middle or math.abs(place.X - middle) > AROUND then
+		return false
+	end
+	local along = VillageData.Start.Z - place.Z
+	return along > -BEHIND and along < VillageData.Finish.Along + AROUND
+end
+
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	if not isInVillage(player, root.Position) then
+		if State.clear(humanoid) then
+			humanoid.EvaluateStateMachine = true
+		end
+		return
+	end
 	local state, now = State.read(humanoid), time()
 	local input = readInput(player, humanoid, state)
 	local speed = root.AssemblyLinearVelocity
@@ -826,6 +978,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local isOwn = OWN[state.Move] == true
 	local factor = Style.getSpeed(state.Flow, now)
 	local me: Me = {
+		Player = player,
 		Humanoid = humanoid,
 		Root = root,
 		State = state,
@@ -847,6 +1000,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		end
 		state.Trick, state.Air = Vector3.zero, Vector3.zero
 	else
+		if state.Move ~= MOVES.Seals then
+			tryParry(me)
+			input.RollNow = input.RollNow or (input.QuickNow and me.InAir) -- the prompt for a landing
+		end
 		if isOwn then
 			state.Air = Vector3.new(now, me.Place.Y, if input.RollNow then now else state.Air.Z)
 		else
@@ -860,13 +1017,20 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			start(me)
 		end
 	end
-	Style.step(state, now, deltaTime, me.Fast, input.DashNow)
+	Style.step(state, now, deltaTime, me.Fast, input.DashNow and state.Move ~= MOVES.Seals)
 	State.write(humanoid, state)
 end
 
 ----------------------------------------------------------------------
 -- For the other groups, and for scripts that show things
 ----------------------------------------------------------------------
+-- Whether these moves work where the player is now.
+function group.isAllowed(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and isInVillage(player, root.Position)
+end
+
 -- Whether a move steers the player, so a dash has to wait.
 function group.isBusy(humanoid: Humanoid): boolean
 	local move = humanoid:GetAttribute("PkMove")
@@ -912,6 +1076,21 @@ function group.getPoints(humanoid: Humanoid): number
 	local score, combo = humanoid:GetAttribute("PkScore"), humanoid:GetAttribute("PkCombo")
 	return (if type(score) == "number" then score else 0) + (if typeof(combo) == "Vector3" then combo.Z else 0)
 end
+
+-- For Client/QuickPrompts. The chain of seals that is this close and ahead, and the keys it will ask for.
+function group.getSeals(player: Player, humanoid: Humanoid, place: Vector3, reach: number): (Probe.Chain?, { number })
+	local quick = humanoid:GetAttribute("PkQuick")
+	local move, at = humanoid:GetAttribute("PkMove"), humanoid:GetAttribute("PkB")
+	local chain = if move == MOVES.Seals and typeof(at) == "Vector3" then Probe.chainWith(at) else Probe.chainAhead(place, reach)
+	if not chain then
+		return nil, {}
+	end
+	return chain, Seals.getKeys(player, if typeof(quick) == "Vector3" then quick.Z else 0, #chain.Spots, chain.Kinds)
+end
+-- Seconds until a shuriken comes that the player can kick away.
+group.getShuriken = Parry.getTime
+group.Keys = Seals.KEYS
+group.Numbers = Numbers
 
 group.Ranks = Numbers.Ranks
 group.look = State.read

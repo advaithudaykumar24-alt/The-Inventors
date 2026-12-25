@@ -19,12 +19,13 @@ export type State = {
 	Combo: Vector3, -- how many moves, when the last one was, and the points that aren't safe yet
 	Last: number, -- the last move or trick that gave points, for the names on the screen
 	Score: number, -- points that are safe
+	Quick: Vector3, -- the last quick time event: when it was answered, how (see Parkour.Results), and how many chains of seals they did
 }
 
 local ZERO = Vector3.zero
 local EMPTY: State = {
 	Move = 0, At = 0, A = ZERO, B = ZERO, C = ZERO, D = ZERO, Keys = 0, Air = ZERO, Wall = ZERO, Trick = ZERO, Flow = ZERO,
-	Combo = ZERO, Last = 0, Score = 0,
+	Combo = ZERO, Last = 0, Score = 0, Quick = ZERO,
 }
 
 local State = {}
@@ -44,6 +45,17 @@ function State.write(humanoid: Humanoid, state: State)
 			humanoid:SetAttribute("Pk" .. name, value)
 		end
 	end
+end
+
+-- Forgets everything. Returns whether there was anything.
+function State.clear(humanoid: Humanoid): boolean
+	if humanoid:GetAttribute("PkKeys") == nil then
+		return false
+	end
+	for name in EMPTY :: any do
+		humanoid:SetAttribute("Pk" .. name, nil)
+	end
+	return true
 end
 
 return State

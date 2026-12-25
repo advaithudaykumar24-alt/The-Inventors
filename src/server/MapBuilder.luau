@@ -18,6 +18,7 @@ local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
 local VillageCourse = require(script.Parent.VillageCourse)
+local VillageRoofs = require(script.Parent.VillageRoofs)
 local Brush = require(script.Parent.Decorations.Brush)
 local Build = require(script.Parent.Decorations.Build)
 
@@ -254,7 +255,8 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	-- World 1 has rooftops with three routes. Client/NinjaVillage draws the village around them.
 	local isVillage = level == VillageCourse.World and VillageCourse.isReady()
 	if isVillage then
-		local along, up = VillageCourse.build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
+		local build = if VillageRoofs.isOn() then VillageRoofs.build else VillageCourse.build
+		local along, up = build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
 		edge -= along
 		top += up
 	end

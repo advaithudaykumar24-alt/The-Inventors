@@ -26,6 +26,7 @@ local KICKS: { [string]: Kick } = {
 	Crash = { View = -4, Back = 0, Down = 1.1, Lean = 2, Shake = 0.35, In = 0.05, Out = 0.5 },
 	Bounce = { View = 9, Back = 0.8, Down = 0.6, Lean = 0, In = 0.08, Out = 0.44 },
 	Burst = { View = 13, Back = 1.2, Lean = 0, Shake = 0.1, In = 0.1, Out = 0.6 },
+	Parry = { View = -5, Back = -0.4, Lean = 3, Shake = 0.2, In = 0.04, Out = 0.3 },
 }
 
 local CameraKick = {}

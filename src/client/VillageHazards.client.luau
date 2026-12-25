@@ -14,6 +14,7 @@ local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local VillageData = require(Shared:WaitForChild("VillageData"))
+local VillageRoutes = require(Shared:WaitForChild("VillageRoutes"))
 local Trips = require(Shared:WaitForChild("Simulation"):WaitForChild("Trips"))
 
 local WORLD = 1
@@ -125,10 +126,10 @@ local function build(middle: number, stage: number)
 	local new = Instance.new("Folder")
 	new.Name = "VillageHazards"
 	local start = Vector3.new(middle, VillageData.Start.Y, VillageData.Start.Z)
-	for _, trap in VillageData.Traps[stage] do
+	for _, trap in VillageRoutes.getTraps(stage) do
 		addDoor(new, start + Vector3.new(trap[1], trap[3], -trap[2]), trap[4], trap[5])
 	end
-	for _, spot in VillageData.Wet[stage] do
+	for _, spot in VillageRoutes.getWet(stage) do
 		addPuddle(new, start + Vector3.new(spot[1], spot[3], -spot[2]), spot[4])
 	end
 	for _, door in doors do

@@ -1,14 +1,15 @@
 --!strict
--- The Slide and Trick buttons, with the keys to press. On a phone players tap them, or hold Slide to slide on. In
--- town Sprint is where they are on a phone, so they are only there on the course.
--- Simulation/Parkour does the moves.
+-- The Slide and Trick buttons, with the keys to press. On a phone players tap them, or hold Slide to slide on.
+-- Simulation/Parkour does the moves, so they are only there where it works: in the Ninja Village.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
@@ -102,9 +103,7 @@ connect(slide, "RollAction")
 connect(trick, "TrickAction")
 
 RunService.PreRender:Connect(function()
-	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local isHidden = Menus.getOpen() ~= nil or not fits or (isTouch and player:GetAttribute("InTown") == true)
-	gui.Enabled = not isHidden
+	gui.Enabled = fits and Menus.getOpen() == nil and Parkour.isAllowed(player)
 	local canMove = not TravelScreen.isUp()
 	for _, face in { slide, trick } do
 		local action = face.Action

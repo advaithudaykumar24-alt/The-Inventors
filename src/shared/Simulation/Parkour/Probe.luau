@@ -155,6 +155,61 @@ local function watch(tag: string): { [Instance]: Line }
 end
 local bars, zips = watch("SwingBar"), watch("Zipline")
 
+-- The chains of seals. Server/VillageRoofs writes all of this on one invisible part.
+export type Chain = {
+	Spots: { Vector3 }, -- where the middle of a player is at each seal
+	Exit: Vector3, -- and at the end
+	Way: Vector3, -- level
+	Seconds: number, -- from one to the next
+	Kinds: number, -- of keys
+}
+local chains: { [Instance]: Chain } = {}
+do
+	local function add(part: Instance)
+		local exit, seconds, kinds = part:GetAttribute("Exit"), part:GetAttribute("Seconds"), part:GetAttribute("Keys")
+		local spots: { Vector3 } = {}
+		while typeof(part:GetAttribute(`Spot{#spots + 1}`)) == "Vector3" do
+			table.insert(spots, part:GetAttribute(`Spot{#spots + 1}`) :: any)
+		end
+		if typeof(exit) == "Vector3" and type(seconds) == "number" and type(kinds) == "number" and #spots >= 3 then
+			chains[part] = { Spots = spots, Exit = exit, Way = Probe.flat(spots[3] - spots[1]).Unit, Seconds = seconds, Kinds = kinds }
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("SealChain"):Connect(add)
+	CollectionService:GetInstanceRemovedSignal("SealChain"):Connect(function(part)
+		chains[part] = nil
+	end)
+	for _, part in CollectionService:GetTagged("SealChain") do
+		add(part)
+	end
+end
+
+-- The chain whose first seal is this close, and still ahead.
+function Probe.chainAhead(place: Vector3, reach: number): Chain?
+	for _, chain in chains do
+		local away = chain.Spots[1] - place
+		if away.Magnitude < reach and away:Dot(chain.Way) > 0 then
+			return chain
+		end
+	end
+	return nil
+end
+
+-- The chain that has this place in it.
+function Probe.chainWith(place: Vector3): Chain?
+	for _, chain in chains do
+		if (chain.Exit - place).Magnitude < 0.5 then
+			return chain
+		end
+		for _, spot in chain.Spots do
+			if (spot - place).Magnitude < 0.5 then
+				return chain
+			end
+		end
+	end
+	return nil
+end
+
 -- Whether this map has any pads at all, so nobody looks for them where there are none.
 local pads = #CollectionService:GetTagged("Bounce")
 CollectionService:GetInstanceAddedSignal("Bounce"):Connect(function()

@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Parkour = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
@@ -18,6 +19,8 @@ local flash, ghost, ribbons, during, pause = Tools.flash, Tools.ghost, Tools.rib
 local getAhead, getFeet = Tools.getAhead, Tools.getFeet
 
 local WHITE, SKY, GOLD, RED = Color3.new(1, 1, 1), Color3.fromRGB(84, 190, 255), Color3.fromRGB(255, 190, 56), Color3.fromRGB(255, 92, 116)
+local CHAKRA = Color3.fromRGB(84, 214, 255) -- the seals, like in Server/VillageRoofs/Look
+local STEEL, INK = Color3.fromRGB(120, 130, 152), Color3.fromRGB(24, 20, 34) -- shurikens
 local UP = Vector3.yAxis
 local HANDS, FEET = { "RightHand", "LeftHand" }, { "RightFoot", "LeftFoot" }
 local ALL_FOUR = { "RightHand", "LeftHand", "RightFoot", "LeftFoot" }
@@ -63,6 +66,64 @@ local function getPart(character: Model, name: string): Vector3?
 end
 
 type Around = { Character: Model, Root: BasePart, Humanoid: Humanoid, Color: Color3, IsOwn: boolean }
+
+-- The board of the seal that a player flies to: its middle, and the direction that it faces.
+local function getSeal(around: Around): CFrame?
+	local at, from = around.Humanoid:GetAttribute("PkB"), around.Humanoid:GetAttribute("PkA")
+	if typeof(at) ~= "Vector3" or typeof(from) ~= "Vector3" then
+		return nil
+	end
+	local right = around.Root.CFrame.RightVector
+	local side = if (at - from):Dot(right) < 0 then -right else right
+	return facing(at + side * 1.1 - UP * 0.8, -side)
+end
+
+-- A shuriken that was kicked away: it spins off, up and out of sight.
+local function flyOff(place: Vector3, way: Vector3)
+	local blades: { [Part]: CFrame } = {}
+	for index = 0, 1 do
+		local blade = Instance.new("Part")
+		blade.Size = Vector3.new(3.4, 0.16, 0.62)
+		blade.Anchored, blade.CanCollide, blade.CanTouch, blade.CanQuery, blade.CastShadow = true, false, false, false, false
+		blade.Material = Enum.Material.SmoothPlastic
+		blade.Color = if index == 0 then STEEL else INK
+		blade.CFrame = CFrame.new(place)
+		blade.Parent = Workspace.Terrain
+		blades[blade] = CFrame.Angles(0, index * math.pi / 2, 0)
+	end
+	local now, speed = 0, way * 62 + UP * 34
+	while now < 0.75 do
+		local at = CFrame.new(place + speed * now - UP * 20 * now * now) * CFrame.Angles(0.5 + now * 5, now * 34, 0)
+		for blade, turn in blades do
+			blade.CFrame = at * turn
+			blade.Transparency = math.clamp((now - 0.5) * 4, 0, 1)
+		end
+		now += RunService.PreRender:Wait()
+	end
+	for blade in blades do
+		blade:Destroy()
+	end
+end
+
+local function parry(around: Around, color: Color3, isPerfect: boolean)
+	local root = around.Root
+	local from = root:GetAttribute("ShurikenFrom")
+	local side = root.CFrame.RightVector
+	if typeof(from) == "Vector3" and (from - root.Position):Dot(side) < 0 then
+		side = -side
+	end
+	local hit = root.Position + side * 2 + UP * 0.4
+	flash(root, color, 0.4)
+	ring(facing(hit, side), 9, 0.36, color, 0.3)
+	ring(facing(hit, side), 4.5, 0.42, WHITE, 0.2)
+	sparks(facing(hit, side), color, if isPerfect then 26 else 14, 22, Vector2.new(75, 75))
+	lines(hit, side, if around.IsOwn then 9 else 4, color, 1.6, 9)
+	if isPerfect then
+		airStep(facing(hit, side), 11, 0.42, color)
+		task.spawn(ghost, around.Character, color:Lerp(WHITE, 0.3), 0.3, 0.55)
+	end
+	flyOff(hit, side)
+end
 
 local EFFECTS: { [string]: (around: Around) -> () } = {
 	Vault = function(around)
@@ -225,6 +286,77 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 		puff(feet, if around.IsOwn then 7 else 4, 9, Vector2.new(88, 88))
 	end,
 
+	-- Quick time events. The seal lights up when the key was right.
+	SealGood = function(around)
+		local seal = getSeal(around)
+		if seal then
+			ring(seal, 6, 0.36, CHAKRA, 0.24)
+			sparks(seal, CHAKRA, if around.IsOwn then 12 else 6, 11, Vector2.new(70, 70))
+		end
+	end,
+	SealPerfect = function(around)
+		local seal = getSeal(around)
+		if seal then
+			flash(around.Root, GOLD, 0.35)
+			airStep(seal, 9, 0.42, GOLD)
+			ring(seal, 9.5, 0.42, GOLD, 0.32)
+			sparks(seal, GOLD, if around.IsOwn then 26 else 12, 17, Vector2.new(75, 75))
+		end
+	end,
+	SealMiss = function(around)
+		local place = facing(around.Root.Position - UP, UP)
+		ring(place, 7, 0.4, RED, 0.24)
+		puff(place, if around.IsOwn then 12 else 6, 10, Vector2.new(180, 180))
+	end,
+	SealKick = function(around)
+		local from = around.Humanoid:GetAttribute("PkA")
+		local seal = getSeal(around)
+		if typeof(from) == "Vector3" and seal then
+			local out = -seal.UpVector -- away from the wall behind them
+			local wall = facing(from - out * 1.1 - UP * 0.8, out)
+			ring(wall, 8, 0.4, around.Color, 0.26)
+			puff(wall, if around.IsOwn then 9 else 4, 13, Vector2.new(70, 70))
+			lines(from, out, if around.IsOwn then 7 else 3, around.Color, 1.6, 6)
+		end
+		task.spawn(ribbons, around.Character, ALL_FOUR, around.Color, 0.17, during(0.42))
+		pause(0.06)
+		ghost(around.Character, around.Color:Lerp(WHITE, 0.2), 0.3, 0.6)
+		pause(0.09)
+		ghost(around.Character, around.Color:Lerp(WHITE, 0.2), 0.3, 0.7)
+	end,
+	SealThrow = function(around)
+		local root, ahead = around.Root, getAhead(around.Root)
+		local back = facing(root.Position, -ahead)
+		flash(root, GOLD, 0.6)
+		airStep(back, 13, 0.5, around.Color)
+		ring(back, 13, 0.5, GOLD, 0.34)
+		lines(root.Position + ahead * 2, (ahead + UP).Unit, if around.IsOwn then 14 else 6, GOLD, 2.4, 9)
+		task.spawn(ribbons, around.Character, ALL_FOUR, GOLD, 0.2, during(0.62))
+		for _ = 1, 4 do
+			pause(0.09)
+			ghost(around.Character, GOLD:Lerp(WHITE, 0.25), 0.3, 0.6)
+		end
+	end,
+	SealChain = function(around)
+		local feet = getFeet(around.Root)
+		ring(feet, 11, 0.5, CHAKRA, 0.28)
+		puff(feet, if around.IsOwn then 14 else 7, 14, Vector2.new(88, 88))
+	end,
+	PerfectChain = function(around)
+		local feet = getFeet(around.Root)
+		flash(around.Root, GOLD, 0.6)
+		ring(feet, 16, 0.6, GOLD, 0.4)
+		airStep(feet, 13, 0.55, GOLD)
+		puff(feet, if around.IsOwn then 18 else 9, 17, Vector2.new(88, 88))
+		sparks(feet, GOLD, if around.IsOwn then 34 else 14, 20, Vector2.new(60, 60))
+	end,
+	Parry = function(around)
+		parry(around, around.Color, false)
+	end,
+	PerfectParry = function(around)
+		parry(around, GOLD, true)
+	end,
+
 	-- A full bar of flow, let go with a dash. The red light follows until it is over.
 	Burst = function(around)
 		local root, humanoid = around.Root, around.Humanoid
@@ -252,6 +384,8 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 local KICKS: { [string]: string } = {
 	Vault = "Vault", StepUp = "Vault", WallJump = "WallJump", LetGo = "LetGo", Roll = "Roll", Land = "Land",
 	Stumble = "Crash", Bail = "Crash", Bounce = "Bounce", SlideJump = "LetGo", Burst = "Burst",
+	SealKick = "WallJump", SealThrow = "Bounce", SealMiss = "Crash", PerfectChain = "Roll", SealChain = "Roll",
+	Parry = "Parry", PerfectParry = "Parry",
 }
 
 function ParkourEffects.play(name: string, character: Model, root: BasePart, humanoid: Humanoid)

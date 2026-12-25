@@ -17,6 +17,7 @@ local GROUPS: { any } = {
 	require(script.Parkour), -- before BasicMoves, so a wall jump isn't a double jump as well
 	require(script.BasicMoves),
 	require(script.Shurikens),
+	require(script.Shelter), -- right after Shurikens
 	require(script.Trips),
 }
 

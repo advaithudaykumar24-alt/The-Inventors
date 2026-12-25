@@ -234,6 +234,44 @@ local THREAD: Pose = { -- narrow, with crossed arms
 	RightUpperLeg = limb(1, 14, -3), RightLowerLeg = knee(28), RightFoot = bend(-48),
 	LeftUpperLeg = limb(-1, -6, -3), LeftLowerLeg = knee(12), LeftFoot = bend(-52),
 }
+-- From seal to seal. The wall that they fly to is on the right, and the one that they come from on the left.
+local SEAL_OFF: Pose = { -- pushes off with one leg
+	LowerTorso = body(16, -10, -38, 0, 0.15), UpperTorso = body(-8, -14, -6), Head = body(-8, 16, 24),
+	RightUpperArm = limb(1, 110, 50), RightLowerArm = bend(20), RightHand = bend(-16),
+	LeftUpperArm = limb(-1, -30, 46), LeftLowerArm = bend(14), LeftHand = bend(-20),
+	RightUpperLeg = limb(1, 108, 8), RightLowerLeg = knee(110), RightFoot = bend(-16),
+	LeftUpperLeg = limb(-1, -14, 26), LeftLowerLeg = knee(4), LeftFoot = bend(-46),
+}
+local SEAL_FLY: Pose = { -- small, so it spins fast
+	LowerTorso = body(12, 0, 18, 0, 0.25), UpperTorso = body(10, 10), Head = body(-12, -10, -8),
+	RightUpperArm = limb(1, -36, 40), RightLowerArm = bend(30), RightHand = bend(-20),
+	LeftUpperArm = limb(-1, 70, -6, 24), LeftLowerArm = bend(112), LeftHand = bend(-4),
+	RightUpperLeg = limb(1, 104, 10), RightLowerLeg = knee(116), RightFoot = bend(-20),
+	LeftUpperLeg = limb(-1, 62, 4), LeftLowerLeg = knee(100), LeftFoot = bend(-34),
+}
+-- Crouches on the wall as if it was the floor, with two fingers in front of the face.
+local SEAL_PLANT: Pose = {
+	LowerTorso = body(12, -12, 56, 0.15, 0.1), UpperTorso = body(18, -10, 2), Head = body(-16, 16, -32),
+	RightUpperArm = limb(1, 22, 36), RightLowerArm = bend(6), RightHand = bend(54),
+	LeftUpperArm = limb(-1, 66, -4, 26), LeftLowerArm = bend(122), LeftHand = bend(-6),
+	RightUpperLeg = limb(1, 78, 30), RightLowerLeg = knee(106), RightFoot = bend(28),
+	LeftUpperLeg = limb(-1, 40, -30), LeftLowerLeg = knee(62), LeftFoot = bend(22),
+}
+-- Kicks a shuriken away with the heel. It comes from the right.
+local PARRY_WIND: Pose = {
+	LowerTorso = body(6, 36, 0, 0, -0.12), UpperTorso = body(8, 26), Head = body(-4, -56),
+	RightUpperArm = limb(1, 46, 20, 24), RightLowerArm = bend(84), RightHand = bend(0),
+	LeftUpperArm = limb(-1, -44, 46), LeftLowerArm = bend(36), LeftHand = bend(-14),
+	RightUpperLeg = limb(1, 100, 34), RightLowerLeg = knee(124), RightFoot = bend(-24),
+	LeftUpperLeg = limb(-1, 12, 4), LeftLowerLeg = knee(26), LeftFoot = bend(14),
+}
+local PARRY_KICK: Pose = {
+	LowerTorso = body(-6, 8, 38, 0, 0.06), UpperTorso = body(-6, -8, 14), Head = body(2, -30, -34),
+	RightUpperArm = limb(1, -16, 74), RightLowerArm = bend(22), RightHand = bend(-24),
+	LeftUpperArm = limb(-1, 48, 30), LeftLowerArm = bend(76), LeftHand = bend(-6),
+	RightUpperLeg = limb(1, 24, 104), RightLowerLeg = knee(4), RightFoot = bend(-10),
+	LeftUpperLeg = limb(-1, 4, -36), LeftLowerLeg = knee(10), LeftFoot = bend(6),
+}
 local TAKE_OFF: Pose = { -- throws the arms up
 	LowerTorso = body(-6), UpperTorso = body(-14), Head = body(-10),
 	RightUpperArm = limb(1, 156, -14), RightLowerArm = bend(18), RightHand = bend(-10),
@@ -299,10 +337,14 @@ local KICK_OFF: { Key } = { { At = 0, Pose = WALL_KICK }, { At = 0.16, Pose = WA
 local LET_GO: { Key } = { { At = 0, Pose = LAYOUT }, { At = 0.3, Pose = FLY } }
 local TRIP: { Key } = { { At = 0, Pose = CRASH }, { At = 0.2, Pose = CRASH }, { At = 0.62, Pose = REEL } }
 local BAIL: { Key } = { { At = 0, Pose = SPLAT }, { At = 0.16, Pose = SPLAT }, { At = 0.42, Pose = FLAT }, { At = 0.72, Pose = FLAT }, { At = 1.02, Pose = PUSH_UP }, { At = 1.25, Pose = ROLL_RISE } }
+local SEAL: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.12, Pose = SEAL_OFF }, { At = 0.32, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
+local TO_SEAL: { Key } = { { At = 0, Pose = SEAL_FLY }, { At = 0.3, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
+local PARRY: { Key } = { { At = 0, Pose = PARRY_WIND }, { At = 0.16, Pose = PARRY_KICK }, { At = 0.62, Pose = PARRY_KICK }, { At = 1, Pose = PARRY_WIND } }
 local function trick(pose: Pose): { Key }
 	return { { At = 0, Pose = TAKE_OFF }, { At = 0.24, Pose = pose }, { At = 0.7, Pose = pose }, { At = 1, Pose = FLY } }
 end
 local TUCKED, LAID_OUT, WIDE, NARROW, KICKED = trick(TUCK), trick(LAYOUT), trick(STAR), trick(THREAD), trick(SPLIT)
+local THROWN: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.22, Pose = STAR }, { At = 0.62, Pose = STAR }, { At = 0.86, Pose = TUCK }, { At = 1.1, Pose = KONG_LAND } }
 
 type Show = {
 	Look: (info: Info) -> Look,
@@ -312,7 +354,8 @@ type Show = {
 }
 
 -- By their number in Parkour.Moves. Numbers from 100 on are only looks.
-local SWING_OFF, WALL_KICKED, TRICKS = 101, 102, 200
+local SWING_OFF, WALL_KICKED, PARRIED, TRICKS = 101, 102, 103, 200
+local PARRY_TIME = 0.42
 local SHOWS: { [number]: Show } = {
 	[MOVES.Vault] = {
 		Least = 0.4,
@@ -513,6 +556,33 @@ local SHOWS: { [number]: Show } = {
 		end,
 	},
 
+	-- Spins over to the next seal and sticks to the wall. Kind 0 comes from a jump, 1 and 2 are two ways to spin,
+	-- and 3 is the last one, onto the roof.
+	[MOVES.Seals] = {
+		Hands = 1,
+		Look = function(info)
+			local share = info.Now / math.max(info.Length, 0.3)
+			if info.Kind == 3 then
+				return { Pose = getPose(THROWN, share), Spin = CFrame.Angles(-getTurn(share, 0.95), 0, 0) * CFrame.Angles(0, -getTurn(share, 0.95), 0) }
+			end
+			local pose = getPose(if info.Kind == 0 then TO_SEAL else SEAL, share)
+			local sticks = smooth((share - 0.58) / 0.42) -- slips down a little while they wait
+			pose.LowerTorso = CFrame.new(0, -0.22 * sticks, 0) * pose.LowerTorso
+			local turn = -getTurn(share, 0.54)
+			local spin = if info.Kind == 1 then CFrame.Angles(0, turn, 0) elseif info.Kind == 2 then CFrame.Angles(0, 0, turn) else nil
+			return { Pose = pose, Spin = spin }
+		end,
+	},
+	[PARRIED] = {
+		Least = PARRY_TIME,
+		Hands = 0,
+		Stands = true,
+		Look = function(info)
+			local share = info.Now / PARRY_TIME
+			return { Pose = getPose(PARRY, share), Spin = CFrame.Angles(0, -getTurn(share, 0.9), 0) }
+		end,
+	},
+
 	[MOVES.Stumble] = {
 		Hands = 0,
 		Stands = true,
@@ -569,6 +639,8 @@ export type Showing = {
 	At: number,
 	Trick: number, -- when the last trick began
 	Burst: number, -- when the last burst of speed ends
+	Quick: number, -- when the last quick time event was answered
+	Worth: number, -- when they last got points
 	Highest: number?, -- while they are in the air
 	Look: number, -- of SHOWS, or 0
 	Info: Info,
@@ -589,7 +661,7 @@ end
 
 function ParkourPoses.create(): Showing
 	return {
-		Move = 0, At = 0, Trick = 0, Burst = 0, Highest = nil, Look = 0, Info = createInfo(), Side = 1, Ends = false, Share = 0, Last = nil, Before = nil,
+		Move = 0, At = 0, Trick = 0, Burst = 0, Quick = 0, Worth = 0, Highest = nil, Look = 0, Info = createInfo(), Side = 1, Ends = false, Share = 0, Last = nil, Before = nil,
 		BeforeSpin = CFrame.identity, LastSpin = CFrame.identity,
 	}
 end
@@ -608,6 +680,9 @@ local function pick(at: number, count: number): (number, number)
 	local number = math.floor(at * 60 + 0.5)
 	return number % count + 1, if number // count % 2 == 0 then 1 else -1
 end
+
+-- What there is to see when these give points. By their number in Style.Rewards.
+local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry" }
 
 -- What is new since the last frame. Returns what has just begun, for ParkourEffects. Someone who carries heroes
 -- always uses the right hand, because the other arm holds one.
@@ -633,6 +708,11 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 		elseif move == MOVES.WallRun then
 			start(showing, move, if state.A:Dot(right) < 0 then 1 else -1)
 			began = "WallRun"
+		elseif move == MOVES.Seals then
+			local number, isLast = state.C.X, state.C.Y == 0
+			local kind = if number == 1 then 0 elseif isLast then 3 else 1 + number % 2
+			start(showing, move, if (state.B - state.A):Dot(right) < 0 then -1 else 1, kind, state.D.X)
+			began = if isLast then "SealThrow" elseif number > 1 then "SealKick" else nil
 		elseif move == MOVES.Launch then
 			local wall = state.Wall
 			if math.abs(wall.Z - at) < 0.05 and state.Last == MOVES.Launch then
@@ -665,6 +745,25 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 		start(showing, TRICKS + id, math.sign(state.Trick.X), 0, Parkour.TrickTimes[id])
 		began = "Trick"
 	end
+	-- The answer in a quick time event.
+	if state.Quick.X > showing.Quick + 0.05 then
+		local how, results = state.Quick.Y, Parkour.Results
+		if how > results.Parry then
+			local from = root:GetAttribute("ShurikenFrom")
+			if (move == 0 or move == MOVES.Launch) and state.Trick.X == 0 then
+				start(showing, PARRIED, if typeof(from) == "Vector3" and (from - root.Position):Dot(right) < 0 then -1 else 1)
+				showing.Ends = true
+				began = nil
+			end
+		else
+			table.insert(more, if how == results.Perfect then "SealPerfect" elseif how == results.Good then "SealGood" else "SealMiss")
+		end
+	end
+	showing.Quick = state.Quick.X
+	if state.Combo.Y > showing.Worth + 0.02 and WORTH[state.Last] then
+		table.insert(more, WORTH[state.Last])
+	end
+	showing.Worth = math.max(state.Combo.Y, showing.Worth)
 	if began then
 		table.insert(more, began)
 	end

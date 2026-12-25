@@ -10,7 +10,7 @@
 -- they carry. The heroes stay on that roof, and players pick them up by walking to them
 -- (CarryService does that). Each spot trips a player once in a run.
 --
--- Where they are is in Shared/VillageData, and nothing is random, so players can learn them.
+-- Where they are is in Shared/VillageRoutes, and nothing is random, so players can learn them.
 --
 -- Everything on a HumanoidRootPart has to fit in 1,024 bytes, and little is left, so this keeps only two
 -- numbers there. TripAt is when the last trip began, in time(). It is below zero for a trap door, and 0
@@ -23,6 +23,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local VillageRoutes = require(ReplicatedStorage.Shared.VillageRoutes)
 local Shurikens = require(script.Parent.Shurikens)
 
 local group = {}
@@ -52,13 +53,13 @@ end
 -- The wet spots of the stage a player is on.
 function group.getSpots(player: Player): { { number } }
 	local stage = player:GetAttribute("PlayStage")
-	return if type(stage) == "number" then VillageData.Wet[stage] or {} else {}
+	return if type(stage) == "number" then VillageRoutes.getWet(stage) else {}
 end
 
 -- The trap doors of the stage a player is on.
 function group.getTraps(player: Player): { { number } }
 	local stage = player:GetAttribute("PlayStage")
-	return if type(stage) == "number" then VillageData.Traps[stage] or {} else {}
+	return if type(stage) == "number" then VillageRoutes.getTraps(stage) else {}
 end
 
 local function getSpot(root: BasePart): number

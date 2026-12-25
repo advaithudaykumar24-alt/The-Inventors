@@ -77,6 +77,7 @@ return {
 		Height = 1.6,
 		FromDrop = 9,
 		Early = 0.42, -- the key counts this long before landing
+		JumpAfter = 0.16, -- seconds until they can jump out of it
 		Perfect = 0.2,
 	},
 	Landing = { HardDrop = 21, BailDrop = 44, Stumble = 0.62, StumbleSpeed = 0.34, Bail = 1.25 },
@@ -95,6 +96,24 @@ return {
 	},
 	Zip = { Reach = 3, Under = 2.75, Speed = 38, Least = 16, Gain = 34, Up = 40, End = 2.4 },
 	Bounce = { Power = 74 },
+
+	-- The quick time events. A key that comes in the last moments before the ring closes is perfect.
+	Seals = {
+		Reach = 8.5, -- studs from the first seal
+		Toward = 0.25, -- how much the player has to go towards them: 1 is exactly
+		First = 0.15, -- seconds more for the first one
+		Deaf = 0.12, -- seconds at the start of each flight in which no key counts, so an old one does no harm
+		Perfect = 0.2,
+		Late = 0.12, -- a key still counts this long after the moment
+		Ease = 2.2, -- fast at first, and slow close to the wall
+		Arc = 1.1, -- how far each flight curves up
+		Throw = 0.62, -- seconds of the last flight, to the roof
+		ThrowArc = 4.2,
+		Out = 21, -- the speed after it
+	},
+	-- Early is how long before the hit the key counts, and Hits when the kick meets the shuriken. Shurikens hit from
+	-- 0.04 seconds before the middle of the player.
+	Parry = { Early = 0.36, Perfect = 0.18, Hits = 0.085, Wide = 4.2, High = 4.6 },
 
 	-- Tricks. Landing before this share of one is done goes wrong.
 	TrickDone = 0.7,

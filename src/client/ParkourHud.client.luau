@@ -320,7 +320,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		end
 	end
 
-	local isShown = (isRun or now < activeUntil) and Menus.getOpen() == nil and not TravelScreen.isUp()
+	local isShown = (isRun or now < activeUntil) and Parkour.isAllowed(player) and Menus.getOpen() == nil and not TravelScreen.isUp()
 	local faded = math.clamp(meter.GroupTransparency + (if isShown then -8 else 4) * deltaTime, 0, 1)
 	if faded ~= meter.GroupTransparency then
 		meter.GroupTransparency = faded

@@ -435,7 +435,7 @@ local function checkPlayer(player: Player)
 	local hit = getHit(root)
 	if hit ~= delivery.LastHit then
 		delivery.LastHit = hit
-		if hit > 0 then
+		if hit > 0 and root:GetAttribute("ShurikenWay") ~= 0 then -- 0 means that they kicked it away
 			knockAway(player, delivery, humanoid, root, plot)
 			return
 		end
