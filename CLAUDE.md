@@ -611,7 +611,28 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 - **Tested by Claude with one player:** an automatic runner finished the main route and the shortcut with one hero, each with over 17 seconds left. Also falling, dying, changing level, the portal both ways, and low graphics through the menu (all 1,215 pieces of scenery hidden, nothing solid hidden, everything back afterwards). By calculation, at least two of the three heads can be seen from every platform. The view was checked from the start, middle and safe zone, and from the start and middle on a simulated iPhone 6 Plus. 60 frames per second on AsianPo's computer.
 - **Not tested:** people playing it, two or more players, an event during a run here, reduced motion, and a real phone.
 
+### The bone desert of Bellfall Dunes (World 2)
+
+Designed by Crisp1237, built by Crisp1237's Claude (#106, `bone-dunes`, on top of `r15-moves`). **In the live place since 2026-12-25 (version 251), not published yet.** AsianPo agreed to the changes in `MapBuilder`, `WorldSky`, `CarryService` (only two messages) and `Shared/Simulation` (told to us by Crisp1237). The live versions of these also have changes from other open pull requests, so don't copy them from this branch into the live place.
+
+- **The look:** a white desert at night with a white moon in every stage, ruins, high sand peaks and giant bones. The designs are our own.
+- **Two ways in every stage,** left and right, mostly over broken pillars and red beams, with bones between them: thigh bones, back bones, shoulder blades, hands, hips, jaws and skulls (Crisp1237 did not want small hooked ribs). They meet halfway at a small horned skull with five ribs behind it, where players can switch. There is no big place to rest.
+- **Cracked bones and broken pillars crumble** shortly after someone steps on them. **Round stones slip down** into the sand. Both happen faster in later stages, and nothing comes back until the player is on the start roof again. `Shared/Simulation/Crumble` decides this, and keeps its state on the parts, not on the `HumanoidRootPart`.
+- `Server/DuneCourse` builds the simple invisible shapes that players stand on. `Client/BoneDunes` draws the desert and the crumbling. `Shared/DuneData` is written by a script from Crisp1237's Blender file: don't edit it by hand.
+- **From Stage 5** the sky is violet with purple mist, and giants in black cloaks wander behind the mountains. They come closer in every stage. They all have the same mask: horns, a long nose and a wide grin of sharp teeth. Our own design, so don't make them look like characters from a real anime. In Stages 5 to 7 they shoot red beams at random places far from the course, for show only.
+- **From Stage 8 they shoot at the player,** every 4.4 to 3.3 seconds. A thin line follows the player, then locks on a red ring 0.6 seconds before the beam. On solid ground every second beam is aimed ahead of a running player, so stopping helps. On crumbling steps and in the air it is always aimed at where they are, so running on helps. It only hits near the ring. A hit takes one hero, like a shuriken.
+- `Shared/Simulation/GiantBeams` decides the beams and where the giants walk, and `Client/DuneGiants` draws them. **It uses the attributes of the shurikens** (`ShurikenStart` and so on), because there is no room for new ones on the `HumanoidRootPart`, and shurikens are only in World 1.
+- **A part can't be bigger than 2,048 studs.** Roblox squashes it without a warning. So the violet sky is a shell of about 1,020 studs around the course, and everything has to fit inside.
+- **Without the models** in the place, World 2 uses its old parkour and look (**Midnight Bellfall Dunes**) by itself.
+- A fall in World 2 sounds like landing in sand (`FallSand` and `FallSandSpray`).
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, finished both ways of all ten stages in 27 to 32 seconds (the time limit is 55). After the sky, giants and beams were added, it did both ways of Stages 8 to 10 and one way each of Stages 5 to 7 again, dodging every beam. All crumbled steps were back after each run. Also a beam that hits, a fall, World 1 and back, the shurikens of World 1, and about 48 to 60 frames per second. No script errors.
+- **Tested by Claude in the live place with one player:** Stages 1, 6, 9 and 10 by eye, beams that hit a player who stands still, a step that crumbles and comes back, a fall with the sand sound, Worlds 1 and 3 and back, 43 to 46 frames per second in Studio, and no script errors. A temporary script switched the stages, to leave the save alone.
+- **Not tested:** a whole run and a delivery in the live place, big stacks, low graphics, reduced motion, the way home through the town portal, two or more players, a real phone, the published game, and people dodging the beams.
+- **The 109 models** were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.BoneDunesModels`, only in the live place and not in this repo. **Don't delete or rename them.** A model that has to glow needs its `TextureID` empty before it is in the world (`GLOWS` in `BoneDunes`).
+
 ### Midnight Bellfall Dunes (Level 2)
+
+**This is the spare look now,** used when the models of the bone desert are missing.
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 

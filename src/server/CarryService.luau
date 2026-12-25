@@ -186,10 +186,11 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 		Debris:AddItem(model, 2)
 	end
 
+	local what = if player:GetAttribute("PlayLevel") == 2 then "A giant's beam" else "A shuriken"
 	local left = #delivery.Stack
 	if left == 0 and #delivery.Dropped == 0 then
 		stopCarrying(player)
-		notify:FireClient(player, "Fail", "A shuriken knocked your hero away! Try again.")
+		notify:FireClient(player, "Fail", `{what} knocked your hero away! Try again.`)
 		task.delay(1.2, function()
 			if not deliveries[player] and player.Character == delivery.Character then
 				IslandService.sendHome(player)
@@ -202,7 +203,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	-- They are faster now, so they can honestly arrive sooner.
 	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
 	showStack(player, delivery)
-	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
+	notify:FireClient(player, "Fail", `{what} knocked a hero away! {left} left.`)
 end
 
 -- Adds a hero to the top of the stack.

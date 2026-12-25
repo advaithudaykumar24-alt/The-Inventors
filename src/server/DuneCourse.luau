@@ -1,0 +1,164 @@
+--!strict
+-- The course of World 2, by Crisp1237: winding ways over ribs, pillars and odd bones that stand in
+-- white sand, and that meet on a small skull with its ribs behind it. Some of them crumble or slip away. MapBuilder uses it for World 2.
+--
+-- The models were made in Blender, and are in ReplicatedStorage.BoneDunesModels (only in the place, not
+-- in this repo). Without them isReady() is false, and MapBuilder builds the old parkour instead.
+-- Where everything stands is in Shared/DuneData, which is written by a script: don't edit it by hand.
+-- Client/BoneDunes draws the desert around it, on each player's own device.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DuneData = require(ReplicatedStorage.Shared.DuneData)
+local VillageData = require(ReplicatedStorage.Shared.VillageData)
+
+local V = Vector3.new
+
+-- The invisible walls keep players near the course, in its own strip between the islands.
+local WALL_X = 48 -- from the middle of the course to the middle of the wall
+local WALL_LOW, WALL_HIGH = -30, 90 -- from the height of the start
+local WALL_BACK = 4 -- how far they reach back beside the start
+
+local RAIL = 3.4 -- the height of the railing around the roof of the hall
+-- That roof is a circle that is cut off straight at the front.
+local ROOF_RADIUS, ROOF_MIDDLE, ROOF_STRIP = 48.4, 38, 4
+
+-- What Simulation/Crumble needs, in the first and in the last stage.
+local WAIT_FIRST, WAIT_LAST = 1.5, 0.8 -- seconds that a cracked bone holds a player
+local LONG_WAIT = 1.4 -- those that a player runs along hold this many times longer
+local YELLOWED = { OldDrums = true, OldFemur = true } -- the others fall apart into grey stones
+local LONG = { OldToppled = true, OldFemur = true }
+local SLIDE_FIRST, SLIDE_LAST = 1.3, 2.8 -- studs per second that a round stone slips down
+
+local DuneCourse = {}
+
+DuneCourse.World = 2
+
+function DuneCourse.isReady(): boolean
+	local models = ReplicatedStorage:FindFirstChild("BoneDunesModels")
+	if not models then
+		return false
+	end
+	for name in DuneData.Models do
+		if not models:FindFirstChild(name) then
+			warn(`The bone desert has no model called {name}, so it uses the old parkour`)
+			return false
+		end
+	end
+	return true
+end
+
+-- What players see, with its comic outline. frame is where the model stands and which way it looks.
+local function show(parent: Instance, model: string, name: string, frame: CFrame, scale: number): { BasePart }
+	local parts: { BasePart } = {}
+	for _, which in { model, `{model}Ink` } do
+		local info = DuneData.Models[which]
+		if not info then
+			continue
+		end
+		local part = (ReplicatedStorage :: any).BoneDunesModels[which]:Clone() :: MeshPart
+		part.Name = name
+		part.Anchored = true
+		part.Size = info.Size * scale
+		part.CFrame = frame * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
+		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+		if which ~= model then
+			part.CastShadow = false
+			part.DoubleSided = false -- an outline only shows its inside
+		end
+		part.Parent = parent
+		table.insert(parts, part)
+	end
+	return parts
+end
+
+-- An invisible block that players stand on or bump into.
+local function block(parent: Instance, name: string, size: Vector3, at: CFrame, shape: string?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanQuery, part.CanTouch = name == "Bone", false -- the camera sees through a wall
+	if shape == "Cylinder" then
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = V(size.Y, size.X, size.Z)
+		part.CFrame = at * CFrame.Angles(0, 0, math.pi / 2) -- a cylinder of Roblox lies on its side
+	else
+		part.Shape = if shape == "Ball" then Enum.PartType.Ball else Enum.PartType.Block
+		part.Size = size
+		part.CFrame = at
+	end
+	part.Parent = parent
+	return part
+end
+
+local function solids(parent: Instance, model: string, frame: CFrame, scale: number): { Part }
+	local parts: { Part } = {}
+	for _, solid in DuneData.Solids[model] do
+		local at = solid[3] :: CFrame
+		table.insert(parts, block(parent, "Bone", solid[2] * scale, frame * (at.Rotation + at.Position * scale), solid[1]))
+	end
+	return parts
+end
+
+-- start is the middle of the front edge of the start. Returns how far away the finish begins, and how
+-- much higher it is. MapBuilder adds the end platform and the safe zone there.
+function DuneCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
+	local share = (stage - 1) / (#DuneData.Stages - 1)
+	for index, step in DuneData.Stages[stage] do
+		local frame = CFrame.new(start + V(step.X, step.Up, -step.Along)) * CFrame.Angles(0, step.Turn, 0)
+		local falls = DuneData.Falls[step.Model]
+		for _, look in show(folder, step.Model, `Step{index}`, frame, step.Scale) do
+			look:SetAttribute("LookOf", if falls then index else nil) -- Client/BoneDunes moves what players see
+		end
+		for _, bone in solids(folder, step.Model, frame, step.Scale) do
+			if falls then
+				bone:SetAttribute("Step", index)
+				bone:SetAttribute("Falls", falls)
+				bone:SetAttribute("IsGrey", not YELLOWED[step.Model]) -- the colour of its pieces
+				bone:SetAttribute("Home", bone.CFrame)
+				bone:SetAttribute("Wait", (WAIT_FIRST + (WAIT_LAST - WAIT_FIRST) * share) * (if LONG[step.Model] then LONG_WAIT else 1))
+				bone:SetAttribute("Speed", SLIDE_FIRST + (SLIDE_LAST - SLIDE_FIRST) * share)
+				CollectionService:AddTag(bone, "CrumbleStep")
+			end
+		end
+	end
+	local hub = CFrame.new(start + V(0, DuneData.Hub.Up, -DuneData.Hub.Along))
+	show(folder, "Beast", "Beast", hub, 1)
+	solids(folder, "Beast", hub, 1)
+
+	local finish = DuneData.Finish
+	show(folder, "Court", "FinishLook", CFrame.new(start + V(0, finish.Up, -finish.Along)), 1)
+
+	local length = finish.Along + finish.Length + WALL_BACK
+	local middle = start + V(0, (WALL_LOW + WALL_HIGH) / 2, WALL_BACK - length / 2)
+	for _, side in { -1, 1 } do
+		block(folder, "Barrier", V(2, WALL_HIGH - WALL_LOW, length), CFrame.new(middle + V(side * WALL_X, 0, 0)))
+	end
+	block(folder, "Barrier", V(WALL_X * 2 + 2, WALL_HIGH - WALL_LOW, 2), CFrame.new(middle + V(0, 0, -length / 2 - 1)))
+	return finish.Along, finish.Up
+end
+
+-- The white hall that the island becomes: players start on its roof, which is exactly as high as the
+-- island was, and as big as the round house of World 1. start is the same as above.
+function DuneCourse.buildHome(start: Vector3): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "StartHouse"
+	local frame = CFrame.new(start)
+	show(folder, "Hall", "Hall", frame, 1)
+	show(folder, "Railing", "Railing", frame, 1)
+	for along = 0, ROOF_MIDDLE + ROOF_RADIUS - ROOF_STRIP, ROOF_STRIP do
+		local away = math.max(math.abs(along - ROOF_MIDDLE), math.abs(along + ROOF_STRIP - ROOF_MIDDLE))
+		local wide = 2 * math.sqrt(math.max(1, ROOF_RADIUS ^ 2 - away ^ 2))
+		block(folder, "Bone", V(wide, 3, ROOF_STRIP), frame * CFrame.new(0, -1.5, along + ROOF_STRIP / 2))
+	end
+	for _, rail in VillageData.Home.Rails do
+		local from, to = frame * V(rail[1], RAIL / 2, -rail[2]), frame * V(rail[3], RAIL / 2, -rail[4])
+		block(folder, "Barrier", V(1, RAIL, (to - from).Magnitude + 0.5), CFrame.lookAt(from:Lerp(to, 0.5), to))
+	end
+	return folder
+end
+
+return DuneCourse
