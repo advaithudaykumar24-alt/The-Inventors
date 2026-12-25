@@ -323,7 +323,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 - All 21 abilities by eye. On a parkour: a pickup, abilities, a hit by a shuriken, and a delivery (the test moved the player to the safe zone).
 - Upgrading a relic that is worn and one that isn't, and taking one off, with real clicks and the right price. The Heroes, Items, Index and Worlds menus by eye.
 - On a simulated iPhone 7: the queue, the race, the results and the chests. 59 frames per second in a race, 60 with low graphics.
-- **By calculation, not by playing:** against five players with plain Rare heroes, the best heroes without relics win 23% of the races (17% would be equal), and with endless relics 46%. Someone who runs 10% better wins 66%.
+- **By calculation, not by playing:** the best heroes with three Divine ★★★ relics at +20 finish ahead of a runner who is 10% faster but has plain Rares in 67% of the races, and ahead of one who is 20% faster in 37%. Against five players with plain Rares they win 78% of the races, and the same heroes without relics 36% (17% would be equal). SenzTenBoi asked for this on 2026-12-25, because collecting counted too little before. `RaceConfig.Relics.Most` changes how much it counts.
 
 **Not tested:** two or more real players (so nobody has been hit by a real rival, or seen lag), the live place and real saves, a real phone, a controller, reduced motion, a player who leaves during a race, the new abilities on every world's parkours, and people playing it.
 

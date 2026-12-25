@@ -70,15 +70,15 @@ RaceConfig.Loadout = {
 -- would win it by 18 seconds. Everything that checks this looks at the player attribute Racing.
 
 -- In order. Another rarity only needs a line here, and in Config.Rarities.
--- Each one has to wait about 22% longer than the one before and is about 30% stronger, so over a whole
--- race it is worth about 7% more. Power is only for the score that players see.
+-- Each one is about 30% stronger than the one before and only has to wait about 18% longer, so rarer
+-- heroes are worth more in a race. Power is only for the score that players see.
 RaceConfig.Rarities = {
 	{ Name = "Rare", Cooldown = 14, Power = 1 },
 	{ Name = "Epic", Cooldown = 17, Power = 1.1 },
-	{ Name = "Legendary", Cooldown = 21, Power = 1.2 },
-	{ Name = "Ascendant", Cooldown = 25, Power = 1.35 },
-	{ Name = "Arcane", Cooldown = 31, Power = 1.5 },
-	{ Name = "Secret", Cooldown = 38, Power = 1.65 },
+	{ Name = "Legendary", Cooldown = 20, Power = 1.2 },
+	{ Name = "Ascendant", Cooldown = 23, Power = 1.35 },
+	{ Name = "Arcane", Cooldown = 27, Power = 1.5 },
+	{ Name = "Secret", Cooldown = 32, Power = 1.65 },
 }
 
 RaceConfig.Relics = {
@@ -86,8 +86,10 @@ RaceConfig.Relics = {
 	PriceGrowth = 1.25, -- each upgrade costs this much more than the one before
 	Prices = { Common = 500, Uncommon = 1500, Rare = 5000, Fabled = 20000, Divine = 60000 }, -- the first one, times the Income of the player's highest world
 	Half = 1, -- with this much Power, a hero has half of what relics can ever give
-	-- What endless Power gets close to and never reaches.
-	Most = { Cooldown = -0.15, Duration = 0.12, Percent = 0.08, Range = 0.25, Radius = 0.15, Force = 0.15, Warp = 0.15 },
+	-- What endless Power gets close to and never reaches. With these, the best heroes with three Divine ★★★
+	-- relics at +20 beat a 10% faster runner without relics in about 2 of 3 races, and lose to a 20% faster
+	-- one about as often. Higher numbers make collecting count more, and lower ones practice.
+	Most = { Cooldown = -0.35, Duration = 0.3, Percent = 0.25, Range = 0.35, Radius = 0.2, Force = 0.2, Warp = 0.25 },
 }
 
 RaceConfig.Limits = { -- whatever the abilities and relics say
@@ -95,7 +97,7 @@ RaceConfig.Limits = { -- whatever the abilities and relics say
 	Slow = 0.55, -- nobody gets slower than 45% of their speed
 	Speed = 0.5,
 	WarpShare = 0.05, -- of the track, for one use
-	Cooldown = 0.7, -- the shortest, as a share of the normal one, with relics and catching up together
+	Cooldown = 0.5, -- the shortest, as a share of the normal one, with relics and catching up together
 }
 
 RaceConfig.Hits = {
