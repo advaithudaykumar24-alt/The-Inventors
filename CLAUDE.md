@@ -611,7 +611,22 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 - **Tested by Claude with one player:** an automatic runner finished the main route and the shortcut with one hero, each with over 17 seconds left. Also falling, dying, changing level, the portal both ways, and low graphics through the menu (all 1,215 pieces of scenery hidden, nothing solid hidden, everything back afterwards). By calculation, at least two of the three heads can be seen from every platform. The view was checked from the start, middle and safe zone, and from the start and middle on a simulated iPhone 6 Plus. 60 frames per second on AsianPo's computer.
 - **Not tested:** people playing it, two or more players, an event during a run here, reduced motion, and a real phone.
 
+### The bone desert of Bellfall Dunes (World 2)
+
+Designed by Crisp1237, built by Crisp1237's Claude (`bone-dunes`, on top of `r15-moves`). **Only on its branch and in test copies: not in the live place, and its models aren't uploaded.** It changes `MapBuilder`, `WorldSky` and `Shared/Simulation`, which are AsianPo's and still need AsianPo's OK.
+
+- **The look:** a white desert at night with a white moon in every stage, ruins, high sand peaks and giant bones. The designs are our own.
+- **Two ways in every stage,** left and right, over ribs, broken pillars, round stones and red beams. They meet halfway at a small horned skull with five ribs behind it, where players can switch. There is no big place to rest.
+- **Cracked bones and broken pillars crumble** shortly after someone steps on them. **Round stones slip down** into the sand. Both happen faster in later stages, and nothing comes back until the player is on the start roof again. `Shared/Simulation/Crumble` decides this, and keeps its state on the parts, not on the `HumanoidRootPart`.
+- `Server/DuneCourse` builds the simple invisible shapes that players stand on. `Client/BoneDunes` draws the desert and the crumbling. `Shared/DuneData` is written by a script from Crisp1237's Blender file: don't edit it by hand.
+- **Without the models** in the place, World 2 uses its old parkour and look (**Midnight Bellfall Dunes**) by itself.
+- A fall in World 2 sounds like landing in sand (`FallSand` and `FallSandSpray`).
+- **Tested by Claude in separate copies with one player and one hero:** see the pull request. An earlier layout was finished by a robot on most routes in 30 to 35 seconds (the time limit is 55). The newest layout was only checked by calculation, and by the robot on the right way of Stage 10.
+- **Not tested:** the other routes of the newest layout, the sounds by ear, big stacks, low graphics, reduced motion, going to other worlds and to town and back, two or more players, and a real phone.
+
 ### Midnight Bellfall Dunes (Level 2)
+
+**This is the spare look now,** used when the models of the bone desert are missing.
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
