@@ -400,7 +400,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 
 	local delivery = deliveries[player]
 	if delivery and delivery.Rescue then
-		notify:FireClient(player, "Fail", "Bring the boxes to the safe zone first!")
+		notify:FireClient(player, "Fail", "Bring the boxes to the end of the course first!")
 		return
 	end
 	if delivery and (delivery.Character ~= character or #delivery.Stack + #delivery.Dropped >= Config.MaxStack) then
