@@ -20,6 +20,7 @@ type Key = { At: number, Pose: Pose }
 
 local MIDDLE = CFrame.new(0, 0.95, 0) -- of the body, above the joint of the hips. Spins turn around it.
 local CENTER = CFrame.new(0, 1.3, 0) -- of the box that bumps into things. A swing turns around it.
+local GRIP = CENTER * CFrame.new(0, 2.75, 0) -- where a hand holds a line
 local FADE_IN, FADE_OUT = 0.07, 0.17 -- seconds
 local LATE = 0.03 -- seconds that hands and feet come after the rest
 local LANDS_FROM = 5 -- studs. Coming down from this high makes dust.
@@ -483,8 +484,9 @@ local SHOWS: { [number]: Show } = {
 				LowerTorso = CENTER * CFrame.Angles(info.Angle, 0, 0) * CENTER:Inverse() * body(-8 * drive, 0, 0, 0, 0.3),
 				UpperTorso = body(-10 * drive),
 				Head = body(-10 + math.deg(info.Angle) * 0.5),
-				RightUpperArm = limb(1, 176, 5), RightLowerArm = bend(3), RightHand = bend(-20),
-				LeftUpperArm = limb(-1, 176, 5), LeftLowerArm = bend(3), LeftHand = bend(-20),
+				-- The arms take back what the torso bends, so the hands stay on the bar.
+				RightUpperArm = limb(1, 176 - 18 * drive, 5), RightLowerArm = bend(3), RightHand = bend(-20),
+				LeftUpperArm = limb(-1, 176 - 18 * drive, 5), LeftLowerArm = bend(3), LeftHand = bend(-20),
 				RightUpperLeg = limb(1, thigh + 8, 4), RightLowerLeg = knee(shin), RightFoot = bend(-46),
 				LeftUpperLeg = limb(-1, thigh - 8, 4), LeftLowerLeg = knee(shin + 14), LeftFoot = bend(-46),
 			}
@@ -499,10 +501,10 @@ local SHOWS: { [number]: Show } = {
 			local start = math.exp(-info.Now * 3)
 			return {
 				Pose = {
-					LowerTorso = CENTER * CFrame.Angles(math.rad(16 - 40 * start + 4 * late), 0, math.rad(5 * sway)) * CENTER:Inverse() * body(0, 18, 6, -0.22, 0.3),
+					LowerTorso = GRIP * CFrame.Angles(math.rad(16 - 40 * start + 4 * late), 0, math.rad(5 * sway)) * GRIP:Inverse() * body(0, 18, 6, -0.45, 0.3),
 					UpperTorso = body(-6, 6, 4),
 					Head = body(8, -20, -6),
-					RightUpperArm = limb(1, 176, -3), RightLowerArm = bend(3), RightHand = bend(-24),
+					RightUpperArm = limb(1, 176, -14), RightLowerArm = bend(3), RightHand = bend(-24),
 					LeftUpperArm = limb(-1, -18 + 8 * late, 34), LeftLowerArm = bend(20 + 6 * sway), LeftHand = bend(-18),
 					RightUpperLeg = limb(1, 58 + 6 * sway, 4), RightLowerLeg = knee(74 + 6 * late), RightFoot = bend(-18),
 					LeftUpperLeg = limb(-1, 14 + 8 * late, 5), LeftLowerLeg = knee(30 + 6 * sway), LeftFoot = bend(-44),
@@ -705,9 +707,10 @@ function ParkourPoses.apply(showing: Showing, humanoid: Humanoid, root: BasePart
 	info.Now += deltaTime * pace
 	info.Far += root.AssemblyLinearVelocity.Magnitude * deltaTime
 	if showing.Move == MOVES.Swing then
-		local closer = 1 - math.exp(-deltaTime * 40)
-		info.Angle += (state.C.X - info.Angle) * (if info.Now < 0.05 then 1 else closer)
-		info.Turn += (state.C.Y - info.Turn) * closer
+		-- From where they are drawn, so the hands stay on the bar.
+		local away = root.Position - state.A
+		info.Angle = math.atan2(away:Dot(state.B), -away.Y)
+		info.Turn += (state.C.Y - info.Turn) * (1 - math.exp(-deltaTime * 40))
 	elseif showing.Move == MOVES.Hang then
 		local along = root.CFrame.RightVector:Dot(root.AssemblyLinearVelocity)
 		info.Along += (math.clamp(along / 4, -1, 1) - info.Along) * (1 - math.exp(-deltaTime * 14))

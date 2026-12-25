@@ -21,7 +21,7 @@ return {
 
 	Vault = {
 		Low = -1.25, High = 1.35, -- the heights of a top that players jump over or onto
-		AirLow = -3, -- in the air they also save themselves onto a top that is below their knees
+		Touch = 0.95, -- players who are slower than that climb over what they push against, if it is this close
 		Lead = 0.115, -- how early it starts, in seconds of running
 		FromSpeed = 8,
 		Speed = 20, -- at least this fast while it lasts
@@ -82,18 +82,18 @@ return {
 	Landing = { HardDrop = 21, BailDrop = 44, Stumble = 0.62, StumbleSpeed = 0.34, Bail = 1.25 },
 
 	Swing = {
-		Long = 3.35, -- from the bar to the middle of the player
+		Long = 2.75, -- from the bar to the middle of the player
 		Reach = 3.2,
 		Hands = 2.6,
 		Gravity = 118,
 		Pump = 26,
-		LeastTurn = 5.6, -- radians a second at the start
-		MostTurn = 9.5,
+		LeastTurn = 6.6, -- radians a second at the start
+		MostTurn = 11.2,
 		Widest = 1.75, -- radians
 		LeastOut = 26, Out = 31, -- how fast players fly off, at any moment and at the best one
 		LeastUp = 40, Up = 46,
 	},
-	Zip = { Reach = 3, Under = 3.35, Speed = 38, Least = 16, Gain = 34, Up = 40, End = 2.4 },
+	Zip = { Reach = 3, Under = 2.75, Speed = 38, Least = 16, Gain = 34, Up = 40, End = 2.4 },
 	Bounce = { Power = 74 },
 
 	-- Tricks. Landing before this share of one is done goes wrong.

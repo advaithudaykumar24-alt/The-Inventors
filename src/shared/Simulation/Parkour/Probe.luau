@@ -155,6 +155,18 @@ local function watch(tag: string): { [Instance]: Line }
 end
 local bars, zips = watch("SwingBar"), watch("Zipline")
 
+-- Whether this map has any pads at all, so nobody looks for them where there are none.
+local pads = #CollectionService:GetTagged("Bounce")
+CollectionService:GetInstanceAddedSignal("Bounce"):Connect(function()
+	pads += 1
+end)
+CollectionService:GetInstanceRemovedSignal("Bounce"):Connect(function()
+	pads -= 1
+end)
+function Probe.hasPads(): boolean
+	return pads > 0
+end
+
 local function getClosest(lines: { [Instance]: Line }, place: Vector3, reach: number): (Line?, Vector3?)
 	local best, bestPoint, least = nil, nil, reach
 	for _, line in lines do

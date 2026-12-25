@@ -160,7 +160,7 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 		local root = around.Root
 		local bar = around.Humanoid:GetAttribute("PkA")
 		if typeof(bar) == "Vector3" then
-			ring(facing(bar, root.CFrame.RightVector), 4, 0.3, around.Color, 0.15)
+			ring(facing(bar, getAhead(root)), 4, 0.3, around.Color, 0.15)
 		end
 		ribbons(around.Character, FEET, around.Color, 0.18, whileMove(around.Humanoid, MOVES.Swing))
 	end,

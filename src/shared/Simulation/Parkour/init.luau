@@ -495,14 +495,18 @@ local function tryLedge(me: Me, toward: Vector3): boolean
 	local closing = math.max(me.Over:Dot(toward), 0)
 	local reach = 1 + closing * numbers.Lead
 	local isPushing = input.Way ~= Vector3.zero
-	if not me.InAir and (not isPushing or closing < (if input.Free then 3 else numbers.FromSpeed * me.Pace)) then
+	if not me.InAir and not isPushing then
 		return false
 	end
-	local ledge = Probe.ledge(me.Place, toward, reach, numbers.Low, Numbers.Hang.High, me.Sees)
-	if not ledge or toward:Dot(-ledge.Normal) < 0.5 then
+	local isSlow = not me.InAir and closing < (if input.Free then 3 else numbers.FromSpeed * me.Pace)
+	local ledge = Probe.ledge(me.Place, toward, if isSlow then numbers.Touch else reach, numbers.Low, Numbers.Hang.High, me.Sees)
+	if not ledge or toward:Dot(-ledge.Normal) < (if isSlow then 0.8 else 0.5) then
 		return false
 	end
 	local high = ledge.Top.Y - me.Place.Y
+	if isSlow and high > numbers.High then
+		return false
+	end
 	if high <= numbers.High then
 		if me.InAir and me.Speed.Y > 0 and me.Speed.Y ^ 2 / (2 * Workspace.Gravity) > high + Numbers.Feet + 0.6 then
 			return false -- this jump clears it anyway
@@ -670,14 +674,22 @@ local function stumble(me: Me, time: number)
 	Style.fail(me.State)
 end
 
+-- A pad throws up whoever lands on it or runs over it.
+local function tryPad(me: Me): boolean
+	if not Probe.hasPads() or (me.State.Move == MOVES.Launch and me.Now - me.State.At < 0.25) then
+		return false
+	end
+	local floor = Probe.floor(me.Place, Numbers.Feet + 1.2, me.Sees)
+	if not floor or not CollectionService:HasTag(floor.Instance, "Bounce") then
+		return false
+	end
+	launch(me, me.Over * 1.1 + UP * Numbers.Bounce.Power)
+	Style.add(me.State, me.Now, 14)
+	return true
+end
+
 local function land(me: Me, drop: number)
 	local state, numbers = me.State, Numbers.Landing
-	local floor = Probe.floor(me.Place, Numbers.Feet + 1.2, me.Sees)
-	if floor and CollectionService:HasTag(floor.Instance, "Bounce") then
-		launch(me, me.Over * 1.1 + UP * Numbers.Bounce.Power)
-		Style.add(state, me.Now, 14)
-		return
-	end
 	local done = getTrick(state.Trick, me.Now)
 	if done and done < Numbers.TrickDone then
 		stumble(me, Numbers.TrickSlip)
@@ -715,7 +727,9 @@ local function watchAir(me: Me)
 		local drop = if air.X > 0 then math.max(air.Y, me.Place.Y) - me.Place.Y else 0
 		local wasInAir = air.X > 0 and me.Now - air.X > 0.05
 		state.Air = Vector3.new(0, me.Place.Y, air.Z)
-		if wasInAir then
+		if tryPad(me) then
+			state.Trick = Vector3.zero
+		elseif wasInAir then
 			land(me, drop)
 			state.Air = Vector3.new(state.Air.X, state.Air.Y, 0)
 		end
