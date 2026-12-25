@@ -7,7 +7,7 @@ return {
 	"A fall only costs you the heroes you are carrying.",
 	"Too many heroes? Turn on auto-sell under Sell Mode in the Heroes menu.",
 	"Carry more heroes at once for a bigger payout. They slow you down, though!",
-	"You only find out who you carried in the safe zone.",
+	"You only find out who you carried at the end of the course.",
 	"Heroes in your house earn Yen every second.",
 	"Your heroes keep earning while you are away, for up to 8 hours.",
 	"Relics make a hero earn more. Each hero can wear three.",
