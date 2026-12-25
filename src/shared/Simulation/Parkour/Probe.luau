@@ -210,6 +210,46 @@ function Probe.chainWith(place: Vector3): Chain?
 	return nil
 end
 
+-- The gates of the big leaps. Server/VillageRoofs writes all of this on one invisible part.
+export type Gate = {
+	From: Vector3, -- where the middle of a player is in the gate
+	To: Vector3, -- and where they land
+	Way: Vector3, -- level
+	High: number, -- how far the leap goes up
+	Seconds: number,
+	Wide: number,
+	Kinds: number, -- of keys
+}
+local gates: { [Instance]: Gate } = {}
+do
+	local function add(part: Instance)
+		local from, to = part:GetAttribute("From"), part:GetAttribute("To")
+		local high, seconds, wide, kinds = part:GetAttribute("High"), part:GetAttribute("Seconds"), part:GetAttribute("Wide"), part:GetAttribute("Keys")
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" and type(high) == "number" and type(seconds) == "number" and type(wide) == "number" and type(kinds) == "number" then
+			gates[part] = { From = from, To = to, Way = Probe.flat(to - from).Unit, High = high, Seconds = seconds, Wide = wide, Kinds = kinds }
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("GreatLeap"):Connect(add)
+	CollectionService:GetInstanceRemovedSignal("GreatLeap"):Connect(function(part)
+		gates[part] = nil
+	end)
+	for _, part in CollectionService:GetTagged("GreatLeap") do
+		add(part)
+	end
+end
+
+-- The gate that this place is in. before and after are studs along the way, and low and high are heights.
+function Probe.gate(place: Vector3, before: number, after: number, low: number, high: number): Gate?
+	for _, gate in gates do
+		local away = place - gate.From
+		local ahead = away:Dot(gate.Way)
+		if ahead > -before and ahead < after and away.Y > low and away.Y < high and math.abs(away:Dot(gate.Way:Cross(Vector3.yAxis))) < gate.Wide / 2 then
+			return gate
+		end
+	end
+	return nil
+end
+
 -- Whether this map has any pads at all, so nobody looks for them where there are none.
 local pads = #CollectionService:GetTagged("Bounce")
 CollectionService:GetInstanceAddedSignal("Bounce"):Connect(function()

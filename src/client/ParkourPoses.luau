@@ -340,6 +340,26 @@ local BAIL: { Key } = { { At = 0, Pose = SPLAT }, { At = 0.16, Pose = SPLAT }, {
 local SEAL: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.12, Pose = SEAL_OFF }, { At = 0.32, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
 local TO_SEAL: { Key } = { { At = 0, Pose = SEAL_FLY }, { At = 0.3, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
 local PARRY: { Key } = { { At = 0, Pose = PARRY_WIND }, { At = 0.16, Pose = PARRY_KICK }, { At = 0.62, Pose = PARRY_KICK }, { At = 1, Pose = PARRY_WIND } }
+-- The big leap over a gorge: off the board with one knee up, arms swept back like a ninja while time slows down,
+-- and one tight flip before the landing.
+local SOAR_OFF: Pose = {
+	LowerTorso = body(-14, 0, 0, 0, 0.2), UpperTorso = body(-16, -10), Head = body(-6, 8),
+	RightUpperArm = limb(1, 168, 16), RightLowerArm = bend(12), RightHand = bend(-20),
+	LeftUpperArm = limb(-1, -34, 40), LeftLowerArm = bend(22), LeftHand = bend(-20),
+	RightUpperLeg = limb(1, -26, 5), RightLowerLeg = knee(6), RightFoot = bend(-52),
+	LeftUpperLeg = limb(-1, 116, 6), LeftLowerLeg = knee(118), LeftFoot = bend(-20),
+}
+local SOAR_FLY: Pose = {
+	LowerTorso = body(48, 0, 0, 0, 0.1), UpperTorso = body(-14, 8), Head = body(-36, -8),
+	RightUpperArm = limb(1, -78, 24), RightLowerArm = bend(6), RightHand = bend(-34),
+	LeftUpperArm = limb(-1, -70, 34), LeftLowerArm = bend(12), LeftHand = bend(-30),
+	RightUpperLeg = limb(1, 96, 8), RightLowerLeg = knee(104), RightFoot = bend(-24),
+	LeftUpperLeg = limb(-1, -22, 8), LeftLowerLeg = knee(34), LeftFoot = bend(-52),
+}
+local SOAR: { Key } = {
+	{ At = 0, Pose = SOAR_OFF }, { At = 0.14, Pose = SOAR_OFF }, { At = 0.32, Pose = SOAR_FLY }, { At = 0.62, Pose = SOAR_FLY },
+	{ At = 0.72, Pose = TUCK }, { At = 0.88, Pose = TUCK }, { At = 0.98, Pose = KONG_LAND }, { At = 1.1, Pose = KONG_LAND },
+}
 local function trick(pose: Pose): { Key }
 	return { { At = 0, Pose = TAKE_OFF }, { At = 0.24, Pose = pose }, { At = 0.7, Pose = pose }, { At = 1, Pose = FLY } }
 end
@@ -573,6 +593,17 @@ local SHOWS: { [number]: Show } = {
 			return { Pose = pose, Spin = spin }
 		end,
 	},
+	[MOVES.Soar] = {
+		Hands = 0,
+		Look = function(info)
+			local share = info.Now / math.max(info.Length, 0.3)
+			local pose = getPose(SOAR, share)
+			local wind = math.sin(info.Clock * 17) * smooth((share - 0.2) / 0.1) * (1 - smooth((share - 0.6) / 0.1))
+			pose.RightUpperArm = pose.RightUpperArm * CFrame.Angles(math.rad(2.4 * wind), 0, 0)
+			pose.LeftUpperArm = pose.LeftUpperArm * CFrame.Angles(math.rad(-2.4 * wind), 0, 0)
+			return { Pose = pose, Spin = CFrame.Angles(-getTurn(share - 0.64, 0.31), 0, 0) }
+		end,
+	},
 	[PARRIED] = {
 		Least = PARRY_TIME,
 		Hands = 0,
@@ -682,7 +713,7 @@ local function pick(at: number, count: number): (number, number)
 end
 
 -- What there is to see when these give points. By their number in Style.Rewards.
-local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry" }
+local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry", [29] = "GreatLeap", [30] = "PerfectLeap" }
 
 -- What is new since the last frame. Returns what has just begun, for ParkourEffects. Someone who carries heroes
 -- always uses the right hand, because the other arm holds one.
@@ -713,6 +744,9 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 			local kind = if number == 1 then 0 elseif isLast then 3 else 1 + number % 2
 			start(showing, move, if (state.B - state.A):Dot(right) < 0 then -1 else 1, kind, state.D.X)
 			began = if isLast then "SealThrow" elseif number > 1 then "SealKick" else nil
+		elseif move == MOVES.Soar then
+			start(showing, move, 1, 0, state.D.X)
+			began = "Soar"
 		elseif move == MOVES.Launch then
 			local wall = state.Wall
 			if math.abs(wall.Z - at) < 0.05 and state.Last == MOVES.Launch then
@@ -755,7 +789,7 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 				showing.Ends = true
 				began = nil
 			end
-		else
+		elseif move ~= MOVES.Soar and state.Last ~= 29 and state.Last ~= 30 then
 			table.insert(more, if how == results.Perfect then "SealPerfect" elseif how == results.Good then "SealGood" else "SealMiss")
 		end
 	end

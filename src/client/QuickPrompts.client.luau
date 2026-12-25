@@ -1,6 +1,6 @@
 --!strict
 -- The quick time events of the Ninja Village on the screen: a ring closes around the key to press, for kicking from
--- seal to seal, for kicking a shuriken away, and for rolling after a deep fall. Players can also tap the ring, and
+-- seal to seal, for kicking a shuriken away, for rolling after a deep fall, and for landing a big leap. Players can also tap the ring, and
 -- that is always the right key, so phones need no more than this.
 -- Display only. Simulation/Parkour decides when a key counts, and this reads the same numbers.
 
@@ -30,7 +30,7 @@ local WIDEST = 2.5 -- how much bigger than the disc the ring starts
 local NEXT = 4 -- how many keys are shown after this one
 local FULL_HEIGHT, SMALLEST = 640, 0.72
 local SHOWS_SEALS = 24 -- studs before the first seal, so players see the keys before they jump
-local SHOWS_SHURIKEN, SHOWS_LANDING = 0.95, 0.7 -- seconds before it happens
+local SHOWS_SHURIKEN, SHOWS_LANDING, SHOWS_SOAR = 0.95, 0.7, 1.35 -- seconds before it happens
 
 -- By the names in Parkour.Keys: for a computer, a controller and a phone.
 local KEYS: { [string]: { string } } = {
@@ -226,6 +226,15 @@ local function getPrompt(character: Model, humanoid: Humanoid, root: BasePart, s
 		local seconds: number, perfect: number, key: string, left: number = state.D.X, seals.Perfect, Parkour.Keys[wanted], state.At + state.D.X - now
 		return {
 			Key = key, Title = "", Color = CHAKRA, Left = left, From = seconds, Good = seconds, Perfect = perfect, More = getRest(keys, number + 1), IsDone = state.C.Z ~= 0,
+		}
+	end
+	if state.Move == Moves.Soar then
+		local soar, left = Numbers.Soar, state.At + state.D.X - now
+		if left > SHOWS_SOAR then
+			return nil
+		end
+		return {
+			Key = Parkour.Keys[state.C.Y], Title = "Stick the landing!", Color = CHAKRA, Left = left, From = SHOWS_SOAR, Good = soar.Early, Perfect = soar.Perfect, IsDone = state.C.Z ~= 0,
 		}
 	end
 	if Shelter.isWatching(player) then

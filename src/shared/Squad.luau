@@ -37,6 +37,7 @@ local REST_SIDE, MARKET_SIDE = 30, 38
 local FENCE_HIGH, BEAM_HIGH = 3.2, 4.6 -- like in Server/VillageRoofs
 local ROOM = 1.6 -- studs before and after something they jump over
 local LEAP_HIGH = 2.2
+local SOAR_HIGH = 18 -- over a gorge
 local LEAST = 5 -- studs that a short leap counts for, so that it isn't too quick
 local EDGE = 0.8 -- studs from the edge of a roof where they take off and land
 local RUN_SPEED = 18 -- studs per second. They rest with the time that is left, and run faster if there is none
@@ -302,7 +303,7 @@ function Squad.getPlan(stage: number, time: number): Plan
 			for _, spot in way.Spots or {} do
 				go("Leap", Vector3.new(spot.X, spot.Y, spot.Z), LEAP_HIGH)
 			end
-			local leg = go("Leap", Vector3.new(way.ToX, way.ToUp, way.To + EDGE), LEAP_HIGH)
+			local leg = go("Leap", Vector3.new(way.ToX, way.ToUp, way.To + EDGE), if way.Do == "Soar" then SOAR_HIGH else LEAP_HIGH)
 			if index == middle then
 				fallLegs[number] = leg
 			end

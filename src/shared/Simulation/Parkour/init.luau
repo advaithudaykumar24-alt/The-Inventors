@@ -15,7 +15,8 @@
 -- steer the player by speed, with the Humanoid's own steering switched off for that moment.
 --
 -- To use it on a map: anything solid works. A part with the tag SwingBar is a bar, Zipline a line, and Bounce
--- throws players up. The attribute NoParkour on a part switches it off.
+-- throws players up, and GreatLeap is a gate that shoots them over a gorge. The attribute NoParkour on a part
+-- switches it off.
 --
 -- Client/ParkourPoses draws the moves, Client/ParkourEffects their light and dust, Client/ParkourHud the points,
 -- and Client/QuickPrompts the keys of the quick time events. They read Parkour.look.
@@ -83,6 +84,7 @@ local MOVES = {
 	Stumble = 11, -- a bad landing. A.X: how long
 	Bail = 12, -- a fall. A: the speed over the ground
 	Seals = 13, -- from seal to seal. A and B: from where to where, C: which seal, its key, and the answer, D: the seconds, and how many were perfect
+	Soar = 14, -- the big leap over a gorge. A and B: from where to where, C: how high, the key, and the answer, D.X: the seconds
 }
 group.Moves = MOVES
 -- How a quick time event went. Parries are 10 more.
@@ -93,7 +95,7 @@ local RESULTS = group.Results
 local OWN = {
 	[MOVES.Vault] = true, [MOVES.PullUp] = true, [MOVES.Climb] = true, [MOVES.Hang] = true, [MOVES.WallRun] = true,
 	[MOVES.Slide] = true, [MOVES.Roll] = true, [MOVES.Swing] = true, [MOVES.Zip] = true, [MOVES.Bail] = true,
-	[MOVES.Seals] = true,
+	[MOVES.Seals] = true, [MOVES.Soar] = true,
 }
 
 -- In PkKeys. The first five are keys that were held in the last step.
@@ -555,6 +557,45 @@ GOES[MOVES.Seals] = function(me: Me)
 	steerTo(me, state.A:Lerp(state.B, eased) + UP * numbers.Arc * math.sin(eased * math.pi), chain.Way)
 end
 
+-- Where someone is at a moment of a big leap, from 0 to 1. The middle takes longer, like in a film.
+function group.getSoar(from: Vector3, to: Vector3, high: number, share: number): Vector3
+	local way = share + Numbers.Soar.Slow * math.sin(share * 2 * math.pi) / (2 * math.pi)
+	return from:Lerp(to, way) + UP * high * 4 * way * (1 - way)
+end
+
+GOES[MOVES.Soar] = function(me: Me)
+	local state, numbers = me.State, Numbers.Soar
+	local high, wanted, result, seconds = state.C.X, state.C.Y, state.C.Z, state.D.X
+	local left = seconds - (me.Now - state.At)
+	local way = flat(state.B - state.A).Unit
+	if result == 0 and left <= numbers.Early then
+		local answer = getAnswer(me.Input, wanted)
+		if answer then
+			result = if left <= numbers.Perfect then RESULTS.Perfect else RESULTS.Good
+		elseif answer == false or left <= 0 then
+			result = RESULTS.Missed
+		end
+		if result ~= 0 then
+			state.C = Vector3.new(high, wanted, result)
+			state.Quick = Vector3.new(me.Now, result, state.Quick.Z)
+		end
+	end
+	if left > 0 then
+		steerTo(me, group.getSoar(state.A, state.B, high, math.clamp(1 - (left - me.Step) / seconds, 0, 1)), way)
+		return
+	end
+	state.Quick += Vector3.new(0, 0, 1) -- so the next one asks for another key
+	if result == RESULTS.Missed then
+		leave(me, way * 9) -- they land, but badly
+		enter(me, MOVES.Stumble, Vector3.new(Numbers.Landing.Stumble, 0, 0))
+		Style.fail(state)
+	else
+		enter(me, MOVES.Roll, way * numbers.Out * me.Pace)
+		Style.add(state, me.Now, if result == RESULTS.Perfect then 30 else 29)
+	end
+	state.Air = Vector3.zero
+end
+
 GOES[MOVES.Stumble] = function(me: Me)
 	local state = me.State
 	if me.Now - state.At > state.A.X then
@@ -745,6 +786,22 @@ local function trySeals(me: Me, toward: Vector3): boolean
 	return true
 end
 
+-- Whoever runs through a gate flies over the gorge, also without the parkour key: there is no other way across.
+local function trySoar(me: Me): boolean
+	local numbers = Numbers.Soar
+	if me.Fast < numbers.FromSpeed then
+		return false
+	end
+	local gate = Probe.gate(me.Place, numbers.Before, numbers.After, numbers.Low, numbers.High)
+	if not gate or me.Over:Dot(gate.Way) < me.Fast * 0.4 then
+		return false
+	end
+	local key = Seals.getKeys(me.Player, me.State.Quick.Z, 1, gate.Kinds)[1]
+	enter(me, MOVES.Soar, me.Place, gate.To, Vector3.new(gate.High, key, 0), Vector3.new(gate.Seconds, 0, 0))
+	me.State.Trick, me.State.Wall = Vector3.zero, Vector3.zero
+	return true
+end
+
 -- Kicks a shuriken away. The key has to come just before it hits, and then the kick waits for it.
 local function tryParry(me: Me)
 	local state, input, numbers = me.State, me.Input, Numbers.Parry
@@ -905,6 +962,9 @@ local function watchAir(me: Me)
 end
 
 local function start(me: Me)
+	if trySoar(me) then
+		return
+	end
 	local state, input = me.State, me.Input
 	local wants = input.Free or input.Auto
 	local toward = getToward(me)
@@ -1013,7 +1073,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		end
 		state.Trick, state.Air = Vector3.zero, Vector3.zero
 	else
-		if state.Move ~= MOVES.Seals then
+		if state.Move ~= MOVES.Seals and state.Move ~= MOVES.Soar then
 			tryParry(me)
 			input.RollNow = input.RollNow or (input.QuickNow and me.InAir) -- the prompt for a landing
 		end
@@ -1030,7 +1090,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			start(me)
 		end
 	end
-	Style.step(state, now, deltaTime, me.Fast, input.DashNow and state.Move ~= MOVES.Seals)
+	Style.step(state, now, deltaTime, me.Fast, input.DashNow and state.Move ~= MOVES.Seals and state.Move ~= MOVES.Soar)
 	State.write(humanoid, state)
 end
 

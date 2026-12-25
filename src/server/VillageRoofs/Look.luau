@@ -298,6 +298,42 @@ function Look.seals(t: Tool, spots: { Vector3 }, rim: number)
 end
 
 -- Arrows on a roof that point at the next move. 0 is their middle.
+-- A shrine gate at the edge of a gorge. The ring in it is what shoots players across.
+function Look.gate(t: Tool, wide: number)
+	local half, high = wide / 2 - 1, 15
+	for side = -1, 1, 2 do
+		t.Tube(1.7, high + 1, C(side * half, (high - 1) / 2, 0) * A(0, 0, side * 0.045), RED)
+		t.Tube(2.5, 1.6, C(side * (half + 0.3), 0.7, 0), INK)
+		t.Box(V(1.1, 0.9, 5), C(side * (half + 0.2), 3.2, 0), DEEP, "Extra")
+		-- The ends of the top beam bend up.
+		t.Box(V(5, 1.5, 2.6), C(side * (half + 1), high + 0.75, 0) * A(0, 0, side * 0.2), INK)
+		lantern(t, C(side * (half - 2.2), high - 4.6, 0))
+	end
+	t.Box(V(wide - 2, 1.5, 2.6), C(0, high + 0.4, 0), INK)
+	t.Box(V(wide - 1, 1, 1.8), C(0, high - 0.8, 0), RED)
+	t.Box(V(wide + 0.5, 1.1, 1.4), C(0, high - 3.4, 0), RED)
+	t.Box(V(3, 3.2, 0.5), C(0, high - 2.2, 0.9), INK)
+	t.Box(V(2.3, 2.5, 0.5), C(0, high - 2.2, 1.05), GOLD)
+	for index = -2, 2 do -- strips of paper on a rope
+		t.Box(V(0.9, 1.8, 0.12), C(index * 2.3, high - 4.9, 0.4) * A(0, 0, index * 0.07), CREAM, "Extra")
+	end
+	-- A long glowing board that points over the drop.
+	t.Box(V(wide * 0.62, 0.35, 5.6), C(0, 0.12, 0.4), WOOD)
+	for side = -1, 1, 2 do
+		t.Box(V(0.45, 0.4, 5.6), C(side * wide * 0.31, 0.18, 0.4), CHAKRA, "Glow")
+	end
+	for index = 0, 2 do
+		arrow(t, C(0, 0.34, 2.2 - index * 1.8), wide * 0.4)
+	end
+end
+
+-- Where players land.
+function Look.target(t: Tool)
+	for index, look in { { 9, CHAKRA, "Glow" }, { 8.2, CREAM, nil }, { 6, INDIGO, nil }, { 3.4, CREAM, nil }, { 2.2, RED, nil } } :: { { any } } do
+		t.Tube(look[1], 0.1, C(0, index * 0.02, 0), look[2], look[3])
+	end
+end
+
 function Look.mark(t: Tool, wide: number, long: number)
 	for index = -1, 1 do
 		arrow(t, C(0, 0.05, -index * long * 0.34), wide * 0.62)

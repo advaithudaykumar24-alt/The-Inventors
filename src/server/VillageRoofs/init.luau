@@ -190,7 +190,10 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 			end
 			Look.slope(tool(at(x, up, along)), wide, long, fall, index)
 		elseif kind == "Fence" then
-			solid(folder, V(wide, FENCE_HIGH, long), at(x, up + FENCE_HIGH, along))
+			local rail = solid(folder, V(wide, FENCE_HIGH, long), at(x, up + FENCE_HIGH, along))
+			if not piece.Route then
+				rail:SetAttribute("NoParkour", true) -- at a gorge, where nobody should jump over it by accident
+			end
 			Look.fence(tool(at(x, up, along)), wide, FENCE_HIGH)
 		elseif kind == "Block" then
 			local size = V(wide, piece.High :: number, long)
@@ -251,6 +254,26 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 			VillageRoofs.addSeals(folder, piece, function(spot: Vector3): Vector3
 				return at(spot.X, spot.Y, spot.Z).Position
 			end)
+		elseif kind == "Gate" then
+			local feet = VillageRoutes.Feet
+			local gate = Instance.new("Part")
+			gate.Name = "Gate"
+			gate.Anchored = true
+			gate.Transparency = 1
+			gate.CastShadow = false
+			gate.CanCollide, gate.CanQuery, gate.CanTouch = false, false, false
+			gate.Size = V(wide, 10, 1)
+			gate.CFrame = at(x, up + 5, along)
+			gate:SetAttribute("From", at(x, up + feet, along).Position)
+			gate:SetAttribute("To", at(piece.ToX :: number, (piece.ToUp :: number) + feet, piece.ToAlong :: number).Position)
+			gate:SetAttribute("High", piece.High)
+			gate:SetAttribute("Seconds", piece.Time)
+			gate:SetAttribute("Wide", wide)
+			gate:SetAttribute("Keys", piece.Keys)
+			CollectionService:AddTag(gate, "GreatLeap")
+			gate.Parent = folder
+			Look.gate(tool(at(x, up, along)), wide)
+			Look.target(tool(at(piece.ToX :: number, piece.ToUp :: number, piece.ToAlong :: number)))
 		elseif kind == "Mark" then
 			Look.mark(tool(at(x, up, along)), wide, long)
 		end

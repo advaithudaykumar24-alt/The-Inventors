@@ -84,6 +84,31 @@ local function showStartHouse(island: Instance, isShown: boolean)
 	end
 end
 
+-- A part can't be longer than 2,048 studs, and the ground of the long village is. A SpecialMesh in a part has no
+-- such limit, and draws the same model with the same picture.
+local LONGEST = 2048
+local function stretch(template: MeshPart, size: Vector3): BasePart
+	local part = Instance.new("Part")
+	part.Name = template.Name
+	part.Material = template.Material
+	part.Color = template.Color
+	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	part.Size = size:Min(Vector3.one * LONGEST)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = template.MeshId
+	mesh.Scale = size / template.MeshSize
+	local surface = template:FindFirstChildOfClass("SurfaceAppearance")
+	if surface then
+		mesh.TextureId = surface.ColorMap
+		mesh.VertexColor = Vector3.new(surface.Color.R, surface.Color.G, surface.Color.B)
+	else
+		mesh.TextureId = template.TextureID
+	end
+	mesh.Parent = part
+	return part
+end
+
 local function build(island: Instance, stage: number, isLow: boolean)
 	run += 1
 	local mine = run
@@ -168,10 +193,13 @@ local function build(island: Instance, stage: number, isLow: boolean)
 			times *= Vector3.new(VillageSize.getWidth(name), 1, 1)
 		end
 		for index, along in places do
-			local part = template:Clone()
+			local size = info.Size * times
+			local part: BasePart = if size.Z > LONGEST then stretch(template, size) else template:Clone()
 			part.Anchored = true
 			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-			part.Size = info.Size * times
+			if part:IsA("MeshPart") then
+				part.Size = size
+			end
 			local frame = place(x, along, up) * CFrame.Angles(0, turn, 0)
 			part.CFrame = frame * CFrame.new(info.Middle * times) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 			local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < COURSE_END)

@@ -10,7 +10,7 @@ local VillageData = require(script.Parent.VillageData)
 local VillageSize = {}
 
 VillageSize.On = true -- false brings back the first village, with the first routes. VillageRoutes.On follows it
-VillageSize.Repeats = 2 -- how often the middle of the street is there again. VillageRoutes needs sections to fit
+VillageSize.Repeats = 4 -- how often the middle of the street is there again. An even number. VillageRoutes needs sections to fit
 
 -- The middle of the street: what Paving2 lies under.
 local paving = VillageData.Models.Paving2
@@ -22,6 +22,7 @@ local FLAT_FROM, FLAT_TO = -60, 290 -- where the ground is as low as the street
 
 VillageSize.Longer = if VillageSize.On then VillageSize.Repeats * PERIOD else 0
 VillageSize.Wider = if VillageSize.On then 24 else 0 -- studs on each side
+local AWAY = if VillageSize.On then 38 else 0 -- how much farther the houses beside the street stand. More than Wider, so none looks like a way around
 VillageSize.Wall = OLD_WALL + VillageSize.Wider
 VillageSize.Finish = { -- where the end platform begins, like Finish in VillageData
 	Along = VillageData.Finish.Along + VillageSize.Longer,
@@ -50,7 +51,7 @@ function VillageSize.spread(name: string, kind: string, x: number, along: number
 		return x, { along }
 	end
 	if math.abs(x) > OUTSIDE and along < 400 then
-		x += math.sign(x) * VillageSize.Wider
+		x += math.sign(x) * AWAY
 	end
 	if along < FROM then
 		return x, { along }

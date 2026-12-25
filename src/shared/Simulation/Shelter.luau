@@ -30,6 +30,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		root:SetAttribute("ShurikenWay", 0) -- also one that is already flying
 		return
 	end
+	if humanoid:GetAttribute("PkMove") == Parkour.Moves.Soar then
+		root:SetAttribute("ShurikenWay", 0) -- a hit over a gorge would be the end
+		return
+	end
 	if time() - Shurikens.getTime(start, count, Shurikens.getPeriod(player)) > NEW then
 		return
 	end

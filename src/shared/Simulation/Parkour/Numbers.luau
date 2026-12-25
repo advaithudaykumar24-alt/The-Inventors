@@ -113,6 +113,16 @@ return {
 		ThrowArc = 4.2,
 		Out = 21, -- the speed after it
 	},
+	-- The big leap from a gate over a gorge. The key to land well counts at the end of it.
+	Soar = {
+		Before = 3, After = 7, -- studs before the gate and behind it, where it takes players
+		High = 8, Low = -5, -- and above and below the middle of someone who stands there
+		FromSpeed = 4,
+		Slow = 0.66, -- how much time slows down at the top, from 0 to 1: they really are slower there
+		Early = 0.95,
+		Perfect = 0.24,
+		Out = 25, -- the speed after it
+	},
 	-- Early is how long before the hit the key counts, and Hits when the kick meets the shuriken. Shurikens hit from
 	-- 0.04 seconds before the middle of the player.
 	Parry = { Early = 0.36, Perfect = 0.18, Hits = 0.085, Wide = 4.2, High = 4.6 },

@@ -350,6 +350,38 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 		puff(feet, if around.IsOwn then 18 else 9, 17, Vector2.new(88, 88))
 		sparks(feet, GOLD, if around.IsOwn then 34 else 14, 20, Vector2.new(60, 60))
 	end,
+	-- The big leap over a gorge: a blast at the gate, light on hands and feet all the way, and shadows of the player
+	-- while time is slow.
+	Soar = function(around)
+		local root, humanoid = around.Root, around.Humanoid
+		local ahead, isOn = getAhead(root), whileMove(humanoid, MOVES.Soar)
+		local back = facing(root.Position, -(ahead + UP * 0.8).Unit)
+		flash(root, GOLD, 0.7)
+		airStep(back, 16, 0.55, around.Color)
+		ring(back, 18, 0.6, GOLD, 0.4)
+		ring(getFeet(root), 13, 0.5, WHITE, 0.26)
+		puff(getFeet(root), if around.IsOwn then 24 else 10, 18, Vector2.new(88, 88))
+		lines(root.Position + ahead * 2, (ahead + UP).Unit, if around.IsOwn then 18 else 6, around.Color, 2.8, 12)
+		task.spawn(ribbons, around.Character, ALL_FOUR, around.Color, 0.24, isOn)
+		while isOn() do
+			ghost(around.Character, around.Color:Lerp(WHITE, 0.3), 0.32, 0.66)
+			pause(0.17)
+		end
+	end,
+	GreatLeap = function(around)
+		local feet = getFeet(around.Root)
+		ring(feet, 15, 0.55, around.Color, 0.34)
+		puff(feet, if around.IsOwn then 20 else 9, 17, Vector2.new(88, 88))
+	end,
+	PerfectLeap = function(around)
+		local feet = getFeet(around.Root)
+		flash(around.Root, GOLD, 0.6)
+		airStep(feet, 16, 0.6, GOLD)
+		ring(feet, 22, 0.65, GOLD, 0.44)
+		ring(feet, 12, 0.5, WHITE, 0.3)
+		puff(feet, if around.IsOwn then 26 else 10, 20, Vector2.new(88, 88))
+		sparks(feet, GOLD, if around.IsOwn then 36 else 14, 22, Vector2.new(60, 60))
+	end,
 	Parry = function(around)
 		parry(around, around.Color, false)
 	end,
@@ -385,7 +417,7 @@ local KICKS: { [string]: string } = {
 	Vault = "Vault", StepUp = "Vault", WallJump = "WallJump", LetGo = "LetGo", Roll = "Roll", Land = "Land",
 	Stumble = "Crash", Bail = "Crash", Bounce = "Bounce", SlideJump = "LetGo", Burst = "Burst",
 	SealKick = "WallJump", SealThrow = "Bounce", SealMiss = "Crash", PerfectChain = "Roll", SealChain = "Roll",
-	Parry = "Parry", PerfectParry = "Parry",
+	Parry = "Parry", PerfectParry = "Parry", GreatLeap = "Roll", PerfectLeap = "Bounce",
 }
 
 function ParkourEffects.play(name: string, character: Model, root: BasePart, humanoid: Humanoid)

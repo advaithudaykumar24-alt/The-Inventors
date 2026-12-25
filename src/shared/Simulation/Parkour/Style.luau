@@ -39,6 +39,8 @@ Style.Rewards = {
 	[26] = { Name = "Moon Gainer", Points = 220, Flow = 22 },
 	[27] = { Name = "Storm Cork", Points = 210, Flow = 22 },
 	[28] = { Name = "Shuriken Spin", Points = 190, Flow = 22 },
+	[29] = { Name = "Great Leap", Points = 200, Flow = 35 },
+	[30] = { Name = "Perfect Leap", Points = 350, Flow = 100 },
 } :: { [number]: Reward }
 
 function Style.getMultiplier(moves: number): number
