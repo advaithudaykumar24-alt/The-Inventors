@@ -30,7 +30,7 @@ local LOW = { TreeA = true, TreeB = true, TreeC = true, Rubble = true, Backbone 
 local MOON = { X = -700, Along = 950, Up = 500, Scale = 13 }
 local EYE = Vector3.new(0, 22, 0) -- where players see it from
 local NEARER, HIGHER = 0.7, 140 -- how far away it is in the violet sky, which is a shell of 2,048 studs: the limit for a part
-local MOON_PICTURE = "rbxassetid://135010488098876" -- painted in Blender. Its dark part is see-through, so it has the colour of any sky.
+local MOON_PICTURE = "rbxassetid://74839519303461" -- painted in Blender. Its dark part is see-through, so it has the colour of any sky.
 
 -- The violet sky from Stage 5, with banks of purple mist around the mountains and up in the sky.
 local SKY = Color3.fromRGB(83, 77, 97) -- looks right in the live place. A test copy has other light, and shows it greyer.
