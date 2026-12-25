@@ -15,6 +15,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local VillageData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageData"))
 local VillageSize = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageSize"))
 local VillageDrama = require(script.Parent:WaitForChild("VillageDrama"))
+local Toad = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Toad"))
 
 local WORLD = 1
 local HOME_DISTANCE = 2000 -- studs. The town is much farther away.
@@ -36,6 +37,8 @@ local NINJA_FROM, NINJA_TO = 5, 7
 -- it to the round house. The same as TurnedFrom in Server/VillageCourse.
 local TURNED_FROM = 8
 local TURNED = VillageSize.Finish.Along
+
+local TOAD_FROM, TOAD_TO = 78, 158 -- studs from the middle of the course where a toad sits
 
 local player = Players.LocalPlayer
 local map = Workspace:WaitForChild("Map")
@@ -105,6 +108,17 @@ local function stretch(template: MeshPart, size: Vector3): BasePart
 	mesh.VertexColor = if PICTURES[template.Name] then TINT else Vector3.one
 	mesh.Parent = part
 	return part
+end
+
+-- Whether a house or tree would stand where a giant toad sits (Simulation/Toad). x and along are on the course.
+local function isAtToad(stage: number, x: number, along: number, size: Vector3): boolean
+	local reach = math.max(size.X, size.Z) * 0.42 -- it can be turned any way
+	for _, spot in Toad.getSpots(stage) do
+		if x * spot.Side + reach > TOAD_FROM and x * spot.Side - reach < TOAD_TO and math.abs(along - spot.Along) < Toad.LOT + reach then
+			return true
+		end
+	end
+	return false
 end
 
 local function build(island: Instance, stage: number, isLow: boolean)
@@ -192,6 +206,9 @@ local function build(island: Instance, stage: number, isLow: boolean)
 		end
 		for index, along in places do
 			local size = info.Size * times
+			if name ~= "Ground" and name ~= "StreetStrings" and kind ~= "Flat" and size.X < 120 and isAtToad(stage, if isTurned then -x else x, if isTurned then TURNED - along else along, size) then
+				continue
+			end
 			local part: BasePart = if size.Z > LONGEST then stretch(template, size) else template:Clone()
 			part.Anchored = true
 			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false

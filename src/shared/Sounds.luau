@@ -257,6 +257,25 @@ Sounds.List = {
 		Volume = 0.18,
 		Creator = "ProSoundEffects",
 	},
+	-- The giant toad of World 1, for Client/ToadScene. Only the first croak of the recording is played.
+	ToadCroak = {
+		Title = "Kenyan Frogs Cu Deep Throaty Croaking Insect (SFX)",
+		Asset = "rbxassetid://9125615458",
+		Volume = 1.2,
+		Creator = "ProSoundEffects",
+	},
+	ToadGulp = {
+		Title = "Swallow Gulping SFX",
+		Asset = "rbxassetid://133988388434763",
+		Volume = 1.2,
+		Creator = "Baby_Starscream79",
+	},
+	ToadSpit = {
+		Title = "Spit Landing On Ground 1 (SFX)",
+		Asset = "rbxassetid://9119472875",
+		Volume = 1.3,
+		Creator = "ProSoundEffects",
+	},
 	WaterStep1 = {
 		Title = "Puddle Stomps Small Water Splashes 20 (SFX)",
 		Asset = "rbxassetid://9117948326",
