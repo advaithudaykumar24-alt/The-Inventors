@@ -30,7 +30,7 @@ local LOW = { TreeA = true, TreeB = true, TreeC = true, Rubble = true, Backbone 
 local MOON = { X = -700, Along = 950, Up = 500, Scale = 13 }
 local EYE = Vector3.new(0, 22, 0) -- where players see it from
 local NEARER, HIGHER = 0.7, 140 -- how far away it is in the violet sky, which is a shell of 2,048 studs: the limit for a part
-local MOON_PICTURE = "" -- painted in Blender. Its dark side is see-through, so it has the colour of any sky.
+local MOON_PICTURE = "rbxassetid://135010488098876" -- painted in Blender. Its dark side is see-through, so it has the colour of any sky.
 local SHINE_WHITE = Color3.fromRGB(190, 206, 255)
 local NIGHT = Color3.fromRGB(10, 13, 25) -- the sky behind it up to Stage 4
 -- Clouds in front of it, in units of the moon: it is 20 wide.
@@ -127,7 +127,7 @@ local function addMoon(folder: Instance, start: CFrame, near: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.CanvasSize = Vector2.new(512, 512)
-	gui.LightInfluence, gui.Brightness = 0, 1.7
+	gui.LightInfluence, gui.Brightness = 0, 1.3
 	gui.Parent = moon
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "MoonPicture"
