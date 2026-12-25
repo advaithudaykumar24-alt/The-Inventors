@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Squad = require(ReplicatedStorage.Shared.Squad)
 local SaveStore = require(script.Parent.SaveStore)
 
 export type NewFighter = {
@@ -45,6 +46,15 @@ export type Upgrades = {
 	HighestLevel: number, -- the number of the highest world
 	HighestStage: number, -- and how far they are in it
 	Progress: number, -- both in one number: the place in Economy.Stages
+}
+
+-- The hero squad in a save. SquadService changes it, and Shared/Squad explains it.
+export type SquadSave = {
+	Boxes: number, -- unopened ones. Who is inside is rolled when one is opened
+	Trip: { Heroes: { string }, At: number, Fall: number? }?, -- keys of fighters, when it began in os.time(), and the section where they fall
+	Fallen: { Boxes: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
+	Sent: number, -- how many trips there were
+	HadGift: boolean?, -- the first heroes, for players without any
 }
 
 type Visit = {
@@ -136,6 +146,32 @@ local function wholeNumber(value: any, minimum: number): number
 	return math.max(math.floor(value), minimum)
 end
 
+-- Repairs the squad in a save. With the feature off nothing is touched, so it is all still there afterwards.
+local function prepareSquad(data: SaveStore.Data)
+	if not Squad.isOn() then
+		return
+	end
+	local saved: { [string]: any } = if type(data.Squad) == "table" then data.Squad :: any else {}
+	saved.Boxes = wholeNumber(saved.Boxes, 0)
+	saved.Sent = wholeNumber(saved.Sent, 0)
+	local trip = saved.Trip
+	if type(trip) ~= "table" or type(trip.Heroes) ~= "table" or type(trip.At) ~= "number" then
+		saved.Trip = nil
+	else
+		trip.At = math.min(trip.At, os.time()) -- a server with a wrong clock can't make a trip last for days
+		if trip.Fall ~= nil and not Squad.isSection(trip.Fall) then
+			trip.Fall = 1 -- the course has changed since
+		end
+	end
+	local fallen = saved.Fallen
+	if type(fallen) ~= "table" or wholeNumber(fallen.Boxes, 0) < 1 then
+		saved.Fallen = nil
+	elseif not Squad.isSection(fallen.Section) then
+		fallen.Section = 1
+	end
+	data.Squad = saved
+end
+
 -- Fills in anything missing. Fields it doesn't know about are kept, so an older
 -- server can't erase progress added by a newer version of the game.
 local function prepare(data: SaveStore.Data)
@@ -201,6 +237,7 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
+	prepareSquad(data)
 end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
@@ -509,6 +546,20 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 end
 
 -- Moves a fighter's relics back to the player's spare ones.
+-- The player's squad, or nothing while the save is loading. This is the save itself, not a copy: only SquadService
+-- changes it.
+function PlayerData.getSquad(player: Player): SquadSave?
+	local data = getData(player)
+	return if data then data.Squad else nil
+end
+
+-- Whether this fighter is on a trip. Then it can't be sold.
+local function isAway(data: SaveStore.Data, key: string): boolean
+	local squad: SquadSave? = data.Squad
+	local trip = if squad and Squad.isOn() then squad.Trip else nil
+	return trip ~= nil and table.find(trip.Heroes, key) ~= nil
+end
+
 local function returnRelics(data: SaveStore.Data, fighter: { [string]: any })
 	for _, name in fighter.Relics or {} do
 		data.Relics[name] = (data.Relics[name] or 0) + 1
@@ -594,7 +645,7 @@ function PlayerData.sellFighters(player: Player, keys: { unknown }): (number, nu
 	for index = 1, math.min(#keys, MOST_SOLD) do
 		local key = keys[index]
 		local chosen = if type(key) == "string" then data.Fighters[key] else nil
-		if chosen and not chosen.Spot and Fighters[chosen.Id] then
+		if chosen and not chosen.Spot and Fighters[chosen.Id] and not isAway(data, key :: string) then
 			paid += Economy.getSellPrice(chosen)
 			count += 1
 			returnRelics(data, chosen)

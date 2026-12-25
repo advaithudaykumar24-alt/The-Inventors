@@ -308,7 +308,8 @@ RunService.PreRender:Connect(function(deltaTime)
 			activeUntil = math.max(activeUntil, now + 0.6)
 		end
 	end
-	letter.Visible, word.Visible, bonus.Visible = isRun, isRun, isRun
+	local hasStyle = isRun and not player:GetAttribute("RescueTime") -- the squad's boxes don't pay
+	letter.Visible, word.Visible, bonus.Visible = hasStyle, hasStyle, hasStyle
 	for index = #lines, 1, -1 do
 		local line = lines[index]
 		if now > line.Until then

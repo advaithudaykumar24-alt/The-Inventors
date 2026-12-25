@@ -84,6 +84,27 @@ return {
 		{ UpTo = 1, Chance = 0.05 },
 	},
 
+	-- The hero squad: heroes run a stage for the player. Shared/Squad has more about it.
+	Squad = {
+		On = true, -- false turns the whole feature off. Trips and boxes stay in the saves
+		Size = 3, -- heroes
+		Level = 1, -- the world and stage they run. Only this one works, because they need the routes in VillageRoutes
+		Stage = 1,
+		TripTime = 120, -- seconds
+		RestTime = 12, -- seconds on each of the five wide roofs. They run slower with less
+		Boxes = 2, -- for a trip that works out, with one hero in each
+		MostBoxes = 20, -- with this many unopened, no new trip starts
+		OpenAtOnce = 5, -- boxes. More cards don't fit on a phone
+		-- The chance that a trip works out: Chance, and what each hero adds. Never more than BestChance.
+		Chance = 0.55,
+		RarityChance = { Rare = 0, Epic = 0.04, Legendary = 0.08, Ascendant = 0.12, Arcane = 0.15 },
+		BestChance = 0.95,
+		OfferTime = 15, -- seconds to choose "Save them!"
+		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
+		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue
+		Gift = { "RookieNinja", "MossScout", "PaperFox" }, -- once, for players without any heroes
+	},
+
 	-- One event at a time, the same for everyone on the server. EventService runs them.
 	-- Times are in seconds. Reward and Luck multiply deliveries and the modifier chance.
 	Events = {

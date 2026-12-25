@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local PlayerData = require(script.Parent.PlayerData)
+local SquadService = require(script.Parent.SquadService)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -46,6 +47,11 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		if count > 0 then
 			-- Client/SoundEffects knows a sale by "Sold for".
 			notify:FireClient(player, "Success", if count == 1 then `Sold for ¥{price}!` else `Sold for ¥{price}! ({count} heroes)`)
+		else
+			local squad = PlayerData.getSquad(player)
+			if squad and squad.Trip then
+				notify:FireClient(player, "Fail", "Heroes on a trip can't be sold.")
+			end
 		end
 	end,
 	OpenCrate = function(player, crateName)
@@ -74,6 +80,16 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		if type(key) == "string" and (type(slot) == "number" or slot == false) then
 			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
 		end
+	end,
+	-- The hero squad. SquadService checks everything.
+	SendSquad = function(player, keys)
+		SquadService.send(player, keys)
+	end,
+	OpenBoxes = function(player)
+		SquadService.open(player)
+	end,
+	SaveBoxes = function(player, wants)
+		SquadService.rescue(player, wants)
 	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
 	Music = function(player, settings)

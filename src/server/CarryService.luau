@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
+local SquadBox = require(ReplicatedStorage.Shared.SquadBox)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -36,6 +37,9 @@ type Delivery = {
 	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- or landed badly, in os.clock()
 	EndsAt: number, -- when the run times out, in server time
+	-- Only for a rescue: the player carries the boxes that their squad dropped, not heroes. Called once at the
+	-- end, with the number of boxes that reached the safe zone. See SquadService.
+	Rescue: ((saved: number) -> ())?,
 }
 
 local CHECK_INTERVAL = 0.1
@@ -48,6 +52,9 @@ local FASTEST = (1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPowe
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
 local FIRST_OFFSET = CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90))
 local NEXT_OFFSET = CFrame.new(2.4, 0, 0)
+
+-- What a box in a rescue counts as. Who is inside isn't decided yet.
+local BOX: Fighters.Fighter = { Id = "Box", Slow = Config.Squad.BoxSlow, Reward = 0, Level = 1 } :: any
 
 local CarryService = {}
 
@@ -134,7 +141,9 @@ local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
-	player:SetAttribute("StyleFrom", if delivery then delivery.Points else nil) -- for Client/ParkourHud
+	local isRescue = delivery ~= nil and delivery.Rescue ~= nil
+	player:SetAttribute("StyleFrom", if delivery and not isRescue then delivery.Points else nil) -- for Client/ParkourHud
+	player:SetAttribute("RescueTime", if delivery and isRescue then delivery.RunTime else nil) -- for StackClient
 end
 
 local function stopCarrying(player: Player): Delivery?
@@ -156,18 +165,35 @@ local function stopCarrying(player: Player): Delivery?
 	if humanoid then
 		humanoid.WalkSpeed = getWalkSpeed(player)
 	end
+	local rescue = delivery.Rescue
+	if rescue then
+		delivery.Rescue = nil
+		rescue(0)
+	end
 	return delivery
+end
+
+-- What they carry, in a message.
+local function getWord(delivery: Delivery, count: number): string
+	local word = if delivery.Rescue then "box" else "hero"
+	return if count == 1 then word else word .. "es"
 end
 
 local function describe(delivery: Delivery): string
 	local count = #delivery.Stack + #delivery.Dropped
+	if delivery.Rescue then
+		return if count == 1 then "the box" else `{count} boxes`
+	end
 	return if count == 1 then "a mystery hero" else `{count} mystery heroes`
 end
 
 local function fail(player: Player)
-	local delivery = stopCarrying(player)
+	local delivery = deliveries[player]
 	if delivery then
-		notify:FireClient(player, "Fail", `You dropped {describe(delivery)}! Try again.`)
+		local what = describe(delivery)
+		local after = if delivery.Rescue then "They are gone." else "Try again."
+		stopCarrying(player)
+		notify:FireClient(player, "Fail", `You dropped {what}! {after}`)
 	end
 end
 
@@ -199,8 +225,9 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	local what = if player:GetAttribute("PlayLevel") == 2 then "A giant's beam" else "A shuriken"
 	local left = #delivery.Stack
 	if left == 0 and #delivery.Dropped == 0 then
+		local after = if delivery.Rescue then "box away!" else "hero away! Try again."
 		stopCarrying(player)
-		notify:FireClient(player, "Fail", `{what} knocked your hero away! Try again.`)
+		notify:FireClient(player, "Fail", `{what} knocked your {after}`)
 		task.delay(1.2, function()
 			if not deliveries[player] and player.Character == delivery.Character then
 				IslandService.sendHome(player)
@@ -213,7 +240,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	-- They are faster now, so they can honestly arrive sooner.
 	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot, root, speed))
 	showStack(player, delivery)
-	notify:FireClient(player, "Fail", `{what} knocked a hero away! {left} left.`)
+	notify:FireClient(player, "Fail", `{what} knocked a {getWord(delivery, 1)} away! {left} left.`)
 end
 
 -- Adds a hero to the top of the stack.
@@ -222,7 +249,7 @@ local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.
 	local support = if below then below.PrimaryPart :: BasePart else root
 	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
 
-	local model = FighterModels.createMystery(false) -- a secret until the safe zone
+	local model = if delivery.Rescue then SquadBox.create(false) else FighterModels.createMystery(false) -- a secret until the safe zone
 	model.Name = `CarriedFighter{#delivery.Stack + 1}`
 	local body = model.PrimaryPart :: BasePart
 	model:PivotTo(support.CFrame * offset)
@@ -252,7 +279,7 @@ local function drop(player: Player, delivery: Delivery, humanoid: Humanoid, root
 		end
 		local turn = math.rad(90 + (before + index - 1) * apart)
 		local place = at + Vector3.new(math.clamp(math.cos(turn) * edge * 1.3, -edge, edge), 0.9, math.clamp(math.sin(turn) * edge * 1.3, -edge, edge))
-		local model = FighterModels.createMystery(true)
+		local model = if delivery.Rescue then SquadBox.create(true) else FighterModels.createMystery(true)
 		model.Name = "DroppedFighter"
 		model:SetAttribute("Owner", player.UserId)
 		model:PivotTo(CFrame.new(place) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(90), 0, 0))
@@ -282,7 +309,7 @@ local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, r
 	local start = VillageData.Start
 	local at = Vector3.new(middle + spot[1], start.Y + spot[3], start.Z - spot[2])
 	drop(player, delivery, humanoid, root, plot, #delivery.Stack, at, spot[5] - 1.6) -- never too close to the edge of the roof
-	notify:FireClient(player, "Fail", "You slipped! Walk to your heroes to pick them up.")
+	notify:FireClient(player, "Fail", `You slipped! Walk to your {getWord(delivery, 2)} to pick them up.`)
 end
 
 local seesFloor = RaycastParams.new()
@@ -313,7 +340,7 @@ local function crash(player: Player, delivery: Delivery, humanoid: Humanoid, roo
 		edge -= 0.7
 	end
 	drop(player, delivery, humanoid, root, plot, if isBail then #delivery.Stack else 1, at, math.max(edge, 0))
-	notify:FireClient(player, "Fail", if isBail then "Hard landing! Pick your heroes up again." else "Rough landing! Pick your hero up again.")
+	notify:FireClient(player, "Fail", if isBail then `Hard landing! Pick your {getWord(delivery, 2)} up again.` else `Rough landing! Pick your {getWord(delivery, 1)} up again.`)
 end
 
 -- When they last landed badly, and whether that was a very long fall.
@@ -364,6 +391,10 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	end
 
 	local delivery = deliveries[player]
+	if delivery and delivery.Rescue then
+		notify:FireClient(player, "Fail", "Bring the boxes to the safe zone first!")
+		return
+	end
 	if delivery and (delivery.Character ~= character or #delivery.Stack + #delivery.Dropped >= Config.MaxStack) then
 		return
 	end
@@ -413,6 +444,43 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	IslandService.nextFighter(plot)
 end
 
+-- For SquadService: puts the player on a roof of their own course with these boxes in their hands. From then on it
+-- is a run like any other, so shurikens, falls, the time limit and the check for impossible speed all count.
+-- onEnd is called once, with the number of boxes that they saved.
+function CarryService.startRescue(player: Player, roof: Vector3, boxes: number, runTime: number, onEnd: (saved: number) -> ()): boolean
+	local plot = HouseService.getPlot(player)
+	local character, humanoid, root = getLivingCharacter(player)
+	if deliveries[player] or not plot or not character or not humanoid or not root then
+		return false
+	end
+	character:PivotTo(CFrame.new(roof + Vector3.new(0, 4, 0))) -- facing the safe zone
+	root.AssemblyLinearVelocity = Vector3.zero
+
+	local delivery: Delivery = {
+		Stack = {},
+		Models = {},
+		Dropped = {},
+		LastTrip = Trips.getCount(root),
+		LastCrash = getCrash(humanoid),
+		Points = Parkour.getPoints(humanoid),
+		Character = character,
+		EarliestFinish = 0,
+		LastHit = getHit(root),
+		RunTime = runTime,
+		EndsAt = Workspace:GetServerTimeNow() + runTime,
+		Rescue = onEnd,
+	}
+	for _ = 1, math.min(boxes, Config.MaxStack) do
+		addToStack(delivery, root, BOX)
+	end
+	deliveries[player] = delivery
+	local speed = getCarrySpeed(player, delivery)
+	humanoid.WalkSpeed = speed
+	delivery.EarliestFinish = getEarliest(plot, root, speed)
+	showStack(player, delivery)
+	return true
+end
+
 local function checkPlayer(player: Player)
 	local character, humanoid, root = getLivingCharacter(player)
 	local delivery = deliveries[player]
@@ -460,6 +528,14 @@ local function checkPlayer(player: Player)
 
 	if #delivery.Stack > 0 and os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
+		local rescue = delivery.Rescue
+		if rescue then
+			delivery.Rescue = nil -- so stopCarrying doesn't count them as lost
+			stopCarrying(player)
+			IslandService.sendHome(player)
+			rescue(count)
+			return
+		end
 		local style = Parkour.Ranks[Parkour.getRank(Parkour.getPoints(humanoid) - delivery.Points)]
 		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
@@ -497,9 +573,10 @@ local function checkPlayer(player: Player)
 
 	-- Checked after the delivery, so arriving at the last moment still counts.
 	if Workspace:GetServerTimeNow() >= delivery.EndsAt then
+		local what = describe(delivery)
 		stopCarrying(player)
 		IslandService.sendHome(player)
-		notify:FireClient(player, "Fail", `Time's up! You lost {describe(delivery)}.`)
+		notify:FireClient(player, "Fail", `Time's up! You lost {what}.`)
 	end
 end
 

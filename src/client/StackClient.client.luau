@@ -83,6 +83,10 @@ local HURRY_SECONDS = 10
 
 -- The course can't change during a run, so this is the level the run is on.
 local function getRunTime(): number
+	local rescue = player:GetAttribute("RescueTime") -- only while they carry the boxes of their squad
+	if type(rescue) == "number" then
+		return rescue
+	end
 	local level = player:GetAttribute("PlayLevel")
 	local number: number = if type(level) == "number" then level else 1
 	return Config.Levels[number].RunTime
@@ -110,6 +114,12 @@ end)
 local function updatePanel()
 	local count = player:GetAttribute("StackCount") or 0
 	panel.Visible = count > 0
+	if player:GetAttribute("RescueTime") then
+		stack.Text = if count == 1 then "1 box" else `{count} boxes`
+		reward.Text = "Save them!"
+		luck.Text = ""
+		return
+	end
 	stack.Text = `Stack {count}/{Config.MaxStack}`
 	reward.Text = `¥{player:GetAttribute("StackReward") or 0}`
 	luck.Text = `Luck {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
@@ -151,4 +161,5 @@ player:GetAttributeChangedSignal("StackCount"):Connect(onCountChanged)
 player:GetAttributeChangedSignal("StackReward"):Connect(updatePanel)
 player:GetAttributeChangedSignal("ModifierChance"):Connect(updatePanel)
 player:GetAttributeChangedSignal("Carrying"):Connect(updatePanel)
+player:GetAttributeChangedSignal("RescueTime"):Connect(updatePanel)
 onCountChanged()

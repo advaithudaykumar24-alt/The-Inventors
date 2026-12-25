@@ -24,6 +24,7 @@ local LEFT = 9 -- from the side of the screen
 local BIG_CORNER, SMALL_CORNER = 13, 4 -- see UiStyle.leaf
 local INSET = 4 -- from the outside of the rim to the striped middle
 local SMALL_SCREEN = 500 -- pixels high
+local LOW_HEIGHT = 40 -- of the wide button below the tiles
 local LIGHT_TIME = 2.8 -- seconds from one light on the wide button to the next
 local RAY_TURN = 24 -- seconds for a whole turn of the rays behind its icon
 
@@ -52,11 +53,19 @@ yen.Parent = gui
 Dock.Yen = yen
 
 local corner: TextButton? = nil -- the gear
+local low: TextButton? = nil -- the wide button of addLow
 local function place()
 	local height = gui.AbsoluteSize.Y
 	-- Computers have the chat above the buttons, and phones the thumbstick below them. All of it stands
 	-- on whole pixels, for the fine pattern.
 	local isSmall = height < SMALL_SCREEN
+	local tall = MAIN_HEIGHT + (TILE + GAP) * 2
+	if low then
+		-- Below the tiles it would be on the thumbstick of a phone, so there it is beside the gear.
+		low.Position = UDim2.fromOffset(WIDTH / 2, LOW_HEIGHT / 2)
+			+ (if isSmall then UDim2.fromOffset(GEAR + GAP, 3 - GAP - LOW_HEIGHT) else UDim2.fromOffset(0, tall + GAP))
+		frame.Size = UDim2.fromOffset(WIDTH, if isSmall then tall else tall + GAP + LOW_HEIGHT)
+	end
 	local top = math.round(height * (if isSmall then 0.4 else 0.5) - frame.Size.Y.Offset / 2)
 	frame.Position = UDim2.fromOffset(LEFT, top)
 	if corner then
@@ -286,6 +295,22 @@ function Dock.addTile(name: string, at: number, icon: string, sign: string, them
 	addIcon(button, icon, sign, 32, TILE / 2, TILE / 2 - 3, theme).ZIndex = 3
 	addCaption(button, name, UDim2.new(1, 12, 0, 18), UDim2.new(0, -6, 1, -19), 15)
 	return button
+end
+
+-- A wide button below the tiles, or beside the gear on a phone, with an icon, its name and a line of text
+-- under it. There can be one. Returns the button and that line.
+function Dock.addLow(name: string, icon: string, sign: string, theme: UiStyle.Theme): (TextButton, TextLabel)
+	local size = Vector2.new(WIDTH, LOW_HEIGHT)
+	local button = addButton(frame, name, size, UDim2.new(), theme)
+	addPattern(addMiddle(button), size - Vector2.new(INSET, INSET) * 2, WIDE, theme)
+	addIcon(button, icon, sign, 27, 21, LOW_HEIGHT / 2, theme).ZIndex = 3
+	addCaption(button, name, UDim2.new(1, -42, 0, 19), UDim2.fromOffset(38, 3), 17)
+	local line = addCaption(button, "", UDim2.new(1, -42, 0, 14), UDim2.fromOffset(38, 21), 12)
+	line.Name = "Line"
+	line.TextColor3 = Colors.Yellow
+	low = button
+	place()
+	return button, line
 end
 
 -- A button in the same look for another place on the screen, such as Sprint. It has an icon on the left,
