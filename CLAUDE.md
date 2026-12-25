@@ -40,7 +40,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
 - **The live place** has everything up to #52, the new look (#51), and the new crate sounds from Crisp1237. **Published on 2026-12-23** by AsianPo (version 174), with everything that was in the live place then: also Ninja Village, the worlds and stages (#69), the new relics (#70), the loading screen, the ability hotbar, and the Raging Fox's card and cutscene. The game is private, so only people with access can play. Older notes that say "not published yet" are out of date.
-- **In the live place since 2026-12-25 (version 252), and not published:** the longer parkour of the Ninja Village and the hero squad. See **Free running in the Ninja Village** and **The hero squad**.
+- **In the live place since 2026-12-25 (version 252), and not published:** the longer parkour of the Ninja Village and the hero squad. See **Free running in the Ninja Village** and **The hero squad**. Since version 268 also auto-sell and the big leaps: see **Auto-sell, and coming back to the same stage** and **No way around, bigger gaps and big leaps**.
 - **Before making the game public,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. A likely second cause was found and fixed later: see **Climbing is switched off**.
 
@@ -624,17 +624,24 @@ Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, #115, on top of
 
 #### No way around, bigger gaps and big leaps
 
-Asked for by AsianPo, built by AsianPo's Claude (`big-leaps`, on top of `auto-sell`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`big-leaps`, #118, on top of `auto-sell`). **In the live place since 2026-12-25 (version 268), not published yet.** Where it differs from the notes above, this is newer.
 
-- **No way around:** the rows of plain roofs between the three routes are gone, because players ran over them past everything hard. Players can only change routes on the shared roofs. The houses beside the street stand 14 studs farther away (`AWAY` in `VillageSize`).
+- **No way around:** the rows of plain roofs between the three routes are gone, because players ran over them past everything hard. Players can only change routes on the shared roofs. Every second house of the row beside the street is gone, and the others stand about 30 studs from the outer roofs (`VillageSize`). Houses that are only scenery can't be stood on. AsianPo wants the village to stay full, so don't take away more.
 - **Gaps** are up to half as wide again: about 5 to 10 studs. With one hero every jump works with the double jump. `WIDER` and `WIDEST` in `VillageRoutes` hold the numbers.
 - **Longer:** 746 studs instead of 511. Stages 1 to 3 have six sections, and the others five longer ones. The run time of World 1 is 140 seconds instead of 95.
 - **Two gorges in every stage,** about 50 studs wide. Running through one of the three gates at the edge shoots the player across. That is the move `Soar` in `Simulation/Parkour`, on the server and the device. Time really is slower in the middle of it.
-- **The film:** `Client/LeapScene` shows black bars and moves the camera, only for the player who leaps. Not with reduced motion.
-- **A key to land well** at the end of the leap. Pressing the wrong one or none makes the player stumble, which drops one hero on the roof, like any hard landing. No shurikens come during a leap.
-- **The ground** of the village is longer than 2,048 studs now, which a part can't be. `NinjaVillage` draws it with a `SpecialMesh` instead.
-- **Tested by Claude without a playtest:** the lengths of all sections in all ten stages by calculation, all rule tests of the squad, also merged with the live scripts, and the course of Stage 1 with its village by eye in Edit mode. Stage 10 by eye without the village.
-- **Not tested:** a playtest of any kind, so nobody has jumped these gaps or seen the leap and its film.
+- **The film:** `Client/LeapScene` shows the leap in one shot with black bars, only to the player who leaps. They roll out of the gate, open their arms, spin, flip, and land on one knee. `ParkourPoses` has the moves, and `ParkourEffects` the ribbons of light and the cracks. Menus, buttons and the event banner are away meanwhile.
+- **To switch it off** (AsianPo's request): "Leap cutscenes" in the Settings menu. Then it is a quick leap of 1.6 seconds with the normal camera, like with reduced motion.
+- **A key to land well** at the end of the leap. A missed key only costs the bonus, because every route goes over the gorges. No shurikens come during a leap.
+- **A rare find:** a perfect landing while carrying heroes has a 6% chance of a golden box (`Config.Leap`). The player gets it at the safe zone, through `PlayerData.addGolden`. Not while rescuing a squad.
+- **The course helps players to land where they should,** fast ones and slow ones. A jump that would go over the next bar is lowered, so they catch it. Drums throw them onto the next roof or drum while they press forward, always equally high, also when they jump on it. Jumps from wall to wall are level. The numbers are in `Numbers`: `Swing.Aim`, `Bounce`, `Launch` and `WallJump`.
+- The trap door in the alley of "Banners" is beside the middle now, because drums throw players to the middle.
+- **The ground** of the village is longer than 2,048 studs now, which a part can't be. `NinjaVillage` draws it with a `SpecialMesh` instead. **The id of its picture is in `PICTURES` there,** because a LocalScript isn't allowed to read the picture of a `SurfaceAppearance`. Studio's own tools are. So it worked in a preview in Edit mode, but in the game the whole village was missing. If the model `Ground` gets a new picture, change that id too.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors:
+  - A robot with real inputs on Stages 1, 5, 7 and 10, on all three routes except the alley of Stage 5. A whole run took it 32 to 40 seconds. With five heroes it delivered on two routes of Stage 10, and with four on one of Stage 5, also when it jumped on the single drums. It fell when an event began in the middle of a run, through its own timing, and at drums and bars before they helped.
+  - The film on video, with and without heroes, and on a simulated iPhone 7. 60 frames per second in the film, and 59 over a whole run.
+  - Missing the key with three heroes (all kept), one golden box that was found and paid out, the switch in Settings with a real click, and World 2 and back.
+- **Not tested:** people playing it, so nobody knows yet how hard it feels. Stages 2, 3, 4, 6, 8 and 9 (only by calculation), the squad on this course by eye, reduced motion, the film in low graphics, two or more players, a real phone, and the published game.
 
 ### The hero squad
 
@@ -771,7 +778,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
 
 ### Auto-sell, and coming back to the same stage
 
-Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, on top of `longer-walls`). **Not in the live place yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
+Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, #117, on top of `longer-walls`). **In the live place since 2026-12-25 (version 268), not published yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
 
 - **Auto-sell:** in the Heroes menu, under Sell Mode, players pick rarities from Rare to Ascendant. New heroes of those rarities are sold as soon as they arrive, from a delivery or a box, for the normal price. Their card says "Sold" with the Yen.
 - **Never sold by it:** the first one that a player ever gets of a hero, Arcane heroes, and heroes that they already have. A full inventory still blocks pickups, because nobody may know yet who is on the stand.
@@ -779,7 +786,8 @@ Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, on top of `longer-
 - **The stage:** players come back to the stage they left on, not to their highest one. `IslandService` saves it with every change. They still join in town. Unlocking a stage still starts it straight away.
 - **Saving:** `AutoSell` and `LastStage`. Old saves start with nothing sold, on their highest stage.
 - **Tested by Claude without a playtest,** in the stand-in for Roblox, from this branch and merged with the live scripts: 70 checks with the real `IslandService`. Leaving and rejoining, a stage bought during a run, Legacy, broken saves, made-up requests, boxes, golden boxes, and 30 deliveries with one free place. The box in the menu by eye in a preview.
-- **Not tested:** a playtest of any kind, so also not real clicks, the "Sold" text on a card, and a phone.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors: turning on Rare and Epic with real clicks. In a delivery of four heroes (the test moved the player to the safe zone), a new Legendary was kept, and two Rare and one Epic were sold for 60, 60 and 150 Yen. Their cards say "Sold". Joining again on Stage 10, where the player had left.
+- **Not tested:** heroes from boxes in the live place, two or more players, a phone, and the published game.
 
 ### Iwagao Village (Level 1), second design
 

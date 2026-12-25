@@ -87,6 +87,9 @@ end
 -- A part can't be longer than 2,048 studs, and the ground of the long village is. A SpecialMesh in a part has no
 -- such limit, and draws the same model with the same picture.
 local LONGEST = 2048
+-- A LocalScript isn't allowed to read the picture of a SurfaceAppearance, so the one of the ground is here again.
+local PICTURES: { [string]: string } = { Ground = "rbxassetid://106512924228506" }
+local TINT = Vector3.new(0.64, 0.635, 0.647) -- and its colour
 local function stretch(template: MeshPart, size: Vector3): BasePart
 	local part = Instance.new("Part")
 	part.Name = template.Name
@@ -98,13 +101,8 @@ local function stretch(template: MeshPart, size: Vector3): BasePart
 	mesh.MeshType = Enum.MeshType.FileMesh
 	mesh.MeshId = template.MeshId
 	mesh.Scale = size / template.MeshSize
-	local surface = template:FindFirstChildOfClass("SurfaceAppearance")
-	if surface then
-		mesh.TextureId = surface.ColorMap
-		mesh.VertexColor = Vector3.new(surface.Color.R, surface.Color.G, surface.Color.B)
-	else
-		mesh.TextureId = template.TextureID
-	end
+	mesh.TextureId = PICTURES[template.Name] or template.TextureID
+	mesh.VertexColor = if PICTURES[template.Name] then TINT else Vector3.one
 	mesh.Parent = part
 	return part
 end

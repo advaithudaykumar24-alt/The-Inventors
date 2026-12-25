@@ -39,10 +39,12 @@ local function simulateDoubleJump(player: Player, humanoid: Humanoid, root: Base
 	local pressed = held and not bit32.btest(before, JUMP_HELD)
 	-- Until they stand on something, or touch a wall, bar or line.
 	local isUsed = inAir and bit32.btest(before, JUMP_USED) and not Parkour.isFresh(humanoid)
-	if pressed and inAir and not isUsed and humanoid.Health > 0 and not Parkour.tookJump(humanoid) then
+	local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight) * Config.Moves.DoubleJump.Strength
+	local speed = root.AssemblyLinearVelocity
+	-- Whoever still goes up faster than that, such as from a drum, would only lose height. They keep it for later.
+	if pressed and inAir and not isUsed and humanoid.Health > 0 and speed.Y < jump and not Parkour.tookJump(humanoid) then
 		isUsed = true
-		local jump = math.sqrt(2 * Workspace.Gravity * humanoid.JumpHeight) * Config.Moves.DoubleJump.Strength
-		root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) + Vector3.new(0, jump, 0)
+		root.AssemblyLinearVelocity = speed * Vector3.new(1, 0, 1) + Vector3.new(0, jump, 0)
 		root:SetAttribute("AirJumpAt", time())
 		root:SetAttribute("GlideEnds", 0)
 	end

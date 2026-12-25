@@ -37,6 +37,8 @@ type Delivery = {
 	Character: Model,
 	EarliestFinish: number,
 	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
+	LastLeap: number?, -- when they last landed after a big leap, from Simulation/Parkour
+	Golden: number?, -- golden boxes that they found in this run
 	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- or landed badly, in os.clock()
 	EndsAt: number, -- when the run times out, in server time
@@ -362,6 +364,20 @@ local function getCrash(humanoid: Humanoid): (number, boolean)
 	return if (isBail or isRough) and type(at) == "number" then at else 0, isBail
 end
 
+-- A perfect landing after a big leap now and then turns up a golden box. They only get it at the end of the course.
+local random = Random.new()
+local function lookForBox(player: Player, delivery: Delivery, humanoid: Humanoid)
+	local at, answer = humanoid:GetAttribute("PkAt"), humanoid:GetAttribute("PkB")
+	if humanoid:GetAttribute("PkMove") ~= Parkour.Moves.HeroLand or type(at) ~= "number" or at == delivery.LastLeap then
+		return
+	end
+	delivery.LastLeap = at
+	if typeof(answer) == "Vector3" and answer.X == Parkour.Results.Perfect and #delivery.Stack > 0 and not delivery.Rescue and Config.Squad.On and random:NextNumber() < Config.Leap.BoxChance then
+		delivery.Golden = (delivery.Golden or 0) + 1
+		notify:FireClient(player, "Success", "RARE FIND! A golden box was under the roof. Bring it to the end!")
+	end
+end
+
 -- One at a time, so each gets its own sound.
 local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
 	if os.clock() - (delivery.TrippedAt or 0) < TRIP_TIME then
@@ -559,6 +575,7 @@ local function checkPlayer(player: Player)
 		return
 	end
 	pickUpDropped(player, delivery, humanoid, root, plot)
+	lookForBox(player, delivery, humanoid)
 
 	if #delivery.Stack > 0 and os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
@@ -593,6 +610,8 @@ local function checkPlayer(player: Player)
 			-- These two are before addFighters, which updates the screen.
 			PlayerData.countDelivery(player, count)
 			local hasWon = hasEscaped and PlayerData.countBoss(player)
+			local golden = delivery.Golden or 0
+			local hasFound = golden > 0 and PlayerData.addGolden(player, golden)
 			local isAdded, sold = PlayerData.addFighters(player, delivered)
 			if isAdded then
 				for place, price in sold do
@@ -613,6 +632,9 @@ local function checkPlayer(player: Player)
 			end
 			if hasWon then
 				text ..= " You escaped the Lantern Maw: +1 golden box!"
+			end
+			if hasFound then
+				text ..= ` You found {if golden == 1 then "a golden box" else `{golden} golden boxes`}!`
 			end
 			notify:FireClient(player, "Success", text)
 		end

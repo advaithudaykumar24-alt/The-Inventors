@@ -51,6 +51,9 @@ function VillageSize.spread(name: string, kind: string, x: number, along: number
 		return x, { along }
 	end
 	if math.abs(x) > OUTSIDE and along < 400 then
+		if AWAY > 0 and kind == "Fixed" and math.floor((along + 14) / 24) % 2 == 1 then
+			return x, {} -- every second house of the row beside the street is gone, so nobody takes it for a way around
+		end
 		x += math.sign(x) * AWAY
 	end
 	if along < FROM then
