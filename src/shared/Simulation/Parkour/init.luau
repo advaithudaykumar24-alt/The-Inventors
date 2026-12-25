@@ -1,0 +1,889 @@
+--!strict
+-- Free running, for every player on every map: jumping over things, running up and along walls, hanging from
+-- edges, swinging on bars, riding lines, sliding, rolling and tricks. It is made to feel like a parkour game with
+-- realistic movement: speed is kept, and landing well matters.
+--
+--   Numbers  every speed, time and distance
+--   Probe    finds walls, edges, bars and lines
+--   Style    points, combos and flow
+--   State    what is remembered from one step to the next
+--
+-- Moves start by themselves when a player runs or jumps at something, or while they hold the parkour key. They
+-- steer the player by speed, with the Humanoid's own steering switched off for that moment.
+--
+-- To use it on a map: anything solid works. A part with the tag SwingBar is a bar, Zipline a line, and Bounce
+-- throws players up. The attribute NoParkour on a part switches it off.
+--
+-- Client/ParkourLooks draws the moves, and Client/ParkourHud the points. They read Parkour.look.
+
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Numbers = require(script.Numbers)
+local Probe = require(script.Probe)
+local State = require(script.State)
+local Style = require(script.Style)
+
+local flat = Probe.flat
+local UP = Vector3.yAxis
+
+type Input = {
+	Way: Vector3, -- where the player steers, level, or nothing
+	Jump: boolean, -- held
+	JumpNow: boolean, -- pressed in this step
+	Free: boolean, -- the parkour key is held
+	Auto: boolean, -- moves start without it
+	Roll: boolean,
+	RollNow: boolean,
+	TrickNow: boolean,
+	DashNow: boolean,
+}
+-- Everything about one player in one step.
+type Me = {
+	Humanoid: Humanoid,
+	Root: BasePart,
+	State: State.State,
+	Input: Input,
+	Now: number,
+	Step: number, -- its length in seconds
+	Sees: RaycastParams,
+	Place: Vector3,
+	Speed: Vector3,
+	Over: Vector3, -- the speed over the ground
+	Fast: number,
+	Pace: number, -- less than 1 with many heroes
+	InAir: boolean,
+}
+
+local group = {}
+
+local MOVES = {
+	None = 0,
+	Vault = 1, -- over something, or onto it. A, B and C are the places on the way. D: the seconds to B and to C, and the speed after it
+	PullUp = 2, -- the same, slower, with the hands on an edge
+	Climb = 3, -- up a wall. A: the wall's direction, B.X: the speed at the start
+	Hang = 4, -- on an edge. A: where, B: the wall's direction
+	WallRun = 5, -- A: the wall's direction, B: the speed at the start
+	Launch = 6, -- flies off something. A: the speed over the ground. The Humanoid works as always
+	Slide = 7, -- A: the speed over the ground
+	Roll = 8, -- the same
+	Swing = 9, -- A: the place on the bar, B: which way it swings, C: the angle, and how fast that changes
+	Zip = 10, -- A and B: the ends of the line, C.X: the speed
+	Stumble = 11, -- a bad landing. A.X: how long
+	Bail = 12, -- a fall. A: the speed over the ground
+}
+group.Moves = MOVES
+
+-- Moves that need the Humanoid switched off.
+local OWN = {
+	[MOVES.Vault] = true, [MOVES.PullUp] = true, [MOVES.Climb] = true, [MOVES.Hang] = true, [MOVES.WallRun] = true,
+	[MOVES.Slide] = true, [MOVES.Roll] = true, [MOVES.Swing] = true, [MOVES.Zip] = true, [MOVES.Bail] = true,
+}
+
+-- In PkKeys. The first five are keys that were held in the last step.
+local JUMP, ROLL, TRICK, DASH = 1, 2, 4, 8
+local STEPPED_OFF = 16 -- left the ground without a jump
+local HIGHER = 32 -- still holds the jump that they left the ground with
+local TOOK_JUMP = 64 -- this press of the jump key was used here, so it is no double jump
+local FRESH = 128 -- touched a wall, bar or line, which gives the double jump back
+
+group.Actions = {
+	{ Name = "ParkourAction", Keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.LeftControl, Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonL2 } },
+	{ Name = "RollAction", Keys = { Enum.KeyCode.C, Enum.KeyCode.ButtonB } },
+	{ Name = "TrickAction", Keys = { Enum.KeyCode.F, Enum.KeyCode.ButtonX } },
+	{ Name = "AutoParkourAction", Keys = {} }, -- Client/ParkourHud switches it on, from the settings
+}
+
+local function has(state: State.State, flag: number): boolean
+	return bit32.btest(state.Keys, flag)
+end
+
+local function set(state: State.State, flag: number, isOn: boolean)
+	state.Keys = if isOn then bit32.bor(state.Keys, flag) else bit32.band(state.Keys, bit32.bnot(flag))
+end
+
+local function isHeld(context: Instance?, name: string): boolean
+	local action = context and context:FindFirstChild(name)
+	return action ~= nil and (action :: InputAction):GetState() == true
+end
+
+local function readInput(player: Player, humanoid: Humanoid, state: State.State): Input
+	local own, contexts = player:FindFirstChild("GameplayContext"), player:FindFirstChild("InputContexts")
+	local jump = isHeld(contexts and contexts:FindFirstChild("CharacterContext"), "JumpAction")
+	local roll, trick, dash = isHeld(own, "RollAction"), isHeld(own, "TrickAction"), isHeld(own, "DashAction")
+	local way = flat(humanoid.MoveDirection)
+	local input: Input = {
+		Way = if way.Magnitude > 0.1 then way.Unit else Vector3.zero,
+		Jump = jump,
+		JumpNow = jump and not has(state, JUMP),
+		Free = isHeld(own, "ParkourAction"),
+		Auto = isHeld(own, "AutoParkourAction"),
+		Roll = roll,
+		RollNow = roll and not has(state, ROLL),
+		TrickNow = trick and not has(state, TRICK),
+		DashNow = dash and not has(state, DASH),
+	}
+	set(state, JUMP, jump)
+	set(state, ROLL, roll)
+	set(state, TRICK, trick)
+	set(state, DASH, dash)
+	set(state, TOOK_JUMP, false)
+	set(state, FRESH, false)
+	return input
+end
+
+----------------------------------------------------------------------
+-- Steering
+----------------------------------------------------------------------
+local function setSpeed(me: Me, velocity: Vector3)
+	me.Speed = velocity
+	me.Root.AssemblyLinearVelocity = velocity
+end
+
+-- Moves at this speed until the next step, and turns to where they go.
+local function steer(me: Me, velocity: Vector3, facing: Vector3?)
+	local root = me.Root
+	if facing and facing.Magnitude > 0.01 then
+		local look = root.CFrame.LookVector
+		local from, to = math.atan2(-look.X, -look.Z), math.atan2(-facing.X, -facing.Z)
+		local away = (to - from + math.pi) % (2 * math.pi) - math.pi
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, from + away * (1 - math.exp(-me.Step * 24)), 0)
+	end
+	root.AssemblyAngularVelocity = Vector3.zero
+	-- Gravity pulls until the next step, so on average they are half of that too slow.
+	setSpeed(me, velocity + UP * (Workspace.Gravity * me.Step / 2))
+end
+
+-- Goes to a place as fast as it can.
+local function steerTo(me: Me, place: Vector3, facing: Vector3?, most: number?)
+	local velocity, limit = (place - me.Place) / me.Step, most or 70
+	steer(me, if velocity.Magnitude > limit then velocity.Unit * limit else velocity, facing)
+end
+
+local function enter(me: Me, move: number, a: Vector3?, b: Vector3?, c: Vector3?, d: Vector3?)
+	local state = me.State
+	state.Move, state.At = move, me.Now
+	state.A, state.B, state.C, state.D = a or Vector3.zero, b or Vector3.zero, c or Vector3.zero, d or Vector3.zero
+	me.Humanoid.EvaluateStateMachine = not OWN[move]
+end
+
+-- Ends a move. The Humanoid takes over again, with this speed.
+local function leave(me: Me, velocity: Vector3)
+	enter(me, MOVES.None)
+	setSpeed(me, velocity)
+	me.Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	me.State.Air = Vector3.new(me.Now, me.Place.Y, me.State.Air.Z)
+	set(me.State, STEPPED_OFF, false)
+end
+
+-- Ends a move by flying off. The player keeps that speed for a while.
+local function launch(me: Me, velocity: Vector3)
+	leave(me, velocity)
+	enter(me, MOVES.Launch, flat(velocity))
+end
+
+local function touchWall(me: Me, normal: Vector3)
+	me.State.Wall = Vector3.new(normal.X, normal.Z, me.Now)
+	set(me.State, FRESH, true)
+end
+
+-- Whether this is the wall they used last in this jump.
+local function isLastWall(me: Me, normal: Vector3): boolean
+	local wall = me.State.Wall
+	return wall.Z > 0 and normal.X * wall.X + normal.Z * wall.Y > 0.8
+end
+
+local function wallJump(me: Me, normal: Vector3, over: Vector3)
+	local numbers = Numbers.WallJump
+	local along = over - normal * over:Dot(normal)
+	local steered = me.Input.Way - normal * me.Input.Way:Dot(normal)
+	touchWall(me, normal)
+	set(me.State, TOOK_JUMP, true)
+	launch(me, along * numbers.Along + steered * 4 * me.Pace + normal * numbers.Out * me.Pace + UP * numbers.Up * math.sqrt(me.Pace))
+	Style.add(me.State, me.Now, MOVES.Launch)
+end
+
+-- Over something, or onto it, by way of a place just above its edge.
+local function startVault(me: Me, move: number, ledge: Probe.Ledge, toward: Vector3, speed: number, rise: number)
+	local numbers = Numbers.Vault
+	local high = ledge.Top.Y + numbers.Clear
+	local deep = if move == MOVES.Vault then Probe.depth(ledge.Top, toward, numbers.Deepest, me.Sees) else nil
+	local edge = me.Place + toward * (ledge.Distance - 0.35)
+	local over = Vector3.new(edge.X, math.max(high, me.Place.Y), edge.Z)
+	local finish = over + toward * (if deep then deep + 1.3 else 1.75) + UP * (if deep then -0.1 else Numbers.Feet - 0.15 - numbers.Clear)
+	if deep and not Probe.isFree(over, finish, me.Sees) then
+		deep = nil -- something is right behind it, so they stop on top
+		finish = over + toward * 1.4 + UP * (Numbers.Feet - 0.15 - numbers.Clear)
+	end
+	local first = math.max(flat(over - me.Place).Magnitude / speed, (over.Y - me.Place.Y) / rise, 0.04)
+	local second = (finish - over).Magnitude / speed
+	local out = if move == MOVES.Vault then speed * numbers.Boost else math.max(speed * 0.8, 12 * me.Pace)
+	enter(me, move, me.Place, over, finish, Vector3.new(first, second, if deep then out else -out))
+	set(me.State, FRESH, true)
+	Style.add(me.State, me.Now, move)
+end
+
+local function pullUp(me: Me, ledge: Probe.Ledge)
+	startVault(me, MOVES.PullUp, ledge, -ledge.Normal, Numbers.PullUp.Speed * me.Pace, Numbers.PullUp.Rise * me.Pace)
+end
+
+----------------------------------------------------------------------
+-- What each move does in every step
+----------------------------------------------------------------------
+local GOES: { [number]: (me: Me) -> () } = {}
+
+GOES[MOVES.Vault] = function(me: Me)
+	local state = me.State
+	local first, second, out = state.D.X, state.D.Y, math.abs(state.D.Z)
+	local way = flat(state.C - state.A).Unit
+	local now = me.Now - state.At + me.Step
+	local place: Vector3
+	if now < first then
+		local share = now / first
+		local rise = math.sin(share * math.pi / 2)
+		place = Vector3.new(math.lerp(state.A.X, state.B.X, share), math.lerp(state.A.Y, state.B.Y, rise), math.lerp(state.A.Z, state.B.Z, share))
+	else
+		place = state.B:Lerp(state.C, math.min((now - first) / second, 1))
+	end
+	if now >= first + second + me.Step or (place - me.Place).Magnitude > 4 then
+		leave(me, way * out + UP * (if state.D.Z > 0 then 3 else 0))
+		return
+	end
+	steerTo(me, place, way)
+end
+GOES[MOVES.PullUp] = GOES[MOVES.Vault]
+
+GOES[MOVES.Climb] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Climb
+	local normal = state.A
+	if input.JumpNow then
+		wallJump(me, normal, Vector3.zero)
+		return
+	end
+	local ledge = Probe.ledge(me.Place, -normal, numbers.Reach, -0.6, Numbers.Hang.High, me.Sees)
+	if ledge then
+		pullUp(me, ledge)
+		return
+	end
+	local wall = Probe.wall(me.Place, -normal, numbers.Reach + 0.8, me.Sees)
+	local up = state.B.X - numbers.Slows * (me.Now - state.At)
+	if not wall or up <= 0 or input.RollNow or input.Way:Dot(-normal) < -0.2 then
+		leave(me, UP * math.max(up, 0))
+		return
+	end
+	steer(me, normal * (numbers.Away - wall.Distance) * 10 + UP * up, -normal)
+end
+
+GOES[MOVES.Hang] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Hang
+	local normal, age = state.B, me.Now - state.At
+	local toward = input.Way:Dot(-normal)
+	if input.RollNow or (toward < -0.6 and age > 0.25 and not input.JumpNow) then
+		leave(me, normal * 5)
+		return
+	end
+	if input.JumpNow and toward < -0.3 then
+		wallJump(me, normal, Vector3.zero)
+		return
+	end
+	if input.JumpNow or (toward > 0.6 and age > numbers.PullAfter) then
+		set(state, TOOK_JUMP, input.JumpNow)
+		local ledge = Probe.ledge(me.Place, -normal, 2.2, numbers.Low - 0.6, numbers.High + 0.3, me.Sees)
+		if ledge then
+			pullUp(me, ledge)
+		else
+			leave(me, UP * 20)
+		end
+		return
+	end
+	-- Hand over hand along the edge.
+	local side = normal:Cross(UP)
+	local along = input.Way:Dot(side)
+	if math.abs(along) > 0.4 then
+		local place = state.A + side * math.sign(along) * numbers.Shimmy * me.Step
+		local ledge = Probe.ledge(place + side * math.sign(along) * 0.7, -normal, 2.2, numbers.Low, numbers.High + 0.3, me.Sees)
+		if ledge then
+			state.A = Vector3.new(place.X, ledge.Top.Y - numbers.Under, place.Z)
+		end
+	end
+	steerTo(me, state.A, -normal, 18)
+end
+
+GOES[MOVES.WallRun] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.WallRun
+	local over, age = flat(state.B), me.Now - state.At
+	local up = state.B.Y - numbers.Falls * age
+	if input.JumpNow then
+		wallJump(me, state.A, over)
+		return
+	end
+	local wall = Probe.wall(me.Place, -state.A, numbers.Reach + 0.5, me.Sees)
+	if not wall then -- at the top of it
+		wall = Probe.wall(me.Place - UP * 1.2, -state.A, numbers.Reach + 0.5, me.Sees)
+		up = math.min(up, -3)
+	end
+	local way = over.Unit
+	local blocked = Workspace:Raycast(me.Place, way * (1.1 + over.Magnitude * 0.04), me.Sees)
+	local floor = if up < 0 then Probe.floor(me.Place, Numbers.Feet, me.Sees) else nil
+	if not wall or blocked or floor or age > numbers.Time or input.RollNow or input.Way:Dot(way) < -0.4 then
+		touchWall(me, state.A)
+		launch(me, over + UP * math.clamp(up, -6, 12))
+		return
+	end
+	if wall.Normal:Dot(state.A) < 0.999 then -- around a bend
+		local turned = way - wall.Normal * way:Dot(wall.Normal)
+		if turned.Magnitude > 0.5 then
+			way = turned.Unit
+			state.A, state.B = wall.Normal, way * over.Magnitude + UP * state.B.Y
+		end
+	end
+	steer(me, way * over.Magnitude + UP * up + wall.Normal * (numbers.Away - wall.Distance) * 10, way)
+end
+
+GOES[MOVES.Launch] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Launch
+	local wish = input.Way * me.Humanoid.WalkSpeed
+	local away = wish - state.A
+	local most = numbers.Control * me.Step * (if input.Way == Vector3.zero then 0.4 else 1)
+	state.A += if away.Magnitude > most then away.Unit * most else away
+	if me.Now - state.At > numbers.Time or away.Magnitude < 1.5 or (not me.InAir and me.Now - state.At > 0.1) then
+		enter(me, MOVES.None)
+		return
+	end
+	setSpeed(me, state.A + UP * me.Speed.Y)
+end
+
+local LOW = 3.6 -- studs below a slide or roll that still count as the floor
+
+-- Low over the ground, for slides and rolls. False when there is no ground any more.
+local function glide(me: Me, over: Vector3, height: number): boolean
+	local floor = Probe.floor(me.Place, height + LOW, me.Sees)
+	if not floor then
+		return false
+	end
+	local slope = -over:Dot(floor.Normal) / math.max(floor.Normal.Y, 0.3) -- how fast the floor goes up on the way
+	steer(me, over + UP * (slope + (floor.Position.Y + height - me.Place.Y) * 14), over)
+	return true
+end
+
+GOES[MOVES.Slide] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Slide
+	local age, speed, way = me.Now - state.At, state.A.Magnitude, state.A.Unit
+	local floor = Probe.floor(me.Place, numbers.Height + LOW, me.Sees)
+	if not floor then
+		launch(me, state.A + UP * 2)
+		return
+	end
+	local isLow = Probe.isLow(floor.Position, way, me.Sees)
+	if input.JumpNow and not isLow then
+		set(state, TOOK_JUMP, true)
+		launch(me, state.A * 1.06 + UP * math.sqrt(2 * Workspace.Gravity * me.Humanoid.JumpHeight))
+		Style.add(state, me.Now, 15)
+		return
+	end
+	local isDone = age > numbers.Time or (age > numbers.LeastTime and not input.Roll) or speed <= numbers.LeastSpeed * me.Pace
+	local blocked = Workspace:Raycast(me.Place, way * 1.2, me.Sees)
+	local isStuck = age > 0.25 and me.Fast < 3
+	if isStuck or ((isDone or blocked) and not isLow) then
+		leave(me, if blocked or isStuck then Vector3.zero else state.A)
+		return
+	end
+	if input.Way ~= Vector3.zero then -- steers a little
+		way = way:Lerp(input.Way, math.min(me.Step * 2.4, 1))
+		way = if way.Magnitude > 0.1 then way.Unit else state.A.Unit
+	end
+	speed += (way:Dot(flat(floor.Normal)) * numbers.Slope - numbers.Slows) * me.Step
+	state.A = way * math.clamp(speed, numbers.LeastSpeed * me.Pace, 38)
+	glide(me, if blocked then Vector3.zero else state.A, numbers.Height)
+end
+
+GOES[MOVES.Roll] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Roll
+	if input.Way ~= Vector3.zero then
+		local way = state.A.Unit:Lerp(input.Way, math.min(me.Step * 4, 1))
+		state.A = if way.Magnitude > 0.1 then way.Unit * state.A.Magnitude else state.A
+	end
+	if me.Now - state.At > numbers.Time or not glide(me, state.A, numbers.Height) then
+		leave(me, state.A)
+	end
+end
+
+GOES[MOVES.Swing] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Swing
+	local heading, angle, turn = state.B, state.C.X, state.C.Y
+	local pushes = input.Way:Dot(heading)
+	local pump = pushes * numbers.Pump * (if pushes * turn > 0 then 1 else 0.35)
+	turn += (-numbers.Gravity * math.sin(angle) + pump * math.cos(angle)) / numbers.Long * me.Step
+	turn = math.clamp(turn, -numbers.MostTurn, numbers.MostTurn)
+	angle += turn * me.Step
+	if math.abs(angle) > numbers.Widest then
+		angle, turn = math.clamp(angle, -numbers.Widest, numbers.Widest), -turn * 0.4
+	end
+	state.C = Vector3.new(angle, turn, 0)
+	if input.RollNow then
+		leave(me, Vector3.zero)
+		return
+	end
+	if input.JumpNow then
+		set(state, TOOK_JUMP, true)
+		-- Far enough for the next bar at any moment, and farther at the right one: swinging up in front.
+		local turned = if pushes < -0.3 then -1 else 1
+		local good = if turn * turned > 0 then math.clamp(angle * turned / 0.9, 0, 1) else 0
+		launch(me, heading * turned * math.lerp(numbers.LeastOut, numbers.Out, good) * me.Pace + UP * math.lerp(numbers.LeastUp, numbers.Up, good) * math.sqrt(me.Pace))
+		set(state, FRESH, true)
+		Style.add(state, me.Now, MOVES.Swing)
+		return
+	end
+	steerTo(me, state.A + heading * math.sin(angle) * numbers.Long - UP * math.cos(angle) * numbers.Long, heading, 60)
+end
+
+GOES[MOVES.Zip] = function(me: Me)
+	local state, input, numbers = me.State, me.Input, Numbers.Zip
+	local line = state.B - state.A
+	local way = line.Unit
+	local speed = math.min(state.C.X + numbers.Gain * me.Step, numbers.Speed)
+	local gone = (me.Place + UP * numbers.Under - state.A):Dot(way) + speed * me.Step
+	state.C = Vector3.new(speed, 0, 0)
+	if input.JumpNow or input.RollNow or gone > line.Magnitude - numbers.End then
+		set(state, TOOK_JUMP, input.JumpNow)
+		launch(me, flat(way) * speed * 0.92 + UP * (if input.JumpNow then numbers.Up elseif input.RollNow then 0 else 16))
+		set(state, FRESH, true)
+		Style.add(state, me.Now, MOVES.Zip)
+		return
+	end
+	steerTo(me, state.A + way * gone - UP * numbers.Under, flat(way), 60)
+end
+
+GOES[MOVES.Stumble] = function(me: Me)
+	local state = me.State
+	if me.Now - state.At > state.A.X then
+		enter(me, MOVES.None)
+		return
+	end
+	if not me.InAir then
+		local slow = me.Humanoid.WalkSpeed * Numbers.Landing.StumbleSpeed
+		if me.Fast > slow then
+			setSpeed(me, me.Over.Unit * slow + UP * math.min(me.Speed.Y, 0))
+		end
+	end
+end
+
+GOES[MOVES.Bail] = function(me: Me)
+	local state = me.State
+	state.A *= math.exp(-me.Step * 2.6)
+	if me.Now - state.At > Numbers.Landing.Bail then
+		leave(me, Vector3.zero)
+	elseif not glide(me, state.A, Numbers.Roll.Height) then
+		setSpeed(me, state.A + UP * me.Speed.Y)
+	end
+end
+
+----------------------------------------------------------------------
+-- Starting a move
+----------------------------------------------------------------------
+-- Where the player wants to go, or goes.
+local function getToward(me: Me): Vector3?
+	if me.Input.Way ~= Vector3.zero then
+		return me.Input.Way
+	end
+	return if me.Fast > 5 then me.Over.Unit else nil
+end
+
+local function tryLedge(me: Me, toward: Vector3): boolean
+	local numbers, input = Numbers.Vault, me.Input
+	local closing = math.max(me.Over:Dot(toward), 0)
+	local reach = 1 + closing * numbers.Lead
+	local isPushing = input.Way ~= Vector3.zero
+	if not me.InAir and (not isPushing or closing < (if input.Free then 3 else numbers.FromSpeed * me.Pace)) then
+		return false
+	end
+	local ledge = Probe.ledge(me.Place, toward, reach, numbers.Low, Numbers.Hang.High, me.Sees)
+	if not ledge or toward:Dot(-ledge.Normal) < 0.5 then
+		return false
+	end
+	local high = ledge.Top.Y - me.Place.Y
+	if high <= numbers.High then
+		if me.InAir and me.Speed.Y > 0 and me.Speed.Y ^ 2 / (2 * Workspace.Gravity) > high + Numbers.Feet + 0.6 then
+			return false -- this jump clears it anyway
+		end
+		startVault(me, MOVES.Vault, ledge, toward, math.max(closing, numbers.Speed * me.Pace), numbers.Rise)
+		return true
+	end
+	if not me.InAir then
+		if closing >= 9 * me.Pace then
+			pullUp(me, ledge)
+			return true
+		end
+		return false
+	end
+	if ledge.Distance > 1.9 or me.Speed.Y > 22 then
+		return false
+	end
+	if isPushing then
+		pullUp(me, ledge)
+	else
+		local away = me.Place + toward * (ledge.Distance - Numbers.Climb.Away)
+		enter(me, MOVES.Hang, Vector3.new(away.X, ledge.Top.Y - Numbers.Hang.Under, away.Z), ledge.Normal)
+		set(me.State, FRESH, true)
+	end
+	return true
+end
+
+local function tryWallRun(me: Me): boolean
+	local numbers = Numbers.WallRun
+	if me.Fast < numbers.FromSpeed * me.Pace or me.Now - me.State.Air.X < numbers.After then
+		return false
+	end
+	local way = me.Over.Unit
+	local right = way:Cross(UP)
+	for _, look in { right, -right, (way + right).Unit, (way - right).Unit } do
+		local wall = Probe.wall(me.Place, look, numbers.Reach * 1.35, me.Sees)
+		if wall and wall.Distance < numbers.Reach and me.Over:Dot(wall.Normal) < 4 and not isLastWall(me, wall.Normal) then
+			local along = way - wall.Normal * way:Dot(wall.Normal)
+			local steers = me.Input.Way
+			if along.Magnitude > numbers.Facing and (steers == Vector3.zero or steers:Dot(wall.Normal) < 0.5) then
+				local speed = math.clamp(math.max(me.Fast, numbers.Speed * me.Pace), 0, numbers.MostSpeed)
+				local up = math.clamp(me.Speed.Y, numbers.Up * 0.6, numbers.Up * 1.5)
+				enter(me, MOVES.WallRun, wall.Normal, along.Unit * speed + UP * up)
+				touchWall(me, wall.Normal)
+				Style.add(me.State, me.Now, MOVES.WallRun)
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function tryClimb(me: Me): boolean
+	local numbers, way = Numbers.Climb, me.Input.Way
+	if way == Vector3.zero or (not me.InAir and not me.Input.Free) then
+		return false
+	end
+	local wall = Probe.wall(me.Place, way, numbers.Reach + math.max(me.Over:Dot(way), 0) * 0.03, me.Sees)
+	if not wall or way:Dot(-wall.Normal) < numbers.Facing or isLastWall(me, wall.Normal) then
+		return false
+	end
+	local up = if me.InAir then math.clamp(me.Speed.Y, numbers.LeastSpeed, numbers.Speed) else numbers.Speed
+	enter(me, MOVES.Climb, wall.Normal, Vector3.new(up * math.sqrt(me.Pace), 0, 0))
+	touchWall(me, wall.Normal)
+	Style.add(me.State, me.Now, MOVES.Climb)
+	return true
+end
+
+local function tryBar(me: Me): boolean
+	local numbers = Numbers.Swing
+	local hands = me.Place + UP * numbers.Hands
+	local line, point = Probe.bar(hands, numbers.Reach)
+	if not line or not point or me.Now - me.State.Air.X < 0.08 then
+		return false
+	end
+	local along = flat(line.To - line.From).Unit
+	local heading = along:Cross(UP)
+	local toward = getToward(me) or me.Root.CFrame.LookVector
+	if toward:Dot(heading) < 0 then
+		heading = -heading
+	end
+	if math.abs(toward:Dot(heading)) < 0.35 then
+		return false
+	end
+	local away = me.Place - point
+	local angle = math.clamp(math.atan2(away:Dot(heading), -away.Y), -1.2, 1.2)
+	local turn = math.max((me.Speed:Dot(heading) * math.cos(angle) + me.Speed.Y * math.sin(angle)) / numbers.Long, numbers.LeastTurn)
+	enter(me, MOVES.Swing, point, heading, Vector3.new(angle, math.min(turn, numbers.MostTurn), 0))
+	set(me.State, FRESH, true)
+	return true
+end
+
+local function tryZip(me: Me): boolean
+	local numbers = Numbers.Zip
+	local hands = me.Place + UP * numbers.Under
+	local line, point = Probe.zip(hands, numbers.Reach)
+	if not line or not point then
+		return false
+	end
+	-- Down the line, or to where they look on a level one.
+	local from, to = line.From, line.To
+	local toward = getToward(me) or me.Root.CFrame.LookVector
+	if to.Y - from.Y > 2 or (math.abs(to.Y - from.Y) <= 2 and (to - from):Dot(toward) < 0) then
+		from, to = to, from
+	end
+	if (to - point).Magnitude < 8 or (to - from).Unit:Dot(toward) < 0.2 then
+		return false
+	end
+	enter(me, MOVES.Zip, from, to, Vector3.new(math.max(me.Fast, numbers.Least), 0, 0))
+	set(me.State, FRESH, true)
+	return true
+end
+
+-- A jump off any wall that is close enough, before it counts as a double jump.
+local function tryWallJump(me: Me): boolean
+	local ahead = getToward(me) or me.Root.CFrame.LookVector
+	local right = ahead:Cross(UP)
+	for _, look in { ahead, right, -right, -ahead } do
+		local wall = Probe.wall(me.Place, look, Numbers.WallJump.Reach, me.Sees)
+		if wall and not isLastWall(me, wall.Normal) then
+			wallJump(me, wall.Normal, me.Over)
+			return true
+		end
+	end
+	return false
+end
+
+local function startSlide(me: Me)
+	local numbers = Numbers.Slide
+	local way = if me.Fast > 1 then me.Over.Unit else me.Root.CFrame.LookVector
+	enter(me, MOVES.Slide, flat(way).Unit * math.max(me.Fast * 1.08, numbers.Speed * me.Pace))
+	Style.add(me.State, me.Now, MOVES.Slide)
+end
+
+local function startTrick(me: Me)
+	local state, way = me.State, me.Input.Way
+	local over = if me.Fast > 3 then me.Over.Unit else flat(me.Root.CFrame.LookVector).Unit
+	local ahead, side = way:Dot(over), way:Dot(over:Cross(UP))
+	local id, mirrored = 4, 1
+	if way ~= Vector3.zero then
+		if math.abs(side) > math.abs(ahead) then
+			id, mirrored = 3, if side > 0 then 1 else -1
+		else
+			id = if ahead > 0 then 1 else 2
+		end
+	end
+	local count = state.Trick.Z + 1
+	state.Trick = Vector3.new((if count > 1 then id + 4 else id) * mirrored, me.Now, count)
+	setSpeed(me, me.Speed + UP * Numbers.TrickLift)
+end
+
+group.TrickTimes = { 0.5, 0.52, 0.5, 0.46, 0.62, 0.64, 0.62, 0.56 } -- seconds, by the number of the trick
+
+-- How much of a trick is done, from 0 to 1, or nil without one.
+local function getTrick(trick: Vector3, now: number): number?
+	local id = math.abs(trick.X)
+	return if id > 0 then math.min((now - trick.Y) / group.TrickTimes[id], 1) else nil
+end
+
+----------------------------------------------------------------------
+-- Landing
+----------------------------------------------------------------------
+local function stumble(me: Me, time: number)
+	enter(me, MOVES.Stumble, Vector3.new(time, 0, 0))
+	Style.fail(me.State)
+end
+
+local function land(me: Me, drop: number)
+	local state, numbers = me.State, Numbers.Landing
+	local floor = Probe.floor(me.Place, Numbers.Feet + 1.2, me.Sees)
+	if floor and CollectionService:HasTag(floor.Instance, "Bounce") then
+		launch(me, me.Over * 1.1 + UP * Numbers.Bounce.Power)
+		Style.add(state, me.Now, 14)
+		return
+	end
+	local done = getTrick(state.Trick, me.Now)
+	if done and done < Numbers.TrickDone then
+		stumble(me, Numbers.TrickSlip)
+		return
+	elseif done then
+		Style.add(state, me.Now, 20 + math.abs(state.Trick.X))
+	end
+	local early = me.Now - state.Air.Z
+	local rolls = state.Air.Z > 0 and early <= Numbers.Roll.Early
+	if rolls and drop >= Numbers.Roll.FromDrop then
+		local way = if me.Fast > 2 then me.Over.Unit else flat(me.Root.CFrame.LookVector).Unit
+		enter(me, MOVES.Roll, way * math.max(me.Fast, Numbers.Roll.Speed * me.Pace))
+		Style.add(state, me.Now, if early <= Numbers.Roll.Perfect then 13 else MOVES.Roll)
+	elseif drop >= numbers.BailDrop then
+		enter(me, MOVES.Bail, if me.Fast > 1 then me.Over.Unit * math.min(me.Fast, 18) else me.Root.CFrame.LookVector * 4)
+		Style.fail(state)
+	elseif drop >= numbers.HardDrop then
+		stumble(me, numbers.Stumble)
+	elseif rolls and me.Fast >= Numbers.Slide.FromSpeed * me.Pace then
+		startSlide(me)
+	end
+end
+
+----------------------------------------------------------------------
+-- One step
+----------------------------------------------------------------------
+-- When the player left the ground, how high they got, and what holding jump does.
+local function watchAir(me: Me)
+	local state, input = me.State, me.Input
+	local air = state.Air
+	if input.RollNow then
+		air = Vector3.new(air.X, air.Y, me.Now)
+	end
+	if not me.InAir then
+		local drop = if air.X > 0 then math.max(air.Y, me.Place.Y) - me.Place.Y else 0
+		local wasInAir = air.X > 0 and me.Now - air.X > 0.05
+		state.Air = Vector3.new(0, me.Place.Y, air.Z)
+		if wasInAir then
+			land(me, drop)
+			state.Air = Vector3.new(state.Air.X, state.Air.Y, 0)
+		end
+		if not me.InAir and state.Move ~= MOVES.Launch then
+			state.Wall, state.Trick = Vector3.zero, Vector3.zero
+		end
+		return
+	end
+	if air.X == 0 then
+		air = Vector3.new(me.Now, me.Place.Y, air.Z)
+		set(state, STEPPED_OFF, me.Speed.Y < 10)
+		set(state, HIGHER, me.Speed.Y > 25 and input.Jump)
+	end
+	state.Air = Vector3.new(air.X, math.max(air.Y, me.Place.Y), air.Z)
+
+	if has(state, HIGHER) then
+		if input.Jump and me.Speed.Y > 0 and me.Now - air.X < Numbers.JumpHold.Time then
+			setSpeed(me, me.Speed + UP * Workspace.Gravity * Numbers.JumpHold.Lift * me.Step)
+		else
+			set(state, HIGHER, false)
+		end
+	end
+	local done = getTrick(state.Trick, me.Now)
+	if done and done >= 1 then
+		Style.add(state, me.Now, 20 + math.abs(state.Trick.X))
+		state.Trick = Vector3.new(0, state.Trick.Y, state.Trick.Z)
+	end
+end
+
+local function start(me: Me)
+	local state, input = me.State, me.Input
+	local wants = input.Free or input.Auto
+	local toward = getToward(me)
+	if not me.InAir then
+		if input.RollNow and me.Fast >= Numbers.Slide.FromSpeed * me.Pace then
+			startSlide(me)
+		elseif input.TrickNow and me.Fast > 5 then
+			setSpeed(me, me.Over + UP * math.sqrt(2 * Workspace.Gravity * me.Humanoid.JumpHeight))
+			me.Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+			startTrick(me)
+		elseif wants and toward and not tryLedge(me, toward) then
+			tryClimb(me)
+		end
+		return
+	end
+
+	local tricks = getTrick(state.Trick, me.Now)
+	if input.JumpNow then
+		if has(state, STEPPED_OFF) and me.Now - state.Air.X < Numbers.Coyote then
+			set(state, STEPPED_OFF, false)
+			set(state, TOOK_JUMP, true)
+			setSpeed(me, me.Over + UP * math.sqrt(2 * Workspace.Gravity * me.Humanoid.JumpHeight))
+			set(state, HIGHER, true)
+			return
+		elseif tryWallJump(me) then
+			return
+		end
+	end
+	if input.TrickNow and not tricks then
+		startTrick(me)
+		return
+	end
+	if not wants or tricks then
+		return
+	end
+	if tryBar(me) or tryZip(me) then
+		return
+	end
+	if toward and tryLedge(me, toward) then
+		return
+	end
+	if tryWallRun(me) then
+		return
+	end
+	if me.Speed.Y > -30 then
+		tryClimb(me)
+	end
+end
+
+-- Another script holds the player: they slipped, fell into a trap, or were hit.
+local function isHeldElsewhere(root: BasePart, now: number): boolean
+	local push, trip = root:GetAttribute("ShurikenPush"), root:GetAttribute("TripAt")
+	if type(push) == "number" and now < push then
+		return true
+	end
+	return type(trip) == "number" and (trip < 0 or (trip > 0 and now < trip + 1.1))
+end
+
+function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	local state, now = State.read(humanoid), time()
+	local input = readInput(player, humanoid, state)
+	local speed = root.AssemblyLinearVelocity
+	local over = flat(speed)
+	local isOwn = OWN[state.Move] == true
+	local factor = Style.getSpeed(state.Flow, now)
+	local me: Me = {
+		Humanoid = humanoid,
+		Root = root,
+		State = state,
+		Input = input,
+		Now = now,
+		Step = deltaTime,
+		Sees = Probe.getParams(root),
+		Place = root.Position,
+		Speed = speed,
+		Over = over,
+		Fast = over.Magnitude,
+		Pace = math.clamp((humanoid.WalkSpeed / factor / 16) ^ Numbers.PacePower, Numbers.PaceLeast, Numbers.PaceMost),
+		InAir = isOwn or humanoid.FloorMaterial == Enum.Material.Air,
+	}
+
+	if humanoid.Health <= 0 or humanoid.Sit or root.Anchored or isHeldElsewhere(root, now) then
+		if state.Move ~= MOVES.None then
+			enter(me, MOVES.None)
+		end
+		state.Trick, state.Air = Vector3.zero, Vector3.zero
+	else
+		if isOwn then
+			state.Air = Vector3.new(now, me.Place.Y, if input.RollNow then now else state.Air.Z)
+		else
+			watchAir(me)
+		end
+		local goes = GOES[state.Move]
+		if goes then
+			goes(me)
+		end
+		if state.Move == MOVES.None or (state.Move == MOVES.Launch and now - state.At > 0.12) then
+			start(me)
+		end
+	end
+	Style.step(state, now, deltaTime, me.Fast, input.DashNow)
+	State.write(humanoid, state)
+end
+
+----------------------------------------------------------------------
+-- For the other groups, and for scripts that show things
+----------------------------------------------------------------------
+-- Whether a move steers the player, so a dash has to wait.
+function group.isBusy(humanoid: Humanoid): boolean
+	local move = humanoid:GetAttribute("PkMove")
+	return type(move) == "number" and move ~= MOVES.None and move ~= MOVES.Launch
+end
+
+-- Whether this press of the jump key was used here, so it is no double jump.
+function group.tookJump(humanoid: Humanoid): boolean
+	local keys = humanoid:GetAttribute("PkKeys")
+	return group.isBusy(humanoid) or (type(keys) == "number" and bit32.btest(keys, TOOK_JUMP))
+end
+
+-- Whether a wall, bar or line has just given the double jump back.
+function group.isFresh(humanoid: Humanoid): boolean
+	local keys = humanoid:GetAttribute("PkKeys")
+	return type(keys) == "number" and bit32.btest(keys, FRESH)
+end
+
+-- How much faster flow makes this player walk. PlayerMovement uses it.
+function group.getSpeed(humanoid: Humanoid): number
+	local flow = humanoid:GetAttribute("PkFlow")
+	return if typeof(flow) == "Vector3" then Style.getSpeed(flow, time()) else 1
+end
+
+-- From 0 to 100.
+function group.getFlow(humanoid: Humanoid): number
+	local flow = humanoid:GetAttribute("PkFlow")
+	return if typeof(flow) == "Vector3" then flow.X else 0
+end
+
+group.look = State.read
+group.Rewards = Style.Rewards
+group.getMultiplier = Style.getMultiplier
+
+return group

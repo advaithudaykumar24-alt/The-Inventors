@@ -15,6 +15,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config)
+local Parkour = require(script.Parent.Parkour)
 
 local group = {}
 
@@ -147,7 +148,7 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 		end
 	end
 	boost(humanoid, root, "JumpHeight", "HighJump", getFactor(root, "Ninja", powers.Ninja))
-	boost(humanoid, root, "WalkSpeed", "Rush", getFactor(root, "Swordsman", powers.Swordsman))
+	boost(humanoid, root, "WalkSpeed", "Rush", getFactor(root, "Swordsman", powers.Swordsman) * Parkour.getSpeed(humanoid))
 
 	root:SetAttribute("SlotsHeld", holds)
 	root:SetAttribute("GlideEnds", glideEnds)

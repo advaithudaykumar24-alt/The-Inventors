@@ -1,0 +1,117 @@
+--!strict
+-- Every number of the parkour. Distances are in studs, times in seconds, speeds in studs a second, and heights
+-- are seen from the middle of the player, which is 3.3 studs above the floor when they stand.
+
+return {
+	-- The body. The box that bumps into things starts above the legs, so low things don't stop anyone.
+	Feet = 3.3, -- from the middle to the floor
+	BoxLow = 1.3, -- from the middle down to the bottom of the box
+	BoxHigh = 2.2, -- and up to its top
+	SteepestWall = 0.3, -- how much a wall may lean: 0 is straight up
+	FlattestTop = 0.68, -- how flat a top has to be to stand on it: 1 is level
+
+	-- Holding jump makes it higher: this share of gravity is gone for a moment.
+	JumpHold = { Time = 0.16, Lift = 0.22 },
+	Coyote = 0.12, -- a jump that comes this late after an edge still counts as one from the ground
+
+	-- Heroes make players slower, and moves with them. Pace is this power of how much slower they walk.
+	PacePower = 0.55,
+	PaceLeast = 0.62,
+	PaceMost = 1.3,
+
+	Vault = {
+		Low = -1.25, High = 1.35, -- the heights of a top that players jump over or onto
+		AirLow = -3, -- in the air they also save themselves onto a top that is below their knees
+		Lead = 0.115, -- how early it starts, in seconds of running
+		FromSpeed = 8,
+		Speed = 20, -- at least this fast while it lasts
+		Rise = 34,
+		Clear = 1.62, -- the middle passes this far above the top
+		Deepest = 4.6, -- anything longer is a place to land on
+		Boost = 1.05,
+	},
+	PullUp = { Rise = 17, Speed = 15 },
+
+	Climb = {
+		Speed = 24, -- upwards at the start
+		LeastSpeed = 13,
+		Slows = 38, -- a second, each second
+		Away = 0.95, -- from the wall
+		Reach = 1.75,
+		Facing = 0.72, -- how much the player has to go straight at it: 1 is exactly
+	},
+	Hang = {
+		Low = 0.7, High = 2.95, -- the heights of an edge that hands can reach
+		Under = 2.35, -- the middle hangs this far below the edge
+		Shimmy = 5.5,
+		PullAfter = 0.12,
+	},
+	WallRun = {
+		FromSpeed = 9,
+		Speed = 22,
+		MostSpeed = 31,
+		Time = 1.25,
+		Up = 7.5, -- upwards at the start
+		Falls = 15, -- a second, each second
+		Away = 1.15,
+		Reach = 2,
+		Facing = 0.55, -- how much the player has to go along the wall
+		After = 0.07, -- seconds in the air before it can start
+	},
+	WallJump = { Out = 20, Up = 50, Along = 0.9, Reach = 1.95 },
+	Launch = { Time = 1.1, Control = 30 }, -- after a wall jump or a swing the player steers only slowly
+
+	Slide = {
+		FromSpeed = 8,
+		Speed = 25,
+		Slows = 13,
+		LeastSpeed = 9.5,
+		Time = 0.95,
+		LeastTime = 0.28,
+		Height = 1.42, -- the middle is this far above the floor
+		Slope = 60, -- gains this much going down a slope, a second each second
+	},
+	Roll = {
+		Speed = 22,
+		Time = 0.46,
+		Height = 1.6,
+		FromDrop = 9,
+		Early = 0.42, -- the key counts this long before landing
+		Perfect = 0.2,
+	},
+	Landing = { HardDrop = 21, BailDrop = 44, Stumble = 0.62, StumbleSpeed = 0.34, Bail = 1.25 },
+
+	Swing = {
+		Long = 3.35, -- from the bar to the middle of the player
+		Reach = 3.2,
+		Hands = 2.6,
+		Gravity = 118,
+		Pump = 26,
+		LeastTurn = 5.6, -- radians a second at the start
+		MostTurn = 9.5,
+		Widest = 1.75, -- radians
+		LeastOut = 26, Out = 31, -- how fast players fly off, at any moment and at the best one
+		LeastUp = 40, Up = 46,
+	},
+	Zip = { Reach = 3, Under = 3.35, Speed = 38, Least = 16, Gain = 34, Up = 40, End = 2.4 },
+	Bounce = { Power = 74 },
+
+	-- Tricks. Landing before this share of one is done goes wrong.
+	TrickDone = 0.7,
+	TrickSlip = 0.5,
+	TrickLift = 5, -- studs a second upwards, for a little more time in the air
+
+	-- Flow goes from 0 to 100. It makes players faster, and fills with every move.
+	Flow = {
+		Speed = 0.45, -- faster at 100
+		ByRunning = 35, -- running alone gets this far
+		RunGain = 16, -- a second
+		RunFrom = 11,
+		Loses = 5, -- a second
+		LosesStanding = 34,
+		KeepsFor = 1.6, -- after a move
+		Burst = 4, -- seconds that a full bar lasts after a dash
+		BurstSpeed = 0.2, -- faster on top of that
+	},
+	Combo = { Time = 2.6, Most = 20, Each = 0.15, Repeat = 0.5 },
+}

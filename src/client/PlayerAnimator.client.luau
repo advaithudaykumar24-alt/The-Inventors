@@ -3,8 +3,10 @@
 -- of them would fight over the joints. In every frame it puts these on top of each other:
 --   1. Locomotion: standing, walking, running, jumping and landing
 --   2. PlayerMoves: a double jump, a dash, a glide and the other abilities
---   3. CarryPose: the crouch of someone who carries heroes, and where the heroes and their box are
--- AbilityEffects adds light and dust to the moves, and CameraKick moves the player's own camera.
+--   3. ParkourPoses: vaults, wall runs, slides, tricks and the rest of the parkour
+--   4. CarryPose: the crouch of someone who carries heroes, and where the heroes and their box are
+-- AbilityEffects and ParkourEffects add light and dust to the moves, and CameraKick moves the player's own
+-- camera.
 --
 -- A pose only exists while a frame is drawn. It goes on just before that, and comes off before the next physics
 -- step, so it never changes what a player bumps into.
@@ -18,11 +20,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
 local AbilityEffects = require(script.Parent:WaitForChild("AbilityEffects"))
 local CameraKick = require(script.Parent:WaitForChild("CameraKick"))
 local CarryPose = require(script.Parent:WaitForChild("CarryPose"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local ParkourEffects = require(script.Parent:WaitForChild("ParkourEffects"))
+local ParkourPoses = require(script.Parent:WaitForChild("ParkourPoses"))
 local PlayerMoves = require(script.Parent:WaitForChild("PlayerMoves"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
@@ -32,6 +38,7 @@ local FLOOR = 6 -- studs below the middle of a player to look for what they stan
 local STUMBLE, SUDDEN = 0.07, 12 -- seconds in the air that don't count, and the speed upwards or down that does at once
 local OWN_TIME = 0.15 -- seconds to change between these animations and Roblox's
 local RUSH_TIME = 0.18 -- seconds to get into the run of a Speed Rush, and out of it
+local FLOW_ON, FLOW_OFF = 75, 55 -- with this much flow players run like that too, until it falls below the second
 local LEAPS_FROM = 25 -- studs a second upwards. Slower is no jump.
 local DASH_TURN = 0.05 -- seconds for the body to follow another direction in a dash
 local WATER = 4 -- studs above the middle of a player to look for the surface
@@ -51,6 +58,8 @@ type Someone = {
 	Body: R15Pose.Body,
 	Walker: Locomotion.Walker,
 	Moves: { PlayerMoves.Playing },
+	Parkour: ParkourPoses.Showing,
+	Flows: boolean, -- has a lot of flow
 	Seen: { [string]: number }, -- the signals
 	Stack: number, -- heroes they carry
 	Side: number, -- of the next dash
@@ -98,6 +107,8 @@ local function meet(owner: Player, character: Model): Someone?
 		Body = body,
 		Walker = Locomotion.create(),
 		Moves = {},
+		Parkour = ParkourPoses.create(),
+		Flows = false,
 		Seen = seen,
 		Stack = getNumber(owner, "StackCount"),
 		Side = 1,
@@ -239,7 +250,9 @@ local function sense(someone: Someone, deltaTime: number, isShown: boolean): Loc
 			over -= (hit.Instance :: BasePart):GetVelocityAtPosition(hit.Position)
 		end
 	end
-	local rushes = if os.clock() < someone.RushUntil then deltaTime else -deltaTime
+	local flow = Parkour.getFlow(someone.Humanoid)
+	someone.Flows = flow >= (if someone.Flows then FLOW_OFF else FLOW_ON)
+	local rushes = if someone.Flows or os.clock() < someone.RushUntil then deltaTime else -deltaTime
 	someone.Rush = math.clamp(someone.Rush + rushes / RUSH_TIME, 0, 1)
 	return { Velocity = over, Facing = root.CFrame, InAir = inAir, Rise = velocity.Y, Rush = someone.Rush }
 end
@@ -293,10 +306,26 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 		end
 	end
 	local stands = PlayerMoves.apply(moves, pose, deltaTime, senses.InAir, someone.Walker.Planted * someone.Own)
+	local carries = CarryPose.isCarrying(someone.Character)
+	local shown = ParkourPoses.apply(someone.Parkour, someone.Humanoid, root, pose, deltaTime, not isShown, carries)
+	for _, began in shown.Began do
+		if someone.Parkour.Look > 0 then
+			for _, playing in moves do
+				playing.Stopped = playing.Stopped or playing.Now
+			end
+		end
+		if isShown then
+			ParkourEffects.play(began, someone.Character, root, someone.Humanoid)
+		end
+	end
+	if owner == player then
+		ParkourEffects.steerCamera(someone.Humanoid)
+	end
+	stands = R15Pose.mix(stands, if shown.Stands then 1 else 0, shown.Share)
 	if stands > 0 then
 		R15Pose.plant(body, pose, stands)
 	end
-	CarryPose.apply(someone.Character, root, body, pose, deltaTime)
+	CarryPose.apply(someone.Character, root, body, pose, deltaTime, shown.Share, shown.Hands)
 	R15Pose.put(body, pose)
 	posed[someone] = true
 end

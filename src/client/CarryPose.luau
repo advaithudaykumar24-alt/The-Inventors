@@ -174,9 +174,11 @@ local function getArm(arm: Arm, side: number): { CFrame }
 	return { limb(side, arm.Upper.X, arm.Upper.Y, arm.Upper.Z, arm.Twist), bend(arm.Elbow), bend(arm.Hand) }
 end
 
--- Bends the body under the weight. The legs keep walking on the floor, a bit wider apart.
-local function stoop(carrier: Carrier, pose: R15Pose.Pose)
-	local lean, sink, back = carrier.Crouch.X, math.max(carrier.Crouch.Y, 0), carrier.Crouch.Z
+-- Bends the body under the weight. The legs keep walking on the floor, a bit wider apart. A parkour move needs
+-- some of that for itself, and none, the right one or both of the hands.
+local function stoop(carrier: Carrier, pose: R15Pose.Pose, moves: number, hands: number)
+	local weight = 1 - moves
+	local lean, sink, back = carrier.Crouch.X * weight, math.max(carrier.Crouch.Y, 0) * weight, carrier.Crouch.Z * weight
 	R15Pose.crouch(pose, sink)
 	R15Pose.tip(pose, body(lean * HIPS_SHARE))
 	pose.LowerTorso = CFrame.new(0, 0, back) * pose.LowerTorso
@@ -189,15 +191,17 @@ local function stoop(carrier: Carrier, pose: R15Pose.Pose)
 		pose[name .. "UpperLeg"] = CFrame.Angles(forward, 0, out) * pose[name .. "UpperLeg"]
 		pose[name .. "Foot"] *= CFrame.Angles(-forward, 0, -out)
 		local front, under = getArm(ARMS_FRONT, side), getArm(ARMS_SIDE, side)
+		local isFree = hands == 2 or (hands == 1 and side == 1)
 		for index, part in { "UpperArm", "LowerArm", "Hand" } do
 			local held = front[index]:Lerp(under[index], carrier.Side)
-			pose[name .. part] = pose[name .. part]:Lerp(held, carrier.Held)
+			pose[name .. part] = pose[name .. part]:Lerp(held, carrier.Held * (if isFree then weight else 1))
 		end
 	end
 end
 
--- For a player who carries heroes: bends the pose, and puts the heroes and the box in place.
-function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body, pose: R15Pose.Pose, deltaTime: number)
+-- For a player who carries heroes: bends the pose, and puts the heroes and the box in place. Moves says how much
+-- of a parkour move shows, from 0 to 1, and hands how many hands it needs.
+function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body, pose: R15Pose.Pose, deltaTime: number, moves: number?, hands: number?)
 	local heroes = getHeroes(character)
 	local count = #heroes
 	if count == 0 then
@@ -219,7 +223,7 @@ function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body,
 	local closer = 1 - math.exp(-SPEED * deltaTime)
 	carrier.Held = math.lerp(carrier.Held, 1, closer)
 	carrier.Side = math.lerp(carrier.Side, if count < 4 then 0 else 1, closer)
-	stoop(carrier, pose)
+	stoop(carrier, pose, moves or 0, hands or 0)
 	local chest = R15Pose.solve(person, pose, CFrame.identity).UpperTorso * CHEST -- seen from the root
 
 	if count >= BOX_FROM then
@@ -245,7 +249,7 @@ function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body,
 	end
 
 	-- Each hero is joined to the one before it, and the first to the root.
-	local lean = math.rad(carrier.Crouch.X)
+	local lean = math.rad(carrier.Crouch.X * (1 - (moves or 0)))
 	local before = CFrame.identity
 	local tower = CFrame.identity
 	for index, hero in heroes do

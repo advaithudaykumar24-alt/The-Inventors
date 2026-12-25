@@ -483,6 +483,23 @@ local EFFECTS: { [string]: Effect } = {
 	end,
 }
 
+-- ParkourEffects draws with the same things.
+AbilityEffects.Tools = {
+	ring = ring,
+	airStep = airStep,
+	puff = puff,
+	sparks = sparks,
+	lines = lines,
+	flash = flash,
+	ghost = ghost,
+	ribbons = ribbons,
+	burst = burst,
+	during = during,
+	pause = pause,
+	getAhead = getAhead,
+	getFeet = getFeet,
+}
+
 -- isOn says if what started this is still going on.
 function AbilityEffects.play(name: string, character: Model, root: BasePart, isOn: () -> boolean)
 	local effect = EFFECTS[name]
