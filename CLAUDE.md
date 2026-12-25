@@ -771,7 +771,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
 
 ### Auto-sell, and coming back to the same stage
 
-Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, on top of `longer-walls`). **Not in the live place yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
+Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, #117, on top of `longer-walls`). **In the live place since 2026-12-25 (version 268), not published yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
 
 - **Auto-sell:** in the Heroes menu, under Sell Mode, players pick rarities from Rare to Ascendant. New heroes of those rarities are sold as soon as they arrive, from a delivery or a box, for the normal price. Their card says "Sold" with the Yen.
 - **Never sold by it:** the first one that a player ever gets of a hero, Arcane heroes, and heroes that they already have. A full inventory still blocks pickups, because nobody may know yet who is on the stand.
@@ -779,7 +779,8 @@ Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, on top of `longer-
 - **The stage:** players come back to the stage they left on, not to their highest one. `IslandService` saves it with every change. They still join in town. Unlocking a stage still starts it straight away.
 - **Saving:** `AutoSell` and `LastStage`. Old saves start with nothing sold, on their highest stage.
 - **Tested by Claude without a playtest,** in the stand-in for Roblox, from this branch and merged with the live scripts: 70 checks with the real `IslandService`. Leaving and rejoining, a stage bought during a run, Legacy, broken saves, made-up requests, boxes, golden boxes, and 30 deliveries with one free place. The box in the menu by eye in a preview.
-- **Not tested:** a playtest of any kind, so also not real clicks, the "Sold" text on a card, and a phone.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors: turning on Rare and Epic with real clicks. In a delivery of four heroes (the test moved the player to the safe zone), a new Legendary was kept, and two Rare and one Epic were sold for 60, 60 and 150 Yen. Their cards say "Sold". Joining again on Stage 10, where the player had left.
+- **Not tested:** heroes from boxes in the live place, two or more players, a phone, and the published game.
 
 ### Iwagao Village (Level 1), second design
 
