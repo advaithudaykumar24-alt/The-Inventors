@@ -26,7 +26,7 @@ local SLOT, SLOT_GAP = 64, 20
 
 local SquadTripPage = {}
 
-local state: Squad.State = { Owned = {}, Boxes = 0, Unlocked = 1, Times = {}, Promise = Numbers.Promise, Daily = Daily.new(0), Golden = 0 }
+local state: Squad.State = { Owned = {}, Boxes = 0, Unlocked = 1, Times = {}, Promise = Numbers.Promise, Daily = Daily.new(0), Golden = 0, Week = { Week = 0, Score = 0 } }
 local stage = 1 -- where the next squad goes
 local chosen: { string } = {} -- keys
 local refresh: () -> () = function() end

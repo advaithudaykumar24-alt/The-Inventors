@@ -11,6 +11,7 @@ local Daily = require(script.Parent.Daily)
 local Economy = require(script.Parent.Economy)
 local Fighters = require(script.Parent.Fighters)
 local VillageRoutes = require(script.Parent.VillageRoutes)
+local Weekly = require(script.Parent.Weekly)
 
 local Numbers = Config.Squad
 
@@ -64,6 +65,8 @@ export type State = {
 	Fallen: { Boxes: number, Stage: number }?,
 	Daily: Daily.Progress,
 	Golden: number, -- golden boxes, with today's
+	Week: Weekly.Progress,
+	Board: { Weekly.Place }?, -- friends and the players here, the best one first. Nothing until it has loaded
 	OfferEndsAt: number?, -- in server time, like the next one
 	ChoiceEndsAt: number?,
 	News: News?,

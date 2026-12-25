@@ -152,6 +152,10 @@ return {
 				{ Id = "Runs2", Text = "Make 2 deliveries", Kind = "Runs", Goal = 2, Icon = "star", Sign = "星" },
 			},
 		},
+		-- The heroes of the week, in turn. FeaturedShare of the heroes of the same rarity in boxes are this one.
+		-- So a hero that is the only one of its rarity makes no sense here.
+		Featured = { "BambooBlade", "InkWitch", "GearGuardian", "BeetleGuard", "NightOwl", "RootQueen" },
+		FeaturedShare = 0.8,
 		OfferTime = 15, -- seconds to choose "Save them!"
 		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
 		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue

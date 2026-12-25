@@ -94,6 +94,9 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	SaveBoxes = function(player, wants)
 		SquadService.rescue(player, wants)
 	end,
+	WeekBoard = function(player)
+		SquadService.refreshBoard(player)
+	end,
 	OpenGolden = function(player)
 		SquadService.openGolden(player)
 	end,

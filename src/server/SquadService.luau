@@ -19,12 +19,14 @@ local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Weekly = require(ReplicatedStorage.Shared.Weekly)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local CarryService = require(script.Parent.CarryService)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local PlayerData = require(script.Parent.PlayerData)
+local SquadBoard = require(script.Parent.SquadBoard)
 local VillageCourse = require(script.Parent.VillageCourse)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -111,8 +113,8 @@ end
 
 local function send(player: Player, news: Squad.News?)
 	local saved = PlayerData.getSquad(player)
-	local today = PlayerData.getDaily(player)
-	if not saved or not today then
+	local today, week = PlayerData.getDaily(player), PlayerData.getWeek(player)
+	if not saved or not today or not week then
 		return
 	end
 	days[player] = today.Day
@@ -125,6 +127,8 @@ local function send(player: Player, news: Squad.News?)
 		Unlocked = getHighest(player),
 		Daily = today,
 		Golden = saved.Golden + (if today.Golden then 0 else 1),
+		Week = week,
+		Board = SquadBoard.get(player),
 		Times = getTimes(player), -- before the skills of a squad
 		Promise = Numbers.Promise - saved.SinceArcane,
 		-- Never the section where they fall.
@@ -137,6 +141,24 @@ local function send(player: Player, news: Squad.News?)
 		News = news,
 	}
 	stateEvent:FireClient(player, state)
+end
+
+-- Boxes that the squad brought home, or that the player saved for it: for the board and the missions.
+local function countHome(player: Player, boxes: number)
+	local week = PlayerData.getWeek(player)
+	if week then
+		week.Score += boxes
+	end
+	PlayerData.countDaily(player, "Banked", boxes)
+end
+
+-- The board of friends in the Squad menu.
+function SquadService.refreshBoard(player: Player)
+	if isRunning then
+		SquadBoard.refresh(player, function()
+			send(player)
+		end)
+	end
 end
 
 -- Rolls the next stage and sends them over it.
@@ -165,7 +187,7 @@ local function bank(player: Player, saved: PlayerData.SquadSave, trip: PlayerDat
 	saved.Trip = nil
 	choices[player] = nil
 	addBoxes(saved, trip.Stage, boxes)
-	PlayerData.countDaily(player, "Banked", boxes)
+	countHome(player, boxes)
 	log(player, "SquadBank", boxes, `Stages - {trip.Row}`)
 	send(player, {
 		Kind = "Back",
@@ -409,6 +431,20 @@ end
 local function roll(saved: PlayerData.SquadSave, rollHero: () -> Fighters.Fighter): Fighters.Fighter
 	saved.SinceArcane += 1
 	local fighter = if saved.SinceArcane >= Numbers.Promise then HeroRolls.ofRarity(Numbers.Level, "Arcane") else rollHero()
+	-- The hero of the week takes the place of most others of the same rarity.
+	local featured = (Fighters :: { [string]: Fighters.Fighter })[Weekly.getFeatured(Weekly.getWeek(os.time()))]
+	if featured and fighter.Rarity == featured.Rarity then
+		if random:NextNumber() < Numbers.FeaturedShare then
+			fighter = featured
+		else
+			for _ = 1, 20 do
+				if fighter ~= featured then
+					break
+				end
+				fighter = HeroRolls.ofRarity(Numbers.Level, featured.Rarity)
+			end
+		end
+	end
 	if fighter.Rarity == "Arcane" then
 		saved.SinceArcane = 0
 	end
@@ -556,6 +592,7 @@ function SquadService.rescue(player: Player, wants: unknown)
 		local now = PlayerData.getSquad(player)
 		if now and count > 0 then
 			addBoxes(now, fallen.Stage, count)
+			countHome(player, count)
 			notify:FireClient(player, "Success", if count == 1 then "You saved a box!" else `You saved {count} boxes!`)
 		end
 		log(player, "SquadRescueEnd", count, if count > 0 then "Result - Saved" else "Result - Lost")
@@ -580,6 +617,7 @@ function SquadService.start()
 		return
 	end
 	isRunning = true
+	SquadBoard.start()
 	Workspace:SetAttribute("Squad", true) -- the menu and the button only exist with this
 
 	PlayerData.onChanged(function(player)

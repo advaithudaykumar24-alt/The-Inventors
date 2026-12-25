@@ -15,6 +15,7 @@ local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Weekly = require(ReplicatedStorage.Shared.Weekly)
 local SaveStore = require(script.Parent.SaveStore)
 
 export type NewFighter = {
@@ -72,6 +73,7 @@ export type SquadSave = {
 	SinceArcane: number, -- boxes opened since the last Arcane hero
 	Golden: number, -- golden boxes, without the one of today
 	Daily: Daily.Progress,
+	Week: Weekly.Progress,
 	HadGift: boolean?, -- the first heroes, for players without any
 }
 
@@ -186,6 +188,10 @@ local function prepareSquad(data: SaveStore.Data)
 	saved.Sent = wholeNumber(saved.Sent, 0)
 	saved.SinceArcane = wholeNumber(saved.SinceArcane, 0)
 	saved.Golden = wholeNumber(saved.Golden, 0)
+	local week = saved.Week
+	saved.Week = if type(week) == "table" and type(week.Week) == "number"
+		then { Week = week.Week, Score = wholeNumber(week.Score, 0) }
+		else { Week = -1, Score = 0 } -- renewed as soon as someone asks for it
 	local day = saved.Daily
 	if type(day) ~= "table" or type(day.Counts) ~= "table" or type(day.Claimed) ~= "table" then
 		saved.Daily = Daily.new(-1) -- renewed as soon as someone asks for it
@@ -660,6 +666,19 @@ function PlayerData.getDaily(player: Player): Daily.Progress?
 		squad.Daily = Daily.new(today)
 	end
 	return squad.Daily
+end
+
+-- The player's count for the board of this week, or nothing without a squad. It starts again every week.
+function PlayerData.getWeek(player: Player): Weekly.Progress?
+	local squad = PlayerData.getSquad(player)
+	if not squad or not Squad.isOn() then
+		return nil
+	end
+	local week = Weekly.getWeek(os.time())
+	if squad.Week.Week ~= week then
+		squad.Week = { Week = week, Score = 0 }
+	end
+	return squad.Week
 end
 
 -- Counts something for today's missions.

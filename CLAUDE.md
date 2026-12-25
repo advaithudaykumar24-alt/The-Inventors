@@ -704,6 +704,18 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-
 - **Tested by Claude without a playtest,** in the stand-in for Roblox: a fast runner, five heroes, a slip of 3 seconds, a stop of 8 seconds, standing still, waiting at the start, stopping right before the finish, Stage 9 and World 2 without a boss, and one golden box a day. The tests of steps 3 and 4 still pass, also merged with the live scripts. The model, bar and bite by eye in a preview.
 - **Not tested:** a playtest of any kind, so nobody has seen it chase anyone yet: how it looks between the houses, its size, the camera when it is close, frames per second (it has about 130 parts), low graphics and reduced motion. The part in `CarryService` was only type-checked.
 
+#### Every week (step 6)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squad-boss`). **Not in the live place yet.**
+
+- **The hero of the week:** 80% of the heroes of its rarity in boxes are this one, which helps players who want to evolve it. The chances of the rarities don't change. Six heroes take turns (`Featured` in `Config.Squad`). Don't put a hero there that is the only one of its rarity.
+- **A board of friends:** how many boxes a squad brought home this week, also ones that the player saved. It shows friends who have played and everyone on the server, 20 at most.
+- A new week starts on Monday at midnight in UTC. `Shared/Weekly` has the rules, `Server/SquadBoard` the board, and `Client/SquadWeekPage` the tab.
+- **Saving:** `Week` in `Squad`. A copy for friends goes into an `OrderedDataStore` for each week, `SquadWeek_` and its number, with the UserId as the key. Studio has its own. It is written once a minute at most, so friends can see a slightly older number.
+- Roblox can also show friends in its own player list, but that needs one store that never changes, and someone has to register it in Creator Hub. Our board doesn't need that.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: when weeks begin, 150 friends in two reads, no more than one load a minute, counting and writing the score, the player at the end of a long board, a store that is down, no list of friends, a new week, broken saves, and 1,500 golden boxes for the share of the hero of the week. All earlier tests still pass, also merged with the live scripts. The tab by eye in a preview with made-up scores.
+- **Not tested:** a playtest of any kind, the real data store and the real list of friends, two or more players, and a phone.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

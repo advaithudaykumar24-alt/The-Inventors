@@ -12,6 +12,7 @@ local Menus = require(script.Parent:WaitForChild("Menus"))
 local SquadDailyPage = require(script.Parent:WaitForChild("SquadDailyPage"))
 local SquadTrainPage = require(script.Parent:WaitForChild("SquadTrainPage"))
 local SquadTripPage = require(script.Parent:WaitForChild("SquadTripPage"))
+local SquadWeekPage = require(script.Parent:WaitForChild("SquadWeekPage"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
@@ -56,6 +57,7 @@ function SquadMenu.start(request: RemoteEvent)
 		{ Name = "Squad", Create = SquadTripPage.create },
 		{ Name = "Train", Create = SquadTrainPage.create },
 		{ Name = "Daily", Create = SquadDailyPage.create },
+		{ Name = "Week", Create = SquadWeekPage.create },
 	}
 	local wide = math.min((TABS_END - TABS_AT.X + TAB_GAP) / #pages - TAB_GAP, 92)
 	for index, page in pages do
