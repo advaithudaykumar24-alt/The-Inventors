@@ -24,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local VillageData = require(script.Parent.Parent.VillageData)
+local VillageSize = require(script.Parent.Parent.VillageSize)
 local Shurikens = require(script.Parent.Shurikens)
 local Numbers = require(script.Numbers)
 local Parry = require(script.Parry)
@@ -638,6 +639,10 @@ local function tryWallRun(me: Me): boolean
 	if me.Fast < numbers.FromSpeed * me.Pace or me.Now - me.State.Air.X < numbers.After then
 		return false
 	end
+	-- Just above a roof they land on it. A wall beside it would carry them past it.
+	if me.Speed.Y < 0 and Probe.floor(me.Place, Numbers.Feet + numbers.Clear - me.Speed.Y * numbers.Soon, me.Sees) then
+		return false
+	end
 	local way = me.Over.Unit
 	local right = way:Cross(UP)
 	for _, look in { right, -right, (way + right).Unit, (way - right).Unit } do
@@ -676,8 +681,16 @@ end
 
 local function tryBar(me: Me): boolean
 	local numbers = Numbers.Swing
-	local hands = me.Place + UP * numbers.Hands
-	local line, point = Probe.bar(hands, numbers.Reach)
+	local line, point = Probe.bar(me.Place + UP * numbers.Hands, numbers.Reach)
+	if not line and me.Speed.Y < numbers.Falling then
+		-- Fast runners come down from above the bar. They catch it when it passes any part of their body.
+		for _, up in numbers.Body do
+			line, point = Probe.bar(me.Place + UP * up, numbers.Reach)
+			if line then
+				break
+			end
+		end
+	end
 	if not line or not point or me.Now - me.State.Air.X < 0.08 then
 		return false
 	end
@@ -690,7 +703,7 @@ local function tryBar(me: Me): boolean
 	if math.abs(toward:Dot(heading)) < 0.35 then
 		return false
 	end
-	local away = me.Place - point
+	local away: Vector3 = me.Place - (point :: Vector3)
 	local angle = math.clamp(math.atan2(away:Dot(heading), -away.Y), -1.2, 1.2)
 	local turn = math.max((me.Speed:Dot(heading) * math.cos(angle) + me.Speed.Y * math.sin(angle)) / numbers.Long, numbers.LeastTurn)
 	enter(me, MOVES.Swing, point, heading, Vector3.new(angle, math.min(turn, numbers.MostTurn), 0))
@@ -954,14 +967,14 @@ local function isHeldElsewhere(root: BasePart, now: number): boolean
 end
 
 -- Whether this place belongs to the player's own Ninja Village.
-local AROUND, BEHIND = 60, 110 -- studs around the course, and behind its start, where the house is
+local AROUND, BEHIND = VillageSize.Wall + 6, 110 -- studs around the course, and behind its start, where the house is
 local function isInVillage(player: Player, place: Vector3): boolean
 	local middle = Shurikens.getMiddle(player)
 	if not middle or math.abs(place.X - middle) > AROUND then
 		return false
 	end
 	local along = VillageData.Start.Z - place.Z
-	return along > -BEHIND and along < VillageData.Finish.Along + AROUND
+	return along > -BEHIND and along < VillageSize.Finish.Along + AROUND
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)

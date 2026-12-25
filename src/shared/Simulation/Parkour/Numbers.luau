@@ -57,6 +57,7 @@ return {
 		Reach = 2,
 		Facing = 0.55, -- how much the player has to go along the wall
 		After = 0.07, -- seconds in the air before it can start
+		Clear = 1.5, Soon = 0.12, -- not this close above a roof, or this many seconds before landing on it
 	},
 	WallJump = { Out = 20, Up = 50, Along = 0.9, Reach = 1.95 },
 	Launch = { Time = 1.1, Control = 30 }, -- after a wall jump or a swing the player steers only slowly
@@ -86,6 +87,7 @@ return {
 		Long = 2.75, -- from the bar to the middle of the player
 		Reach = 3.2,
 		Hands = 2.6,
+		Falling = -12, Body = { 0.5, -1.5 }, -- from this speed on, bars are also caught this far above the middle
 		Gravity = 118,
 		Pump = 26,
 		LeastTurn = 6.6, -- radians a second at the start

@@ -6,7 +6,9 @@
 --   Roofs  from roof to roof, with things to jump over and slide under. A full stack can take it too
 --   Alley  down between the houses, over bridges and along walls, and up again
 --   High   poles, ropes, drums and long walls over the drop
--- Players choose again on every shared roof. There is nothing below but the drop: a fall loses the heroes.
+-- Between them are rows of plain roofs, so players can cross to another route wherever they like, or find their
+-- own way. All routes come together on every shared roof. There is nothing below but the drop: a fall loses the
+-- heroes.
 -- Nothing is random, so players can learn a stage.
 --
 -- Studs from the middle of the start roof's front edge: X to the side, Along the course, Up from the start.
@@ -14,9 +16,10 @@
 -- and 14 far with the second jump. With five it is 4, and 8 with the second jump.
 
 local VillageData = require(script.Parent.VillageData)
+local VillageSize = require(script.Parent.VillageSize)
 
 export type Piece = {
-	-- A house: Tiles, Deck, Tower, Terrace, Market or Flank. Or Bridge, Plank, Slope, Fence, Block, Beam, Panel,
+	-- A house: Tiles, Deck, Tower, Terrace or Market. Or Bridge, Plank, Slope, Fence, Block, Beam, Panel,
 	-- Bar, Line, Pad, Seals, Mark, Trap or Wet
 	Kind: string,
 	X: number,
@@ -24,7 +27,7 @@ export type Piece = {
 	Up: number, -- its top. For a Bar and a Line, where it is
 	Wide: number,
 	Long: number,
-	Route: string?, -- which route it belongs to. Shared roofs have none
+	Route: string?, -- which route it belongs to: Between for the rows of plain roofs. Shared roofs have none
 	High: number?, -- how tall a Block or a Panel is
 	Side: number?, -- of a Panel: 1 stands on the right of the route, -1 on the left
 	ToX: number?, -- the far end of a Line
@@ -66,9 +69,6 @@ type Runner = {
 	Ways: { Way },
 	Last: Piece?, -- the roof it is on
 	Next: Way?, -- how it gets to the next one
-	Dive: number?, -- where it went down into an alley
-	Rim: number, -- how high the houses beside the alley are
-	Beside: number, -- and how wide
 	Pieces: { Piece },
 }
 
@@ -78,8 +78,6 @@ local PANEL_LOW, PANEL_HIGH = 7, 12.5 -- how far a wall goes below and above the
 local PAD = 7 -- studs wide
 local SHORTEST = 7.5 -- studs of a roof
 local BRIDGE = 9.6 -- how wide the bridges in an alley are
-local FLANK_GAP = 10.2 -- studs between the houses beside an alley and the middle of the outer routes
-local FLANK_LONG = 12 -- and about how long
 local DIVE = 7 -- how deep an alley is. Even two jumps into it don't need a roll
 local FEET = 3.3 -- from the floor to the middle of a player
 local SEAL_OUT = 3.2 -- from the middle of the alley to a player on a seal
@@ -127,25 +125,6 @@ local function roof(r: Runner, kind: string, long: number, wide: number?): Piece
 	return piece
 end
 
--- Houses on both sides of an alley, from where the route went down to here.
-local function flank(r: Runner)
-	local from = r.Dive
-	if not from then
-		return
-	end
-	r.Dive = nil
-	local long = r.Along - from - 0.5
-	local count = math.max(math.round(long / FLANK_LONG), 1)
-	local each = long / count
-	for index = 1, count do
-		for side = -1, 1, 2 do
-			-- Never higher than the roofs around them, and not all the same.
-			local lower = (index * 2 + (if side > 0 then 1 else 0)) % 3 * 0.7
-			add(r, { Kind = "Flank", X = r.X + side * (BRIDGE + r.Beside) / 2, Along = from + (index - 1) * each, Up = r.Rim - lower, Wide = r.Beside, Long = each - 0.4, Side = side })
-		end
-	end
-end
-
 -- Everything a route is made of. All of them go on from where the last one ended.
 local verbs = {}
 
@@ -174,7 +153,6 @@ end
 -- Down into an alley, onto a bridge between two houses.
 function verbs.dive(r: Runner, long: number)
 	begin(r, "Drop")
-	r.Dive, r.Rim = r.Along + 0.5, r.Up
 	r.Along += 4.5
 	r.Up -= DIVE
 	roof(r, "Bridge", long, BRIDGE)
@@ -230,7 +208,7 @@ function verbs.zigzag(r: Runner, long: number, side: number)
 	local way = begin(r, "Zigzag")
 	way.Side = side
 	mark(r)
-	local out = r.Wide / 2 + 0.8
+	local out = 6.3 -- close enough for a jump from one to the other
 	local first, second = long * 0.5, long * 0.62
 	add(r, { Kind = "Panel", X = r.X + side * out, Along = r.Along - 2, Up = r.Up + PANEL_HIGH, Wide = 1.6, Long = first + 2, High = PANEL_LOW + PANEL_HIGH, Side = side })
 	add(r, { Kind = "Panel", X = r.X - side * out, Along = r.Along + long - second, Up = r.Up + PANEL_HIGH, Wide = 1.6, Long = second + 1, High = PANEL_LOW + PANEL_HIGH, Side = -side })
@@ -245,7 +223,7 @@ function verbs.bars(r: Runner, count: number, space: number?, rise: number?)
 	local step = space or BAR_SPACE
 	for index = 1, count do
 		local ahead = BAR_AHEAD + (index - 1) * step
-		add(r, { Kind = "Bar", X = r.X, Along = r.Along + ahead, Up = r.Up + BAR_ABOVE, Wide = 9, Long = 0.35 })
+		add(r, { Kind = "Bar", X = r.X, Along = r.Along + ahead, Up = r.Up + BAR_ABOVE, Wide = math.clamp(r.Wide - 3, 9, 12), Long = 0.35 })
 		table.insert(spots, getSpot(r, 0, ahead, BAR_ABOVE))
 	end
 	way.Spots = spots
@@ -270,7 +248,6 @@ function verbs.bounce(r: Runner, gap: number, rise: number)
 	way.Spots = { getSpot(r, 0, -PAD / 2, 0.7) }
 	r.Along += gap
 	r.Up += rise
-	flank(r)
 end
 
 -- Drums on posts, one after the other.
@@ -314,7 +291,6 @@ function verbs.seals(r: Runner, count: number, rise: number, side: number, time:
 	r.Along += SEAL_FIRST + (count - 1) * SEAL_SPACE + SEAL_LAST
 	r.Up += rise
 	add(r, { Kind = "Seals", X = r.X, Along = from, Up = up, Wide = SEAL_OUT * 2, Long = r.Along - from, Spots = spots, Exit = Vector3.new(r.X, r.Up + FEET, r.Along + 3.6), Time = time, Keys = keys, Side = side })
-	flank(r)
 end
 
 ----------------------------------------------------------------------
@@ -335,12 +311,12 @@ type Section = {
 local v = verbs
 
 -- All routes of a section have to be about equally long: 65 to 73 studs in the first stages, and 72 to 80 in the
--- last. The roofs make up the difference. No roof is more than 1.5 studs to the side of its route, because there
--- are houses next to it.
+-- last. The roofs make up the difference. No roof is more than 3 studs to the side of its route, because there
+-- are roofs next to it.
 local SECTIONS: { [string]: (Section) -> () } = {
 	-- Tiled roofs, one pole, and an alley with seals.
 	Tiles = function(s)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5)); v.tiles(roofs, 13)
 		v.jump(roofs, s.get(4, 6), 1.5, -1.5); v.deck(roofs, 12); v.fence(roofs, 0.5)
 		v.jump(roofs, s.get(4, 6), -1.5, 3); v.tiles(roofs, 12)
@@ -349,7 +325,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.dive(alley, 12); s.wet(alley, 0.7, 0, true)
 		v.jump(alley, s.get(4.5, 6.5)); v.bridge(alley, 10)
 		s.seals(alley, 7.5, 1); v.deck(alley, 9)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 10)
 		v.bars(high, 1); v.tiles(high, 11)
 		v.jump(high, s.get(5.5, 8), 1); v.deck(high, 10); s.wet(high, 0.5, 0)
@@ -358,14 +334,14 @@ local SECTIONS: { [string]: (Section) -> () } = {
 	-- A long wall over the drop, to run along.
 	Banners = function(s)
 		s.Rise = 1.5
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 10)
 		v.wall(high, s.get(21, 29), 1); v.deck(high, 11)
 		v.jump(high, s.get(5.5, 8), 2); v.tiles(high, 11)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.bars(alley, 1); v.bridge(alley, 12)
 		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.55, 0, true)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), -3); v.deck(roofs, 12); v.block(roofs, 0.45, 2.5, 5, 3, 4)
 		v.climb(roofs, 7); v.deck(roofs, 11); s.wet(roofs, 0.5, 0)
 		v.jump(roofs, s.get(4, 6), -1, 1.5); v.tiles(roofs, 11)
@@ -375,13 +351,13 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- Bamboo poles to swing on.
 	Poles = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 11); s.trap(high, 0.35, 0, true)
 		v.bars(high, 2, s.get(14, 15.5)); v.tiles(high, 13)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.wall(alley, s.get(20, 26), -1); v.bridge(alley, 13); s.wet(alley, 0.3, 0)
+		v.dive(alley, 12); v.wall(alley, s.get(20, 26), -1); v.bridge(alley, 17); s.wet(alley, 0.35, 2.4)
 		v.bounce(alley, 4, 8); v.tiles(alley, 11)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, -1.5); v.tiles(roofs, 13)
 		v.jump(roofs, 4, 0, 1.5); v.plank(roofs, 14, s.get(4.6, 3.4))
 		v.jump(roofs, s.get(4, 5.5), 1.5, 1.5); v.deck(roofs, 12); v.fence(roofs, 0.5)
@@ -390,14 +366,14 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- Up to a tower on a drum, and down a rope.
 	Watchtower = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 15) -- long enough that nobody lands on the drum by accident
 		v.bounce(high, s.get(3, 5), s.get(10, 11.5)); v.deck(high, 8.5, 10)
 		v.line(high, s.get(26, 30), s.get(9, 10.5)); v.deck(high, 15)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6.5)); v.bridge(alley, 10); s.wet(alley, 0.72, 0)
 		s.seals(alley, 7.5, -1); v.tiles(alley, 9)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 2, 1); v.tiles(roofs, 10)
 		v.jump(roofs, s.get(3.5, 5), 3, -2.5); v.deck(roofs, 10); v.block(roofs, 0.5, -2, 5, 3.2, 4)
 		v.jump(roofs, s.get(4, 6), -2, 3); v.tiles(roofs, 10)
@@ -411,11 +387,11 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6), 2); v.bridge(alley, 10); s.wet(alley, 0.72, 0, true)
 		s.seals(alley, 17, 1, 4); v.deck(alley, 9)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 10); s.wet(high, 0.6, 0, true)
-		v.wall(high, s.get(21, 27), -1); v.deck(high, 13)
+		v.wall(high, s.get(21, 27), -1); v.deck(high, 17)
 		v.bounce(high, 4, 11); v.tiles(high, 12)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5), 3, 1.5); v.tiles(roofs, 10)
 		v.jump(roofs, s.get(3.5, 5), 2.5, -3); v.deck(roofs, 10); s.trap(roofs, 0.5, 2.5)
 		v.jump(roofs, s.get(3.5, 5), 3, 3); v.tiles(roofs, 10)
@@ -426,15 +402,15 @@ local SECTIONS: { [string]: (Section) -> () } = {
 	-- One deep leap that needs a roll. Or a rope, or a few steps down.
 	Leap = function(s)
 		s.Rise = -13
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4, 3); v.tiles(high, 11)
 		v.jump(high, s.get(6, 8.5), 2); v.deck(high, 11)
-		v.drop(high, s.get(8, 12), s.get(18, 20)); v.deck(high, 20, 14)
+		v.drop(high, s.get(8, 12), s.get(18, 20)); v.deck(high, 20, 17)
 		local alley = s.lane("Alley", 0, 10)
 		v.jump(alley, 4); v.deck(alley, 9); s.trap(alley, 0.45, 2.4, true)
 		v.jump(alley, s.get(4.5, 6), 1); v.deck(alley, 9); v.beam(alley, 0.35)
 		v.line(alley, s.get(28, 31), 15); v.deck(alley, 16); s.wet(alley, 0.75, 0)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 6), -3, -1.5); v.tiles(roofs, 12)
 		v.jump(roofs, s.get(3.5, 6), -3, 3); v.deck(roofs, 12); s.wet(roofs, 0.5, 0, true)
 		v.jump(roofs, s.get(4, 6), -3.5, -3); v.tiles(roofs, 12)
@@ -443,13 +419,13 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- Drums on posts. Or long decks full of things to jump over and slide under.
 	Drums = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 10)
 		v.pads(high, 3, s.get(13, 15.5), 1); v.deck(high, 11)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.bars(alley, 1); v.bridge(alley, 12); s.wet(alley, 0.35, 0)
+		v.dive(alley, 12); v.bars(alley, 1); v.bridge(alley, 12); s.wet(alley, 0.35, 2.4) -- to the side, so the way around it still leads onto the drum
 		v.bounce(alley, 4, 8); v.tiles(alley, 10)
-		local roofs = s.lane("Roofs", -s.Side, 14)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5)); v.deck(roofs, 25)
 		v.fence(roofs, 0.25); v.beam(roofs, 0.58); v.block(roofs, 0.88, -2, 6, 3, 4)
 		v.jump(roofs, s.get(4, 6), 1.5, -1); v.deck(roofs, 21); v.beam(roofs, 0.32); s.trap(roofs, 0.72, -2.8)
@@ -458,14 +434,14 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- From wall to wall.
 	Zigzag = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 9)
 		v.zigzag(high, s.get(30, 34), 1); v.deck(high, 12)
 		v.jump(high, s.get(5.5, 8), 1.5); v.tower(high)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.pads(alley, 2, s.get(13, 14.5)); v.bridge(alley, 12)
 		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.5, -2.4)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 2.5, 1.5); v.deck(roofs, 12); v.block(roofs, 0.5, 3, 4, 3.2, 4)
 		v.jump(roofs, 4, -2.5, -1.5); v.plank(roofs, 15, s.get(4.6, 3.4))
 		v.jump(roofs, s.get(3.5, 5), 2.5, -1.5); v.deck(roofs, 12); s.wet(roofs, 0.5, 0)
@@ -474,14 +450,14 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- A steep roof to slide down, for a very long jump.
 	Slide = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4, 5); v.deck(high, 11)
 		v.slope(high, 24, 8)
-		v.jump(high, s.get(11, 14), 2.5); v.deck(high, 18, 13); s.wet(high, 0.72, 0, true)
+		v.jump(high, s.get(11, 14), 2.5); v.deck(high, 18, 16); s.wet(high, 0.72, 0, true)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); s.seals(alley, 7.5, -1); v.deck(alley, 11); v.fence(alley, 0.55)
 		v.jump(alley, s.get(4.5, 6.5), -1); v.deck(alley, 11); s.trap(alley, 0.5, 2.4)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, -1); v.deck(roofs, 13); v.block(roofs, 0.5, 0, 5, 3.2, 4)
 		v.jump(roofs, s.get(4, 6), 1.5, 2.5); v.tiles(roofs, 12)
 		v.jump(roofs, s.get(4, 6), -1.5, -3); v.deck(roofs, 13); v.beam(roofs, 0.5)
@@ -490,14 +466,14 @@ local SECTIONS: { [string]: (Section) -> () } = {
 
 	-- A drum, a pole high over the drop, and a long way down.
 	Crane = function(s)
-		local high = s.lane("High", s.Side, 11)
+		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 15)
 		v.bounce(high, s.get(3, 4.5), 10); v.deck(high, 9, 10)
-		v.bars(high, 1, nil, -10); v.deck(high, 13, 13); s.trap(high, 0.7, 2.6, true)
+		v.bars(high, 1, nil, -10); v.deck(high, 13, 16); s.trap(high, 0.7, 2.6, true)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.wall(alley, s.get(20, 26), 1); v.bridge(alley, 13)
+		v.dive(alley, 12); v.wall(alley, s.get(20, 26), 1); v.bridge(alley, 17)
 		v.bounce(alley, 4, 8); v.deck(alley, 11); s.wet(alley, 0.5, 0, true)
-		local roofs = s.lane("Roofs", -s.Side, 13)
+		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, 1.5); v.deck(roofs, 14); v.fence(roofs, 0.45)
 		v.climb(roofs, 7); v.deck(roofs, 12); s.trap(roofs, 0.5, 2.5)
 		v.jump(roofs, s.get(4, 6), -3.5, -3); v.tiles(roofs, 12)
@@ -516,37 +492,43 @@ local HARD_FROM, HARD_TO = 0, 0.75 -- how hard the first and the last stage are,
 local TRAPS_FROM, MORE_TRAPS_FROM = 3, 7 -- the stages with trap doors and wet spots, and with twice as many
 
 local STAGES: { { Name: string, IsMirrored: boolean?, Row: { string } } } = {
-	{ Name = "First roofs", Row = { "Tiles", "Terrace", "Banners", "Market", "Poles" } },
-	{ Name = "Festival road", IsMirrored = true, Row = { "Poles", "Terrace", "Drums", "Market", "Tiles" } },
-	{ Name = "The old watchtower", Row = { "Banners", "Market", "Watchtower", "Terrace", "Crane" } },
-	{ Name = "Seal stairs", IsMirrored = true, Row = { "Crane", "Market", "Stairs", "Terrace", "Leap" } },
-	{ Name = "Drums in the night", Row = { "Zigzag", "Terrace", "Tiles", "Market", "Drums" } },
-	{ Name = "Burning street", IsMirrored = true, Row = { "Stairs", "Terrace", "Zigzag", "Terrace", "Leap" } },
-	{ Name = "The long slide", Row = { "Slide", "Terrace", "Banners", "Terrace", "Watchtower" } },
-	{ Name = "Away from the cliff", IsMirrored = true, Row = { "Crane", "Terrace", "Stairs", "Terrace", "Leap" } },
-	{ Name = "Ten shadows", Row = { "Watchtower", "Terrace", "Slide", "Terrace", "Zigzag" } },
-	{ Name = "Red moon run", IsMirrored = true, Row = { "Stairs", "Terrace", "Drums", "Terrace", "Leap" } },
+	{ Name = "First roofs", Row = { "Tiles", "Terrace", "Banners", "Market", "Poles", "Terrace", "Drums", "Terrace", "Slide" } },
+	{ Name = "Festival road", IsMirrored = true, Row = { "Poles", "Terrace", "Drums", "Market", "Tiles", "Terrace", "Banners", "Terrace", "Zigzag" } },
+	{ Name = "The old watchtower", Row = { "Banners", "Terrace", "Watchtower", "Market", "Tiles", "Terrace", "Crane", "Terrace", "Poles" } },
+	{ Name = "Seal stairs", IsMirrored = true, Row = { "Crane", "Market", "Stairs", "Terrace", "Zigzag", "Terrace", "Leap", "Terrace", "Tiles" } },
+	{ Name = "Drums in the night", Row = { "Zigzag", "Terrace", "Tiles", "Market", "Drums", "Terrace", "Watchtower", "Terrace", "Slide" } },
+	{ Name = "Burning street", IsMirrored = true, Row = { "Stairs", "Terrace", "Zigzag", "Terrace", "Leap", "Market", "Slide", "Terrace", "Banners" } },
+	{ Name = "The long slide", Row = { "Slide", "Terrace", "Banners", "Terrace", "Stairs", "Terrace", "Crane", "Market", "Leap" } },
+	{ Name = "Away from the cliff", IsMirrored = true, Row = { "Crane", "Terrace", "Stairs", "Market", "Watchtower", "Terrace", "Leap", "Terrace", "Drums" } },
+	{ Name = "Ten shadows", Row = { "Watchtower", "Terrace", "Slide", "Terrace", "Zigzag", "Market", "Stairs", "Terrace", "Leap" } },
+	{ Name = "Red moon run", IsMirrored = true, Row = { "Stairs", "Terrace", "Drums", "Terrace", "Leap", "Market", "Crane", "Terrace", "Zigzag" } },
 }
 
 ----------------------------------------------------------------------
 -- Putting a stage together
 ----------------------------------------------------------------------
 local START = 17 -- where the start roof ends
-local FINISH, FINISH_UP = VillageData.Finish.Along, VillageData.Finish.Up -- where the end platform begins
+local FINISH, FINISH_UP = VillageSize.Finish.Along, VillageSize.Finish.Up -- where the end platform begins
 local SHARED: { [string]: { Wide: number, Long: number } } = {
-	Terrace = { Wide = 66, Long = 12 },
-	Market = { Wide = 64, Long = 28 },
+	Terrace = { Wide = 112, Long = 14 },
+	Market = { Wide = 112, Long = 28 },
+	-- Where the routes part after the start, and come together before the finish. Those two are narrow.
+	First = { Wide = 112, Long = 24 },
+	Last = { Wide = 112, Long = 18 },
 }
 local START_WIDE = 15.2 -- studs from its middle to its side
 local WING = { Wide = 13, Long = 12 }
-local LEAST_GROW, MOST_GROW = 0.8, 1.45
-local SIDE, SIDE_AT_ENDS = 26, 22 -- studs from the middle to the outer routes. The start and the finish are narrower
+local LEAST_GROW, MOST_GROW = 0.8, 1.6
+local SIDE = 46 -- studs from the middle to the outer routes
+local OUTER = 9 -- half of how wide those are at most
+-- The rows of plain roofs on both sides of the middle.
+local BETWEEN = { From = 5, To = SIDE - OUTER - 6.5, Rows = 2 }
 local FINISH_WIDE = 17 -- studs from the middle where players land on the end platform
 local PUDDLE = 2.2 -- studs from the middle of a wet spot to its edge
 
 local VillageRoutes = {}
 
-VillageRoutes.On = true -- false brings back the first routes, by Crisp1237, with their trap doors and wet spots
+VillageRoutes.On = VillageSize.On -- false brings back the first routes, by Crisp1237, with their trap doors and wet spots
 VillageRoutes.Start, VillageRoutes.Finish = START, FINISH
 VillageRoutes.PanelHigh, VillageRoutes.LineAbove, VillageRoutes.Dive = PANEL_HIGH, LINE_ABOVE, DIVE
 VillageRoutes.SectionNames = {} :: { string }
@@ -604,7 +586,7 @@ local function draw(name: string, hard: number, side: number, along: number, up:
 			return easy + (hardest - easy) * hard
 		end,
 		lane = function(lane, x, wide)
-			local runner: Runner = { Name = lane, X = x, Along = along, Up = up, Wide = wide, Grow = grow[lane] or 1, Roofs = 0, Ways = {}, Rim = up, Beside = side - FLANK_GAP - BRIDGE / 2, Pieces = own }
+			local runner: Runner = { Name = lane, X = x, Along = along, Up = up, Wide = wide, Grow = grow[lane] or 1, Roofs = 0, Ways = {}, Pieces = own }
 			table.insert(runners, runner)
 			return runner
 		end,
@@ -637,6 +619,37 @@ function VillageRoutes.getLength(name: string, hard: number): number
 	return far / count + getEndGap(hard)
 end
 
+-- The plain roofs between the routes. The gaps of the two rows are never beside each other, and here and there
+-- something stands on a roof. They step up or down to the next shared roof.
+local function addBetween(pieces: { Piece }, hard: number, along: number, up: number, long: number, nextUp: number, number: number)
+	local wide = (BETWEEN.To - BETWEEN.From - 0.5) / BETWEEN.Rows
+	local rise = nextUp - up
+	local uneven = if math.abs(rise) > 6 then 0.4 else 1
+	for side = -1, 1, 2 do
+		for row = 1, BETWEEN.Rows do
+			local gap = 4 + 2.2 * hard + (if row == 1 then 0 else 0.6)
+			local count = math.max(math.round(long / (if row == 1 then 19 else 24)), 2)
+			local each = (long - gap * (count + 1)) / count
+			local x = side * (BETWEEN.From + (row - 0.5) * wide + (row - 1) * 0.5)
+			for index = 1, count do
+				local pick = index + row * 2 + number + (if side > 0 then 1 else 0)
+				local from = along + gap + (index - 1) * (each + gap)
+				local top = up + rise * (index - 0.5) / count + (pick % 3 - 1) * uneven
+				local isFlat = row == 1 or pick % 2 == 0
+				table.insert(pieces, { Kind = if isFlat then "Deck" else "Tiles", Route = "Between", X = x, Along = from, Up = top, Wide = wide, Long = each })
+				local middle = from + each / 2
+				if pick % 5 == 0 then
+					table.insert(pieces, { Kind = "Fence", Route = "Between", X = x, Along = middle, Up = top, Wide = wide - 0.6, Long = 1 })
+				elseif pick % 5 == 2 then
+					table.insert(pieces, { Kind = "Block", Route = "Between", X = x + side * 2, Along = middle, Up = top, Wide = 5, Long = 4, High = 3 })
+				elseif pick % 5 == 3 and isFlat then
+					table.insert(pieces, { Kind = "Beam", Route = "Between", X = x, Along = middle, Up = top, Wide = wide - 0.4, Long = 1.5 })
+				end
+			end
+		end
+	end
+end
+
 -- Adds one section to the pieces, exactly this long. Returns its routes.
 local function addSection(pieces: { Piece }, name: string, isMirrored: boolean?, hard: number, side: number, along: number, up: number, long: number, nextUp: number, traps: number): { Lane }
 	local gap = getEndGap(hard)
@@ -653,9 +666,6 @@ local function addSection(pieces: { Piece }, name: string, isMirrored: boolean?,
 	local lanes: { Lane } = {}
 	for _, runner in runners do
 		v.jump(runner, along + long - runner.Along, nextUp - runner.Up)
-		if along + long >= FINISH - 1 then
-			runner.X = math.clamp(runner.X, -FINISH_WIDE, FINISH_WIDE)
-		end
 		arrive(runner)
 		table.insert(lanes, { Name = runner.Name, Ways = runner.Ways })
 	end
@@ -686,7 +696,8 @@ function VillageRoutes.get(stage: number): Layout
 	local hard = getHard(stage)
 	local traps = if stage >= MORE_TRAPS_FROM then 2 elseif stage >= TRAPS_FROM then 1 else 0
 	-- What is left after everything is as long as it is written goes to all sections.
-	local left, sections, rise = FINISH - START, 0, 0
+	local lastGap = getEndGap(hard)
+	local left, sections, rise = FINISH - START - SHARED.First.Long - SHARED.Last.Long - lastGap, 0, 0
 	for _, name in entry.Row do
 		if SHARED[name] then
 			left -= SHARED[name].Long
@@ -699,13 +710,20 @@ function VillageRoutes.get(stage: number): Layout
 	end
 	local more, moreUp = left / sections, (FINISH_UP - rise) / sections
 
-	-- The start roof is narrow, so there is another one on both sides of it.
+	-- The start roof is narrow, so there are others on both sides of it, for everyone who cuts the corner.
 	local pieces: { Piece } = {}
 	for side = -1, 1, 2 do
-		table.insert(pieces, { Kind = "Deck", X = side * (START_WIDE + WING.Wide / 2), Along = START - WING.Long, Up = 0, Wide = WING.Wide, Long = WING.Long })
+		for index = 1, 2 do
+			table.insert(pieces, { Kind = "Deck", X = side * (START_WIDE + WING.Wide * (index - 0.5)), Along = START - WING.Long, Up = 0, Wide = WING.Wide, Long = WING.Long })
+		end
 	end
 	local all: { { Name: string, Lanes: { Lane } } } = {}
 	local along, up = START, 0
+	local function addWide(size: { Wide: number, Long: number })
+		table.insert(pieces, { Kind = "Terrace", X = 0, Along = along, Up = up, Wide = size.Wide, Long = size.Long })
+		along += size.Long
+	end
+	addWide(SHARED.First)
 	for index, name in entry.Row do
 		local shared = SHARED[name]
 		if shared then
@@ -713,12 +731,17 @@ function VillageRoutes.get(stage: number): Layout
 			along += shared.Long
 		else
 			local long = VillageRoutes.getLength(name, hard) + more
-			local side = if index == 1 or index == #entry.Row then SIDE_AT_ENDS else SIDE
-			local _, own = draw(name, hard, side, 0, 0, {}, 0)
+			local _, own = draw(name, hard, SIDE, 0, 0, {}, 0)
 			local nextUp = up + own + moreUp
-			table.insert(all, { Name = name, Lanes = addSection(pieces, name, entry.IsMirrored, hard, side, along, up, long, nextUp, traps) })
+			table.insert(all, { Name = name, Lanes = addSection(pieces, name, entry.IsMirrored, hard, SIDE, along, up, long, nextUp, traps) })
+			addBetween(pieces, hard, along, up, long, nextUp, stage + index)
 			along, up = along + long, nextUp
 		end
+	end
+	addWide(SHARED.Last)
+	for _, lane in all[#all].Lanes do
+		local x = lane.Ways[#lane.Ways].ToX
+		table.insert(lane.Ways, { Do = "Jump", X = math.clamp(x, -FINISH_WIDE, FINISH_WIDE), From = along, Up = up, ToX = math.clamp(x, -FINISH_WIDE, FINISH_WIDE), To = FINISH, ToUp = FINISH_UP })
 	end
 	made[stage] = { Name = entry.Name, Pieces = pieces, Sections = all }
 	return made[stage]

@@ -12,11 +12,12 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local VillageData = require(Shared:WaitForChild("VillageData"))
+local VillageSize = require(Shared:WaitForChild("VillageSize"))
 
 local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE, FIRE_CORE = Color3.fromRGB(255, 122, 30), Color3.fromRGB(255, 214, 96)
 local SUN_TEXTURE = "rbxasset://sky/sun.jpg" -- a soft glow on black, for light that adds up
-local NINJA = { Along = VillageData.Finish.Along + 14, Up = 112, Scale = 1.6 } -- high in the sky, right above the finish
+local NINJA = { Along = VillageSize.Finish.Along + 14, Up = 112, Scale = 1.6 } -- high in the sky, right above the finish
 local SHADOW_SCALE = 1.6
 local MOON = { X = 0, Along = 1150, Up = 450, Scale = 26 } -- behind the cliff
 local INK = Color3.fromRGB(16, 12, 22)

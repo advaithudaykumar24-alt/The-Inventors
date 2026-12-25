@@ -58,7 +58,7 @@ type Step = CourseLayouts.Step
 local GROUND = 60 -- height of the island's surface. Keep it a multiple of 4, for the terrain's cells.
 local SEA_REACH = 1024 -- how far the sea goes on each side
 local ISLAND_WIDTH = 60
-local ISLAND_SPACING = 140 -- from the middle of one island to the next
+local ISLAND_SPACING = 160 -- from the middle of one island to the next. The Ninja Village is 146 wide: see Shared/VillageSize
 local START_EDGE = -25 -- where the island ends and the parkour begins
 local HOUSE_FRONT = 25 -- where the island ends and the house begins
 

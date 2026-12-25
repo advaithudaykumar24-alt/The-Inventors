@@ -14,7 +14,7 @@ local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local V = Vector3.new
 
 -- The invisible walls keep players near the course, in its own strip between the islands.
-local WALL_X = 48 -- from the middle of the course to the middle of the wall
+local WALL_X = 48 -- from the middle of the course to the middle of the wall. See Size below too
 local WALL_LOW, WALL_HIGH = -30, 90 -- from the height of the start
 local WALL_BACK = 4 -- how far they reach back beside the island
 
@@ -103,10 +103,16 @@ local function buildRoundHouse(folder: Instance, frame: CFrame)
 	end
 end
 
+-- For a village of another size, with only the start of these roofs: AsianPo's longer and wider routes. See Shared/VillageSize.
+export type Size = { Finish: { Along: number, Up: number, Length: number }, Wall: number }
+
 -- start is the middle of the island's front edge. Returns how far away the finish begins, and how
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
-function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
+function VillageCourse.build(folder: Instance, start: Vector3, stage: number, size: Size?): (number, number)
 	for index, roof in VillageData.Stages[stage] do
+		if size and roof.Model ~= "Start" then
+			continue
+		end
 		-- What players see, and the simple invisible shapes they stand on.
 		local at = start + V(roof.X, roof.Up, -roof.Along)
 		local scale = V(roof.Wide, 1, roof.Long)
@@ -120,7 +126,8 @@ function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (
 			place(folder, solid, "Roof", frame, scale, true)
 		end
 	end
-	local finish = VillageData.Finish
+	local finish = if size then size.Finish else VillageData.Finish
+	local wallX = if size then size.Wall else WALL_X
 	local isTurned = stage >= VillageCourse.TurnedFrom
 	local edge = CFrame.new(start + V(0, finish.Up, -finish.Along))
 	if isTurned then
@@ -132,9 +139,9 @@ function VillageCourse.build(folder: Instance, start: Vector3, stage: number): (
 	local length = finish.Along + (if isTurned then TURNED_BACK else finish.Length) + WALL_BACK
 	local middle = start + V(0, (WALL_LOW + WALL_HIGH) / 2, WALL_BACK - length / 2)
 	for _, side in { -1, 1 } do
-		wall(folder, V(2, WALL_HIGH - WALL_LOW, length), middle + V(side * WALL_X, 0, 0))
+		wall(folder, V(2, WALL_HIGH - WALL_LOW, length), middle + V(side * wallX, 0, 0))
 	end
-	wall(folder, V(WALL_X * 2 + 2, WALL_HIGH - WALL_LOW, 2), middle + V(0, 0, -length / 2 - 1))
+	wall(folder, V(wallX * 2 + 2, WALL_HIGH - WALL_LOW, 2), middle + V(0, 0, -length / 2 - 1))
 	return finish.Along, finish.Up
 end
 

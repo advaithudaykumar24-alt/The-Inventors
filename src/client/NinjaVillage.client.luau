@@ -4,7 +4,8 @@
 -- so nothing here can be stood on. The course itself is in Server/VillageCourse.
 --
 -- The models are in ReplicatedStorage.NinjaVillageModels, only in the place and not in this repo.
--- Where everything stands is in Shared/VillageData, which is written by a script.
+-- Where everything stands is in Shared/VillageData, which is written by a script. Shared/VillageSize makes the
+-- village longer and wider than that.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,13 +13,14 @@ local Workspace = game:GetService("Workspace")
 
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local VillageData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageData"))
+local VillageSize = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageSize"))
 local VillageDrama = require(script.Parent:WaitForChild("VillageDrama"))
 
 local WORLD = 1
 local HOME_DISTANCE = 2000 -- studs. The town is much farther away.
 local BATCH = 25 -- pieces to place before waiting for the next frame
-local COURSE_END = 335 -- how far the course reaches
-local SHADOWS = 110 -- studs to the side of the course. Farther houses and trees have no shadow.
+local COURSE_END = 335 + VillageSize.Longer -- how far the course reaches
+local SHADOWS = 110 + VillageSize.Wider -- studs to the side of the course. Farther houses and trees have no shadow.
 -- In low graphics only some of these are drawn: one in so many.
 local LOW = { Tree = 3, House = 2 }
 
@@ -26,13 +28,14 @@ local LOW = { Tree = 3, House = 2 }
 -- the same, and a house that is ruined stays so in the stages after it.
 local RUINED: { [number]: number } = { [5] = 0.55, [6] = 0.66, [7] = 0.76, [8] = 0.84, [9] = 0.92, [10] = 1 } -- share of the houses
 local BURNING: { [number]: number } = { [5] = 0.16, [6] = 0.22, [7] = 0.3, [8] = 0.36, [9] = 0.46, [10] = 0.6 } -- share of the ruins near the course
-local FIRE_REACH = 150 -- studs to the side of the course
-local MOST_FIRES, LOW_FIRES, LIGHTS = 44, 12, 10
+local FIRE_REACH = 150 + VillageSize.Wider -- studs to the side of the course
+local FIRE_END = 420 + VillageSize.Longer
+local MOST_FIRES, LOW_FIRES, LIGHTS = 60, 12, 10
 local NINJA_FROM, NINJA_TO = 5, 7
 -- From this stage everything is turned around: the start is under the cliff, and players run away from
 -- it to the round house. The same as TurnedFrom in Server/VillageCourse.
 local TURNED_FROM = 8
-local TURNED = VillageData.Finish.Along
+local TURNED = VillageSize.Finish.Along
 
 local player = Players.LocalPlayer
 local map = Workspace:WaitForChild("Map")
@@ -49,18 +52,18 @@ local run = 0 -- goes up with every change, so an older one stops
 -- in the middle of its houses, so on this device they are taken off the map while it is there.
 local away: { Instance } = {}
 
-local function hideOthers(mine: Instance?)
+-- isVillage: whether this player is in the village. In the other worlds only the villages next door are taken off,
+-- because they are as big as those worlds.
+local function hideOthers(mine: Instance, isVillage: boolean)
 	for index = #away, 1, -1 do
-		if not mine or away[index] == mine then
-			away[index].Parent = map
+		local island = away[index]
+		if island == mine or (not isVillage and island:GetAttribute("Village") ~= true) then
+			island.Parent = map
 			table.remove(away, index)
 		end
 	end
-	if not mine then
-		return
-	end
 	for _, island in map:GetChildren() do
-		if island ~= mine and island:GetAttribute("Middle") then
+		if island ~= mine and island:GetAttribute("Middle") and (isVillage or island:GetAttribute("Village") == true) then
 			table.insert(away, island)
 			island.Parent = nil
 		end
@@ -117,11 +120,14 @@ local function build(island: Instance, stage: number, isLow: boolean)
 			part.Size = info.Size
 			part.Parent = folder
 		end
-		VillageDrama.addShadows(folder, place)
+		VillageDrama.addShadows(folder, function(x, along, up)
+			return place(x, along + VillageSize.Longer, up) -- on the cliff
+		end)
 	elseif stage >= NINJA_FROM and stage <= NINJA_TO then
 		VillageDrama.addNinja(folder, CFrame.new(start))
 	end
 
+	local groundTimes, groundMoves = VillageSize.getGround()
 	local count, line_ = 0, 0
 	local skipped = { Tree = 0, House = 0 }
 	for line in string.gmatch(VillageData.Scenery, "[^\n]+") do
@@ -131,7 +137,8 @@ local function build(island: Instance, stage: number, isLow: boolean)
 		end
 		local piece = string.split(line, ",")
 		local name, kind = piece[1], piece[2]
-		local x, along, up = tonumber(piece[3]) :: number, tonumber(piece[4]) :: number, tonumber(piece[5]) :: number
+		local up = tonumber(piece[5]) :: number
+		local x, places = VillageSize.spread(name, kind, tonumber(piece[3]) :: number, tonumber(piece[4]) :: number)
 		local turn, scale = tonumber(piece[6]) :: number, tonumber(piece[7]) :: number
 		if kind == "House" or kind == "Tree" then
 			if isLow then
@@ -154,25 +161,33 @@ local function build(island: Instance, stage: number, isLow: boolean)
 			continue
 		end
 		local info = VillageData.Models[name]
-		local part = template:Clone()
-		part.Anchored = true
-		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-		part.Size = info.Size * scale
-		local frame = place(x, along, up) * CFrame.Angles(0, turn, 0)
-		part.CFrame = frame * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
-		local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < COURSE_END)
-		part.CastShadow = isNear and kind ~= "Flat" and not isLow
-		part.Parent = folder
-		if isRuin and fires < mostFires and math.abs(x) < FIRE_REACH and along > -90 and along < 420 and line_ * 0.754878 % 1 < burning then
-			fires += 1
-			local spot = fireSpots[line_ % #fireSpots + 1]
-			VillageDrama.addFire(folder, frame * CFrame.new(spot * scale), 1.5 + line_ % 3 * 0.35, not isLow and fires % 2 == 1, not isLow and fires <= LIGHTS, not isLow)
+		local times = Vector3.one * scale
+		if name == "Ground" then
+			times, places = Vector3.new(1, 1, groundTimes), { groundMoves }
+		else
+			times *= Vector3.new(VillageSize.getWidth(name), 1, 1)
 		end
-		count += 1
-		if count % BATCH == 0 then
-			task.wait()
-			if run ~= mine then
-				return
+		for index, along in places do
+			local part = template:Clone()
+			part.Anchored = true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part.Size = info.Size * times
+			local frame = place(x, along, up) * CFrame.Angles(0, turn, 0)
+			part.CFrame = frame * CFrame.new(info.Middle * times) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
+			local isNear = kind == "Fixed" or (math.abs(x) < SHADOWS and along > -60 and along < COURSE_END)
+			part.CastShadow = isNear and kind ~= "Flat" and not isLow
+			part.Parent = folder
+			if isRuin and fires < mostFires and math.abs(x) < FIRE_REACH and along > -90 and along < FIRE_END and (line_ + index * 7 - 7) * 0.754878 % 1 < burning then
+				fires += 1
+				local spot = fireSpots[line_ % #fireSpots + 1]
+				VillageDrama.addFire(folder, frame * CFrame.new(spot * scale), 1.5 + line_ % 3 * 0.35, not isLow and fires % 2 == 1, not isLow and fires <= LIGHTS, not isLow)
+			end
+			count += 1
+			if count % BATCH == 0 then
+				task.wait()
+				if run ~= mine then
+					return
+				end
 			end
 		end
 	end
@@ -195,7 +210,7 @@ local function update()
 	local playing = player:GetAttribute("PlayStage")
 	local stage = if type(playing) == "number" then playing else 1
 	local wanted = `{island.Name} {stage} {Settings.get("LowGraphics")}`
-	hideOthers(if isThere then island else nil)
+	hideOthers(island, isThere)
 	if not isThere then
 		if village then
 			run += 1

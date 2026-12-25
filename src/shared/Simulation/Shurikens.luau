@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
 
 local group = {}
 
@@ -30,7 +31,7 @@ group.REACH = 45 -- studs that it flies
 local WORLD = 1
 local SIDE = 15 -- studs from the player to the smoke, so it is on the screen
 local EDGE = 50 -- the smoke is never farther than this from the middle of the course: houses stand there
-local COURSE = 262 -- no new ones after this many studs, close to the safe zone
+local COURSE = VillageSize.Finish.Along - 14 -- no new ones after this many studs, close to the safe zone
 local CHEST = 3 -- studs above the roof
 local RISE = 4 -- how much higher or lower than the player the next roof can be, in studs
 local PUSH_TIME, PUSH_SPEED = 0.2, 26
@@ -98,7 +99,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local start = getNumber(root, "ShurikenStart")
 	local middle = group.getMiddle(player)
 	local along = VillageData.Start.Z - root.Position.Z
-	if not middle or along <= 0 or along > VillageData.Finish.Along then
+	if not middle or along <= 0 or along > VillageSize.Finish.Along then
 		if start ~= 0 then
 			root:SetAttribute("ShurikenStart", 0)
 			root:SetAttribute("ShurikenCount", 0)

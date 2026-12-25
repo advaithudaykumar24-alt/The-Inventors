@@ -38,7 +38,7 @@ return {
 	-- odds (see Economy.Stages), and the last world gets closer to BestOdds.
 	BestOdds = { 32, 34, 21.3, 10, 2.7 },
 	Levels = {
-		{ World = "Ninja Village", RunTime = 50, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
+		{ World = "Ninja Village", RunTime = 95, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
 		{ World = "Bellfall Dunes", RunTime = 55, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
 		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
 		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },

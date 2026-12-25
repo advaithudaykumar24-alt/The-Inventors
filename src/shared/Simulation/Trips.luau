@@ -23,6 +23,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
 local VillageRoutes = require(ReplicatedStorage.Shared.VillageRoutes)
 local Shurikens = require(script.Parent.Shurikens)
 
@@ -110,7 +111,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local now = time()
 	local middle = Shurikens.getMiddle(player)
 	local along = VillageData.Start.Z - root.Position.Z
-	if not middle or along <= 0 or along > VillageData.Finish.Along then
+	if not middle or along <= 0 or along > VillageSize.Finish.Along then
 		for _, name in { "TripAt", "TripInfo" } do
 			if getNumber(root, name) ~= 0 then
 				root:SetAttribute(name, 0)

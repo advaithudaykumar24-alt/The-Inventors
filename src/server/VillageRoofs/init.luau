@@ -3,8 +3,8 @@
 -- and what the small things look like in Look. MapBuilder uses it.
 --
 -- The houses are Crisp1237's models, in other sizes and colours. The start roof, the finish and the walls beside
--- the course are still built by VillageCourse. Its own roofs, the first routes, make room for these. To bring
--- them back, set ON to false in Shared/VillageRoutes.
+-- the course are still built by VillageCourse. To bring back its own roofs, the first routes, set On to false in
+-- Shared/VillageSize.
 --
 -- Only invisible parts are solid, and everything players see is walk-through, so the camera never gets stuck.
 -- The solid parts are called Roof, like in VillageCourse. Bars and ropes have a tag for Simulation/Parkour.
@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local VillageRoutes = require(ReplicatedStorage.Shared.VillageRoutes)
+local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
 local VillageCourse = require(script.Parent.VillageCourse)
 local Look = require(script.Look)
 
@@ -27,6 +28,7 @@ local FENCE_HIGH = 3.2
 local BEAM_ABOVE, BEAM_THICK = 3.8, 0.8 -- players slide under it, or jump over it
 local BRIDGE_THICK = 1.2
 local WALL_DEEP = 9 -- the houses behind a wall to run along
+local MARKET = 64 -- how wide the big market roof is
 
 -- The solid part of the roof of each model, and of its walls, as wide and as long as it is made.
 local MODELS: { [string]: { Roof: Vector3, Walls: Vector3 } } = {
@@ -113,23 +115,10 @@ function VillageRoofs.isOn(): boolean
 	return VillageRoutes.On
 end
 
--- The first routes: every roof between the start and the finish.
-local function clearOld(folder: Instance, start: Vector3, finish: number)
-	for _, part in folder:GetChildren() do
-		if part:IsA("BasePart") and (part.Name == "Roof" or string.match(part.Name, "^Step%d")) then
-			local along = start.Z - part.Position.Z
-			if along > VillageRoutes.Start and along < finish then
-				part:Destroy()
-			end
-		end
-	end
-end
-
 -- start is the middle of the island's front edge. Returns how far away the finish begins, and how much higher it
 -- is, like VillageCourse.build.
 function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (number, number)
-	local finish, finishUp = VillageCourse.build(folder, start, stage)
-	clearOld(folder, start, finish)
+	local finish, finishUp = VillageCourse.build(folder, start, stage, VillageSize)
 
 	local extras = Instance.new("Folder") -- LowGraphics hides what is in it
 	extras.Name = "World"
@@ -148,24 +137,31 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 			return Look.tool(folder, extras, base)
 		end
 
-		if kind == "Deck" or kind == "Flank" then
+		if kind == "Deck" then
 			house(folder, "Deck", top, wide, long, getTint(index), index % 2 == 0)
-			if kind == "Deck" then
+			if wide > 9 then
 				-- At an outer corner, where nobody has to run.
 				local side = if x == 0 then (if index % 2 == 0 then 1 else -1) else math.sign(x)
 				Look.thing(tool(at(x + side * (wide / 2 - 1), up, along + long - 1.6)), index)
 			end
 		elseif kind == "Terrace" then
-			local count = 4
+			local count = math.round(wide / 16)
 			local each = wide / count
 			for part = 1, count do
 				house(folder, "Deck", top * C((part - 0.5 - count / 2) * each, 0, 0), each, long, getTint(index + part), part % 2 == 0)
 			end
 			for side = -1, 1, 2 do
-				Look.lamp(tool(top * C(side * each * 0.82, 0, 0)))
+				Look.lamp(tool(top * C(side * 13.5, 0, 0)))
+				Look.lamp(tool(top * C(side * (wide / 2 - 8), 0, 0)))
 			end
 		elseif kind == "Market" then
-			house(folder, "Hub", top, wide, long)
+			-- The market in the middle, with flat roofs on both sides of it.
+			local beside = (wide - MARKET) / 4
+			house(folder, "Hub", top, MARKET, long)
+			for part = 0, 3 do
+				local x2 = (if part < 2 then -1 else 1) * (MARKET / 2 + (part % 2 + 0.5) * beside)
+				house(folder, "Deck", top * C(x2, 0, 0), beside, long, getTint(index + part), part % 2 == 0)
+			end
 		elseif kind == "Tiles" then
 			house(folder, TILED[index % #TILED + 1], top, wide, long, getTint(index))
 		elseif kind == "Tower" then
@@ -206,7 +202,7 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 		elseif kind == "Panel" then
 			local high, side = piece.High :: number, piece.Side :: number
 			solid(folder, V(wide, high, long), top)
-			-- On the outside of the course the wall belongs to tall houses. In an alley there are houses already.
+			-- On the outside of the course the wall belongs to tall houses. In an alley it stands on its own posts.
 			local isOutside = not isInAlley and side == math.sign(x)
 			if isOutside then
 				local count = math.max(math.round(long / 13), 1)
@@ -216,7 +212,7 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 				end
 			end
 			local above = VillageRoutes.PanelHigh
-			Look.panel(tool(at(x, up - above, along)), long, above - high, above, wide, side, index, isOutside or isInAlley)
+			Look.panel(tool(at(x, up - above, along)), long, above - high, above, wide, side, index, isOutside)
 		elseif kind == "Bar" then
 			local bar = Instance.new("Part")
 			bar.Name = "Bar"
@@ -241,7 +237,8 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 		elseif kind == "Pad" then
 			local floats = piece.Floats == true
 			local thick = if floats then 1 else 0.7
-			local pad = solid(folder, V(wide, thick, long), at(x, up, along))
+			-- On a roof the solid part is almost level with it. At a step, runners lost their speed and hardly flew.
+			local pad = if floats then solid(folder, V(wide, thick, long), at(x, up, along)) else solid(folder, V(wide, 0.2, long), at(x, up - 0.5, along))
 			CollectionService:AddTag(pad, "Bounce")
 			Look.pad(tool(at(x, up, along)), wide, thick, floats)
 		elseif kind == "Seals" then
