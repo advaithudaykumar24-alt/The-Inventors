@@ -127,7 +127,7 @@ local function addMoon(folder: Instance, start: CFrame, near: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.CanvasSize = Vector2.new(512, 512)
-	gui.LightInfluence = 0
+	gui.LightInfluence, gui.Brightness = 0, 1.7
 	gui.Parent = moon
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "MoonPicture"
@@ -136,11 +136,11 @@ local function addMoon(folder: Instance, start: CFrame, near: number)
 	picture.Image = MOON_PICTURE
 	picture.Parent = gui
 	moon.Parent = folder
-	-- Behind it on the same line of sight.
+	-- Behind it on the same line of sight. The shell of the violet sky is close behind, and would cut a bigger one.
 	local way = (spot - EYE).Unit
-	local back = VillageDrama.holder(start * CFrame.new(spot + way * (if isNear then 70 else 260)))
+	local back = VillageDrama.holder(start * CFrame.new(spot + way * (if isNear then 5 else 260)))
 	local shine = SHINE_WHITE:Lerp(sky, 0.35)
-	for _, ring in if isNear then { { 72, 0.16 }, { 44, 0.2 } } else { { 110, 0.16 }, { 60, 0.22 } } do
+	for _, ring in if isNear then { { 46, 0.16 }, { 32, 0.2 } } else { { 110, 0.16 }, { 60, 0.22 } } do
 		VillageDrama.glow(back, ring[1] * size, ring[1] * size, 0, shine, ring[2], 0)
 	end
 	back.Parent = folder
