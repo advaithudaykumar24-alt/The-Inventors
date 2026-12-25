@@ -20,6 +20,7 @@ local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
+local GiantBeams = require(ReplicatedStorage.Shared.Simulation.GiantBeams)
 local Trips = require(ReplicatedStorage.Shared.Simulation.Trips)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 
@@ -232,7 +233,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 		Debris:AddItem(model, 2)
 	end
 
-	local what = if player:GetAttribute("PlayLevel") == 2 then "A giant's beam" else "A shuriken"
+	local what = "A shuriken"
 	local left = #delivery.Stack
 	if left == 0 and #delivery.Dropped == 0 then
 		local after = if delivery.Rescue then "box away!" else "hero away! Try again."
@@ -514,6 +515,19 @@ local function checkPlayer(player: Player)
 
 	if not character or not humanoid or not root or (delivery and delivery.Character ~= character) then
 		fail(player) -- died, reset or respawned
+		return
+	end
+
+	-- A giant's beam turned them and their heroes to dust, so they start again from the beginning.
+	if GiantBeams.getHit(humanoid) > 0 then
+		if GiantBeams.isGone(humanoid) then
+			if delivery then
+				local what = describe(delivery)
+				stopCarrying(player)
+				notify:FireClient(player, "Fail", `A giant's beam turned you to dust! You lost {what}.`)
+			end
+			IslandService.sendHome(player)
+		end
 		return
 	end
 

@@ -1,8 +1,8 @@
 --!strict
 -- Free running: jumping over things, running up and along walls, hanging from edges, swinging on bars, riding
 -- lines, sliding, rolling and tricks. It is made to feel like a parkour game with realistic movement: speed is
--- kept, and landing well matters. Only in the Ninja Village for now, because the other worlds are waiting for
--- their new maps: see isAllowed. Everywhere else players just run, jump twice and dash.
+-- kept, and landing well matters. In the Ninja Village and in the bone desert (World 2), because the other worlds
+-- are waiting for their new maps: see isAllowed. Everywhere else players just run, jump twice and dash.
 --
 --   Numbers  every speed, time and distance
 --   Probe    finds walls, edges, bars, lines and seals
@@ -27,6 +27,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(script.Parent.Parent.Config)
 local VillageData = require(script.Parent.Parent.VillageData)
 local VillageSize = require(script.Parent.Parent.VillageSize)
+local DuneData = require(script.Parent.Parent.DuneData)
+local GiantBeams = require(script.Parent.GiantBeams)
 local Shurikens = require(script.Parent.Shurikens)
 local Numbers = require(script.Numbers)
 local Parry = require(script.Parry)
@@ -879,6 +881,9 @@ end
 
 -- Kicks a shuriken away. The key has to come just before it hits, and then the kick waits for it.
 local function tryParry(me: Me)
+	if not Shurikens.getMiddle(me.Player) then
+		return -- the beams of World 2 use the same attributes, and nobody can kick those away
+	end
 	local state, input, numbers = me.State, me.Input, Numbers.Parry
 	local left = Parry.getTime(me.Player, me.Root, me.Now)
 	if not left or left > numbers.Early then
@@ -1142,7 +1147,10 @@ local function start(me: Me)
 end
 
 -- Another script holds the player: they slipped, fell into a trap, or were hit.
-local function isHeldElsewhere(root: BasePart, now: number): boolean
+local function isHeldElsewhere(humanoid: Humanoid, root: BasePart, now: number): boolean
+	if GiantBeams.getHit(humanoid) > 0 then
+		return true
+	end
 	local push, trip = root:GetAttribute("ShurikenPush"), root:GetAttribute("TripAt")
 	if type(push) == "number" and now < push then
 		return true
@@ -1161,8 +1169,23 @@ local function isInVillage(player: Player, place: Vector3): boolean
 	return along > -BEHIND and along < VillageSize.Finish.Along + AROUND
 end
 
+-- The same for the bone desert, which has the length and the walls that Crisp1237 gave it.
+local DUNE_AROUND = 54
+local function isInDunes(player: Player, place: Vector3): boolean
+	local middle = GiantBeams.getCourse(player)
+	if not middle or math.abs(place.X - middle) > DUNE_AROUND then
+		return false
+	end
+	local along = DuneData.Start.Z - place.Z
+	return along > -BEHIND and along < DuneData.Finish.Along + DUNE_AROUND
+end
+
+local function isOnCourse(player: Player, place: Vector3): boolean
+	return isInVillage(player, place) or isInDunes(player, place)
+end
+
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
-	if not isInVillage(player, root.Position) then
+	if not isOnCourse(player, root.Position) then
 		if State.clear(humanoid) then
 			humanoid.EvaluateStateMachine = true
 		end
@@ -1191,7 +1214,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		InAir = isOwn or humanoid.FloorMaterial == Enum.Material.Air,
 	}
 
-	if humanoid.Health <= 0 or humanoid.Sit or root.Anchored or isHeldElsewhere(root, now) then
+	if humanoid.Health <= 0 or humanoid.Sit or root.Anchored or isHeldElsewhere(humanoid, root, now) then
 		if state.Move ~= MOVES.None then
 			enter(me, MOVES.None)
 		end
@@ -1225,7 +1248,7 @@ end
 function group.isAllowed(player: Player): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and root:IsA("BasePart") and isInVillage(player, root.Position)
+	return root ~= nil and root:IsA("BasePart") and isOnCourse(player, root.Position)
 end
 
 -- Whether a move steers the player, so a dash has to wait.

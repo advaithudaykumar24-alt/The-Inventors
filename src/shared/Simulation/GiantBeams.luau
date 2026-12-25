@@ -1,7 +1,8 @@
 --!strict
 -- The beams of the giants in World 2, by Crisp1237. From Stage 8 one of them charges on a steady beat,
--- aims at the player and fires. A hit knocks the player off their feet and one of their heroes away
--- (CarryService does that).
+-- aims at the player and fires. One hit turns the player and their heroes to dust, and they start again
+-- from the beginning: they are held where they are while Client/BeamDust shows it, and after DUST_TIME
+-- CarryService sends them home. BeamHit and BeamAt on the Humanoid are when that began, in time(), and where.
 --
 -- First its thin line follows the player. Then it locks on one place for LOCK seconds, and fires there:
 -- * every odd beam is aimed ahead of a player who is running, so wait a moment before going on;
@@ -13,8 +14,8 @@
 -- in World 1. So this uses theirs:
 -- ShurikenStart (when they stepped onto the course, 0 on the start roof), ShurikenCount (which beam
 -- this is), ShurikenHeight (the last beam that locked), ShurikenFrom (the place it locked on),
--- ShurikenWay (1 or -1: to which side it pushes), ShurikenHit (the last one that hit) and ShurikenPush
--- (when the push ends). Client/DuneGiants draws from them.
+-- ShurikenWay (1 or -1: which side it comes from, 0 for no beam) and ShurikenHit (the last one that hit).
+-- Client/DuneGiants draws from them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -40,18 +41,29 @@ local NEAREST = 3 -- only so many of them take turns: the closest ones, beside t
 local WANDER = 0.16 -- radians per second: there and back in about 40 seconds
 local LEAD = 0.85 -- seconds that it aims ahead. A bit more than LOCK, so there is room to stop
 local LAST = 262 -- no new ones after this many studs, close to the safe zone
-local PUSH_TIME, PUSH_SPEED = 0.2, 10
 local FOOT, DOWN = Vector3.new(1.4, 0.4, 1.4), Vector3.new(0, -3.6, 0) -- the same as in Crumble
-local LIFT = 20 -- studs per second upwards
+
+group.DUST_TIME = 1.5 -- seconds from a hit until they are sent home
 
 local function getNumber(item: Instance, name: string): number
 	local value = item:GetAttribute(name)
 	return if type(value) == "number" then value else 0
 end
 
--- The middle of the player's own course, while they play a stage with beams.
-function group.getMiddle(player: Player): number?
-	if player:GetAttribute("PlayLevel") ~= WORLD or not group.getPeriod(player) then
+-- When a beam hit this player, or 0.
+function group.getHit(humanoid: Humanoid): number
+	return getNumber(humanoid, "BeamHit")
+end
+
+-- Whether they are all dust by now, for CarryService.
+function group.isGone(humanoid: Humanoid): boolean
+	local hit = group.getHit(humanoid)
+	return hit > 0 and time() >= hit + group.DUST_TIME
+end
+
+-- The middle of the player's own course in the bone desert, in any stage.
+function group.getCourse(player: Player): number?
+	if player:GetAttribute("PlayLevel") ~= WORLD then
 		return nil
 	end
 	local map = Workspace:FindFirstChild("Map")
@@ -62,6 +74,11 @@ function group.getMiddle(player: Player): number?
 	end
 	local middle = island:GetAttribute("Middle")
 	return if type(middle) == "number" then middle else nil
+end
+
+-- The same, but only while they play a stage with beams.
+function group.getMiddle(player: Player): number?
+	return if group.getPeriod(player) then group.getCourse(player) else nil
 end
 
 function group.getPeriod(player: Player): number?
@@ -121,8 +138,12 @@ local function canWait(humanoid: Humanoid, root: BasePart): boolean
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	local hit = group.getHit(humanoid)
 	if player:GetAttribute("PlayLevel") ~= WORLD then
-		return -- Shurikens has the attributes there
+		if hit ~= 0 then
+			humanoid:SetAttribute("BeamHit", 0)
+		end
+		return -- Shurikens has the other attributes there
 	end
 	local now = time()
 	local start = getNumber(root, "ShurikenStart")
@@ -136,6 +157,17 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			root:SetAttribute("ShurikenWay", 0)
 			root:SetAttribute("ShurikenHit", 0)
 		end
+		if hit ~= 0 then
+			humanoid:SetAttribute("BeamHit", 0)
+		end
+		return
+	end
+	if hit > 0 then -- they turn to dust where they are
+		local at = humanoid:GetAttribute("BeamAt")
+		if typeof(at) == "Vector3" then
+			root.CFrame += at - root.Position
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
 		return
 	end
 	if start == 0 then
@@ -175,14 +207,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		local share = math.clamp(offset:Dot(line.Unit), 0, line.Magnitude + group.PAST)
 		if (offset - line.Unit * share).Magnitude < group.RADIUS and (root.Position - place).Magnitude < ZONE then
 			root:SetAttribute("ShurikenHit", count)
-			root:SetAttribute("ShurikenPush", now + PUSH_TIME)
-			local velocity = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, LIFT), velocity.Z)
+			humanoid:SetAttribute("BeamHit", now)
+			humanoid:SetAttribute("BeamAt", root.Position)
+			root.AssemblyLinearVelocity = Vector3.zero
 		end
-	end
-	if now < getNumber(root, "ShurikenPush") then
-		local velocity = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(way * PUSH_SPEED, velocity.Y, velocity.Z)
 	end
 end
 
