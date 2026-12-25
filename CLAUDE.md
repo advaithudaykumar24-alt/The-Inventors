@@ -593,7 +593,7 @@ Crisp1237's request, built by Crisp1237's Claude (`village-toad`, on top of `dun
 - `Shared/Simulation/Toad` decides everything from `time()`, so nothing is random. `ToadAt` and `ToadFrom` on the `Humanoid` are when and where a player was caught. `Client/ToadScene` draws it, and turns the camera to it (not with reduced motion). The numbers are at the top of `Toad`.
 - `Client/ToadScene` takes the houses and trees away while a toad sits there, and puts them back when it leaves. `Client/NinjaVillage` marks what always stays with `Stays`.
 - **Changed in AsianPo's scripts:** `Simulation` loads `Toad`. `Parkour` and `Shelter` leave a player alone who was swallowed: no moves and no shurikens. `BossChase` ends the chase then, and it begins again from the start. Otherwise the Lantern Maw would catch everyone who is spat back.
-- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught. The first version is in the live place since 2026-12-26 (version 273). The random places and the way back to the start (`toad-start`) are **not in the live place yet**.
+- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught. The first version is in the live place since 2026-12-26 (version 273). The random places and the way back to the start (`toad-start`) are there since version 275. Tested there with one player: swallowed twice in Stage 10 with two heroes and the boss behind.
 
 ### Free running in the Ninja Village
 
