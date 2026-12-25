@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
 
@@ -13,18 +14,13 @@ folder.Name = "FighterPictures"
 
 local FighterPictures = {}
 
--- The model's name. HeroCards and Pets on the player's device use the same names.
-function FighterPictures.getName(id: string, modifier: string?): string
-	return if modifier then `{id}/{modifier}` else id
-end
-
--- Makes sure there is a model of this fighter with this modifier. Modifier looks are only
--- built once someone owns one.
-function FighterPictures.add(id: string, modifier: string?)
-	local name = FighterPictures.getName(id, modifier)
-	local fighter = Fighters[id]
-	if fighter and not folder:FindFirstChild(name) then
-		local model = FighterModels.create(fighter, true, modifier)
+-- Makes sure there is a model of this fighter with its modifier and crest. Those looks are only built once
+-- someone owns one. Economy.getPicture has the names, also for HeroCards and Pets on the player's device.
+function FighterPictures.add(fighter: Economy.Owned)
+	local name = Economy.getPicture(fighter)
+	local design = Fighters[fighter.Id]
+	if design and not folder:FindFirstChild(name) then
+		local model = FighterModels.create(design, true, fighter.Modifier, fighter.Evolved)
 		model.Name = name
 		model.Parent = folder
 	end
@@ -32,7 +28,7 @@ end
 
 function FighterPictures.start()
 	for id in Fighters do
-		FighterPictures.add(id)
+		FighterPictures.add({ Id = id })
 	end
 	folder.Parent = ReplicatedStorage
 end

@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
@@ -158,7 +159,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 			slot.Plus.Visible = design == nil
 			slot.Name.Text = if design then (Config.Abilities :: any)[design.Class].Name else "Empty"
 			slot.Name.TextColor3 = if design then Colors.White else Colors.Soft
-			local wanted = if hero then `{hero.Id}/{hero.Modifier or ""}` else ""
+			local wanted = if hero then Economy.getPicture(hero :: Economy.Owned) else ""
 			if wanted ~= slot.Shown then
 				slot.Shown = wanted
 				if slot.Picture then
@@ -172,7 +173,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 				end
 				if hero then
 					slot.Neon = HeroCards.light(slot.Button, hero.Id)
-					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2))
+					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2), false, hero.Evolved)
 				end
 			end
 		end

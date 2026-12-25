@@ -29,6 +29,8 @@ export type OwnedFighter = {
 	Relics: { string }?, -- ids from Economy.Relics
 	Pet: boolean?, -- a small copy follows the player
 	Ability: number?, -- the hotbar slot its ability is in, or nil
+	Evolved: boolean?, -- other copies have merged into it
+	Training: number?, -- levels of training for the hero squad, or nil without any
 }
 
 export type Music = {
@@ -57,6 +59,8 @@ export type SquadTrip = {
 	Time: number, -- seconds that it takes
 	Fall: number?, -- the section where they fall
 	Cleared: boolean?, -- they made it, and wait for the player to choose: Bank or Push
+	Slip: number?, -- the section where a skill saves them from a fall, until they are past it
+	HasSlipped: boolean?, -- that only works once for all stages in a row
 }
 -- The hero squad in a save. SquadService changes it, and Shared/Squad explains it.
 export type SquadSave = {
@@ -64,6 +68,7 @@ export type SquadSave = {
 	Trip: SquadTrip?,
 	Fallen: { Boxes: number, Stage: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
 	Sent: number, -- how many trips there were
+	SinceArcane: number, -- boxes opened since the last Arcane hero
 	HadGift: boolean?, -- the first heroes, for players without any
 }
 
@@ -175,6 +180,7 @@ local function prepareSquad(data: SaveStore.Data)
 	end
 	saved.Boxes = boxes
 	saved.Sent = wholeNumber(saved.Sent, 0)
+	saved.SinceArcane = wholeNumber(saved.SinceArcane, 0)
 	local trip = saved.Trip
 	if type(trip) ~= "table" or type(trip.Heroes) ~= "table" or type(trip.At) ~= "number" then
 		saved.Trip = nil
@@ -182,10 +188,11 @@ local function prepareSquad(data: SaveStore.Data)
 		trip.At = math.min(trip.At, os.time()) -- a server with a wrong clock can't make a trip last for days
 		trip.Stage = if Squad.isStage(trip.Stage) then trip.Stage else 1
 		trip.Row = math.clamp(wholeNumber(trip.Row, 1), 1, #Config.Squad.Rows)
-		trip.Time = Squad.getTime(if type(trip.Time) == "number" then trip.Time else nil)
+		trip.Time = Squad.repairTime(trip.Time)
 		if trip.Fall ~= nil and not Squad.isSection(trip.Stage, trip.Fall) then
 			trip.Fall = 1 -- the course has changed since
 		end
+		trip.Slip = if Squad.isSection(trip.Stage, trip.Slip) then trip.Slip else nil
 	end
 	local fallen = saved.Fallen
 	if type(fallen) ~= "table" or wholeNumber(fallen.Boxes, 0) < 1 then
@@ -238,6 +245,9 @@ local function prepare(data: SaveStore.Data)
 		if Fighters[fighter.Id] then
 			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
 		end
+		fighter.Evolved = if fighter.Evolved == true then true else nil
+		local training = math.min(wholeNumber(fighter.Training, 0), Squad.MostTraining)
+		fighter.Training = if training > 0 then training else nil
 		local worn: { string } = {}
 		for _, id in if type(fighter.Relics) == "table" then fighter.Relics else {} do
 			if Economy.getRelic(id) and #worn < Config.RelicsPerFighter then
@@ -504,7 +514,17 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet, Ability = fighter.Ability })
+			table.insert(owned, {
+				Key = key,
+				Id = fighter.Id,
+				Modifier = Economy.getModifier(fighter.Modifier),
+				Spot = fighter.Spot,
+				Relics = if fighter.Relics then table.clone(fighter.Relics) else nil,
+				Pet = fighter.Pet,
+				Ability = fighter.Ability,
+				Evolved = fighter.Evolved,
+				Training = fighter.Training,
+			})
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -595,7 +615,6 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 	return true
 end
 
--- Moves a fighter's relics back to the player's spare ones.
 -- The player's squad, or nothing while the save is loading. This is the save itself, not a copy: only SquadService
 -- changes it.
 function PlayerData.getSquad(player: Player): SquadSave?
@@ -610,11 +629,55 @@ local function isAway(data: SaveStore.Data, key: string): boolean
 	return trip ~= nil and table.find(trip.Heroes, key) ~= nil
 end
 
+-- Moves a fighter's relics back to the player's spare ones.
 local function returnRelics(data: SaveStore.Data, fighter: { [string]: any })
 	for _, name in fighter.Relics or {} do
 		data.Relics[name] = (data.Relics[name] or 0) + 1
 	end
 	fighter.Relics = nil
+end
+
+-- Buys the next level of training for a hero.
+function PlayerData.trainFighter(player: Player, key: string): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local chosen = data and data.Fighters[key]
+	local price = if chosen and Fighters[chosen.Id] and Squad.isOn() then Squad.getTrainingPrice(chosen) else nil
+	if not visit or not data or not price or data.Yen < price then
+		return false
+	end
+	data.Yen -= price
+	chosen.Training = (chosen.Training or 0) + 1
+	show(visit)
+	announceChange(player)
+	return true
+end
+
+-- Merges copies into a hero, and says whether it worked. Only plain ones that nobody uses are taken, and their
+-- relics go back to the player. All of it happens together, or nothing does.
+function PlayerData.evolveFighter(player: Player, key: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or chosen.Evolved or not Fighters[chosen.Id] or not Squad.isOn() then
+		return false
+	end
+	local needed = Squad.getCopies(chosen.Id) - 1
+	local copies: { string } = {}
+	for other, fighter in data.Fighters do
+		if #copies < needed and other ~= key and fighter.Id == chosen.Id and Squad.isSpare(fighter) and not isAway(data, other) then
+			table.insert(copies, other)
+		end
+	end
+	if #copies < needed then
+		return false
+	end
+	for _, other in copies do
+		returnRelics(data, data.Fighters[other])
+		data.Fighters[other] = nil
+	end
+	chosen.Evolved = true
+	announceChange(player)
+	return true
 end
 
 -- Every fighter the player has ever owned, by id. This is a copy.

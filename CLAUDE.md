@@ -651,6 +651,29 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-s
 - **Tested by Claude in the live place with one player:** the 2 boxes of the old save, two real 2-minute trips, a rescue that shurikens ended, a choice without an answer that banked 2 boxes, and no script errors. On the same roof the shuriken prompt came without a squad and while carrying, and never while only the squad ran.
 - **Not tested:** pushing to the next stage and a rescue that works in the live place, losing some of the boxes in a rescue where each stands for several, a robot's or person's whole rescue on the later stages, low graphics and reduced motion with these changes, a controller, two or more players, a real phone, and whether the rewards feel right with short trips.
 
+#### Stronger squads (step 3)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squad-push`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+
+- **Every hero has a skill for the whole squad,** by the ability it has. The better one comes on top once the hero has evolved. The same skill twice counts once, so a mixed squad is better. The numbers are in `Config.Squad`, and `Shared/Squad` works everything out for the server and the screen.
+
+| Ability | Skill | After evolving |
+|---|---|---|
+| High Jump | Later stages are easier | Saves the squad from one fall in a row of stages |
+| Speed Rush | Trips are 15% shorter | A 25% chance of 2 more boxes |
+| Glide | +5% chance | Catches one box after a fall |
+| Heavy Lifter | +1 box | +3 boxes |
+
+- **Training** costs Yen: 10 levels, 100 to 200,000 Yen, each +0.5% chance. **Relics** with Power help a little too.
+- **Evolving** merges copies into one hero: 10 Rare, 8 Epic, 5 Legendary, 3 Ascendant or 2 Arcane, with the hero itself. Only plain copies are used up: not trained, not in the house, not following, not in the hotbar and not on a trip. Their relics come back. It doesn't change the Yen that a hero earns.
+- **An Arcane hero is certain within 1,000 boxes.** The menu shows how many are left.
+- **Evolved heroes wear a crest of light** behind their head, in the house, in menus and on the course. `FighterModels/Crest` builds it, with a shape for each ability: a throwing star, a fan of blades, a moon with charms, or a gear. The parts are called `Crest`, and `HeroCards` leaves them out when it frames a hero.
+- **The Squad menu has tabs.** `SquadMenu` makes them, and each page is a module: `SquadTripPage` and `SquadTrainPage`. `SquadHeroes` is the list of cards on both. `SquadEvolve` is the scene after evolving.
+- **Saving:** `Evolved` and `Training` on a fighter, and `SinceArcane` in `Squad`. `Economy.getPicture` gives the name of a hero's picture, with a `+` for evolved ones, so use it instead of putting the name together yourself. `Pick All` in sell mode leaves out trained and evolved heroes.
+- **Tested by Claude without a playtest,** because no second Studio could be opened: the real server scripts ran in a small stand-in for Roblox, once from this branch and once merged with the live scripts. 51 checks passed, with about 6,000 trips: every skill, prices, copies in use, relics coming back, made-up requests, an old save, broken values, rejoining, a save followed by a real fall, a rescue, and the 1,000th box.
+- **By eye,** in a preview in Edit mode with made-up heroes: both pages, the scene and the crests of nine heroes. All 55 heroes build with a crest.
+- **Not tested:** a playtest of any kind, so also not the crest in a house or on the course, frames per second, a phone, low graphics, reduced motion, and the sounds in the scene (two of the relic sounds) by ear.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

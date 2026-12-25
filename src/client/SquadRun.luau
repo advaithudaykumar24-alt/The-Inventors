@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BeastIdles = require(Shared:WaitForChild("BeastIdles"))
 local Config = require(Shared:WaitForChild("Config"))
+local Economy = require(Shared:WaitForChild("Economy"))
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
 local Shurikens = require(Shared:WaitForChild("Simulation"):WaitForChild("Shurikens"))
 local Squad = require(Shared:WaitForChild("Squad"))
@@ -24,13 +25,6 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local Numbers = Config.Squad
 local player = Players.LocalPlayer
-
-type News = { Kind: string, Section: number?, Away: boolean? }
-type State = {
-	Owned: { { Key: string, Id: string } },
-	Trip: { Heroes: { string }, StartedAt: number, Stage: number, Row: number, Time: number }?,
-	News: News?,
-}
 
 local BEHIND = 0.42 -- seconds from one hero to the next
 local BESIDE = { 0, -3.2, 3.2 } -- studs from the first hero while they rest
@@ -61,7 +55,7 @@ folder.Name = "SquadRun"
 
 local runners: { Runner } = {}
 local built = "" -- the heroes that are drawn
-local wanted: { string } = {} -- their ids
+local wanted: { string } = {} -- the names of their pictures (Economy.getPicture)
 local startedAt: number? = nil
 local stage, whole = 1, Numbers.TripTime -- of the last trip, and how many seconds it takes
 local boxCount = 0 -- how many of them carry one
@@ -332,7 +326,7 @@ function SquadRun.start()
 	RunService.PreRender:Connect(update)
 end
 
-function SquadRun.update(state: State)
+function SquadRun.update(state: Squad.State)
 	local news = state.News
 	local wasWaiting = startedAt ~= nil and Workspace:GetServerTimeNow() - startedAt > whole + CHEER_TIME
 	if news and not news.Away and (news.Kind == "Fell" or (news.Kind == "Back" and not wasWaiting)) then
@@ -343,16 +337,17 @@ function SquadRun.update(state: State)
 	if trip then
 		ending = nil
 		stage, whole = trip.Stage, trip.Time
-		boxCount = math.min(Squad.getCarried(trip.Row), Numbers.MostCarried)
-		local ids: { string } = {}
+		local pictures: { string }, heroes: { Squad.Hero } = {}, {}
 		for _, key in trip.Heroes do
 			for _, hero in state.Owned do
 				if hero.Key == key then
-					table.insert(ids, hero.Id)
+					table.insert(pictures, Economy.getPicture(hero :: Squad.Hero))
+					table.insert(heroes, hero :: Squad.Hero)
 				end
 			end
 		end
-		wanted = ids
+		boxCount = math.min(Squad.getCarried(trip.Row, heroes), Numbers.MostCarried)
+		wanted = pictures
 	end
 end
 

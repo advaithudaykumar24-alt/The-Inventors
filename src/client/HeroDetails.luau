@@ -14,7 +14,7 @@ local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number? }
+export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number? }
 
 export type Actions = {
 	follow: () -> (),
@@ -163,13 +163,13 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 
 	local shownPicture = "" -- what the big picture shows, so it isn't made again every time
 	local function showPicture(fighter: OwnedFighter)
-		local picture = `{fighter.Id}/{fighter.Modifier or ""}`
+		local picture = Economy.getPicture(fighter :: Economy.Owned)
 		if picture == shownPicture then
 			return
 		end
 		shownPicture = picture
 		stage:ClearAllChildren()
-		local big = HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.new(), UDim2.new())
+		local big = HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.new(), UDim2.new(), false, fighter.Evolved)
 		local function fit()
 			local scale = stage.AbsoluteSize.X / math.max(stage.Size.X.Scale * column.Frame.Size.X.Offset, 1)
 			local tall = stage.AbsoluteSize.Y / math.max(scale, 0.01)

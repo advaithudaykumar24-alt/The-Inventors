@@ -47,13 +47,16 @@ for index, modifier in Config.Modifiers do
 	modifierWeights[index] = modifier.Weight
 end
 
--- level is the number of the world.
-function HeroRolls.fighter(level: number, stage: number): Fighters.Fighter
-	local rarity = Config.Rarities[pick(Economy.getStage(level, stage).Odds)]
-	local heroes = byLevel[level][rarity.Name]
+-- A hero of this rarity. level is the number of the world.
+function HeroRolls.ofRarity(level: number, rarity: string): Fighters.Fighter
+	local heroes = byLevel[level][rarity]
 	local isWorld = #heroes.Other == 0 or random:NextNumber() < Config.WorldHeroShare
 	local list = if isWorld and #heroes.World > 0 then heroes.World else heroes.Other
 	return list[random:NextInteger(1, #list)]
+end
+
+function HeroRolls.fighter(level: number, stage: number): Fighters.Fighter
+	return HeroRolls.ofRarity(level, Config.Rarities[pick(Economy.getStage(level, stage).Odds)].Name)
 end
 
 -- The chance of a modifier for finishing with this much of the time limit used, from 0 to 1.

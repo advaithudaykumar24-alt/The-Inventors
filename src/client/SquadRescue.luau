@@ -20,15 +20,7 @@ local Colors = UiStyle.Colors
 local Numbers = Config.Squad
 local player = Players.LocalPlayer
 
-type News = { Kind: string, Boxes: number?, Stage: number?, Time: number?, Next: number?, Away: boolean? }
-type State = {
-	Owned: { { Key: string, Id: string } },
-	Trip: { Heroes: { string }, Stage: number, Row: number, Cleared: boolean }?,
-	Fallen: { Boxes: number, Stage: number }?,
-	OfferEndsAt: number?, -- in server time, like the next one
-	ChoiceEndsAt: number?,
-	News: News?,
-}
+type State = Squad.State
 
 local WIDTH, HEIGHT, SHORT = 330, 116, 46 -- pixels
 local HINT = 20 -- pixels more for the line with the chance
@@ -103,6 +95,10 @@ function SquadRescue.start(request: RemoteEvent)
 		answer(false)
 	end)
 
+	local function count(boxes: number): string
+		return if boxes == 1 then "1 box" else `{boxes} boxes`
+	end
+
 	local function setButtons(on: boolean)
 		local more = if isChoice then HINT else 0
 		yes.Visible, no.Visible, track.Visible, hint.Visible = on, on, on, on and isChoice
@@ -143,20 +139,20 @@ function SquadRescue.start(request: RemoteEvent)
 		endsAt = nil
 		if fallen and state.OfferEndsAt then
 			endsAt, isChoice = state.OfferEndsAt, false
-			title.Text = `Your squad fell on Stage {fallen.Stage}, with {fallen.Boxes} boxes!`
+			title.Text = `Your squad fell on Stage {fallen.Stage}, with {count(fallen.Boxes)}!`
 			yes.Text, no.Text = "Save them!", "No thanks"
 			no.BackgroundColor3 = Colors.Grey
 		elseif trip and trip.Cleared and state.ChoiceEndsAt then
 			endsAt, isChoice = state.ChoiceEndsAt, true
-			local ids: { string } = {}
+			local heroes: { Squad.Hero } = {}
 			for _, hero in state.Owned do
 				if table.find(trip.Heroes, hero.Key) then
-					table.insert(ids, hero.Id)
+					table.insert(heroes, hero :: Squad.Hero)
 				end
 			end
 			title.Text = `Your squad cleared Stage {trip.Stage}!`
-			hint.Text = `Stage {trip.Stage + 1}: {math.round(Squad.getChance(ids, trip.Stage + 1) * 100)}% chance. A fall drops the boxes.`
-			yes.Text, no.Text = `Push for {Numbers.Rows[trip.Row + 1]}`, `Bank {Numbers.Rows[trip.Row]}`
+			hint.Text = `Stage {trip.Stage + 1}: {math.round(Squad.getChance(heroes, trip.Stage + 1) * 100)}% chance. A fall drops the boxes.`
+			yes.Text, no.Text = `Push for {Squad.getBoxes(trip.Row + 1, heroes)}`, `Bank {Squad.getBoxes(trip.Row, heroes)}`
 			no.BackgroundColor3 = Colors.Blue
 		end
 		if endsAt then
@@ -175,14 +171,20 @@ function SquadRescue.start(request: RemoteEvent)
 		if news.Kind == "Gift" then
 			task.spawn(say, `{#Numbers.Gift} heroes joined you! Tap Squad to send them.`)
 		elseif news.Kind == "Back" then
-			task.spawn(say, `Your squad is back with {news.Boxes} boxes!` .. (if news.Next then ` Buy Stage {news.Next} to push on.` else ""))
+			local free = if (news.Free or 0) > 0 then ` {news.Free} are from a free trip.` else ""
+			task.spawn(say, `Your squad is back with {count(news.Boxes or 0)}!{free}` .. (if news.Next then ` Buy Stage {news.Next} to push on.` else ""))
+		elseif news.Kind == "Slipped" then
+			if not news.Away then
+				task.spawn(say, "Your squad slipped, but got up again!")
+			end
 		elseif news.Kind == "Faster" then
 			task.spawn(say, `Your best time! Squads now run Stage {news.Stage} in {news.Time} s.`)
 		elseif news.Kind == "Fell" then
 			-- The offer follows at once if the player is free. Otherwise this says what waits for them.
 			task.delay(0.6, function()
 				if not endsAt then
-					say(`Your squad fell on Stage {news.Stage}! You can save the boxes at home.`)
+					local caught = if (news.Caught or 0) > 0 then " They caught 1 box." else ""
+					say(`Your squad fell on Stage {news.Stage}!{caught} You can save the rest at home.`)
 				end
 			end)
 		elseif news.Kind == "LetGo" then

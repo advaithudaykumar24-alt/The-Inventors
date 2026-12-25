@@ -14,8 +14,9 @@ export type ShopItem = {
 	Describe: (level: { [string]: any }, number: number) -> string,
 }
 
--- A fighter someone owns. Relics is a list of ids from Economy.Relics.
-export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number? }
+-- A fighter someone owns. Relics is a list of ids from Economy.Relics. Evolved and Training only make it better
+-- in the hero squad: see Shared/Squad.
+export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number? }
 
 -- One stage of a world. Level is the number of the world.
 export type Stage = { Level: number, Stage: number, World: string, Price: number, Odds: { number } }
@@ -257,18 +258,28 @@ function Economy.hasPower(fighterId: string, relic: Relic): boolean
 	return fighter ~= nil and fighter.Level == relic.Level
 end
 
+-- The Power of all its relics together. 0.5 is 50%.
+function Economy.getRelicPower(owned: Owned): number
+	local power = 0
+	for _, id in owned.Relics or {} do
+		local relic = Economy.getRelic(id)
+		power += if relic and Economy.hasPower(owned.Id, relic) then relic.Power else 0
+	end
+	return power
+end
+
 -- How strong a fighter's ability is, from its rarity and its relics. 1 is normal.
 function Economy.getAbilityPower(owned: Owned): number
 	local fighter = Fighters[owned.Id]
 	if not fighter then
 		return 1
 	end
-	local bonus = 0
-	for _, id in owned.Relics or {} do
-		local relic = Economy.getRelic(id)
-		bonus += if relic and Economy.hasPower(owned.Id, relic) then relic.Power else 0
-	end
-	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + bonus), Config.MaxAbilityPower)
+	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + Economy.getRelicPower(owned)), Config.MaxAbilityPower)
+end
+
+-- The name of its model in ReplicatedStorage.FighterPictures. Evolved heroes have another look.
+function Economy.getPicture(owned: Owned): string
+	return (if owned.Modifier then `{owned.Id}/{owned.Modifier}` else owned.Id) .. (if owned.Evolved then "+" else "")
 end
 
 -- Yen for selling a fighter. Relics don't count, because the player gets them back.

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Blueprints = require(script.Blueprints)
+local Crest = require(script.Crest)
 local Templates = require(script.Templates)
 
 type Look = {
@@ -166,12 +167,15 @@ local function weldTogether(model: Model, body: BasePart)
 	end
 end
 
-local function copy(id: string, anchored: boolean, modifier: string?): Model
+local function copy(id: string, anchored: boolean, modifier: string?, isEvolved: boolean?): Model
 	local model = Templates.get(id):Clone()
 	local body = model.PrimaryPart :: BasePart
 	local look = modifier and LOOKS[modifier]
 	if look then
 		addLook(model, body, look)
+	end
+	if isEvolved then
+		Crest.add(model, body, Fighters[id])
 	end
 	if not anchored then
 		weldTogether(model, body)
@@ -190,9 +194,9 @@ function FighterModels.createMystery(anchored: boolean): Model
 	return copy(Blueprints.Mystery, anchored)
 end
 
--- anchored = true for a stand or a house, false for one being carried.
-function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modifier: string?): Model
-	return copy(fighter.Id, anchored, modifier)
+-- anchored = true for a stand or a house, false for one being carried. Evolved heroes also get a crest.
+function FighterModels.create(fighter: Fighters.Fighter, anchored: boolean, modifier: string?, isEvolved: boolean?): Model
+	return copy(fighter.Id, anchored, modifier, isEvolved)
 end
 
 return FighterModels

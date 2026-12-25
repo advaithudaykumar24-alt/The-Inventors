@@ -33,6 +33,9 @@ local BIG_WIDTH = 4.4 -- what a big picture shows from side to side
 local FURTHEST = 1.6 -- how much more that can be, for wings and big weapons
 local EYES = 1.6
 local ABOVE_HEAD = 0.1
+-- Evolved heroes are a bit smaller on cards, with a smaller crest, so it fits. Big pictures have all of it.
+local EVOLVED_ROOM, CARD_CREST = 1.36, 0.9
+local CREST_WIDTH, CREST_TOP = 5.2, 3.9
 local STAND_OUT = 0.13 -- how far a hero stands out of its card, as a share of the card
 -- The fox, the only hero with bones, is much bigger. A card shows its face, which is far in front of the
 -- rest, with its nine tails behind it. A big picture shows all of it.
@@ -60,6 +63,7 @@ type Picture = {
 	IsOnCard: boolean,
 	-- The hero, in studs
 	Fit: number, -- 1, or more if it is too wide for a big picture
+	Room: number, -- the same for cards
 	Eyes: number, -- how high they are
 	Top: number, -- of its head or hat
 	Front: number, -- how far its face is in front of its middle
@@ -92,7 +96,7 @@ local function aim(frame: ViewportFrame, picture: Picture)
 		return
 	end
 	local view = if picture.IsOnCard then CARD else BIG
-	local normal = if picture.IsOnCard then view.Height else BIG_WIDTH * picture.Fit * size.Y / size.X
+	local normal = if picture.IsOnCard then view.Height * picture.Room else BIG_WIDTH * picture.Fit * size.Y / size.X
 	local above = picture.Top - picture.Eyes
 	local height = math.clamp(above / (1 - view.LowEyes), normal, math.max(view.Highest, normal))
 	local eyes = math.clamp(1 - above / height, view.LowEyes, view.Eyes)
@@ -105,7 +109,7 @@ end
 local function measure(model: Model): (number, number)
 	local side, head = 0, 0
 	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
+		if part:IsA("BasePart") and part.Transparency < 1 and part.Name ~= "Crest" then
 			local place, half = part.CFrame, part.Size / 2
 			local right, up, back = place.RightVector * half.X, place.UpVector * half.Y, place.LookVector * half.Z
 			side = math.max(side, math.abs(place.X) + math.abs(right.X) + math.abs(up.X) + math.abs(back.X))
@@ -175,7 +179,7 @@ end
 -- A picture of a fighter doing its idle. The parent must already be on screen. In a box that HeroCards.light
 -- filled, the hero fills the box too, and size and position don't count. A hidden one is behind everything
 -- else in the box, so its colours have loaded by the time that the hero is shown.
-function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string?, size: UDim2, position: UDim2, isHidden: boolean?): ViewportFrame
+function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string?, size: UDim2, position: UDim2, isHidden: boolean?, isEvolved: boolean?): ViewportFrame
 	local frame = Instance.new("ViewportFrame")
 	frame.Name = "Picture"
 	frame.Size = size
@@ -210,6 +214,7 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 		Turn = nextTurn,
 		IsOnCard = card ~= nil,
 		Fit = 1,
+		Room = 1,
 		Eyes = EYES,
 		Top = EYES + 1,
 		Front = 0,
@@ -222,7 +227,7 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 	-- The server makes them, and they can arrive a little later.
 	picture.Load = function()
 		local folder = ReplicatedStorage:WaitForChild("FighterPictures")
-		local name = if modifier then `{id}/{modifier}` else id
+		local name = Economy.getPicture({ Id = id, Modifier = modifier, Evolved = isEvolved })
 		local model = folder:WaitForChild(name, 10) or folder:FindFirstChild(id)
 		if not model or not model:IsA("Model") or not pictures[frame] then
 			return
@@ -243,6 +248,17 @@ function HeroCards.createPicture(parent: GuiObject, id: string, modifier: string
 		if picture.Beast then
 			local fox = if card then FOX_CARD else FOX_BIG
 			picture.Fit, picture.Eyes, picture.Top, picture.Front = fox.Fit, fox.Eyes, fox.Top, fox.Front
+		elseif isEvolved and card then
+			picture.Room = EVOLVED_ROOM
+			for _, part in hero:GetChildren() do
+				if part:IsA("BasePart") and part.Name == "Crest" then
+					local middle = part:GetAttribute("Middle") :: Vector3
+					part.CFrame = part.CFrame.Rotation + middle:Lerp(part.Position, CARD_CREST)
+					part.Size *= CARD_CREST
+				end
+			end
+		elseif isEvolved then
+			picture.Fit, picture.Top = math.max(picture.Fit, CREST_WIDTH / BIG_WIDTH), math.max(picture.Top, CREST_TOP)
 		end
 		aim(frame, picture)
 		hero.Parent = frame
@@ -321,7 +337,7 @@ export type Card = {
 function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned, isPlaced: boolean): Card
 	local cell, button = Widgets.createCard(parent, name)
 	local neon = HeroCards.light(button, fighter.Id)
-	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromScale(1, 1), UDim2.new())
+	HeroCards.createPicture(button, fighter.Id, fighter.Modifier, UDim2.fromScale(1, 1), UDim2.new(), false, fighter.Evolved)
 	cards[button].addStrip()
 
 	local design = Fighters[fighter.Id]
@@ -347,6 +363,9 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 		mark.Position = UDim2.fromOffset(6, 23 + marks * 15) -- down the side, or they cover the face
 		mark.ZIndex = 4
 		marks += 1
+	end
+	if fighter.Evolved then
+		addMark("star", "星", UiStyle.Colors.Yellow)
 	end
 	if isPlaced then
 		addMark("house", "家", UiStyle.Colors.Green)

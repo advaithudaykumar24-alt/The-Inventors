@@ -104,9 +104,30 @@ return {
 		-- first. Always between LeastChance and BestChance.
 		Chance = 0.55,
 		RarityChance = { Rare = 0, Epic = 0.04, Legendary = 0.08, Ascendant = 0.12, Arcane = 0.15 },
+		RelicChance = 0.035, -- for relics with a Power of 1 together
+		EvolvedChance = 0.04,
+		-- Every level of training adds TrainingChance. The prices are in Yen, one for each level.
+		TrainingChance = 0.005,
+		TrainingPrices = { 100, 250, 600, 1500, 3500, 8000, 18000, 40000, 90000, 200000 },
 		StageChance = 0.05,
 		LeastChance = 0.05,
 		BestChance = 0.95,
+		-- How many of the same hero it takes to evolve one, with that one itself.
+		Copies = { Rare = 10, Epic = 8, Legendary = 5, Ascendant = 3, Arcane = 2 },
+		-- What each Class in Fighters does for the whole squad. The second one comes on top once the hero has
+		-- evolved. Two heroes with the same skill count once, so a mixed squad is better.
+		Skills = {
+			Ninja = { "Later stages are easier", "Saves the squad from one fall" },
+			Swordsman = { "Trips are 15% shorter", "Sometimes brings boxes from a free trip" },
+			Sorcerer = { "+5% chance", "Catches one box after a fall" },
+			Robot = { "+1 box", "+3 boxes" },
+		},
+		Gaps = 0.01, -- Ninja: how much less StageChance is
+		Shorter = 0.15, -- Swordsman: the share of a trip's time that they save
+		FreeTrip = 0.25, -- and the chance of the boxes of one more stage when they come home
+		GlideChance = 0.05, -- Sorcerer
+		MoreBoxes = { 1, 3 }, -- Robot, before and after evolving
+		Promise = 1000, -- the most boxes until an Arcane hero
 		OfferTime = 15, -- seconds to choose "Save them!"
 		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
 		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue

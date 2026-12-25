@@ -328,6 +328,9 @@ end
 function Widgets.describe(fighter: Economy.Owned): string
 	local design = Fighters[fighter.Id]
 	local name = if design then design.Name else fighter.Id
+	if fighter.Evolved then
+		name = `★ {name}`
+	end
 	return if fighter.Modifier then `[{fighter.Modifier}] {name}` else name
 end
 
@@ -399,7 +402,7 @@ end
 function Widgets.getKind(fighter: Economy.Owned): string
 	local relics = table.clone(fighter.Relics or {})
 	table.sort(relics)
-	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}`
+	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}/{fighter.Evolved == true}/{fighter.Training or 0}`
 end
 
 -- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it

@@ -94,6 +94,12 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	SaveBoxes = function(player, wants)
 		SquadService.rescue(player, wants)
 	end,
+	TrainHero = function(player, key)
+		SquadService.train(player, key)
+	end,
+	EvolveHero = function(player, key)
+		SquadService.evolve(player, key)
+	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
 	Music = function(player, settings)
 		if type(settings) == "table" then

@@ -1,7 +1,7 @@
 --!strict
 -- The hero squad: three heroes who run the stages of the Ninja Village for their owner and bring back boxes. This
--- works out their chance, where they are at every moment of a trip, and where a rescue starts. The numbers are
--- in Config.Squad, and Config.Squad.On turns everything off.
+-- works out how strong they are, their chance, where they are at every moment of a trip, and where a rescue
+-- starts. The numbers are in Config.Squad, and Config.Squad.On turns everything off.
 --
 -- Server/SquadService decides what happens. Client/SquadMenu, SquadRun and SquadRescue only show it. Where a
 -- squad is going to fall must never be sent to a device before it happens.
@@ -46,29 +46,173 @@ function Squad.isOn(): boolean
 	return Numbers.On and VillageRoutes.On
 end
 
+----------------------------------------------------------------------
+-- How strong heroes are: rarity, training, relics, evolving, and a skill for the whole squad
+----------------------------------------------------------------------
+export type Hero = Economy.Owned
+export type OwnedHero = Hero & { Key: string, Spot: number? }
+
+-- What SquadService sends to the player's screen.
+export type State = {
+	Owned: { OwnedHero },
+	Boxes: number,
+	Unlocked: number, -- the highest stage that they can go to
+	Times: { number }, -- how many seconds a trip takes on each stage, before the skills of the squad
+	Promise: number, -- the most boxes until an Arcane hero
+	Trip: { Heroes: { string }, StartedAt: number, Stage: number, Row: number, Time: number, Cleared: boolean }?,
+	Fallen: { Boxes: number, Stage: number }?,
+	OfferEndsAt: number?, -- in server time, like the next one
+	ChoiceEndsAt: number?,
+	News: News?,
+}
+-- What just happened: Sent, Slipped, Cleared, Back, Fell, Gift, Saved, Lost, LetGo, Faster or Evolved. Next is a
+-- stage that they could have gone on to, if the player had bought it. Free and Caught are boxes that a skill of
+-- the squad added. Away means that it happened while the player was away.
+export type News = {
+	Kind: string,
+	Key: string?,
+	Boxes: number?,
+	Stage: number?,
+	Section: number?,
+	Time: number?,
+	Next: number?,
+	Away: boolean?,
+	Free: number?,
+	Caught: number?,
+}
+
+Squad.MostTraining = #Numbers.TrainingPrices
+
 -- What one hero adds to the chance, from 0 to 1.
-function Squad.getShare(id: string): number
+function Squad.getShare(hero: Hero): number
+	local fighter = Fighters[hero.Id]
+	if not fighter then
+		return 0
+	end
+	return ((Numbers.RarityChance :: { [string]: number })[fighter.Rarity] or 0)
+		+ (hero.Training or 0) * Numbers.TrainingChance
+		+ Economy.getRelicPower(hero) * Numbers.RelicChance
+		+ (if hero.Evolved then Numbers.EvolvedChance else 0)
+end
+
+-- What the next level of training costs, or nothing if there is no next one.
+function Squad.getTrainingPrice(hero: Hero): number?
+	return Numbers.TrainingPrices[(hero.Training or 0) + 1]
+end
+
+-- How many of this hero it takes to evolve one, with that one itself.
+function Squad.getCopies(id: string): number
 	local fighter = Fighters[id]
-	return if fighter then (Numbers.RarityChance :: { [string]: number })[fighter.Rarity] or 0 else 0
+	return if fighter then (Numbers.Copies :: { [string]: number })[fighter.Rarity] or math.huge else math.huge
+end
+
+-- Whether this fighter may merge into another one: a plain one that nobody is using. Whoever calls this also has
+-- to check that it isn't on a trip.
+function Squad.isSpare(fighter: Hero & { Spot: number? }): boolean
+	return not (fighter.Evolved or fighter.Training or fighter.Spot or fighter.Pet or fighter.Ability or Economy.getModifier(fighter.Modifier))
+end
+
+-- 0 if none of these heroes has the skill of this class, 1 if one does, and 2 if that one has evolved.
+local function getSkill(heroes: { Hero }, class: string): number
+	local best = 0
+	for _, hero in heroes do
+		local fighter = Fighters[hero.Id]
+		if fighter and fighter.Class == class then
+			best = math.max(best, if hero.Evolved then 2 else 1)
+		end
+	end
+	return best
 end
 
 -- The chance that these heroes clear a stage, from 0 to 1.
-function Squad.getChance(ids: { string }, stage: number): number
-	local chance = Numbers.Chance - Numbers.StageChance * (stage - 1)
-	for _, id in ids do
-		chance += Squad.getShare(id)
+function Squad.getChance(heroes: { Hero }, stage: number): number
+	local harder = Numbers.StageChance - (if getSkill(heroes, "Ninja") > 0 then Numbers.Gaps else 0)
+	local chance = Numbers.Chance - harder * (stage - 1) + (if getSkill(heroes, "Sorcerer") > 0 then Numbers.GlideChance else 0)
+	for _, hero in heroes do
+		chance += Squad.getShare(hero)
 	end
 	return math.clamp(chance, Numbers.LeastChance, Numbers.BestChance)
 end
 
+-- Whether they get up again after their first fall, whether they catch a box when they fall, and the chance of a
+-- free trip when they come home.
+function Squad.canRecover(heroes: { Hero }): boolean
+	return getSkill(heroes, "Ninja") == 2
+end
+
+function Squad.canCatch(heroes: { Hero }): boolean
+	return getSkill(heroes, "Sorcerer") == 2
+end
+
+function Squad.getFreeTrip(heroes: { Hero }): number
+	return if getSkill(heroes, "Swordsman") == 2 then Numbers.FreeTrip else 0
+end
+
 -- How many whole seconds a trip takes. best is the player's own fastest run on that stage, if there is one.
-function Squad.getTime(best: number?): number
-	return if best then math.clamp(math.ceil(best), Numbers.LeastTime, Numbers.TripTime) else Numbers.TripTime
+function Squad.getTime(best: number?, heroes: { Hero }): number
+	local seconds = if best then math.clamp(math.ceil(best), Numbers.LeastTime, Numbers.TripTime) else Numbers.TripTime
+	return Squad.shorten(seconds, heroes)
+end
+
+function Squad.shorten(seconds: number, heroes: { Hero }): number
+	return math.ceil(seconds * (if getSkill(heroes, "Swordsman") > 0 then 1 - Numbers.Shorter else 1))
+end
+
+-- The time of a trip in a save, if it could be right.
+function Squad.repairTime(seconds: unknown): number
+	if type(seconds) ~= "number" or seconds ~= seconds then
+		return Numbers.TripTime
+	end
+	return math.clamp(math.ceil(seconds), math.ceil(Numbers.LeastTime * (1 - Numbers.Shorter)), Numbers.TripTime)
+end
+
+-- The boxes for this many cleared stages in a row.
+function Squad.getBoxes(row: number, heroes: { Hero }): number
+	return Numbers.Rows[row] + (Numbers.MoreBoxes[getSkill(heroes, "Robot")] or 0)
 end
 
 -- The boxes that a squad has with it on its way over the stage with this number in a row. A fall drops them.
-function Squad.getCarried(row: number): number
-	return Numbers.Rows[math.max(row - 1, 1)]
+function Squad.getCarried(row: number, heroes: { Hero }): number
+	return Squad.getBoxes(math.max(row - 1, 1), heroes)
+end
+
+-- The heroes that bring the most boxes from this stage in the same time.
+local CHECKED = 3 -- the best ones of each skill, and the best ones of all
+function Squad.pickBest(heroes: { OwnedHero }, stage: number): { OwnedHero }
+	local sorted = table.clone(heroes)
+	table.sort(sorted, function(a: OwnedHero, b: OwnedHero): boolean
+		local first, second = Squad.getShare(a), Squad.getShare(b)
+		if first ~= second then
+			return first > second
+		elseif (a.Evolved == true) ~= (b.Evolved == true) then
+			return a.Evolved == true
+		end
+		return a.Key < b.Key
+	end)
+	local checked: { OwnedHero } = {}
+	local counts: { [string]: number } = {}
+	for index, hero in sorted do
+		local fighter = Fighters[hero.Id]
+		local group = if fighter then `{fighter.Class} {hero.Evolved}` else ""
+		counts[group] = (counts[group] or 0) + 1
+		if fighter and (index <= CHECKED or counts[group] <= CHECKED) then
+			table.insert(checked, hero)
+		end
+	end
+	local best: { OwnedHero }, most = {}, -1
+	for first = 1, #checked do
+		for second = first + 1, #checked do
+			for third = second + 1, #checked do
+				local three: { Hero } = { checked[first], checked[second], checked[third] }
+				local boxes = Squad.getBoxes(1, three) + Squad.getFreeTrip(three) * Numbers.Rows[1]
+				local worth = Squad.getChance(three, stage) * boxes / Squad.shorten(100, three)
+				if worth > most + 1e-9 then
+					best, most = { checked[first], checked[second], checked[third] }, worth
+				end
+			end
+		end
+	end
+	return if #best > 0 then best else checked
 end
 
 function Squad.isStage(stage: unknown): boolean

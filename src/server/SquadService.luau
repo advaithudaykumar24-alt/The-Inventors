@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local CarryService = require(script.Parent.CarryService)
@@ -37,10 +38,6 @@ local FLOOR_BELOW = 8 -- studs to look for the roof where a rescue starts
 
 local COURSE_TIME = 1.2 -- seconds for a new course to reach the player's device, before a rescue on it starts
 local JOIN_TIME = 15 -- seconds after joining before a choice starts, because of the loading screen
-
--- What just happened, for the player's screen: Sent, Cleared, Back, Fell, Gift, Saved, Lost, LetGo or Faster.
--- Next is a stage that they could have gone on to, if the player had bought it.
-type News = { Kind: string, Boxes: number?, Stage: number?, Section: number?, Time: number?, Next: number?, Away: boolean? }
 
 local SquadService = {}
 
@@ -80,9 +77,20 @@ end
 local function getTimes(player: Player): { number }
 	local list: { number } = {}
 	for stage = 1, Economy.StagesPerWorld do
-		list[stage] = Squad.getTime(PlayerData.getBestTime(player, Economy.getProgress(Numbers.Level, stage)))
+		list[stage] = Squad.getTime(PlayerData.getBestTime(player, Economy.getProgress(Numbers.Level, stage)), {})
 	end
 	return list
+end
+
+-- The fighters with these keys, as they are now.
+local function getHeroes(player: Player, keys: { string }): { Squad.Hero }
+	local heroes: { Squad.Hero } = {}
+	for _, fighter in PlayerData.getFighters(player) do
+		if table.find(keys, fighter.Key) then
+			table.insert(heroes, fighter :: Squad.Hero)
+		end
+	end
+	return heroes
 end
 
 -- Whether the squad could go on after this stage, if the player has bought the next one.
@@ -90,14 +98,10 @@ local function hasNext(trip: PlayerData.SquadTrip): boolean
 	return trip.Row < #Numbers.Rows and Squad.isStage(trip.Stage + 1)
 end
 
-local function send(player: Player, news: News?)
+local function send(player: Player, news: Squad.News?)
 	local saved = PlayerData.getSquad(player)
 	if not saved then
 		return
-	end
-	local owned: { { Key: string, Id: string } } = {}
-	for _, fighter in PlayerData.getFighters(player) do
-		table.insert(owned, { Key = fighter.Key, Id = fighter.Id })
 	end
 	local unlocked = 1
 	while isUnlocked(player, unlocked + 1) do
@@ -106,11 +110,12 @@ local function send(player: Player, news: News?)
 	local offer, choice = offers[player], choices[player]
 	local trip = saved.Trip
 	player:SetAttribute("SquadStage", if trip and not trip.Cleared then trip.Stage else nil) -- for Simulation/Shelter
-	stateEvent:FireClient(player, {
-		Owned = owned,
+	local state: Squad.State = {
+		Owned = PlayerData.getFighters(player) :: { any },
 		Boxes = countBoxes(saved),
 		Unlocked = unlocked,
-		Times = getTimes(player),
+		Times = getTimes(player), -- before the skills of a squad
+		Promise = Numbers.Promise - saved.SinceArcane,
 		-- Never the section where they fall.
 		Trip = if trip
 			then { Heroes = trip.Heroes, StartedAt = trip.At, Stage = trip.Stage, Row = trip.Row, Time = trip.Time, Cleared = trip.Cleared == true }
@@ -119,25 +124,33 @@ local function send(player: Player, news: News?)
 		OfferEndsAt = if offer then Workspace:GetServerTimeNow() + offer - os.clock() else nil,
 		ChoiceEndsAt = if choice then Workspace:GetServerTimeNow() + choice - os.clock() else nil,
 		News = news,
-	})
+	}
+	stateEvent:FireClient(player, state)
 end
 
 -- Rolls the next stage and sends them over it.
-local function startStage(player: Player, saved: PlayerData.SquadSave, heroes: { string }, ids: { string }, stage: number, row: number)
-	local isSafe = random:NextNumber() < Squad.getChance(ids, stage)
+local function startStage(player: Player, saved: PlayerData.SquadSave, keys: { string }, stage: number, row: number, hasSlipped: boolean)
+	local heroes = getHeroes(player, keys)
+	local isSafe = random:NextNumber() < Squad.getChance(heroes, stage)
+	local section = if isSafe then nil else Squad.pickFall(random, stage)
+	local isSaved = section ~= nil and not hasSlipped and Squad.canRecover(heroes)
 	saved.Trip = {
-		Heroes = heroes,
+		Heroes = keys,
 		At = os.time(),
 		Stage = stage,
 		Row = row,
-		Time = getTimes(player)[stage],
-		Fall = if isSafe then nil else Squad.pickFall(random, stage),
+		Time = Squad.getTime(PlayerData.getBestTime(player, Economy.getProgress(Numbers.Level, stage)), heroes),
+		Fall = if isSaved then nil else section,
+		Slip = if isSaved then section else nil,
+		HasSlipped = hasSlipped or isSaved,
 	}
 end
 
 -- The squad comes home with its boxes.
 local function bank(player: Player, saved: PlayerData.SquadSave, trip: PlayerData.SquadTrip, isAway: boolean)
-	local boxes = Numbers.Rows[trip.Row]
+	local heroes = getHeroes(player, trip.Heroes)
+	local free = if random:NextNumber() < Squad.getFreeTrip(heroes) then Numbers.Rows[1] else 0
+	local boxes = Squad.getBoxes(trip.Row, heroes) + free
 	saved.Trip = nil
 	choices[player] = nil
 	addBoxes(saved, trip.Stage, boxes)
@@ -145,6 +158,7 @@ local function bank(player: Player, saved: PlayerData.SquadSave, trip: PlayerDat
 	send(player, {
 		Kind = "Back",
 		Boxes = boxes,
+		Free = free,
 		Stage = trip.Stage,
 		Next = if hasNext(trip) and not isUnlocked(player, trip.Stage + 1) then trip.Stage + 1 else nil,
 		Away = isAway,
@@ -157,16 +171,25 @@ local function finishTrip(player: Player, saved: PlayerData.SquadSave, isAway: b
 	if not trip or trip.Cleared then
 		return
 	end
-	local fall = trip.Fall
+	local fall, slip = trip.Fall, trip.Slip
+	if slip and os.time() - trip.At >= Squad.getPlan(trip.Stage, trip.Time).Falls[slip].Time then
+		trip.Slip = nil
+		send(player, { Kind = "Slipped", Stage = trip.Stage, Section = slip, Away = isAway })
+	end
 	local length = if fall then Squad.getPlan(trip.Stage, trip.Time).Falls[fall].Time else trip.Time
 	if os.time() - trip.At < length then
 		return
 	end
 	if fall then
-		local boxes = Squad.getCarried(trip.Row)
+		local heroes = getHeroes(player, trip.Heroes)
+		local caught = if Squad.canCatch(heroes) then 1 else 0
+		local boxes = Squad.getCarried(trip.Row, heroes) - caught
 		saved.Trip = nil
 		saved.Fallen = { Boxes = boxes, Stage = trip.Stage, Section = fall }
-		send(player, { Kind = "Fell", Boxes = boxes, Stage = trip.Stage, Section = fall, Away = isAway })
+		if caught > 0 then
+			addBoxes(saved, trip.Stage, caught)
+		end
+		send(player, { Kind = "Fell", Boxes = boxes, Caught = caught, Stage = trip.Stage, Section = fall, Away = isAway })
 	elseif hasNext(trip) and isUnlocked(player, trip.Stage + 1) then
 		trip.Cleared = true
 		send(player, { Kind = "Cleared", Stage = trip.Stage, Away = isAway })
@@ -291,18 +314,16 @@ function SquadService.send(player: Player, keys: unknown, stage: unknown)
 	if #list ~= Numbers.Size then
 		return
 	end
-	local owned: { [string]: string } = {}
-	for _, fighter in PlayerData.getFighters(player) do
-		owned[fighter.Key] = fighter.Id
-	end
-	local heroes: { string }, ids: { string } = {}, {}
+	local heroes: { string } = {}
 	for index = 1, Numbers.Size do
 		local key = list[index]
-		if type(key) ~= "string" or not owned[key] or table.find(heroes, key) then
+		if type(key) ~= "string" or table.find(heroes, key) then
 			return
 		end
 		table.insert(heroes, key)
-		table.insert(ids, owned[key])
+	end
+	if #getHeroes(player, heroes) < Numbers.Size then
+		return -- not all of them are the player's
 	end
 	if countBoxes(saved) >= Numbers.MostBoxes then
 		notify:FireClient(player, "Fail", "You have too many boxes. Open some first!")
@@ -316,7 +337,7 @@ function SquadService.send(player: Player, keys: unknown, stage: unknown)
 			log(player, "SquadRescue", 1, "Answer - Ignored")
 		end
 	end
-	startStage(player, saved, heroes, ids, stage :: number, 1)
+	startStage(player, saved, heroes, stage :: number, 1, false)
 	saved.Sent += 1
 	log(player, "SquadSent", 1, if saved.Sent == 1 then "Trip - First" else "Trip - Again")
 	send(player, { Kind = "Sent" })
@@ -338,15 +359,9 @@ function SquadService.choose(player: Player, wantsPush: unknown)
 	if not hasNext(trip) or not isUnlocked(player, trip.Stage + 1) then
 		return
 	end
-	local ids: { string } = {}
-	for _, fighter in PlayerData.getFighters(player) do
-		if table.find(trip.Heroes, fighter.Key) then
-			table.insert(ids, fighter.Id)
-		end
-	end
 	choices[player] = nil
 	log(player, "SquadChoice", trip.Row, "Answer - Push")
-	startStage(player, saved, trip.Heroes, ids, trip.Stage + 1, trip.Row + 1)
+	startStage(player, saved, trip.Heroes, trip.Stage + 1, trip.Row + 1, trip.HasSlipped == true)
 	send(player, { Kind = "Sent" })
 end
 
@@ -372,7 +387,7 @@ function SquadService.open(player: Player)
 	local index = PlayerData.getIndex(player)
 	local heroes: { PlayerData.NewFighter } = {}
 	local shown: { { Id: string, New: boolean, Level: number, Stage: number } } = {}
-	local before = table.clone(saved.Boxes)
+	local before, since = table.clone(saved.Boxes), saved.SinceArcane
 	local stage = Economy.StagesPerWorld
 	for _ = 1, count do
 		while not saved.Boxes[tostring(stage)] do
@@ -380,7 +395,13 @@ function SquadService.open(player: Player)
 		end
 		local name = tostring(stage)
 		saved.Boxes[name] = if saved.Boxes[name] > 1 then saved.Boxes[name] - 1 else nil
-		local fighter = HeroRolls.fighter(Numbers.Level, stage)
+		saved.SinceArcane += 1
+		local fighter = if saved.SinceArcane >= Numbers.Promise
+			then HeroRolls.ofRarity(Numbers.Level, "Arcane")
+			else HeroRolls.fighter(Numbers.Level, stage)
+		if fighter.Rarity == "Arcane" then
+			saved.SinceArcane = 0
+		end
 		table.insert(heroes, { Id = fighter.Id })
 		table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = stage })
 		index[fighter.Id] = true
@@ -388,9 +409,30 @@ function SquadService.open(player: Player)
 	if PlayerData.addFighters(player, heroes) then
 		reveal:FireClient(player, shown)
 	else
-		saved.Boxes = before
+		saved.Boxes, saved.SinceArcane = before, since
 	end
 	send(player)
+end
+
+-- Yen for the next level of training. key is one of the player's fighters.
+function SquadService.train(player: Player, key: unknown)
+	if isRunning and type(key) == "string" and PlayerData.trainFighter(player, key) then
+		log(player, "SquadTrain", getHeroes(player, { key })[1].Training or 0, "Train")
+	end
+end
+
+-- Merges copies into a hero. The player's screen shows it.
+function SquadService.evolve(player: Player, key: unknown)
+	if not isRunning or type(key) ~= "string" then
+		return
+	end
+	if player:GetAttribute("Carrying") then
+		notify:FireClient(player, "Fail", "Finish your run before you evolve a hero.")
+	elseif PlayerData.evolveFighter(player, key) then
+		local hero = getHeroes(player, { key })[1]
+		log(player, "SquadEvolve", 1, `Rarity - {Fighters[hero.Id].Rarity}`)
+		send(player, { Kind = "Evolved", Key = key })
+	end
 end
 
 -- The answer to "Save them!".

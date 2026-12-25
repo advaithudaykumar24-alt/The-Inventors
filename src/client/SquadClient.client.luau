@@ -8,8 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Squad = require(Shared:WaitForChild("Squad"))
 
--- SquadMenu, SquadRescue and SquadRun each list the parts of the state that they use. SquadService sends it.
-
 if not Squad.isOn() then
 	return
 end
@@ -19,6 +17,7 @@ while not Workspace:GetAttribute("Squad") do
 end
 
 local client = script.Parent
+local SquadEvolve = require(client:WaitForChild("SquadEvolve"))
 local SquadMenu = require(client:WaitForChild("SquadMenu"))
 local SquadRescue = require(client:WaitForChild("SquadRescue"))
 local SquadRun = require(client:WaitForChild("SquadRun"))
@@ -29,8 +28,16 @@ SquadRescue.start(request)
 SquadRun.start()
 
 local event = Shared:WaitForChild("SquadState") :: RemoteEvent
-event.OnClientEvent:Connect(function(state: any)
+event.OnClientEvent:Connect(function(state: Squad.State)
 	SquadMenu.update(state)
 	SquadRescue.update(state)
 	SquadRun.update(state)
+	local news = state.News
+	if news and news.Kind == "Evolved" then
+		for _, hero in state.Owned do
+			if hero.Key == news.Key then
+				SquadEvolve.play(hero :: Squad.Hero)
+			end
+		end
+	end
 end)
