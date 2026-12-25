@@ -14,7 +14,8 @@
 -- To use it on a map: anything solid works. A part with the tag SwingBar is a bar, Zipline a line, and Bounce
 -- throws players up. The attribute NoParkour on a part switches it off.
 --
--- Client/ParkourLooks draws the moves, and Client/ParkourHud the points. They read Parkour.look.
+-- Client/ParkourPoses draws the moves, Client/ParkourEffects their light and dust, and Client/ParkourHud the
+-- points. They read Parkour.look.
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -882,6 +883,23 @@ function group.getFlow(humanoid: Humanoid): number
 	return if typeof(flow) == "Vector3" then flow.X else 0
 end
 
+-- The rank for this many points, from 1 to the number of ranks.
+function group.getRank(points: number): number
+	for rank = #Numbers.Ranks, 2, -1 do
+		if points >= Numbers.Ranks[rank].Points then
+			return rank
+		end
+	end
+	return 1
+end
+
+-- All the points so far. The ones of a combo that goes on count too.
+function group.getPoints(humanoid: Humanoid): number
+	local score, combo = humanoid:GetAttribute("PkScore"), humanoid:GetAttribute("PkCombo")
+	return (if type(score) == "number" then score else 0) + (if typeof(combo) == "Vector3" then combo.Z else 0)
+end
+
+group.Ranks = Numbers.Ranks
 group.look = State.read
 group.Rewards = Style.Rewards
 group.getMultiplier = Style.getMultiplier

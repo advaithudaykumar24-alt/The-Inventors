@@ -66,7 +66,8 @@ end
 
 local graphics = addHeading(100, "Graphics")
 for index, setting in Settings.List do
-	local setSwitch = addRow(graphics, 100 + index, setting.Name, setting.About, function()
+	local isGeneral = setting.Group == "General"
+	local setSwitch = addRow(if isGeneral then general else graphics, (if isGeneral then 10 else 100) + index, setting.Name, setting.About, function()
 		Settings.set(setting.Key, not Settings.get(setting.Key))
 	end)
 	Settings.onChanged(setting.Key, setSwitch)

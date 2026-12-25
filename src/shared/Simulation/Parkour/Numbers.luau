@@ -114,4 +114,12 @@ return {
 		BurstSpeed = 0.2, -- faster on top of that
 	},
 	Combo = { Time = 2.6, Most = 20, Each = 0.15, Repeat = 0.5 },
+	-- How stylish a run was. A delivery pays this much more.
+	Ranks = {
+		{ Name = "D", Points = 0, Bonus = 0 },
+		{ Name = "C", Points = 350, Bonus = 0.1 },
+		{ Name = "B", Points = 900, Bonus = 0.2 },
+		{ Name = "A", Points = 1800, Bonus = 0.35 },
+		{ Name = "S", Points = 3200, Bonus = 0.5 },
+	},
 }

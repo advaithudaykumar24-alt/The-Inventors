@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
 local HeroRolls = require(script.Parent.HeroRolls)
@@ -25,21 +26,24 @@ local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent --
 type Delivery = {
 	Stack: { Fighters.Fighter },
 	Models: { Model },
-	Dropped: { { Fighter: Fighters.Fighter, Model: Model, At: Vector3 } }, -- after tripping on a wet spot
+	Dropped: { { Fighter: Fighters.Fighter, Model: Model, At: Vector3 } }, -- after a trip or a bad landing
 	LastTrip: number, -- the last trip, from Simulation/Trips
+	LastCrash: number, -- when their last bad landing was, from Simulation/Parkour
+	Points: number, -- how many style points they had before this run
 	Character: Model,
 	EarliestFinish: number,
 	LastHit: number, -- the last shuriken that hit them, from Simulation/Shurikens
 	RunTime: number, -- seconds this run lasts, from its level
-	TrippedAt: number?, -- in os.clock()
+	TrippedAt: number?, -- or landed badly, in os.clock()
 	EndsAt: number, -- when the run times out, in server time
 }
 
 local CHECK_INTERVAL = 0.1
 local DASH_ROOM = 6 -- studs per second that dashes can add, on average
+local TOP_SPEED = 40 -- of ziplines and swings, however many heroes someone carries
 local TRIP_TIME = 1.1 -- seconds after a trip before heroes can be picked up again
 local REACH = 3.6 -- studs to a dropped hero to pick it up
-local FASTEST = 1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPower -- with the strongest Speed Rush
+local FASTEST = (1 + Config.Abilities.Swordsman.Strength * Config.MaxAbilityPower) * 1.65 -- with the strongest Speed Rush and all the flow
 
 -- Fighters lie sideways overhead, so "up" is each body's own X axis.
 local FIRST_OFFSET = CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -92,6 +96,11 @@ local function getReward(player: Player, delivery: Delivery): number
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
 end
 
+-- The soonest that an honest run from here can arrive.
+local function getEarliest(plot: MapBuilder.Plot, root: BasePart, speed: number): number
+	return os.clock() + distanceTo(plot.SafeZone, root.Position) / math.max(speed * FASTEST + DASH_ROOM, TOP_SPEED)
+end
+
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
 local function getWalkSpeed(player: Player): number
 	local boost = Config.SpeedBoosts[PlayerData.getUpgrades(player).Speed]
@@ -125,6 +134,7 @@ local function showStack(player: Player, delivery: Delivery?)
 	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
 	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
 	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
+	player:SetAttribute("StyleFrom", if delivery then delivery.Points else nil) -- for Client/ParkourHud
 end
 
 local function stopCarrying(player: Player): Delivery?
@@ -200,7 +210,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
 	-- They are faster now, so they can honestly arrive sooner.
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * 1.3 + DASH_ROOM))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot, root, speed))
 	showStack(player, delivery)
 	notify:FireClient(player, "Fail", `A shuriken knocked a hero away! {left} left.`)
 end
@@ -228,20 +238,18 @@ local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.
 	table.insert(delivery.Models, model)
 end
 
--- They slipped on a wet spot: every hero falls down around it, and stays there until the player walks
--- to it, or until the run ends.
-local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
-	local _, index = Trips.getTrip(root)
-	local spot = Trips.getSpots(player)[index]
-	local middle = Shurikens.getMiddle(player)
-	if #delivery.Stack == 0 or not spot or not middle then
-		return
-	end
-	local start = VillageData.Start
-	local at = Vector3.new(middle + spot[1], start.Y + spot[3], start.Z - spot[2])
-	local edge = spot[5] - 1.6 -- never too close to the edge of the roof
-	for index, fighter in delivery.Stack do
-		local turn = math.rad(90 + (#delivery.Dropped + index - 1) * 72)
+-- Some heroes, the last ones that were picked up, fall down around a place on the floor. They stay there until
+-- the player walks to them, or until the run ends. edge is how far from there they may lie.
+local function drop(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot, count: number, at: Vector3, edge: number)
+	local before = #delivery.Dropped
+	local apart = 360 / math.max(before + count, 5) -- degrees
+	for index = 1, count do
+		local fighter = table.remove(delivery.Stack) :: Fighters.Fighter
+		local carried = table.remove(delivery.Models)
+		if carried then
+			carried:Destroy()
+		end
+		local turn = math.rad(90 + (before + index - 1) * apart)
 		local place = at + Vector3.new(math.clamp(math.cos(turn) * edge * 1.3, -edge, edge), 0.9, math.clamp(math.sin(turn) * edge * 1.3, -edge, edge))
 		local model = FighterModels.createMystery(true)
 		model.Name = "DroppedFighter"
@@ -255,17 +263,66 @@ local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, r
 		model.Parent = Workspace
 		table.insert(delivery.Dropped, { Fighter = fighter, Model = model, At = place })
 	end
-	for _, model in delivery.Models do
-		model:Destroy()
-	end
-	table.clear(delivery.Stack)
-	table.clear(delivery.Models)
 	delivery.TrippedAt = os.clock()
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot, root, speed))
 	showStack(player, delivery)
+end
+
+-- They slipped on a wet spot, and every hero falls down around it.
+local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
+	local _, index = Trips.getTrip(root)
+	local spot = Trips.getSpots(player)[index]
+	local middle = Shurikens.getMiddle(player)
+	if #delivery.Stack == 0 or not spot or not middle then
+		return
+	end
+	local start = VillageData.Start
+	local at = Vector3.new(middle + spot[1], start.Y + spot[3], start.Z - spot[2])
+	drop(player, delivery, humanoid, root, plot, #delivery.Stack, at, spot[5] - 1.6) -- never too close to the edge of the roof
 	notify:FireClient(player, "Fail", "You slipped! Walk to your heroes to pick them up.")
+end
+
+local seesFloor = RaycastParams.new()
+seesFloor.RespectCanCollide = true
+
+-- They came down from high up without a roll. One hero falls off, or all of them after a very long fall.
+local function crash(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot, isBail: boolean)
+	seesFloor.FilterDescendantsInstances = { delivery.Character }
+	local function getFloor(place: Vector3): Vector3?
+		local hit = Workspace:Raycast(place, Vector3.new(0, -9, 0), seesFloor)
+		return if hit then hit.Position else nil
+	end
+	local at = getFloor(root.Position)
+	if #delivery.Stack == 0 or not at then
+		return
+	end
+	-- As far apart as the floor allows.
+	local edge = 3.4
+	while edge > 0.5 do
+		local isFloor = true
+		for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+			local floor = getFloor(root.Position + corner * edge)
+			isFloor = isFloor and floor ~= nil and math.abs(floor.Y - at.Y) < 1
+		end
+		if isFloor then
+			break
+		end
+		edge -= 0.7
+	end
+	drop(player, delivery, humanoid, root, plot, if isBail then #delivery.Stack else 1, at, math.max(edge, 0))
+	notify:FireClient(player, "Fail", if isBail then "Hard landing! Pick your heroes up again." else "Rough landing! Pick your hero up again.")
+end
+
+-- When they last landed badly, and whether that was a very long fall.
+local function getCrash(humanoid: Humanoid): (number, boolean)
+	local move, at = humanoid:GetAttribute("PkMove"), humanoid:GetAttribute("PkAt")
+	local isBail = move == Parkour.Moves.Bail
+	-- A trick that went wrong is a stumble as well, but a short one. Those don't drop anyone.
+	local how = humanoid:GetAttribute("PkA")
+	local isRough = move == Parkour.Moves.Stumble and typeof(how) == "Vector3" and how.X > 0.55
+	return if (isBail or isRough) and type(at) == "number" then at else 0, isBail
 end
 
 -- One at a time, so each gets its own sound.
@@ -281,7 +338,7 @@ local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Human
 			addToStack(delivery, root, dropped.Fighter)
 			local speed = getCarrySpeed(player, delivery)
 			humanoid.WalkSpeed = speed
-			delivery.EarliestFinish = os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
+			delivery.EarliestFinish = getEarliest(plot, root, speed)
 			showStack(player, delivery)
 			return
 		end
@@ -333,6 +390,8 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			Models = {},
 			Dropped = {},
 			LastTrip = Trips.getCount(root),
+			LastCrash = getCrash(humanoid),
+			Points = Parkour.getPoints(humanoid),
 			Character = character,
 			EarliestFinish = 0,
 			LastHit = getHit(root),
@@ -347,8 +406,8 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	humanoid.WalkSpeed = speed
 
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
-	-- time has passed. This leaves room for lag, dashing and a Speed Rush.
-	current.EarliestFinish = now + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
+	-- time has passed. This leaves room for lag, dashing, a Speed Rush, flow and ziplines.
+	current.EarliestFinish = getEarliest(plot, root, speed)
 	showStack(player, current)
 	IslandService.nextFighter(plot)
 end
@@ -390,11 +449,18 @@ local function checkPlayer(player: Player)
 			return
 		end
 	end
+	local crashedAt, isBail = getCrash(humanoid)
+	if crashedAt > delivery.LastCrash then
+		delivery.LastCrash = crashedAt
+		crash(player, delivery, humanoid, root, plot, isBail)
+		return
+	end
 	pickUpDropped(player, delivery, humanoid, root, plot)
 
 	if #delivery.Stack > 0 and os.clock() >= delivery.EarliestFinish and isInside(plot.SafeZone, root.Position) then
 		local count = #delivery.Stack
-		local reward = getReward(player, delivery)
+		local style = Parkour.Ranks[Parkour.getRank(Parkour.getPoints(humanoid) - delivery.Points)]
+		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
 		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
@@ -418,6 +484,9 @@ local function checkPlayer(player: Player)
 			local text = if count == 1
 				then `Delivered! +¥{reward}`
 				else `{count} heroes delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
+			if style.Bonus > 0 then
+				text ..= ` (Style {style.Name}: +{math.round(style.Bonus * 100)}%)`
+			end
 			notify:FireClient(player, "Success", text)
 		end
 		return
