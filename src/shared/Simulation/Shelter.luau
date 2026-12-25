@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Parkour = require(script.Parent.Parkour)
 local Shurikens = require(script.Parent.Shurikens)
+local Toad = require(script.Parent.Toad)
 
 local group = {}
 
@@ -24,6 +25,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local start, count, way = root:GetAttribute("ShurikenStart"), root:GetAttribute("ShurikenCount"), root:GetAttribute("ShurikenWay")
 	local from = root:GetAttribute("ShurikenFrom")
 	if type(start) ~= "number" or type(count) ~= "number" or count < 1 or way == 0 or typeof(from) ~= "Vector3" then
+		return
+	end
+	if Toad.getCaught(humanoid) > 0 then
+		root:SetAttribute("ShurikenWay", 0) -- the toad has them
 		return
 	end
 	if group.isWatching(player) then

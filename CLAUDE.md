@@ -584,6 +584,17 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages
 - **Tested by Claude in the live place with one player:** a slip, picking a hero up again, a trap door, a shuriken hit and a delivery on Stage 9, where the test moved the player to those places. Stages 3, 6 and 9 by eye or by measuring, World 2 and back, 56 to 60 frames per second, and no script errors.
 - **Not tested:** a whole run in the live place, the way home through the town portal, reduced motion, two or more players, a real phone, the published game, and how easy dash and double jump make it. Crisp1237 hasn't approved the crash of the trap door by ear yet.
 
+### The giant toad of the Ninja Village
+
+Crisp1237's request, built by Crisp1237's Claude (`village-toad`, on top of `dune-parkour`). From Stage 5 a massive toad in a dark blue jacket with white trim, with a bandage around its waist, comes out of a cloud of smoke now and then. Our own design, so don't make it look like a character from a real anime.
+
+- **Two of them in each stage,** one on each side, beside the shared roof after each gorge. Each comes every 8 seconds and stays for 5.5: smoke, a croak, its mouth opens and a red line shows on the roof, and then its tongue lies across the whole roof for about 3 seconds. Players jump over it or wait.
+- **Whoever touches it is swallowed and spat out** at the beginning of the same roof, 2.35 seconds later. They keep their heroes, so it only costs time.
+- `Shared/Simulation/Toad` decides everything from `time()`, so nothing is random. `ToadAt` and `ToadFrom` on the `Humanoid` are when and where a player was caught. `Client/ToadScene` draws it, and turns the camera to it (not with reduced motion). The numbers are at the top of `Toad`.
+- `Client/NinjaVillage` leaves out the houses and trees where a toad sits (`isAtToad`).
+- **Changed in AsianPo's scripts:** `Simulation` loads `Toad`. `Parkour` and `Shelter` leave a player alone who was swallowed: no moves and no shurikens.
+- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught.
+
 ### Free running in the Ninja Village
 
 Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r15-moves`). **In the live place since 2026-12-25 (version 252), not published yet** (#107), together with the hero squad. Crisp1237 agreed to the new routes, and AsianPo decided not to wait for an answer about the longer village. Only World 1 has it, because the other worlds are waiting for their new maps. It plays like a parkour game over rooftops.

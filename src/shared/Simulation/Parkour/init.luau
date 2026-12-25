@@ -29,6 +29,7 @@ local VillageSize = require(script.Parent.Parent.VillageSize)
 local DuneData = require(script.Parent.Parent.DuneData)
 local GiantBeams = require(script.Parent.GiantBeams)
 local Shurikens = require(script.Parent.Shurikens)
+local Toad = require(script.Parent.Toad)
 local Numbers = require(script.Numbers)
 local Parry = require(script.Parry)
 local Probe = require(script.Probe)
@@ -1022,9 +1023,9 @@ local function start(me: Me)
 	end
 end
 
--- Another script holds the player: they slipped, fell into a trap, or were hit.
+-- Another script holds the player: they slipped, fell into a trap, were hit, or a toad has them.
 local function isHeldElsewhere(humanoid: Humanoid, root: BasePart, now: number): boolean
-	if GiantBeams.getHit(humanoid) > 0 then
+	if GiantBeams.getHit(humanoid) > 0 or Toad.getCaught(humanoid) > 0 then
 		return true
 	end
 	local push, trip = root:GetAttribute("ShurikenPush"), root:GetAttribute("TripAt")
