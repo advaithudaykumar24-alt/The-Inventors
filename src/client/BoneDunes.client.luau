@@ -35,12 +35,15 @@ local SHINE_WHITE = Color3.fromRGB(190, 206, 255)
 local DARK_WHITE = Color3.fromRGB(34, 36, 48) -- the part of the moon in shadow
 
 -- The violet sky from Stage 5, with banks of purple mist around the mountains and up in the sky.
-local SKY = Color3.fromRGB(80, 74, 104)
+local SKY = Color3.fromRGB(83, 77, 97) -- looks right in the live place. A test copy has other light, and shows it greyer.
 local MIST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local MIST = { Color3.fromRGB(150, 104, 196), Color3.fromRGB(112, 78, 164), Color3.fromRGB(176, 132, 214), Color3.fromRGB(88, 62, 136) }
 local MIST_MIDDLE = 150 -- studs along the course: the mist is a wide ring around this place
 local BANKS, LOW_BANKS = 46, 16
 local DRIFT = 0.004 -- radians per second
+
+-- These glow in one colour. Their picture has to go before they are in the world, or they stay dull.
+local GLOWS = { Crescent = true, VioletSky = true }
 
 -- What it looks like when a step crumbles or slips away. Simulation/Crumble decides when.
 local SHARDS = 12 -- pieces of one step
@@ -97,6 +100,9 @@ local function add(folder: Instance, model: string, frame: CFrame, scale: number
 	if string.match(model, "Ink$") then
 		part.DoubleSided = false -- an outline only shows its inside
 		part.CastShadow = false
+	end
+	if GLOWS[model] and part:IsA("MeshPart") then
+		part.TextureID = ""
 	end
 	part.Parent = folder
 	return part
@@ -221,9 +227,6 @@ local function build(island: Instance, stage: number, isLow: boolean)
 		end
 		if part and name == "VioletSky" then
 			VillageDrama.light(part, SKY)
-			if part:IsA("MeshPart") then
-				part.TextureID = ""
-			end
 			part.CastShadow = false
 		elseif part and string.match(name, "^Giant") then
 			part.CastShadow = false
