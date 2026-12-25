@@ -622,6 +622,20 @@ Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, #115, on top of
 - **Low graphics:** no effect stays on, the squad is only a marker, and the Lantern Maw has no smoke or light.
 - **Not tested:** whole runs on the new walls, people playing them, reduced motion (a script can't switch it on), two or more players, a real phone, and the published game. On a small phone, the row of keys for the seals covers part of the Trick button.
 
+#### No way around, bigger gaps and big leaps
+
+Asked for by AsianPo, built by AsianPo's Claude (`big-leaps`, on top of `auto-sell`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+
+- **No way around:** the rows of plain roofs between the three routes are gone, because players ran over them past everything hard. Players can only change routes on the shared roofs. The houses beside the street stand 14 studs farther away (`AWAY` in `VillageSize`).
+- **Gaps** are up to half as wide again: about 5 to 10 studs. With one hero every jump works with the double jump. `WIDER` and `WIDEST` in `VillageRoutes` hold the numbers.
+- **Longer:** 746 studs instead of 511. Stages 1 to 3 have six sections, and the others five longer ones. The run time of World 1 is 140 seconds instead of 95.
+- **Two gorges in every stage,** about 50 studs wide. Running through one of the three gates at the edge shoots the player across. That is the move `Soar` in `Simulation/Parkour`, on the server and the device. Time really is slower in the middle of it.
+- **The film:** `Client/LeapScene` shows black bars and moves the camera, only for the player who leaps. Not with reduced motion.
+- **A key to land well** at the end of the leap. Pressing the wrong one or none makes the player stumble, which drops one hero on the roof, like any hard landing. No shurikens come during a leap.
+- **The ground** of the village is longer than 2,048 studs now, which a part can't be. `NinjaVillage` draws it with a `SpecialMesh` instead.
+- **Tested by Claude without a playtest:** the lengths of all sections in all ten stages by calculation, all rule tests of the squad, also merged with the live scripts, and the course of Stage 1 with its village by eye in Edit mode. Stage 10 by eye without the village.
+- **Not tested:** a playtest of any kind, so nobody has jumped these gaps or seen the leap and its film.
+
 ### The hero squad
 
 Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.
