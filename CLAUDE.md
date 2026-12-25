@@ -40,6 +40,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
 - **The live place** has everything up to #52, the new look (#51), and the new crate sounds from Crisp1237. **Published on 2026-12-23** by AsianPo (version 174), with everything that was in the live place then: also Ninja Village, the worlds and stages (#69), the new relics (#70), the loading screen, the ability hotbar, and the Raging Fox's card and cutscene. The game is private, so only people with access can play. Older notes that say "not published yet" are out of date.
+- **In the live place since 2026-12-25 (version 252), and not published:** the longer parkour of the Ninja Village and the hero squad. See **Free running in the Ninja Village** and **The hero squad**.
 - **Before making the game public,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. A likely second cause was found and fixed later: see **Climbing is switched off**.
 
@@ -584,7 +585,7 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages
 
 ### Free running in the Ninja Village
 
-Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r15-moves`). **Not in the live place yet:** Crisp1237 has been asked on #2 first. Only World 1 has it, because the other worlds are waiting for their new maps. It plays like a parkour game over rooftops.
+Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r15-moves`). **In the live place since 2026-12-25 (version 252), not published yet** (#107), together with the hero squad. Crisp1237 agreed to the new routes, and AsianPo decided not to wait for an answer about the longer village. Only World 1 has it, because the other worlds are waiting for their new maps. It plays like a parkour game over rooftops.
 
 - **Moves start by themselves** when a player runs or jumps at something: vaults, wall runs, wall climbs, hanging from edges, bars, ziplines, drums that throw players up, and jumps from wall to wall. Slide or roll with C, do a trick with F (B and X on a controller), or use the two buttons beside Dash. `Shared/Simulation/Parkour` decides everything, on the server and the player's device. Its first lines explain the parts, and all numbers are in its `Numbers`.
 - **Style:** moves in a row give points and flow, and a delivery pays up to 50% more for them.
@@ -603,6 +604,30 @@ Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r
   - After merging the bone desert (#106): two deliveries, and changing worlds. World 2 had its older look there, because that copy doesn't have the new models.
 - **Not tested:** people playing it, so nobody knows yet if 95 seconds feels right. The two new sounds (`TimeSlow` and `TimeWhoosh`) by ear, the prompts for shurikens and landings by eye, touch, a controller, reduced motion, a slow connection, two or more players, six villages at once, the bone desert next to a village, and a real phone.
 - The branch `rooftop-worlds` has parkours like this for Worlds 2 to 5. They are on hold until those worlds have their new maps.
+
+### The hero squad
+
+Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.
+
+- **The loop:** pick 3 heroes in the Squad menu (or tap Best Squad) and send them. For 2 minutes they run Stage 1 of the Ninja Village, where the player can see them. They come back with 2 boxes, with a mystery hero in each, or they fall on the way.
+- **The chance** to make it is 55%, plus 0 to 15% for each hero by rarity, and never more than 95%.
+- **After a fall** the player has 15 seconds to choose "Save them!". They start on the roof where the squad fell and carry the boxes to the safe zone. Falling, slipping, shurikens and the time limit work as in any run. Boxes that don't arrive are lost, but heroes never are.
+- **To switch it off,** set `Config.Squad.On` to `false`. Trips and boxes stay in the saves. All numbers are in `Config.Squad`.
+- **The server decides everything,** in `Server/SquadService`. The hero in a box is only rolled when it is opened, so no device can know it before. `CarryService.startRescue` makes the rescue a normal run with boxes instead of heroes. `Shared/Squad` has the rules and the places where the squad runs, and `Shared/SquadBox` the box.
+- **On the device:** `Client/SquadClient` listens to `Shared.SquadState` and passes it on to `SquadMenu`, `SquadRescue` and `SquadRun` (the running heroes, only for show). With low graphics or reduced motion only a marker moves along the course.
+- **Saving:** one new field, `Squad`, in `PlayerData`. Trips go on while the player is away. Heroes on a trip can't be sold.
+- **Good to know:** fallen boxes wait while the player is on a run, in town, or on another stage or world. Sending a new squad gives them up, and so does leaving during a rescue. A player without any heroes gets three Rare ones, once. There are no new sounds.
+- **Analytics:** the events `SquadSent` (first or again), `SquadRescue` (accepted or ignored) and `SquadRescueEnd` (saved or lost).
+- **The live versions differ from this branch,** because the live place also has changes from other open pull requests. So don't copy whole scripts from here into it.
+  - Because of the Shop button, `Dock` shows the Squad button on a phone as a small icon below the gear.
+  - `HeroRolls.fighter` takes a third value there. The squad uses it, so that 2x Luck doesn't change its boxes.
+- **Tested by Claude in a separate copy with one player:**
+  - Sending, opening and saving boxes, also with many quick requests at once and with made-up ones: nothing paid twice. A new player, an old save, rejoining in the middle of a trip, a trip that ended while away, and a full inventory (the box stays closed, with a message).
+  - Rescues that worked, and ones lost by falling, resetting, shurikens and running out of time. Moving straight to the safe zone is refused.
+  - A normal run while the squad is out, town, World 2 and Stage 2, the off switch, low graphics, and the menu, button and rescue on a simulated iPhone 7.
+  - The exact version that is live now: a run with two heroes, a trip, a rescue, World 2 and the iPhone 7 size, at about 60 frames per second.
+- **Tested by Claude in the live place with one player:** a real 2-minute trip that came back with 2 boxes, the boxes still there after rejoining, a full inventory, opening both boxes, a delivery of two heroes (the test moved the player to the safe zone), Ninja Village Stages 1 and 9 and World 2 by eye, 56 to 60 frames per second, and no script errors.
+- **Not tested:** a rescue and a whole run in the live place, leaving in the middle of a rescue, reduced motion, a controller, two or more players, a real phone, the published game, and whether people find it fun.
 
 ### Iwagao Village (Level 1), second design
 
