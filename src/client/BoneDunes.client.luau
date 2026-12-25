@@ -127,7 +127,7 @@ local function addMoon(folder: Instance, start: CFrame, near: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.CanvasSize = Vector2.new(512, 512)
-	gui.LightInfluence, gui.Brightness = 0, 1.3
+	gui.LightInfluence, gui.Brightness = 0, 1.5
 	gui.Parent = moon
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "MoonPicture"
