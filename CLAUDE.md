@@ -270,7 +270,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 
 **What players do**
 
-- They walk through the **Race gate** in town. When two of them wait, 15 seconds count down (5 once six wait), and everyone who waits is taken to a random track. Up to six race. Nobody can join a race that has started.
+- They step into the **race portal** in town, or use its prompt. When two of them wait, 15 seconds count down (5 once six wait), and everyone who waits is taken to a random track. Up to six race. Nobody can join a race that has started.
 - The track is three Ninja Village stages after each other, picked at random: an easy, a middle and a hard one at night. A race takes about a minute. It ends when every player has finished, 30 seconds after the winner, or after 150 seconds.
 - A fall costs about a second and leads back to the last checkpoint. It never ends the race.
 - **Prizes:** Yen by place (300, 200, 150, 100, 75, 50, times the income of the player's highest world, and half without finishing), trophies (30, 20, 12, 5, -5, -10), and for the winner one of three random chests (Wooden 72%, Silver 26%, Golden 2% each).
@@ -296,7 +296,7 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 | `Shared/Race/RaceMath` | The formulas |
 | `Shared/Simulation/HeroPowers` | What an ability does to the player who moves, on the server and the device |
 | `Server/Race` | The queue, the race, places and prizes. `Hits` decides who is hit, `Bots` are computer racers, `Maps` builds tracks |
-| `Server/Town/RaceGate` | The gate |
+| `Server/Town/RaceGate`, `Client/RacePortal` | The portal in town: what stands still, and what moves |
 | `Client/RaceHud`, `RaceEffects`, `RaceScenes` | The screens, what happens to rivals, and the scenery beside the track |
 | `Client/PowerEffects` | The look of every ability. It replaces the four hero effects in `AbilityEffects` |
 
@@ -316,9 +316,19 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`race-mode`). **Not in th
 - **Changed in other people's scripts.** AsianPo's: `CarryService`, `Characters`, `Hotbar`, `HeroReveal`, `IslandService`, `LevelPicker`, `MapBuilder`, `PlayerAnimator`, `PlayerMoves`, `AbilityEffects`, `CardArt`, `Simulation`, `WorldSky` and `EventEffects`. Crisp1237's: `VillageCourse`, `Shurikens`, `Trips`, `NinjaVillage`, `SkyEffects` and `SkyLife`. Mokeesan's: `Sprint`.
 - The first commit of the branch is only a copy of the live scripts of 2026-12-25, because the open branches don't have everything the live place has. **Compare from the second commit on.**
 
+**The race portal** (SenzTenBoi's request, 2026-12-25)
+
+- It stands beside the great portal, on the right for players who join, so everyone sees it at once. The place is `Ground.RacePortal`. It replaces the gate at the edge of the plaza.
+- It is a round hole in a giant festival drum. A storm of 3D models turns inside, made of the ones in `ReplicatedStorage.TownEffectModels`, so nothing new was uploaded. It gets faster and brighter as the start comes closer. Eight lamps light up during the countdown, each with a bolt, and the board says who waits.
+- It doesn't have the tag `PortalSurface`, so Crisp1237's portal scripts leave it alone. It has no sounds yet: those are his.
+- `Client/RacePortal` finds pieces by the names that `RaceGate` gives them, so don't rename them. Whoever leaves the queue inside the portal has to step out before it adds them again.
+- Low graphics keeps a storm that stands still. Reduced motion has no flying pieces, bolts or bursts.
+- **Moved in `Scenery`:** the carp flags, a signpost, one lantern pole and the trees that stood there. All other trees are where they were.
+- **Tested by Claude** in the test copy with one player: walking in with real keys, the countdown, leaving while inside, stepping in again, the prompt, and a race that starts. 60 frames per second, with and without it. By eye on a computer and a simulated iPhone 7, and low graphics through the menu. No script errors. **Not tested:** two or more players, a real phone, a controller, and reduced motion.
+
 **Tested by Claude** in a separate copy of the live place, with one player, five computer racers and a made-up save, without script errors:
 
-- Whole races from the gate to the prizes. A test driver ran two of them with the real controls and abilities (first in 73 seconds, fourth in 62). In others the time ran out, or the test moved the player to the finish. The computer racers needed 56 to 66 seconds.
+- Whole races from the old gate to the prizes. A test driver ran two of them with the real controls and abilities (first in 73 seconds, fourth in 62). In others the time ran out, or the test moved the player to the finish. The computer racers needed 56 to 66 seconds.
 - Joining and leaving the queue, falling, dying during a race (back on the track after 3 seconds), two races in a row, picking a chest, Yen and trophies for first and last place, and an event during a race.
 - All 21 abilities by eye. On a parkour: a pickup, abilities, a hit by a shuriken, and a delivery (the test moved the player to the safe zone).
 - Upgrading a relic that is worn and one that isn't, and taking one off, with real clicks and the right price. The Heroes, Items, Index and Worlds menus by eye.

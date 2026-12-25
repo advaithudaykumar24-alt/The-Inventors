@@ -1,5 +1,5 @@
 --!strict
--- The races. Players join at the race gate in town. When enough of them wait, a countdown starts, and
+-- The races. Players join at the race portal in town. When enough of them wait, a countdown starts, and
 -- everyone who waits is taken to a random track (Maps). There the server alone decides who is where, who
 -- falls, who is hit (Hits) and who wins, and pays the prizes. The numbers are in Shared/Race/RaceConfig.
 --
@@ -44,6 +44,7 @@ type Racer = createHits.Racer & {
 local START = Vector3.new(0, 60, -5000) -- far from the islands and the town
 local STANDING = 3.2 -- studs from the floor to the middle of a racer
 local GATE_REACH = 900 -- studs from the gate that a waiting player may walk away
+local MOUTH = Vector3.new(4.5, 6.5, 1.6) -- studs from the middle of the portal, for who has stepped into it
 local FULL_COUNTDOWN = 5 -- seconds that are left once every place is taken
 local LONGEST_LOAD = 14 -- seconds to wait for slow devices before the race starts anyway
 local UPDATE = 0.2 -- seconds between places on the screen
@@ -58,6 +59,7 @@ local random = Random.new()
 local folder = Instance.new("Folder")
 folder.Name = "Race"
 local queue: { Player } = {}
+local inPortal: { [Player]: true } = {}
 local countsUntil: number? = nil
 local racing: { Racer }? = nil
 
@@ -114,6 +116,20 @@ local function join(player: Player)
 	end
 	table.insert(queue, player)
 	player:SetAttribute("RaceQueued", true)
+end
+
+-- Stepping into the portal joins too. Only the step itself counts, so whoever leaves the queue in there isn't
+-- added again.
+local function updatePortal(mouth: BasePart)
+	for _, player in Players:GetPlayers() do
+		local _, root = getBody(player)
+		local at = root and mouth.CFrame:PointToObjectSpace(root.Position)
+		local isIn = at ~= nil and math.abs(at.X) < MOUTH.X and math.abs(at.Y) < MOUTH.Y and math.abs(at.Z) < MOUTH.Z
+		if isIn and not inPortal[player] and not table.find(queue, player) then
+			join(player)
+		end
+		inPortal[player] = if isIn then true else nil
+	end
 end
 
 -- A racer's screen says that the track is there.
@@ -522,16 +538,21 @@ function Race.start()
 	folder.Parent = Workspace
 	local prompt = CollectionService:GetTagged("RaceGate")[1] :: ProximityPrompt?
 	if not prompt then
-		warn("The town has no race gate")
+		warn("The town has no race portal")
 		return
 	end
-	local gate = (prompt.Parent :: Attachment).WorldPosition
+	local mouth = (prompt.Parent :: Attachment).Parent :: BasePart
+	local gate = mouth.Position
 	prompt.Triggered:Connect(join)
-	Players.PlayerRemoving:Connect(Race.leave)
+	Players.PlayerRemoving:Connect(function(player)
+		inPortal[player] = nil
+		Race.leave(player)
+	end)
 
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
+			updatePortal(mouth)
 			for index = #queue, 1, -1 do
 				if not canWait(queue[index], gate) then
 					Race.leave(queue[index])

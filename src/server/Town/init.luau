@@ -44,7 +44,6 @@ local TELEPORT_COOLDOWN = 1
 local PORTAL_BACK = 47 -- studs from the middle of the plaza to the middle of the great portal
 local SPAWN_BACK = 15 -- studs from the middle of the plaza, towards the portal
 local ARRIVE_BACK = 18 -- the same. Any closer to the portal, and it blocks the camera.
-local RACE_GATE = Vector2.new(35, 27) -- to the right of the middle of the plaza, and forward
 local TELEPORT_REACH = 18 -- studs from the portal, with room for lag
 
 local Town = {}
@@ -191,9 +190,11 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	CafeService.start(cafe)
 	task.wait()
 
-	-- The race gate, at the edge of the plaza. Server/Race looks for the tag.
-	local line = RaceGate(town, floor * CFrame.new(RACE_GATE.X, 0, -RACE_GATE.Y) * CFrame.Angles(0, math.atan2(RACE_GATE.X, -RACE_GATE.Y), 0))
-	local race = addPrompt(line, Vector3.new(0, 3, 0), "Race!", "Race gate")
+	-- The race portal, turned to where players join. Server/Race looks for the tag of the prompt.
+	local spot = Ground.RacePortal
+	local foot = Vector3.new(spot.X, Ground.getHeight(spot.X, spot.Y), -spot.Y)
+	local mouth = RaceGate(town, center * CFrame.lookAt(foot, Vector3.new(0, foot.Y, SPAWN_BACK)))
+	local race = addPrompt(mouth, Vector3.new(0, -2.6, -2.5), "Race!", "Race portal")
 	race.MaxActivationDistance = 14
 	race:AddTag("RaceGate")
 

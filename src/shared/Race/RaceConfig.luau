@@ -52,7 +52,7 @@ RaceConfig.Track = {
 	FallDepth = 26, -- studs below the last roof they stood on
 }
 
--- At the race gate in town
+-- At the race portal in town
 RaceConfig.Gate = {
 	Least = 2, -- racers, before the countdown starts
 	Countdown = 15,
