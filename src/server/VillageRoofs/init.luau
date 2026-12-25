@@ -150,9 +150,12 @@ function VillageRoofs.build(folder: Instance, start: Vector3, stage: number): (n
 			for part = 1, count do
 				house(folder, "Deck", top * C((part - 0.5 - count / 2) * each, 0, 0), each, long, getTint(index + part), part % 2 == 0)
 			end
+			-- In the middle between two routes, at the first and the last edge: nobody runs there, and they are never
+			-- in front of the camera.
 			for side = -1, 1, 2 do
-				Look.lamp(tool(top * C(side * 13.5, 0, 0)))
-				Look.lamp(tool(top * C(side * (wide / 2 - 8), 0, 0)))
+				for edge = -1, 1, 2 do
+					Look.lamp(tool(top * C(side * 23, 0, edge * (long / 2 - 1.4))))
+				end
 			end
 		elseif kind == "Market" then
 			-- The market in the middle, with flat roofs on both sides of it.

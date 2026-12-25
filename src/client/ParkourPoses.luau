@@ -340,8 +340,9 @@ local BAIL: { Key } = { { At = 0, Pose = SPLAT }, { At = 0.16, Pose = SPLAT }, {
 local SEAL: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.12, Pose = SEAL_OFF }, { At = 0.32, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
 local TO_SEAL: { Key } = { { At = 0, Pose = SEAL_FLY }, { At = 0.3, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
 local PARRY: { Key } = { { At = 0, Pose = PARRY_WIND }, { At = 0.16, Pose = PARRY_KICK }, { At = 0.62, Pose = PARRY_KICK }, { At = 1, Pose = PARRY_WIND } }
--- The big leap over a gorge: off the board with one knee up, arms swept back like a ninja while time slows down,
--- and one tight flip before the landing.
+-- The big leap over a gorge. The body follows the way through the air like an arrow. It rolls once on the way up, and
+-- hangs there with open arms while time is slow. Then the arms close and it spins down like a drill, does one tight
+-- flip, and opens for the ground. getSoarSpin below turns it.
 local SOAR_OFF: Pose = {
 	LowerTorso = body(-14, 0, 0, 0, 0.2), UpperTorso = body(-16, -10), Head = body(-6, 8),
 	RightUpperArm = limb(1, 168, 16), RightLowerArm = bend(12), RightHand = bend(-20),
@@ -349,16 +350,82 @@ local SOAR_OFF: Pose = {
 	RightUpperLeg = limb(1, -26, 5), RightLowerLeg = knee(6), RightFoot = bend(-52),
 	LeftUpperLeg = limb(-1, 116, 6), LeftLowerLeg = knee(118), LeftFoot = bend(-20),
 }
-local SOAR_FLY: Pose = {
-	LowerTorso = body(48, 0, 0, 0, 0.1), UpperTorso = body(-14, 8), Head = body(-36, -8),
-	RightUpperArm = limb(1, -78, 24), RightLowerArm = bend(6), RightHand = bend(-34),
-	LeftUpperArm = limb(-1, -70, 34), LeftLowerArm = bend(12), LeftHand = bend(-30),
-	RightUpperLeg = limb(1, 96, 8), RightLowerLeg = knee(104), RightFoot = bend(-24),
-	LeftUpperLeg = limb(-1, -22, 8), LeftLowerLeg = knee(34), LeftFoot = bend(-52),
+local SOAR_ARROW: Pose = { -- straight, with the arms swept back like a ninja
+	LowerTorso = body(0), UpperTorso = body(-6), Head = body(-18),
+	RightUpperArm = limb(1, -26, 16), RightLowerArm = bend(4), RightHand = bend(-26),
+	LeftUpperArm = limb(-1, -26, 16), LeftLowerArm = bend(4), LeftHand = bend(-26),
+	RightUpperLeg = limb(1, -6, 2), RightLowerLeg = knee(6), RightFoot = bend(-58),
+	LeftUpperLeg = limb(-1, 14, 2), LeftLowerLeg = knee(34), LeftFoot = bend(-54),
 }
+local SOAR_HANG: Pose = { -- chest out, as if lying on the wind
+	LowerTorso = body(-8), UpperTorso = body(-20, 6), Head = body(-16, -8),
+	RightUpperArm = limb(1, -16, 78), RightLowerArm = bend(18), RightHand = bend(-18),
+	LeftUpperArm = limb(-1, -16, 66), LeftLowerArm = bend(26), LeftHand = bend(-18),
+	RightUpperLeg = limb(1, -18, 5), RightLowerLeg = knee(14), RightFoot = bend(-56),
+	LeftUpperLeg = limb(-1, 44, 6), LeftLowerLeg = knee(88), LeftFoot = bend(-44),
+}
+local SOAR_DRILL: Pose = { -- narrow, with crossed arms
+	LowerTorso = body(0), UpperTorso = body(3), Head = body(-4),
+	RightUpperArm = limb(1, 56, -4, 34), RightLowerArm = bend(112), RightHand = bend(6),
+	LeftUpperArm = limb(-1, 44, -4, 34), LeftLowerArm = bend(118), LeftHand = bend(6),
+	RightUpperLeg = limb(1, 4, -3), RightLowerLeg = knee(8), RightFoot = bend(-58),
+	LeftUpperLeg = limb(-1, -3, -3), LeftLowerLeg = knee(5), LeftFoot = bend(-58),
+}
+local SOAR_OPEN: Pose = {
+	LowerTorso = body(6, 0, 0, 0, 0.1), UpperTorso = body(4), Head = body(22),
+	RightUpperArm = limb(1, 24, 96), RightLowerArm = bend(26), RightHand = bend(-16),
+	LeftUpperArm = limb(-1, -10, 104), LeftLowerArm = bend(26), LeftHand = bend(-16),
+	RightUpperLeg = limb(1, 34, 8), RightLowerLeg = knee(62), RightFoot = bend(-22),
+	LeftUpperLeg = limb(-1, 78, 12), LeftLowerLeg = knee(70), LeftFoot = bend(-10),
+}
+-- When is the share of the way, not of the time.
 local SOAR: { Key } = {
-	{ At = 0, Pose = SOAR_OFF }, { At = 0.14, Pose = SOAR_OFF }, { At = 0.32, Pose = SOAR_FLY }, { At = 0.62, Pose = SOAR_FLY },
-	{ At = 0.72, Pose = TUCK }, { At = 0.88, Pose = TUCK }, { At = 0.98, Pose = KONG_LAND }, { At = 1.1, Pose = KONG_LAND },
+	{ At = 0, Pose = SOAR_OFF }, { At = 0.06, Pose = SOAR_OFF }, { At = 0.16, Pose = SOAR_ARROW }, { At = 0.33, Pose = SOAR_ARROW },
+	{ At = 0.43, Pose = SOAR_HANG }, { At = 0.52, Pose = SOAR_HANG }, { At = 0.6, Pose = SOAR_DRILL }, { At = 0.78, Pose = SOAR_DRILL },
+	{ At = 0.84, Pose = TUCK }, { At = 0.89, Pose = TUCK }, { At = 0.97, Pose = SOAR_OPEN }, { At = 1.1, Pose = SOAR_OPEN },
+}
+-- Without the film: one long stride.
+local SOAR_PLAIN: { Key } = {
+	{ At = 0, Pose = SOAR_OFF }, { At = 0.3, Pose = SOAR_OFF }, { At = 0.55, Pose = FLY }, { At = 0.75, Pose = FLY }, { At = 1, Pose = SOAR_OPEN }, { At = 1.1, Pose = SOAR_OPEN },
+}
+local SOAR_STEEP = 1.4 -- how steeply they leave the gate: studs up for each stud ahead
+
+-- How far the body is turned at a share of the way. Time is slow in the middle of it, so the turns are slow there too.
+local function getSoarSpin(way: number): CFrame
+	-- Along the way through the air: up at first, level at the top, then down with the head first.
+	local lean = (math.pi / 2 - math.atan(SOAR_STEEP * (1 - 2 * way))) * smooth(way / 0.14)
+	lean = mix(lean, 2 * math.pi, smooth((way - 0.78) / 0.17)) -- and the flip that brings the feet down
+	-- Around its own length: most of a turn, until the chest looks at the camera, slowly on while it hangs there, and
+	-- two fast ones on the way down.
+	local turns = 0.42 * smooth((way - 0.04) / 0.32) + 0.6 * math.clamp((way - 0.3) / 0.28, 0, 1) + 1.98 * smooth((way - 0.53) / 0.27)
+	return CFrame.Angles(-lean, 0, 0) * CFrame.Angles(0, 2 * math.pi * turns, 0)
+end
+-- The landing: one knee and one hand on the roof, the other arm thrown up behind. It holds that, looks up, and runs on.
+-- The angles are worked out so that the knee, the foot and the hand just touch the roof.
+local HERO_HIT: Pose = {
+	LowerTorso = body(38, 0, 0, 0, -0.95), UpperTorso = body(34), Head = body(20),
+	RightUpperArm = limb(1, 94, 8), RightLowerArm = bend(6), RightHand = bend(58),
+	LeftUpperArm = limb(-1, -84, 34), LeftLowerArm = bend(6), LeftHand = bend(-26),
+	RightUpperLeg = limb(1, 84, 10), RightLowerLeg = knee(138), RightFoot = bend(14),
+	LeftUpperLeg = limb(-1, 143, 18), LeftLowerLeg = knee(109), LeftFoot = bend(4),
+}
+local HERO_HOLD: Pose = table.clone(HERO_HIT)
+HERO_HOLD.LowerTorso, HERO_HOLD.UpperTorso, HERO_HOLD.Head = body(34, 0, 0, 0, -0.85), body(33), body(8)
+HERO_HOLD.RightUpperArm = limb(1, 62, 8)
+HERO_HOLD.RightUpperLeg, HERO_HOLD.RightLowerLeg = limb(1, 69, 10), knee(127)
+HERO_HOLD.LeftUpperLeg, HERO_HOLD.LeftLowerLeg = limb(-1, 131, 18), knee(101)
+local HERO_LOOK: Pose = table.clone(HERO_HOLD)
+HERO_LOOK.Head = body(-46)
+local HERO_RISE: Pose = { -- pushes off with the front foot, like a sprinter
+	LowerTorso = body(34, 0, 0, 0, -0.2), UpperTorso = body(12), Head = body(-30),
+	RightUpperArm = limb(1, -46, 20), RightLowerArm = bend(50), RightHand = bend(-8),
+	LeftUpperArm = limb(-1, 62, 12), LeftLowerArm = bend(84), LeftHand = bend(4),
+	RightUpperLeg = limb(1, 40, 5), RightLowerLeg = knee(92), RightFoot = bend(-30),
+	LeftUpperLeg = limb(-1, 74, 5), LeftLowerLeg = knee(58), LeftFoot = bend(18),
+}
+local HERO: { Key } = {
+	{ At = 0, Pose = HERO_HIT }, { At = 0.06, Pose = HERO_HIT }, { At = 0.16, Pose = HERO_HOLD }, { At = 0.34, Pose = HERO_HOLD },
+	{ At = 0.44, Pose = HERO_LOOK }, { At = 0.56, Pose = HERO_LOOK }, { At = 0.86, Pose = HERO_RISE }, { At = 1, Pose = HERO_RISE },
 }
 local function trick(pose: Pose): { Key }
 	return { { At = 0, Pose = TAKE_OFF }, { At = 0.24, Pose = pose }, { At = 0.7, Pose = pose }, { At = 1, Pose = FLY } }
@@ -596,12 +663,19 @@ local SHOWS: { [number]: Show } = {
 	[MOVES.Soar] = {
 		Hands = 0,
 		Look = function(info)
-			local share = info.Now / math.max(info.Length, 0.3)
-			local pose = getPose(SOAR, share)
-			local wind = math.sin(info.Clock * 17) * smooth((share - 0.2) / 0.1) * (1 - smooth((share - 0.6) / 0.1))
-			pose.RightUpperArm = pose.RightUpperArm * CFrame.Angles(math.rad(2.4 * wind), 0, 0)
-			pose.LeftUpperArm = pose.LeftUpperArm * CFrame.Angles(math.rad(-2.4 * wind), 0, 0)
-			return { Pose = pose, Spin = CFrame.Angles(-getTurn(share - 0.64, 0.31), 0, 0) }
+			local share = math.min(info.Now / math.max(info.Length, 0.3), 1)
+			if info.Kind == 1 then
+				return { Pose = getPose(SOAR_PLAIN, share) }
+			end
+			local way = Parkour.getSoarWay(share, Parkour.Numbers.Soar.Slow)
+			return { Pose = getPose(SOAR, way, 0.012), Spin = getSoarSpin(way) }
+		end,
+	},
+	[MOVES.HeroLand] = {
+		Hands = 1,
+		Stands = true,
+		Look = function(info)
+			return { Pose = getPose(HERO, info.Now, 0) }
 		end,
 	},
 	[PARRIED] = {
@@ -713,7 +787,7 @@ local function pick(at: number, count: number): (number, number)
 end
 
 -- What there is to see when these give points. By their number in Style.Rewards.
-local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry", [29] = "GreatLeap", [30] = "PerfectLeap" }
+local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry", [30] = "PerfectLeap" }
 
 -- What is new since the last frame. Returns what has just begun, for ParkourEffects. Someone who carries heroes
 -- always uses the right hand, because the other arm holds one.
@@ -745,8 +819,12 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 			start(showing, move, if (state.B - state.A):Dot(right) < 0 then -1 else 1, kind, state.D.X)
 			began = if isLast then "SealThrow" elseif number > 1 then "SealKick" else nil
 		elseif move == MOVES.Soar then
-			start(showing, move, 1, 0, state.D.X)
-			began = "Soar"
+			local isPlain = state.D.Y == 0
+			start(showing, move, 1, if isPlain then 1 else 0, state.D.X)
+			began = if isPlain then "Bounce" else "Soar"
+		elseif move == MOVES.HeroLand and state.B.Y == 1 then
+			showing.Ends = true -- they just run on
+			began = "Land"
 		elseif move == MOVES.Launch then
 			local wall = state.Wall
 			if math.abs(wall.Z - at) < 0.05 and state.Last == MOVES.Launch then

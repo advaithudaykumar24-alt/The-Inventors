@@ -144,14 +144,21 @@ local wordOutline = word:FindFirstChildOfClass("UIStroke") :: UIStroke
 
 local device = 1
 local place = UDim2.fromScale(0.5, 0.28)
+-- During the film of a big leap, where the player is in the middle of the screen with their arms wide open.
+local FILM_PLACE = UDim2.fromScale(0.79, 0.42)
+local isFilm = false
+local function move()
+	local now = if isFilm then FILM_PLACE else place
+	holder.Position = now
+	word.Position = now - UDim2.fromOffset(0, 74 * scale.Scale)
+end
 local function update()
 	local input = UserInputService.PreferredInput
 	device = if input == Enum.PreferredInput.Touch then 3 elseif input == Enum.PreferredInput.Gamepad then 2 else 1
 	scale.Scale = math.clamp(gui.AbsoluteSize.Y / FULL_HEIGHT, SMALLEST, 1.25)
 	-- On a phone it is where the right thumb gets to, clear of the buttons in the corner.
 	place = if device == 3 then UDim2.fromScale(0.66, 0.4) else UDim2.fromScale(0.5, 0.28)
-	holder.Position = place
-	word.Position = place - UDim2.fromOffset(0, 74 * scale.Scale)
+	move()
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
@@ -296,6 +303,7 @@ RunService.PreRender:Connect(function(deltaTime)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local prompt: Prompt? = nil
 	local isFlying = false -- from the last seal to the roof
+	local wasFilm = isFilm
 	if character and humanoid and root and root:IsA("BasePart") and Parkour.isAllowed(player) and Menus.getOpen() == nil and not TravelScreen.isUp() then
 		local state = Parkour.look(humanoid)
 		local at, how = state.Quick.X, state.Quick.Y
@@ -313,15 +321,19 @@ RunService.PreRender:Connect(function(deltaTime)
 		if humanoid.Health > 0 then
 			prompt = getPrompt(character, humanoid, root, state, time())
 			isFlying = state.Move == Moves.Seals
+			isFilm = (state.Move == Moves.Soar and state.D.Y > 0) or (isFilm and state.Move == Moves.HeroLand)
 		end
 	else
-		lastQuick = nil
+		lastQuick, isFilm = nil, false
+	end
+	if isFilm ~= wasFilm then
+		move()
 	end
 	if prompt then
 		show(prompt)
 	end
 	holder.Visible = prompt ~= nil
-	QuickFocus.set(isFlying or (prompt ~= nil and prompt.Left ~= nil), not isFlying)
+	QuickFocus.set(isFlying or (prompt ~= nil and prompt.Left ~= nil), not isFlying, isFilm)
 end)
 
 -- The server makes this once its map is built, so a slow start needs a long wait.

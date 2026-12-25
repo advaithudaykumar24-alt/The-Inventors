@@ -79,6 +79,7 @@ local LINE_ABOVE = 7
 local PANEL_LOW, PANEL_HIGH = 14, 21 -- how far a wall goes below and above the roofs
 local PAD = 7 -- studs wide
 local SHORTEST = 7.5 -- studs of a roof
+local AFTER_DROP = 20 -- and of one that players drop onto: a jump into an alley goes 14 studs far, and they need some time after it
 local BRIDGE = 9.6 -- how wide the bridges in an alley are
 local DIVE = 7 -- how deep an alley is. Even two jumps into it don't need a roll
 local FEET = 3.3 -- from the floor to the middle of a player
@@ -118,7 +119,7 @@ local function getSpot(r: Runner, side: number, ahead: number, up: number): Vect
 end
 
 local function roof(r: Runner, kind: string, long: number, wide: number?): Piece
-	local grown = math.max(long * r.Grow, math.min(long, SHORTEST))
+	local grown = math.max(long * r.Grow, if r.Next and r.Next.Do == "Drop" then AFTER_DROP else math.min(long, SHORTEST))
 	local piece = add(r, { Kind = kind, X = r.X, Along = r.Along, Up = r.Up, Wide = wide or r.Wide, Long = grown })
 	arrive(r)
 	r.Last = piece
@@ -343,7 +344,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.wall(high, s.get(33, 42), 1); v.deck(high, 14)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.bars(alley, 1); v.bridge(alley, 12)
-		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.55, 0, true)
+		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.55, 2.4, true) -- beside the place where the drum throws them
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), -3); v.deck(roofs, 12); v.block(roofs, 0.45, 2.5, 5, 3, 4)
 		v.climb(roofs, 7); v.deck(roofs, 11); s.wet(roofs, 0.5, 0)
@@ -521,7 +522,7 @@ local SHARED: { [string]: { Wide: number, Long: number } } = {
 }
 local START_WIDE = 15.2 -- studs from its middle to its side
 local WING = { Wide = 13, Long = 12 }
-local LEAST_GROW, MOST_GROW = 0.78, 1.65
+local LEAST_GROW, MOST_GROW = 0.6, 1.65
 local SIDE = 46 -- studs from the middle to the outer routes
 local GATE_WIDE = 17 -- as wide as the outer routes, so nobody runs past a gate by accident
 -- A gorge, with the roofs before and after it. Players land running, so the one after it is long.

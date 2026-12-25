@@ -215,6 +215,10 @@ return {
 		{ Spots = 20, Price = 1500000 },
 	},
 
+	-- The big leaps of the Ninja Village. A perfect landing with heroes can turn up a golden box. It counts once it is
+	-- at the end of the course.
+	Leap = { BoxChance = 0.06 },
+
 	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.
 	SpeedBoosts = {
 		{ Bonus = 0.05, Price = 500 },

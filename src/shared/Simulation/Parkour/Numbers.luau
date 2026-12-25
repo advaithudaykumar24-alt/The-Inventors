@@ -59,8 +59,10 @@ return {
 		After = 0.07, -- seconds in the air before it can start
 		Clear = 1.5, Soon = 0.12, -- not this close above a roof, or this many seconds before landing on it
 	},
-	WallJump = { Out = 20, Up = 50, Along = 0.9, Reach = 1.95 },
-	Launch = { Time = 1.1, Control = 30 }, -- after a wall jump or a swing the player steers only slowly
+	-- Across and Arrive: from a wall run to a wall that is this close on the other side, they fly level and get there this
+	-- much higher.
+	WallJump = { Out = 20, Up = 50, Along = 0.9, Reach = 1.95, Across = 14, Arrive = -1 },
+	Launch = { Time = 1.1, Control = 30, Free = 0.1 }, -- after a wall jump or a swing the player steers only slowly
 
 	Slide = {
 		FromSpeed = 8,
@@ -95,9 +97,19 @@ return {
 		Widest = 1.75, -- radians
 		LeastOut = 26, Out = 31, -- how fast players fly off, at any moment and at the best one
 		LeastUp = 40, Up = 46,
+		-- Jumps that would go over a bar get flatter, so that they end at it.
+		Aim = {
+			Far = 20, -- studs to the bar
+			Catch = 1.5, -- this far before the bar they catch it
+			Over = 1, -- how much too high is fine
+			Meant = 6, -- a second jump that goes higher than this over it is meant to
+			Press = 520, -- how fast it changes: studs a second, each second
+		},
 	},
 	Zip = { Reach = 3, Under = 2.75, Speed = 38, Least = 16, Gain = 34, Up = 40, End = 2.4 },
-	Bounce = { Power = 74 },
+	-- Drums throw players onto the next roof or drum. It is looked for this Far ahead, and from Above to Below the drum.
+	-- They land at least Inside from its edges.
+	Bounce = { Power = 74, Far = 26, Above = 13.5, Below = 6, Inside = 1.5 },
 
 	-- The quick time events. A key that comes in the last moments before the ring closes is perfect.
 	Seals = {
@@ -118,11 +130,14 @@ return {
 		Before = 3, After = 7, -- studs before the gate and behind it, where it takes players
 		High = 8, Low = -5, -- and above and below the middle of someone who stands there
 		FromSpeed = 4,
-		Slow = 0.66, -- how much time slows down at the top, from 0 to 1: they really are slower there
+		Slow = 0.6, -- how much time slows down at the top, from 0 to 1: they really are slower there
 		Early = 0.95,
 		Perfect = 0.24,
-		Out = 25, -- the speed after it
+		Plain = { Time = 0.55, High = 0.7 }, -- without the film: so many times as long and as high, and nothing slows down
 	},
+	-- The landing after it: skids from one speed down to another, and gets up to a third one. Plain is how long it is
+	-- without the film: they just run on.
+	HeroLand = { Time = 1, Skid = 0.5, From = 20, Low = 3, Out = 17, Plain = 0.1 },
 	-- Early is how long before the hit the key counts, and Hits when the kick meets the shuriken. Shurikens hit from
 	-- 0.04 seconds before the middle of the player.
 	Parry = { Early = 0.36, Perfect = 0.18, Hits = 0.085, Wide = 4.2, High = 4.6 },

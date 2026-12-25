@@ -280,6 +280,29 @@ end
 function Probe.bar(hands: Vector3, reach: number): (Line?, Vector3?)
 	return getClosest(bars, hands, reach)
 end
+
+-- The next bar that someone flies towards: the place on it that they will cross, and how far ahead that is. Side is how
+-- far beside its ends it still counts.
+function Probe.barAhead(place: Vector3, way: Vector3, far: number, side: number): (Vector3?, number)
+	local best, least = nil, far
+	local right = way:Cross(UP)
+	for _, line in bars do
+		local along = line.To - line.From
+		local across = along:Dot(right)
+		if math.abs(across) > along.Magnitude * 0.6 then
+			local share = (place - line.From):Dot(right) / across
+			local beside = side / along.Magnitude
+			if share > -beside and share < 1 + beside then
+				local point = line.From + along * math.clamp(share, 0, 1)
+				local ahead = (point - place):Dot(way)
+				if ahead > 0.5 and ahead < least then
+					best, least = point, ahead
+				end
+			end
+		end
+	end
+	return best, least
+end
 function Probe.zip(hands: Vector3, reach: number): (Line?, Vector3?)
 	return getClosest(zips, hands, reach)
 end
