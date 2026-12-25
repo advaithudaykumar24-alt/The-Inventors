@@ -782,6 +782,16 @@ function PlayerData.countBoss(player: Player): boolean
 	return true
 end
 
+-- Golden boxes that they found on a course. The Squad menu opens them.
+function PlayerData.addGolden(player: Player, count: number): boolean
+	local squad = PlayerData.getSquad(player)
+	if not squad then
+		return false
+	end
+	squad.Golden += count
+	return true
+end
+
 -- Whether this fighter is on a trip. Then it can't be sold.
 local function isAway(data: SaveStore.Data, key: string): boolean
 	local squad: SquadSave? = data.Squad

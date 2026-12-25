@@ -24,6 +24,7 @@ local SHARP, FAR_BLUR = 7, 0.75 -- studs around the player that stay clearer, an
 local OPEN, MUFFLED = 22000, 420 -- the highest tones that still come through, in hertz
 local SLOW = 0.55 -- the speed of the music
 local QUIET = 0.45 -- how loud the sounds of a short event are: shurikens come often
+local VEIL = 0.3 -- how much of the grey there is during the film of a big leap, which has no blur
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "QuickFocus"
@@ -119,15 +120,17 @@ local QuickFocus = {}
 
 local isOn = false
 local share = 0 -- how much of it is there, from 0 to 1
+local veil = 1 -- and how strong it is at most
 local step: RBXScriptConnection? = nil
 
 local function update(deltaTime: number)
 	share = math.clamp(share + (if isOn then deltaTime / IN else -deltaTime / OUT), 0, 1)
 	local smooth = share * share * (3 - 2 * share)
-	grey.BackgroundTransparency = 1 - COVERS * smooth
-	colors.Saturation, colors.Contrast = FADED * smooth, CONTRAST * smooth
-	blur.Size = BLUR * smooth
-	depth.FarIntensity = FAR_BLUR * smooth
+	local isClear = veil < 1
+	grey.BackgroundTransparency = 1 - COVERS * smooth * veil
+	colors.Saturation, colors.Contrast = FADED * smooth * veil, CONTRAST * smooth
+	blur.Size = if isClear then 0 else BLUR * smooth
+	depth.FarIntensity = if isClear then 0 else FAR_BLUR * smooth
 	local camera, character = Workspace.CurrentCamera, Players.LocalPlayer.Character
 	if camera and character then
 		depth.FocusDistance = (camera.CFrame.Position - character:GetPivot().Position).Magnitude
@@ -145,15 +148,17 @@ local function update(deltaTime: number)
 	end
 end
 
--- isShort is for events that are over in a second. Their sounds are softer.
+-- isShort is for events that are over in a second. Their sounds are softer. isFilm is for the film of a big leap: its
+-- colours stay, and nothing gets blurry.
 local loud = 1
-function QuickFocus.set(on: boolean, isShort: boolean?)
+function QuickFocus.set(on: boolean, isShort: boolean?, isFilm: boolean?)
 	if on == isOn then
 		return
 	end
 	isOn = on
 	if on then
 		loud = if isShort then QUIET else 1
+		veil = if isFilm then VEIL else 1
 		fade:Cancel()
 		sweep(hum, 0.8, 1.5, 0.4, 0.9, loud) -- it is loudest at 1.25 seconds
 		sweep(whoosh, 0, 1.1, 0.5, 0.7, loud)

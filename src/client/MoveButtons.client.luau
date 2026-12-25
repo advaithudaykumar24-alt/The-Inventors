@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
@@ -103,7 +104,9 @@ connect(slide, "RollAction")
 connect(trick, "TrickAction")
 
 RunService.PreRender:Connect(function()
-	gui.Enabled = fits and Menus.getOpen() == nil and Parkour.isAllowed(player)
+	local camera = Workspace.CurrentCamera
+	local isFilm = camera ~= nil and camera.CameraType == Enum.CameraType.Scriptable -- such as LeapScene
+	gui.Enabled = fits and not isFilm and Menus.getOpen() == nil and Parkour.isAllowed(player)
 	local canMove = not TravelScreen.isUp()
 	for _, face in { slide, trick } do
 		local action = face.Action

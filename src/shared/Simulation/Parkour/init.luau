@@ -24,6 +24,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(script.Parent.Parent.Config)
 local VillageData = require(script.Parent.Parent.VillageData)
 local VillageSize = require(script.Parent.Parent.VillageSize)
 local Shurikens = require(script.Parent.Shurikens)
@@ -48,6 +49,7 @@ type Input = {
 	TrickNow: boolean,
 	DashNow: boolean,
 	QuickNow: boolean, -- tapped on what Client/QuickPrompts shows, which is always the right key
+	Plain: boolean, -- big leaps without the film
 }
 -- Everything about one player in one step.
 type Me = {
@@ -84,7 +86,8 @@ local MOVES = {
 	Stumble = 11, -- a bad landing. A.X: how long
 	Bail = 12, -- a fall. A: the speed over the ground
 	Seals = 13, -- from seal to seal. A and B: from where to where, C: which seal, its key, and the answer, D: the seconds, and how many were perfect
-	Soar = 14, -- the big leap over a gorge. A and B: from where to where, C: how high, the key, and the answer, D.X: the seconds
+	Soar = 14, -- the big leap over a gorge. A and B: from where to where, C: how high, the key, and the answer, D: the seconds, and how much time slows down (0 without the film)
+	HeroLand = 15, -- how it ends: on one knee and one hand. A: the speed over the ground, B: the answer, and 1 without the film
 }
 group.Moves = MOVES
 -- How a quick time event went. Parries are 10 more.
@@ -95,8 +98,10 @@ local RESULTS = group.Results
 local OWN = {
 	[MOVES.Vault] = true, [MOVES.PullUp] = true, [MOVES.Climb] = true, [MOVES.Hang] = true, [MOVES.WallRun] = true,
 	[MOVES.Slide] = true, [MOVES.Roll] = true, [MOVES.Swing] = true, [MOVES.Zip] = true, [MOVES.Bail] = true,
-	[MOVES.Seals] = true, [MOVES.Soar] = true,
+	[MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true,
 }
+-- Nothing else can be done during these.
+local QUIET = { [MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true }
 
 -- In PkKeys. The first five are keys that were held in the last step.
 local JUMP, ROLL, TRICK, DASH = 1, 2, 4, 8
@@ -113,6 +118,7 @@ group.Actions = {
 	{ Name = "TrickAction", Keys = { Enum.KeyCode.F, Enum.KeyCode.ButtonX } },
 	{ Name = "AutoParkourAction", Keys = {} }, -- Client/ParkourHud switches it on, from the settings
 	{ Name = "QuickAction", Keys = {} }, -- a tap on the prompt of Client/QuickPrompts
+	{ Name = "PlainLeapAction", Keys = {} }, -- Client/LeapScene switches it on for players who don't want the film
 }
 
 local function has(state: State.State, flag: number): boolean
@@ -145,6 +151,7 @@ local function readInput(player: Player, humanoid: Humanoid, state: State.State)
 		TrickNow = trick and not has(state, TRICK),
 		DashNow = dash and not has(state, DASH),
 		QuickNow = quick and not has(state, QUICK),
+		Plain = isHeld(own, "PlainLeapAction"),
 	}
 	set(state, JUMP, jump)
 	set(state, ROLL, roll)
@@ -217,13 +224,20 @@ local function isLastWall(me: Me, normal: Vector3): boolean
 	return wall.Z > 0 and normal.X * wall.X + normal.Z * wall.Y > 0.8
 end
 
-local function wallJump(me: Me, normal: Vector3, over: Vector3)
+-- wasRunning: from a wall run they fly level to a wall on the other side. Fast players would jump over it otherwise.
+local function wallJump(me: Me, normal: Vector3, over: Vector3, wasRunning: boolean?)
 	local numbers = Numbers.WallJump
 	local along = over - normal * over:Dot(normal)
 	local steered = me.Input.Way - normal * me.Input.Way:Dot(normal)
+	local out, up = numbers.Out * me.Pace, numbers.Up * math.sqrt(me.Pace)
+	local across = if wasRunning then Probe.wall(me.Place, normal, numbers.Across, me.Sees) else nil
+	if across then
+		local seconds = math.max(across.Distance - Numbers.WallRun.Reach, 1) / out
+		up = math.min(up, numbers.Arrive / seconds + Workspace.Gravity * seconds / 2)
+	end
 	touchWall(me, normal)
 	set(me.State, TOOK_JUMP, true)
-	launch(me, along * numbers.Along + steered * 4 * me.Pace + normal * numbers.Out * me.Pace + UP * numbers.Up * math.sqrt(me.Pace))
+	launch(me, along * numbers.Along + steered * 4 * me.Pace + normal * out + UP * up)
 	Style.add(me.State, me.Now, MOVES.Launch)
 end
 
@@ -338,7 +352,7 @@ GOES[MOVES.WallRun] = function(me: Me)
 	local over, age = flat(state.B), me.Now - state.At
 	local up = state.B.Y - numbers.Falls * age
 	if input.JumpNow then
-		wallJump(me, state.A, over)
+		wallJump(me, state.A, over, true)
 		return
 	end
 	local wall = Probe.wall(me.Place, -state.A, numbers.Reach + 0.5, me.Sees)
@@ -367,14 +381,29 @@ end
 GOES[MOVES.Launch] = function(me: Me)
 	local state, input, numbers = me.State, me.Input, Numbers.Launch
 	local wish = input.Way * me.Humanoid.WalkSpeed
+	-- From a drum they keep the speed that ends on the next roof, as long as they press forward and don't jump again.
+	-- To the side they steer as always.
+	local isAimed = false
+	if state.C.X > me.Now - state.At and wish:Dot(state.B) > 0 then
+		local jumped = me.Root:GetAttribute("AirJumpAt")
+		if type(jumped) ~= "number" or jumped < state.At then
+			local ahead = state.B.Unit
+			wish = state.B + wish - ahead * wish:Dot(ahead)
+			isAimed = true
+		end
+	end
 	local away = wish - state.A
 	local most = numbers.Control * me.Step * (if input.Way == Vector3.zero then 0.4 else 1)
 	state.A += if away.Magnitude > most then away.Unit * most else away
-	if me.Now - state.At > numbers.Time or away.Magnitude < 1.5 or (not me.InAir and me.Now - state.At > 0.1) then
+	local age, up = me.Now - state.At, me.Speed.Y
+	if state.C.Y == 1 and age < numbers.Free then
+		-- A drum always throws them equally high, also when they jump on it.
+		up = math.max(up, Numbers.Bounce.Power - Workspace.Gravity * age)
+	elseif age > numbers.Time or (away.Magnitude < 1.5 and not isAimed) or (not me.InAir and age > numbers.Free) then
 		enter(me, MOVES.None)
 		return
 	end
-	setSpeed(me, state.A + UP * me.Speed.Y)
+	setSpeed(me, state.A + UP * up)
 end
 
 local LOW = 3.6 -- studs below a slide or roll that still count as the floor
@@ -557,15 +586,21 @@ GOES[MOVES.Seals] = function(me: Me)
 	steerTo(me, state.A:Lerp(state.B, eased) + UP * numbers.Arc * math.sin(eased * math.pi), chain.Way)
 end
 
--- Where someone is at a moment of a big leap, from 0 to 1. The middle takes longer, like in a film.
-function group.getSoar(from: Vector3, to: Vector3, high: number, share: number): Vector3
-	local way = share + Numbers.Soar.Slow * math.sin(share * 2 * math.pi) / (2 * math.pi)
+-- How much of a big leap is behind someone when this share of its time is over. Both go from 0 to 1. Slow makes the
+-- middle take longer, like in a film.
+function group.getSoarWay(share: number, slow: number): number
+	return share + slow * math.sin(share * 2 * math.pi) / (2 * math.pi)
+end
+
+-- Where they are then.
+function group.getSoar(from: Vector3, to: Vector3, high: number, slow: number, share: number): Vector3
+	local way = group.getSoarWay(share, slow)
 	return from:Lerp(to, way) + UP * high * 4 * way * (1 - way)
 end
 
 GOES[MOVES.Soar] = function(me: Me)
 	local state, numbers = me.State, Numbers.Soar
-	local high, wanted, result, seconds = state.C.X, state.C.Y, state.C.Z, state.D.X
+	local high, wanted, result, seconds, slow = state.C.X, state.C.Y, state.C.Z, state.D.X, state.D.Y
 	local left = seconds - (me.Now - state.At)
 	local way = flat(state.B - state.A).Unit
 	if result == 0 and left <= numbers.Early then
@@ -581,19 +616,31 @@ GOES[MOVES.Soar] = function(me: Me)
 		end
 	end
 	if left > 0 then
-		steerTo(me, group.getSoar(state.A, state.B, high, math.clamp(1 - (left - me.Step) / seconds, 0, 1)), way)
+		steerTo(me, group.getSoar(state.A, state.B, high, slow, math.clamp(1 - (left - me.Step) / seconds, 0, 1)), way)
 		return
 	end
 	state.Quick += Vector3.new(0, 0, 1) -- so the next one asks for another key
-	if result == RESULTS.Missed then
-		leave(me, way * 9) -- they land, but badly
-		enter(me, MOVES.Stumble, Vector3.new(Numbers.Landing.Stumble, 0, 0))
-		Style.fail(state)
-	else
-		enter(me, MOVES.Roll, way * numbers.Out * me.Pace)
+	-- Every route goes over the gorges, so a missed key costs nothing but the bonus.
+	enter(me, MOVES.HeroLand, way * Numbers.HeroLand.From * me.Pace, Vector3.new(result, if slow == 0 then 1 else 0, 0))
+	if result ~= RESULTS.Missed then
 		Style.add(state, me.Now, if result == RESULTS.Perfect then 30 else 29)
 	end
 	state.Air = Vector3.zero
+end
+
+-- Skids on one knee, almost stops, and gets up running. Without the film they just run on.
+GOES[MOVES.HeroLand] = function(me: Me)
+	local state, numbers = me.State, Numbers.HeroLand
+	local age, first, isPlain = me.Now - state.At, state.A.Magnitude, state.B.Y == 1
+	local slow, out = numbers.Low * me.Pace, numbers.Out * me.Pace
+	local speed = if isPlain
+		then first
+		elseif age < numbers.Skid then math.lerp(first, slow, age / numbers.Skid)
+		else math.lerp(slow, out, math.min((age - numbers.Skid) / (numbers.Time - numbers.Skid), 1))
+	local velocity = state.A.Unit * speed
+	if age > (if isPlain then numbers.Plain else numbers.Time) or not glide(me, velocity, Numbers.Feet) then
+		leave(me, velocity)
+	end
 end
 
 GOES[MOVES.Stumble] = function(me: Me)
@@ -720,6 +767,32 @@ local function tryClimb(me: Me): boolean
 	return true
 end
 
+-- A fast player with a high jump would fly over the next bar and miss it. So their way gets flatter, until it ends at
+-- the bar. It never makes a jump higher.
+local function aimAtBar(me: Me)
+	local numbers = Numbers.Swing
+	local aim = numbers.Aim
+	if me.Fast < 8 then
+		return
+	end
+	local point, ahead = Probe.barAhead(me.Place, me.Over.Unit, aim.Far, 1.5)
+	if not point then
+		return
+	end
+	local seconds = math.max(ahead - aim.Catch, 0.4) / me.Fast
+	local rise = point.Y - numbers.Long - me.Place.Y
+	local over = me.Speed.Y * seconds - Workspace.Gravity * seconds * seconds / 2 - rise
+	if over < aim.Over then
+		return
+	end
+	local jumped = me.Root:GetAttribute("AirJumpAt")
+	if over > aim.Meant and type(jumped) == "number" and jumped > me.State.Air.X then
+		return
+	end
+	local wanted = rise / seconds + Workspace.Gravity * seconds / 2
+	setSpeed(me, me.Over + UP * math.max(wanted, me.Speed.Y - aim.Press * me.Step))
+end
+
 local function tryBar(me: Me): boolean
 	local numbers = Numbers.Swing
 	local line, point = Probe.bar(me.Place + UP * numbers.Hands, numbers.Reach)
@@ -797,7 +870,9 @@ local function trySoar(me: Me): boolean
 		return false
 	end
 	local key = Seals.getKeys(me.Player, me.State.Quick.Z, 1, gate.Kinds)[1]
-	enter(me, MOVES.Soar, me.Place, gate.To, Vector3.new(gate.High, key, 0), Vector3.new(gate.Seconds, 0, 0))
+	local plain = if me.Input.Plain then numbers.Plain else nil
+	local high, seconds = gate.High * (if plain then plain.High else 1), gate.Seconds * (if plain then plain.Time else 1)
+	enter(me, MOVES.Soar, me.Place, gate.To, Vector3.new(high, key, 0), Vector3.new(seconds, if plain then 0 else numbers.Slow, 0))
 	me.State.Trick, me.State.Wall = Vector3.zero, Vector3.zero
 	return true
 end
@@ -876,6 +951,52 @@ local function stumble(me: Me, time: number)
 end
 
 -- A pad throws up whoever lands on it or runs over it.
+-- Gravity Surge takes a part of the gravity away while players are in the air: see simulateEvent in PlayerMovement.
+local function getGravity(): number
+	local name = Workspace:GetAttribute("ActiveEvent")
+	for _, event in Config.Events.List :: { any } do
+		if event.Name == name and event.Lift then
+			return Workspace.Gravity * (1 - event.Lift)
+		end
+	end
+	return Workspace.Gravity
+end
+
+-- The speed over the ground that ends on the next roof or drum ahead, and how many seconds that takes. Without it, fast
+-- players would fly over a short roof, and slow ones would fall in front of it. 0 seconds if there is none.
+local function aimFromPad(me: Me, top: Vector3): (Vector3, number)
+	local numbers = Numbers.Bounce
+	local over = me.Over * 1.1
+	local way = if me.Fast > 4 then me.Over.Unit elseif me.Input.Way ~= Vector3.zero then me.Input.Way.Unit else nil
+	if not way then
+		return over, 0
+	end
+	local first, last, high: number? = 0, 0, nil
+	local hasGap = false -- the roof that the drum stands on doesn't count
+	for ahead = 1, numbers.Far do
+		local hit = Workspace:Raycast(top + way * ahead + UP * numbers.Above, UP * -(numbers.Above + numbers.Below), me.Sees)
+		if high then
+			if not hit or math.abs(hit.Position.Y - high) > 1 then
+				break
+			end
+			last = ahead
+		elseif not hit or math.abs(hit.Position.Y - top.Y) > 1 then
+			hasGap = true
+		end
+		if not high and hasGap and hit and hit.Normal.Y > 0.7 then
+			first, last, high = ahead, ahead, hit.Position.Y
+		end
+	end
+	local gravity = getGravity()
+	local inside = if high then numbers.Power ^ 2 - 2 * gravity * (high - top.Y) else 0
+	if inside <= 0 then
+		return over, 0
+	end
+	local seconds = (numbers.Power + math.sqrt(inside)) / gravity
+	local near = first + numbers.Inside
+	return way * (math.clamp(over.Magnitude * seconds, near, math.max(last - numbers.Inside, near)) / seconds), seconds
+end
+
 local function tryPad(me: Me): boolean
 	if not Probe.hasPads() or (me.State.Move == MOVES.Launch and me.Now - me.State.At < 0.25) then
 		return false
@@ -884,7 +1005,9 @@ local function tryPad(me: Me): boolean
 	if not floor or not CollectionService:HasTag(floor.Instance, "Bounce") then
 		return false
 	end
-	launch(me, me.Over * 1.1 + UP * Numbers.Bounce.Power)
+	local over, seconds = aimFromPad(me, floor.Position)
+	leave(me, over + UP * Numbers.Bounce.Power)
+	enter(me, MOVES.Launch, over, over, Vector3.new(seconds, 1, 0))
 	Style.add(me.State, me.Now, 14)
 	return true
 end
@@ -1006,6 +1129,7 @@ local function start(me: Me)
 	if tryBar(me) or tryZip(me) then
 		return
 	end
+	aimAtBar(me)
 	if toward and tryLedge(me, toward) then
 		return
 	end
@@ -1073,7 +1197,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		end
 		state.Trick, state.Air = Vector3.zero, Vector3.zero
 	else
-		if state.Move ~= MOVES.Seals and state.Move ~= MOVES.Soar then
+		if not QUIET[state.Move] then
 			tryParry(me)
 			input.RollNow = input.RollNow or (input.QuickNow and me.InAir) -- the prompt for a landing
 		end
@@ -1090,7 +1214,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			start(me)
 		end
 	end
-	Style.step(state, now, deltaTime, me.Fast, input.DashNow and state.Move ~= MOVES.Seals and state.Move ~= MOVES.Soar)
+	Style.step(state, now, deltaTime, me.Fast, input.DashNow and not QUIET[state.Move])
 	State.write(humanoid, state)
 end
 

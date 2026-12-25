@@ -125,6 +125,101 @@ local function parry(around: Around, color: Color3, isPerfect: boolean)
 	flyOff(hit, side)
 end
 
+-- Two ribbons of light at both sides of the chest, until isOn says no. They wind around each other when the body spins.
+local HELIX_LIFE = 0.34 -- seconds. Longer ones turn the flip into scribbles
+local function helix(around: Around, isOn: () -> boolean)
+	local chest = around.Character:FindFirstChild("UpperTorso")
+	if not chest or not chest:IsA("BasePart") then
+		return
+	end
+	-- Wide enough to go around the heroes that someone carries.
+	local out = if around.Character:FindFirstChild("CarriedFighter1") then 2.7 else 1.8
+	local sources: { [number]: Part } = {}
+	for side = -1, 1, 2 do
+		local source = Instance.new("Part")
+		source.Size = Vector3.one * 0.1
+		source.Transparency = 1
+		source.Anchored, source.CanCollide, source.CanTouch, source.CanQuery, source.CastShadow = true, false, false, false, false
+		source.CFrame = chest.CFrame * CFrame.new(out * side, 0, 0)
+		local trail, top, bottom = Instance.new("Trail"), Instance.new("Attachment"), Instance.new("Attachment")
+		top.Position, bottom.Position = Vector3.new(0, 0.17, 0), Vector3.new(0, -0.17, 0)
+		top.Parent, bottom.Parent = source, source
+		trail.Attachment0, trail.Attachment1 = top, bottom
+		trail.Color = ColorSequence.new(WHITE, around.Color)
+		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new(1, 0.1)
+		trail.Lifetime = HELIX_LIFE
+		trail.MinLength = 0.05
+		trail.LightEmission, trail.LightInfluence = 0.5, 0
+		trail.FaceCamera = true
+		trail.Parent = source
+		source.Parent = Workspace.Terrain
+		sources[side] = source
+	end
+	while isOn() and chest:IsDescendantOf(Workspace) do
+		RunService.PreRender:Wait() -- the body is in its pose only then
+		for side, source in sources do
+			source.CFrame = chest.CFrame * CFrame.new(out * side, 0, 0)
+		end
+	end
+	for _, source in sources do
+		task.delay(HELIX_LIFE + 0.05, source.Destroy, source)
+	end
+end
+
+-- Cracks in the roof around a hard landing, which glow at first, and pieces of tiles that jump out of it.
+local function crack(place: CFrame, color: Color3, shards: number)
+	local random = Random.new()
+	local made: { [Part]: { Speed: Vector3, Spin: Vector3 } } = {}
+	local cracks: { Part } = {}
+	local function create(size: Vector3, tint: Color3): Part
+		local part = Instance.new("Part")
+		part.Size = size
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = tint
+		return part
+	end
+	for index = 1, 9 do
+		local long = random:NextNumber(3, 6.5)
+		local turn = CFrame.Angles(0, index / 9 * 2 * math.pi + random:NextNumber(-0.2, 0.2), 0)
+		for piece = 0, 1 do -- each one has a bend
+			local part = create(Vector3.new(0.34 - piece * 0.16, 0.06, long / 2), color)
+			part.Material = Enum.Material.Neon
+			part.CFrame = place * turn * CFrame.new(piece * random:NextNumber(-0.4, 0.4), 0.05, -0.8 - long * (0.25 + piece * 0.46)) * CFrame.Angles(0, piece * random:NextNumber(-0.5, 0.5), 0)
+			part.Parent = Workspace.Terrain
+			table.insert(cracks, part)
+		end
+	end
+	for _ = 1, shards do
+		local part = create(Vector3.new(random:NextNumber(0.4, 1.1), 0.22, random:NextNumber(0.4, 0.9)), Color3.fromRGB(176, 98, 62):Lerp(INK, random:NextNumber(0, 0.4)))
+		local out = CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0).LookVector
+		part.CFrame = place * CFrame.new(out * random:NextNumber(0.8, 2.4))
+		part.Parent = Workspace.Terrain
+		made[part] = { Speed = out * random:NextNumber(5, 15) + UP * random:NextNumber(16, 34), Spin = random:NextUnitVector() * 11 }
+	end
+	local now = 0
+	while now < 1.5 do
+		local step = RunService.PreRender:Wait()
+		now += step
+		for part, fly in made do
+			fly.Speed -= UP * 92 * step
+			part.CFrame = CFrame.new(part.Position + fly.Speed * step) * part.CFrame.Rotation * CFrame.Angles(fly.Spin.X * step, fly.Spin.Y * step, fly.Spin.Z * step)
+			part.Transparency = math.clamp((now - 0.55) * 4, 0, 1)
+		end
+		for _, part in cracks do
+			part.Color = color:Lerp(INK, math.clamp(now * 2.4, 0, 1))
+			part.Transparency = math.clamp((now - 0.8) / 0.7, 0, 1)
+		end
+	end
+	for part in made do
+		part:Destroy()
+	end
+	for _, part in cracks do
+		part:Destroy()
+	end
+end
+
 local EFFECTS: { [string]: (around: Around) -> () } = {
 	Vault = function(around)
 		local root, ahead = around.Root, getAhead(around.Root)
@@ -350,37 +445,42 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 		puff(feet, if around.IsOwn then 18 else 9, 17, Vector2.new(88, 88))
 		sparks(feet, GOLD, if around.IsOwn then 34 else 14, 20, Vector2.new(60, 60))
 	end,
-	-- The big leap over a gorge: a blast at the gate, light on hands and feet all the way, and shadows of the player
-	-- while time is slow.
+	-- The big leap over a gorge. Little on purpose, so the spins stay clear: one ring at the gate, the two ribbons,
+	-- and a few lines of wind on the way down.
 	Soar = function(around)
-		local root, humanoid = around.Root, around.Humanoid
-		local ahead, isOn = getAhead(root), whileMove(humanoid, MOVES.Soar)
-		local back = facing(root.Position, -(ahead + UP * 0.8).Unit)
-		flash(root, GOLD, 0.7)
-		airStep(back, 16, 0.55, around.Color)
-		ring(back, 18, 0.6, GOLD, 0.4)
-		ring(getFeet(root), 13, 0.5, WHITE, 0.26)
-		puff(getFeet(root), if around.IsOwn then 24 else 10, 18, Vector2.new(88, 88))
-		lines(root.Position + ahead * 2, (ahead + UP).Unit, if around.IsOwn then 18 else 6, around.Color, 2.8, 12)
-		task.spawn(ribbons, around.Character, ALL_FOUR, around.Color, 0.24, isOn)
+		local root = around.Root
+		local isOn = whileMove(around.Humanoid, MOVES.Soar)
+		flash(root, GOLD, 0.5)
+		ring(facing(root.Position, -(getAhead(root) + UP * 0.8).Unit), 17, 0.55, GOLD, 0.36)
+		puff(getFeet(root), if around.IsOwn then 16 else 7, 16, Vector2.new(88, 88))
+		task.spawn(helix, around, isOn)
 		while isOn() do
-			ghost(around.Character, around.Color:Lerp(WHITE, 0.3), 0.32, 0.66)
-			pause(0.17)
+			local speed = root.AssemblyLinearVelocity
+			if speed.Y < -18 then
+				lines(root.Position + speed.Unit * 7, -speed.Unit, if around.IsOwn then 3 else 1, WHITE, 4.5, 15)
+			end
+			pause(0.08)
 		end
 	end,
-	GreatLeap = function(around)
+	HeroLand = function(around)
 		local feet = getFeet(around.Root)
-		ring(feet, 15, 0.55, around.Color, 0.34)
-		puff(feet, if around.IsOwn then 20 else 9, 17, Vector2.new(88, 88))
+		local answer = around.Humanoid:GetAttribute("PkB")
+		local color = if typeof(answer) == "Vector3" and answer.X == Parkour.Results.Perfect then GOLD else around.Color
+		task.spawn(crack, feet, color, if around.IsOwn then 12 else 6)
+		flash(around.Root, color, 0.4)
+		ring(feet, 19, 0.6, color, 0.34)
+		puff(feet, if around.IsOwn then 22 else 9, 22, Vector2.new(88, 88))
+		-- Dust behind the knee while they skid.
+		local isOn, till = whileMove(around.Humanoid, MOVES.HeroLand), time() + Parkour.Numbers.HeroLand.Skid
+		while isOn() and time() < till do
+			puff(facing(getFeet(around.Root).Position, UP - getAhead(around.Root)), if around.IsOwn then 4 else 2, 9, OUT)
+			pause(0.06)
+		end
 	end,
-	PerfectLeap = function(around)
+	PerfectLeap = function(around) -- on top of HeroLand
 		local feet = getFeet(around.Root)
-		flash(around.Root, GOLD, 0.6)
-		airStep(feet, 16, 0.6, GOLD)
-		ring(feet, 22, 0.65, GOLD, 0.44)
-		ring(feet, 12, 0.5, WHITE, 0.3)
-		puff(feet, if around.IsOwn then 26 else 10, 20, Vector2.new(88, 88))
-		sparks(feet, GOLD, if around.IsOwn then 36 else 14, 22, Vector2.new(60, 60))
+		ring(feet, 11, 0.5, WHITE, 0.24)
+		sparks(feet, GOLD, if around.IsOwn then 28 else 12, 22, Vector2.new(60, 60))
 	end,
 	Parry = function(around)
 		parry(around, around.Color, false)
@@ -417,7 +517,7 @@ local KICKS: { [string]: string } = {
 	Vault = "Vault", StepUp = "Vault", WallJump = "WallJump", LetGo = "LetGo", Roll = "Roll", Land = "Land",
 	Stumble = "Crash", Bail = "Crash", Bounce = "Bounce", SlideJump = "LetGo", Burst = "Burst",
 	SealKick = "WallJump", SealThrow = "Bounce", SealMiss = "Crash", PerfectChain = "Roll", SealChain = "Roll",
-	Parry = "Parry", PerfectParry = "Parry", GreatLeap = "Roll", PerfectLeap = "Bounce",
+	Parry = "Parry", PerfectParry = "Parry",
 }
 
 function ParkourEffects.play(name: string, character: Model, root: BasePart, humanoid: Humanoid)
