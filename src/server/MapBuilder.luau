@@ -324,7 +324,6 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	safeZone.Material = Enum.Material.Neon
 	safeZone.Transparency = 0.35
 	safeZone.CanCollide = false
-	addLabel(safeZone, "SAFE ZONE", 10, GREEN, 400)
 	if not special then
 		dressEnd(folder, CFrame.new(x, top, edge))
 		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
