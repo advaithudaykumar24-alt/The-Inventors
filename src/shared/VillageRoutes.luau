@@ -395,7 +395,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.bounce(high, s.get(3, 5), s.get(10, 11.5)); v.deck(high, 8.5, 10)
 		v.line(high, s.get(26, 30), s.get(9, 10.5)); v.deck(high, 15)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6.5)); v.bridge(alley, 10); s.wet(alley, 0.4, 0)
+		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6.5)); v.bridge(alley, 10); s.wet(alley, 0.72, 0)
 		s.seals(alley, 7.5, -1); v.tiles(alley, 9)
 		local roofs = s.lane("Roofs", -s.Side, 13)
 		v.jump(roofs, s.get(3.5, 5.5), 2, 1); v.tiles(roofs, 10)
@@ -409,7 +409,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 	Stairs = function(s)
 		s.Rise = 13
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6), 2); v.bridge(alley, 10); s.wet(alley, 0.4, 0, true)
+		v.dive(alley, 12); v.jump(alley, s.get(4.5, 6), 2); v.bridge(alley, 10); s.wet(alley, 0.72, 0, true)
 		s.seals(alley, 17, 1, 4); v.deck(alley, 9)
 		local high = s.lane("High", s.Side, 11)
 		v.jump(high, 4); v.deck(high, 10); s.wet(high, 0.6, 0, true)

@@ -17,6 +17,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
+local QuickFocus = require(script.Parent:WaitForChild("QuickFocus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local Colors, Numbers, Moves, Results = UiStyle.Colors, Parkour.Numbers, Parkour.Moves, Parkour.Results
@@ -141,13 +142,13 @@ wordScale.Parent = word
 local wordOutline = word:FindFirstChildOfClass("UIStroke") :: UIStroke
 
 local device = 1
-local place = UDim2.fromScale(0.5, 0.34)
+local place = UDim2.fromScale(0.5, 0.28)
 local function update()
 	local input = UserInputService.PreferredInput
 	device = if input == Enum.PreferredInput.Touch then 3 elseif input == Enum.PreferredInput.Gamepad then 2 else 1
 	scale.Scale = math.clamp(gui.AbsoluteSize.Y / FULL_HEIGHT, SMALLEST, 1.25)
 	-- On a phone it is where the right thumb gets to, clear of the buttons in the corner.
-	place = if device == 3 then UDim2.fromScale(0.66, 0.4) else UDim2.fromScale(0.5, 0.34)
+	place = if device == 3 then UDim2.fromScale(0.66, 0.4) else UDim2.fromScale(0.5, 0.28)
 	holder.Position = place
 	word.Position = place - UDim2.fromOffset(0, 74 * scale.Scale)
 end
@@ -281,6 +282,7 @@ RunService.PreRender:Connect(function(deltaTime)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local prompt: Prompt? = nil
+	local isFlying = false -- from the last seal to the roof
 	if character and humanoid and root and root:IsA("BasePart") and Parkour.isAllowed(player) and Menus.getOpen() == nil and not TravelScreen.isUp() then
 		local state = Parkour.look(humanoid)
 		local at, how = state.Quick.X, state.Quick.Y
@@ -297,6 +299,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		lastQuick = at
 		if humanoid.Health > 0 then
 			prompt = getPrompt(character, humanoid, root, state, time())
+			isFlying = state.Move == Moves.Seals
 		end
 	else
 		lastQuick = nil
@@ -305,6 +308,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		show(prompt)
 	end
 	holder.Visible = prompt ~= nil
+	QuickFocus.set(isFlying or (prompt ~= nil and prompt.Left ~= nil), not isFlying)
 end)
 
 -- The server makes this once its map is built, so a slow start needs a long wait.

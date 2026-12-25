@@ -9,6 +9,8 @@ local Workspace = game:GetService("Workspace")
 
 local STEP = "CameraKick"
 local HOLD_SPEED = 7 -- how fast the camera gets to what hold asks for
+-- A quick time event: how many degrees the view gets narrower each second, at most, and how fast it goes back.
+local FOCUS_SPEED, FOCUS_MOST, FOCUS_BACK = 7, 20, 9
 
 -- How much wider the view gets in degrees, how far the camera falls back and down in studs, how far it leans to
 -- the side in degrees, how much it shakes in studs, and the seconds to get there and back.
@@ -36,6 +38,7 @@ local kicked = NOTHING -- what the camera has on top now because of a kick
 local before = NOTHING -- and what it had when this kick started
 local current: { Kick: Kick, Side: number, Now: number }? = nil
 local held, wanted = Vector2.zero, Vector2.zero -- the view and lean that stay
+local isFocused, focused = false, 0
 local shownView = 0
 local written: number? = nil -- the view that was set here last
 local isBound = false
@@ -63,6 +66,7 @@ function CameraKick.stop()
 	end
 	kicked, current, written, shownView = NOTHING, nil, nil, 0
 	held, wanted = Vector2.zero, Vector2.zero
+	isFocused, focused = false, 0
 end
 
 local function smooth(part: number): number
@@ -99,11 +103,13 @@ local function step(deltaTime: number)
 		end
 	end
 	held += (wanted - held) * (1 - math.exp(-deltaTime * HOLD_SPEED))
-	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 then
+	focused = if isFocused then math.min(focused + FOCUS_SPEED * deltaTime, FOCUS_MOST) else focused * math.exp(-deltaTime * FOCUS_BACK)
+	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 and not isFocused and focused < 0.05 then
 		CameraKick.stop()
 		return
 	end
-	setView(camera, kicked.View + held.X)
+	-- Kicks hardly change the view while it moves in, so that stays smooth.
+	setView(camera, (kicked.View + held.X) * (if isFocused then 0.2 else 1) - focused)
 	camera.CFrame *= CFrame.new(shake.X, shake.Y - kicked.Down, kicked.Back) * CFrame.Angles(0, 0, math.rad(kicked.Lean + held.Y))
 end
 
@@ -128,6 +134,14 @@ end
 function CameraKick.hold(view: number, lean: number)
 	wanted = if GuiService.ReducedMotionEnabled then Vector2.zero else Vector2.new(view, lean)
 	if wanted ~= Vector2.zero then
+		bind()
+	end
+end
+
+-- Slowly moves in for as long as a quick time event goes on.
+function CameraKick.focus(on: boolean)
+	isFocused = on and not GuiService.ReducedMotionEnabled
+	if isFocused then
 		bind()
 	end
 end

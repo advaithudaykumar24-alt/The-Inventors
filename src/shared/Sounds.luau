@@ -40,6 +40,19 @@ Sounds.List = {
 		Volume = 0.14,
 		Creator = "DistroKid",
 	},
+	-- For Client/QuickFocus, which changes their speed while they play.
+	TimeSlow = {
+		Title = "Space Ship Pass By Fast Deep Humming Whir 11",
+		Asset = "rbxassetid://9119418093",
+		Volume = 0.45,
+		Creator = "ProSoundEffects",
+	},
+	TimeWhoosh = {
+		Title = "Slow Whoosh Beefy Airy Pass By 4",
+		Asset = "rbxassetid://9119227910",
+		Volume = 0.5,
+		Creator = "ProSoundEffects",
+	},
 	-- For Client/PortalSounds.
 	PortalShimmer = {
 		Title = "Portal Shimmer",
