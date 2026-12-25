@@ -27,13 +27,12 @@ local SHADOWS = 120 -- studs to the side of the course. Farther things have no s
 local LOW = { TreeA = true, TreeB = true, TreeC = true, Rubble = true, Backbone = true } -- only half of these in low graphics
 
 -- It hangs in the open sky to the left, beside the giant ribs. Roll turns its opening.
-local MOON = { X = -700, Along = 950, Up = 500, Scale = 13, Roll = 0.75 }
+local MOON = { X = -700, Along = 950, Up = 500, Scale = 13 }
 local EYE = Vector3.new(0, 22, 0) -- where players see it from
 local NEARER, HIGHER = 0.7, 140 -- how far away it is in the violet sky, which is a shell of 2,048 studs: the limit for a part
-local MOON_WHITE = Color3.fromRGB(232, 236, 248) -- not pure white, or it glares
+local MOON_PICTURE = "" -- painted in Blender. Its dark side is see-through, so it has the colour of any sky.
 local SHINE_WHITE = Color3.fromRGB(190, 206, 255)
 local NIGHT = Color3.fromRGB(10, 13, 25) -- the sky behind it up to Stage 4
-local FADES = { 0, 0.14, 0.3, 0.46, 0.62, 0.76, 0.87 } -- how much each band of it has of the sky
 -- Clouds in front of it, in units of the moon: it is 20 wide.
 local CLOUDS = {
 	{ X = -5, Y = -6.5, Long = 38, Tall = 7, Rise = 1.5 },
@@ -50,10 +49,7 @@ local BANKS, LOW_BANKS = 46, 16
 local DRIFT = 0.004 -- radians per second
 
 -- These glow in one colour. Their picture has to go before they are in the world, or they stay dull.
-local GLOWS: { [string]: boolean } = { VioletSky = true, MoonDark = true, MoonSeas = true }
-for index in FADES do
-	GLOWS[`MoonBand{index}`] = true
-end
+local GLOWS = { VioletSky = true }
 
 -- What it looks like when a step crumbles or slips away. Simulation/Crumble decides when.
 local SHARDS = 12 -- pieces of one step
@@ -118,31 +114,33 @@ local function add(folder: Instance, model: string, frame: CFrame, scale: number
 	return part
 end
 
--- A crescent that fades into the sky: seven bands from its bright edge to the dark side, which has nearly the colour
--- of the sky. Around it soft light, and in front of it thin clouds in the colours of the sky.
+-- A crescent that fades into the sky. Around it soft light, and in front of it thin clouds in the colours of the sky.
 local function addMoon(folder: Instance, start: CFrame, near: number)
 	local isNear = near < 1
 	local size = MOON.Scale * near -- closer and smaller, so it looks the same
 	local sky = if isNear then SKY else NIGHT
 	local spot = EYE + (Vector3.new(MOON.X, MOON.Up + (if isNear then HIGHER else 0), -MOON.Along) - EYE) * near
-	local at = start * CFrame.lookAt(spot, spot * 2 - EYE) * CFrame.Angles(0, 0, MOON.Roll) -- its front looks at the players
-	local function layer(model: string, share: number)
-		local part = add(folder, model, at, size)
-		if part then
-			VillageDrama.light(part, MOON_WHITE:Lerp(sky, share))
-			part.CastShadow = false
-		end
-	end
-	layer("MoonDark", 0.95)
-	for index, share in FADES do
-		layer(`MoonBand{index}`, share)
-	end
-	layer("MoonSeas", 0.1)
-	-- Far behind it on the same line of sight, so the moon hides the bright middle.
+	local at = start * CFrame.lookAt(spot, EYE) -- its front looks at the players
+	local moon = VillageDrama.holder(at)
+	moon.Name = "Moon"
+	moon.Size = Vector3.new(21.2, 21.2, 0.1) * size -- the moon in the picture is 20 wide
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(512, 512)
+	gui.LightInfluence = 0
+	gui.Parent = moon
+	local picture = Instance.new("ImageLabel")
+	picture.Name = "MoonPicture"
+	picture.Size = UDim2.fromScale(1, 1)
+	picture.BackgroundTransparency = 1
+	picture.Image = MOON_PICTURE
+	picture.Parent = gui
+	moon.Parent = folder
+	-- Behind it on the same line of sight.
 	local way = (spot - EYE).Unit
 	local back = VillageDrama.holder(start * CFrame.new(spot + way * (if isNear then 70 else 260)))
 	local shine = SHINE_WHITE:Lerp(sky, 0.35)
-	for _, ring in if isNear then { { 72, 0.86 }, { 48, 0.78 }, { 32, 0.66 } } else { { 120, 0.86 }, { 80, 0.78 }, { 48, 0.68 } } do
+	for _, ring in if isNear then { { 72, 0.16 }, { 44, 0.2 } } else { { 110, 0.16 }, { 60, 0.22 } } do
 		VillageDrama.glow(back, ring[1] * size, ring[1] * size, 0, shine, ring[2], 0)
 	end
 	back.Parent = folder
