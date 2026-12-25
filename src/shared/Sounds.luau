@@ -97,6 +97,19 @@ Sounds.List = {
 		Volume = 1.8,
 		Creator = "ProSoundEffects",
 	},
+	-- Falling in Level 2: into deep sand.
+	FallSand = {
+		Title = "Sand Impacts 3 (SFX)",
+		Asset = "rbxassetid://9118767941",
+		Volume = 1.6,
+		Creator = "ProSoundEffects",
+	},
+	FallSandSpray = {
+		Title = "Sand Impacts 4 (SFX)",
+		Asset = "rbxassetid://9118768256",
+		Volume = 1.2,
+		Creator = "ProSoundEffects",
+	},
 	HurryTick = {
 		Title = "Roblox_UI_Bright_Click",
 		Asset = "rbxassetid://15675059323",
