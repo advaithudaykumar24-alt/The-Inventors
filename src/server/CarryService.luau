@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
 local SquadBox = require(ReplicatedStorage.Shared.SquadBox)
@@ -37,6 +38,7 @@ type Delivery = {
 	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- or landed badly, in os.clock()
 	EndsAt: number, -- when the run times out, in server time
+	PickedAt: number, -- their last pickup at the stand, in os.clock(). Their best time counts from here
 	-- Only for a rescue: the player carries the boxes that their squad dropped, not heroes. Called once at the
 	-- end, with the number of boxes that reached the safe zone. See SquadService.
 	Rescue: ((saved: number) -> ())?,
@@ -429,8 +431,10 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			LastHit = getHit(root),
 			RunTime = runTime,
 			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
+			PickedAt = now,
 		}
 
+	current.PickedAt = now
 	addToStack(current, root, plot.Fighter)
 	deliveries[player] = current
 
@@ -468,6 +472,7 @@ function CarryService.startRescue(player: Player, roof: Vector3, boxes: number, 
 		LastHit = getHit(root),
 		RunTime = runTime,
 		EndsAt = Workspace:GetServerTimeNow() + runTime,
+		PickedAt = os.clock(),
 		Rescue = onEnd,
 	}
 	for _ = 1, math.min(boxes, Config.MaxStack) do
@@ -553,6 +558,7 @@ local function checkPlayer(player: Player)
 		IslandService.sendHome(player)
 		-- No waiting between these two, so the Yen and the fighters are saved together.
 		if PlayerData.addYen(player, reward) then
+			PlayerData.addTime(player, Economy.getProgress(plot.Level, plot.Stage), os.clock() - delivery.PickedAt)
 			if PlayerData.addFighters(player, delivered) then
 				reveal:FireClient(player, shown)
 			else

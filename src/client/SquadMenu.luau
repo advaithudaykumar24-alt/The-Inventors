@@ -1,5 +1,6 @@
 --!strict
--- The Squad button and its menu: pick three heroes, see their chance, send them, and open what they bring back.
+-- The Squad button and its menu: pick three heroes and a stage, see their chance, send them, and open what they
+-- bring back.
 -- Everything here is only a wish. SquadService checks it.
 
 local Players = game:GetService("Players")
@@ -25,9 +26,9 @@ type Hero = { Key: string, Id: string }
 type State = {
 	Owned: { Hero },
 	Boxes: number,
-	Heroes: { string }?,
-	StartedAt: number?,
-	Fallen: number,
+	Unlocked: number, -- the highest stage that they can go to
+	Times: { number }, -- how many seconds a trip takes, for each stage
+	Trip: { Heroes: { string }, StartedAt: number, Stage: number, Row: number, Time: number, Cleared: boolean }?,
 }
 
 local SIZE = Vector2.new(620, 366) -- phones have no room for a higher one
@@ -38,7 +39,8 @@ local WIDE = SIZE.X - 28 - SIDE -- and how wide it is
 
 local SquadMenu = {}
 
-local state: State = { Owned = {}, Boxes = 0, Fallen = 0 }
+local state: State = { Owned = {}, Boxes = 0, Unlocked = 1, Times = {} }
+local stage = 1 -- where the next squad goes
 local chosen: { string } = {} -- keys
 local refresh: () -> () = function() end
 
@@ -61,8 +63,8 @@ local function isBetter(a: string, b: string): boolean
 end
 
 local function getLeft(): number?
-	local startedAt = state.StartedAt
-	return if startedAt then math.max(startedAt + Numbers.TripTime - Workspace:GetServerTimeNow(), 0) else nil
+	local trip = state.Trip
+	return if trip then math.max(trip.StartedAt + trip.Time - Workspace:GetServerTimeNow(), 0) else nil
 end
 
 local function writeTime(seconds: number): string
@@ -99,26 +101,36 @@ function SquadMenu.start(request: RemoteEvent)
 		label.TextWrapped = true
 		return label
 	end
-	local title = text("Title", 22, 0, 18)
+	local title = text("Title", 34, 0, 18)
+	local function addArrow(name: string, x: number, way: number): TextButton
+		local arrow = Widgets.createButton(content, name, UDim2.fromOffset(44, 34), UDim2.fromOffset(x, 0), Colors.Blue, 20)
+		arrow.Text = if way < 0 then "<" else ">"
+		arrow.Activated:Connect(function()
+			stage = math.clamp(stage + way, 1, state.Unlocked)
+			refresh()
+		end)
+		return arrow
+	end
+	local lower, higher = addArrow("Lower", SIDE, -1), addArrow("Higher", SIDE + WIDE - 44, 1)
 	local slots: { { Button: TextButton, Shown: string } } = {}
 	local left = SIDE + (WIDE - Numbers.Size * SLOT - (Numbers.Size - 1) * SLOT_GAP) / 2
 	for index = 1, Numbers.Size do
-		local slot = Widgets.createButton(content, `Slot{index}`, UDim2.fromOffset(SLOT, SLOT), UDim2.fromOffset(left + (index - 1) * (SLOT + SLOT_GAP), 28), Colors.Dark, 30)
+		local slot = Widgets.createButton(content, `Slot{index}`, UDim2.fromOffset(SLOT, SLOT), UDim2.fromOffset(left + (index - 1) * (SLOT + SLOT_GAP), 40), Colors.Dark, 30)
 		Widgets.makeCard(slot)
 		slot.Text = "+"
 		slots[index] = { Button = slot, Shown = "" }
 		slot.Activated:Connect(function()
-			if not state.Heroes and chosen[index] then
+			if not state.Trip and chosen[index] then
 				table.remove(chosen, index)
 				refresh()
 			end
 		end)
 	end
 
-	local chance = text("Chance", 24, 97, 20)
+	local chance = text("Chance", 22, 107, 19)
 	local track = Instance.new("Frame")
 	track.Name = "ChanceTrack"
-	track.Position = UDim2.fromOffset(SIDE + 4, 123)
+	track.Position = UDim2.fromOffset(SIDE + 4, 131)
 	track.Size = UDim2.fromOffset(WIDE - 8, 12)
 	UiStyle.box(track, Colors.Dark, 7, 2)
 	track.Parent = content
@@ -131,12 +143,11 @@ function SquadMenu.start(request: RemoteEvent)
 	fill.Parent = track
 
 	local half = (WIDE - 10) / 2
-	local best = Widgets.createButton(content, "Best", UDim2.fromOffset(half, 40), UDim2.fromOffset(SIDE, 145), Colors.Blue, 17)
+	local best = Widgets.createButton(content, "Best", UDim2.fromOffset(half, 38), UDim2.fromOffset(SIDE, 150), Colors.Blue, 17)
 	best.Text = "Best Squad"
-	local go = Widgets.createButton(content, "Send", UDim2.fromOffset(half, 40), UDim2.fromOffset(SIDE + half + 10, 145), Colors.Green, 20)
-	local about = text("About", 32, 191, 13)
+	local go = Widgets.createButton(content, "Send", UDim2.fromOffset(half, 38), UDim2.fromOffset(SIDE + half + 10, 150), Colors.Green, 20)
+	local about = text("About", 32, 193, 13)
 	about.TextColor3 = Widgets.Hint
-	about.Text = `They run Stage {Numbers.Stage} of the {Config.Levels[Numbers.Level].World}, and bring {Numbers.Boxes} boxes if they make it.`
 
 	local row = Widgets.createRow(content, "Boxes", 1, UiStyle.Themes.Violet)
 	row.Position = UDim2.fromOffset(SIDE, 230)
@@ -147,14 +158,14 @@ function SquadMenu.start(request: RemoteEvent)
 	local open = Widgets.createButton(row, "Open", UDim2.fromOffset(100, 42), UDim2.fromOffset(WIDE - 110, 9), Colors.Accent, 19)
 
 	best.Activated:Connect(function()
-		if not state.Heroes then
+		if not state.Trip then
 			pickBest()
 			refresh()
 		end
 	end)
 	go.Activated:Connect(function()
-		if not state.Heroes and #chosen == Numbers.Size then
-			request:FireServer("SendSquad", chosen)
+		if not state.Trip and #chosen == Numbers.Size then
+			request:FireServer("SendSquad", chosen, stage)
 		end
 	end)
 	open.Activated:Connect(function()
@@ -196,7 +207,7 @@ function SquadMenu.start(request: RemoteEvent)
 					money.Text = `+{math.round(Squad.getShare(id) * 100)}%`
 				end
 				card.Button.Activated:Connect(function()
-					if state.Heroes then
+					if state.Trip then
 						return
 					end
 					-- The next copy that isn't picked yet. When all are, a tap puts them back.
@@ -233,14 +244,21 @@ function SquadMenu.start(request: RemoteEvent)
 	-- What changes with the time.
 	local function tick()
 		local time = getLeft()
-		local isAway = state.Heroes ~= nil
+		local trip = state.Trip
+		local isAway = trip ~= nil
 		local canSend = not isAway and #chosen == Numbers.Size
-		title.Text = if isAway then "On the way!" else `Pick {Numbers.Size} heroes`
-		go.Text = if time then writeTime(time) else "Send"
+		local takes = state.Times[stage] or Numbers.TripTime
+		title.Text = if trip then (if trip.Cleared then `Stage {trip.Stage} cleared!` else `Running Stage {trip.Stage}`) else `Stage {stage}  {writeTime(takes)}`
+		lower.Visible, higher.Visible = not isAway and stage > 1, not isAway and stage < state.Unlocked
+		about.Text = if trip then `{Numbers.Rows[trip.Row]} boxes if they clear this stage.`
+			elseif takes < Numbers.TripTime then `{Numbers.Rows[1]} boxes, in your own best time. Beat it for faster trips!`
+			else `{Numbers.Rows[1]} boxes. Deliver a hero on Stage {stage} yourself for faster trips!`
+		go.Text = if trip and trip.Cleared then "Waiting" elseif time then writeTime(time) else "Send"
 		go.BackgroundColor3 = if canSend then Colors.Green else Colors.Grey
 		best.BackgroundColor3 = if isAway then Colors.Grey else Colors.Blue
 		line.Text = if state.Boxes > 0 and not (time and os.clock() % 4 < 2)
 			then (if state.Boxes == 1 then "1 box" else `{state.Boxes} boxes`)
+			elseif trip and trip.Cleared then "Cleared!"
 			elseif time then writeTime(time)
 			elseif #state.Owned >= Numbers.Size then "Ready"
 			else ""
@@ -254,7 +272,9 @@ function SquadMenu.start(request: RemoteEvent)
 				table.remove(chosen, index)
 			end
 		end
-		local heroes = state.Heroes or chosen
+		local trip = state.Trip
+		local heroes = if trip then trip.Heroes else chosen
+		stage = math.clamp(stage, 1, state.Unlocked)
 		local ids: { string } = {}
 		for index, slot in slots do
 			local id = if heroes[index] then getId(heroes[index]) else nil
@@ -282,7 +302,7 @@ function SquadMenu.start(request: RemoteEvent)
 			end
 		end
 		local isFull = #ids == Numbers.Size
-		local share = if isFull then Squad.getChance(ids) else 0
+		local share = if isFull then Squad.getChance(ids, if trip then trip.Stage else stage) else 0
 		chance.Text = if isFull then `Chance: {math.round(share * 100)}%` else "Chance: ?"
 		fill.Size = UDim2.fromScale(share, 1)
 		fill.BackgroundColor3 = Colors.Red:Lerp(Colors.Yellow, math.clamp(share * 2 - 0.6, 0, 1)):Lerp(Colors.Green, math.clamp(share * 2.5 - 1.4, 0, 1))
@@ -309,8 +329,10 @@ function SquadMenu.start(request: RemoteEvent)
 end
 
 function SquadMenu.update(new: State)
-	if new.Heroes then
-		chosen = table.clone(new.Heroes) -- so the same ones can go again with one tap
+	local trip = new.Trip
+	if trip then
+		chosen = table.clone(trip.Heroes) -- so the same ones can go again with one tap
+		stage = trip.Stage - trip.Row + 1 -- where they started
 	end
 	state = new
 	if #chosen == 0 then

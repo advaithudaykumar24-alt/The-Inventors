@@ -25,8 +25,12 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local Numbers = Config.Squad
 local player = Players.LocalPlayer
 
-type News = { Kind: string, Boxes: number?, Section: number?, Away: boolean? }
-type State = { Owned: { { Key: string, Id: string } }, Boxes: number, Heroes: { string }?, StartedAt: number?, Fallen: number, OfferEndsAt: number?, News: News? }
+type News = { Kind: string, Section: number?, Away: boolean? }
+type State = {
+	Owned: { { Key: string, Id: string } },
+	Trip: { Heroes: { string }, StartedAt: number, Stage: number, Row: number, Time: number }?,
+	News: News?,
+}
 
 local BEHIND = 0.42 -- seconds from one hero to the next
 local BESIDE = { 0, -3.2, 3.2 } -- studs from the first hero while they rest
@@ -59,6 +63,8 @@ local runners: { Runner } = {}
 local built = "" -- the heroes that are drawn
 local wanted: { string } = {} -- their ids
 local startedAt: number? = nil
+local stage, whole = 1, Numbers.TripTime -- of the last trip, and how many seconds it takes
+local boxCount = 0 -- how many of them carry one
 local ending: { Kind: string, Section: number, Since: number }? = nil
 
 local function hide(model: Model)
@@ -90,7 +96,7 @@ local function clear()
 end
 
 local function build()
-	local name = table.concat(wanted, ",")
+	local name = `{boxCount} {table.concat(wanted, ",")}`
 	if built == name then
 		return
 	end
@@ -118,7 +124,7 @@ local function build()
 			end
 		end
 		local box: Model? = nil
-		if index <= Numbers.Boxes then
+		if index <= boxCount then
 			local new = SquadBox.create(true)
 			new:ScaleTo(BOX_SCALE)
 			new.Parent = folder
@@ -199,9 +205,10 @@ end
 
 -- The way from one place to a slightly later one.
 local function getFacing(time: number, before: CFrame): CFrame
-	local from, to = Squad.getPlace(time - 0.05), Squad.getPlace(time + 0.1)
-	local way = (to - from) * Vector3.new(1, 0, 1)
-	return if way.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, Vector3.new(way.X, 0, -way.Z)) else before
+	local way = Squad.getPlan(stage, whole)
+	local from, to = Squad.getPlace(way, time - 0.05), Squad.getPlace(way, time + 0.1)
+	local step = (to - from) * Vector3.new(1, 0, 1)
+	return if step.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, Vector3.new(step.X, 0, -step.Z)) else before
 end
 
 ----------------------------------------------------------------------
@@ -231,7 +238,7 @@ symbol.Position = UDim2.fromScale(0.5, 0.5)
 -- The middle of the player's own course while they are at home on the stage of the squad.
 local function getMiddle(): number?
 	local camera = Workspace.CurrentCamera
-	if player:GetAttribute("PlayStage") ~= Numbers.Stage or not camera or (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude > 2000 then
+	if player:GetAttribute("PlayStage") ~= stage or not camera or (camera.CFrame.Position * Vector3.new(1, 0, 1)).Magnitude > 2000 then
 		return nil
 	end
 	return Shurikens.getMiddle(player)
@@ -245,12 +252,13 @@ end
 local function update(deltaTime: number)
 	now += math.min(deltaTime, LONGEST_FRAME)
 	local middle = getMiddle()
+	local plan = Squad.getPlan(stage, whole)
 	local time: number? = if startedAt then Workspace:GetServerTimeNow() - startedAt else nil
 	local after = 0 -- seconds since the trip ended
 	local last = ending
 	if last then
 		after = now - last.Since
-		time = if last.Kind == "Fell" then Squad.getPlan().Falls[last.Section].Time else Numbers.TripTime
+		time = if last.Kind == "Fell" then plan.Falls[last.Section].Time else whole
 		if after > (if last.Kind == "Fell" then FALL_TIME else CHEER_TIME) then
 			ending, last = nil, nil
 			time = if startedAt then Workspace:GetServerTimeNow() - startedAt else nil
@@ -267,8 +275,7 @@ local function update(deltaTime: number)
 	folder.Parent = Workspace
 
 	-- It never goes on past the end while the server hasn't said how it went.
-	local whole = Numbers.TripTime
-	local first = Squad.getPlace(math.clamp(moment, 0, whole))
+	local first = Squad.getPlace(plan, math.clamp(moment, 0, whole))
 	pin.Position = toWorld(middle, first) + Vector3.new(0, 8.5, 0)
 	pin.Parent = if last then nil else folder
 
@@ -287,7 +294,7 @@ local function update(deltaTime: number)
 	for index, runner in runners do
 		-- They stand beside each other while they rest, and run behind each other.
 		local own = math.clamp(moment - (index - 1) * BEHIND, 0, whole)
-		local place, leg = Squad.getPlace(own)
+		local place, leg = Squad.getPlace(plan, own)
 		local isStill = leg.Kind == "Rest" or own >= whole
 		local side = BESIDE[(index - 1) % #BESIDE + 1]
 		local edge = 0.6 -- seconds to walk to and from that place
@@ -304,7 +311,7 @@ local function update(deltaTime: number)
 		if last and last.Kind == "Fell" then
 			-- Down between the houses, a little apart from each other.
 			local fallen = math.max(after - (index - 1) * 0.12, 0)
-			feet = toWorld(middle, Squad.getPlan().Falls[last.Section].At + Vector3.new(side * math.min(fallen * 1.5, 1), 0, fallen * 7 - (index - 1) * 1.5))
+			feet = toWorld(middle, plan.Falls[last.Section].At + Vector3.new(side * math.min(fallen * 1.5, 1), 0, fallen * 7 - (index - 1) * 1.5))
 				- Vector3.new(0, GRAVITY / 2 * fallen * fallen, 0)
 			spin = CFrame.Angles(-fallen * (3 + index), 0, fallen * side * 0.4)
 			draw(runner, feet, runner.Facing, true, false, spin, deltaTime)
@@ -327,15 +334,18 @@ end
 
 function SquadRun.update(state: State)
 	local news = state.News
-	if news and not news.Away and (news.Kind == "Fell" or news.Kind == "Back") then
+	local wasWaiting = startedAt ~= nil and Workspace:GetServerTimeNow() - startedAt > whole + CHEER_TIME
+	if news and not news.Away and (news.Kind == "Fell" or (news.Kind == "Back" and not wasWaiting)) then
 		ending = { Kind = news.Kind, Section = news.Section or 1, Since = now }
 	end
-	startedAt = state.StartedAt
-	local heroes = state.Heroes
-	if heroes then
+	local trip = state.Trip
+	startedAt = if trip then trip.StartedAt else nil
+	if trip then
 		ending = nil
+		stage, whole = trip.Stage, trip.Time
+		boxCount = math.min(Squad.getCarried(trip.Row), Numbers.MostCarried)
 		local ids: { string } = {}
-		for _, key in heroes do
+		for _, key in trip.Heroes do
 			for _, hero in state.Owned do
 				if hero.Key == key then
 					table.insert(ids, hero.Id)

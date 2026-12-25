@@ -73,6 +73,19 @@ local function updateStage(player: Player)
 	end
 end
 
+-- For SquadService: changes the player's course to a stage that they have unlocked, like the Worlds menu does, and
+-- says whether it is there now. Never during a run.
+function IslandService.play(player: Player, level: number, stage: number): boolean
+	local plot = HouseService.getPlot(player)
+	local progress = Economy.getProgress(level, stage)
+	if not plot or player:GetAttribute("Carrying") or progress > PlayerData.getUpgrades(player).Progress then
+		return false
+	end
+	chosen[player] = progress
+	updateStage(player)
+	return plot.Level == level and plot.Stage == stage
+end
+
 -- The player asks for a stage, by its place in Economy.Stages. It has to be one they have
 -- unlocked, and not during a run.
 local function choose(player: Player, progress: unknown)

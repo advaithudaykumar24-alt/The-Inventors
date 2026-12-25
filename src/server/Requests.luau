@@ -82,8 +82,11 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 		end
 	end,
 	-- The hero squad. SquadService checks everything.
-	SendSquad = function(player, keys)
-		SquadService.send(player, keys)
+	SendSquad = function(player, keys, stage)
+		SquadService.send(player, keys, stage)
+	end,
+	PushSquad = function(player, wantsPush)
+		SquadService.choose(player, wantsPush)
 	end,
 	OpenBoxes = function(player)
 		SquadService.open(player)

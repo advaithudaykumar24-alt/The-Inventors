@@ -1,8 +1,11 @@
 --!strict
--- The hero squad: sends three of a player's heroes over Stage 1 of the Ninja Village, and gives out what they
+-- The hero squad: sends three of a player's heroes over a stage of the Ninja Village, and gives out what they
 -- bring back. All decided here. Shared/Squad has the chance and the way they take, and Config.Squad the numbers.
 --
--- The result of a trip is rolled when it starts and saved with it, so rejoining can't change it. It isn't sent to
+-- After a cleared stage the player chooses: Bank takes the boxes, and Push sends the squad on to the next stage
+-- for more. They can only go to stages that the player has bought.
+--
+-- The result of a stage is rolled when it starts and saved with it, so rejoining can't change it. It isn't sent to
 -- the player's device before it happens. A box in a save is only a number: who is inside is rolled when it is
 -- opened. Nothing here waits between taking something and giving something, so nothing pays twice.
 
@@ -12,11 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local CarryService = require(script.Parent.CarryService)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
+local IslandService = require(script.Parent.IslandService)
 local PlayerData = require(script.Parent.PlayerData)
 local VillageCourse = require(script.Parent.VillageCourse)
 
@@ -30,8 +35,12 @@ local LATE = 0.5 -- seconds that an answer may be late, for slow connections
 local NEAR_HOME = 1000 -- studs. Town is much farther away
 local FLOOR_BELOW = 8 -- studs to look for the roof where a rescue starts
 
--- What just happened, for the player's screen: Sent, Back, Fell, Gift, Saved, Lost or LetGo.
-type News = { Kind: string, Boxes: number?, Section: number?, Away: boolean? }
+local COURSE_TIME = 1.2 -- seconds for a new course to reach the player's device, before a rescue on it starts
+local JOIN_TIME = 15 -- seconds after joining before a choice starts, because of the loading screen
+
+-- What just happened, for the player's screen: Sent, Cleared, Back, Fell, Gift, Saved, Lost, LetGo or Faster.
+-- Next is a stage that they could have gone on to, if the player had bought it.
+type News = { Kind: string, Boxes: number?, Stage: number?, Section: number?, Time: number?, Next: number?, Away: boolean? }
 
 local SquadService = {}
 
@@ -39,12 +48,46 @@ local random = Random.new()
 local isRunning = false
 local offers: { [Player]: number } = {} -- when the offer to save the boxes ends, in os.clock()
 local isReady: { [Player]: boolean } = {} -- their save has loaded, and they have been told
+local choices: { [Player]: number } = {} -- when the choice between Bank and Push ends, in os.clock()
+local joinedAt: { [Player]: number } = {}
+local isMoving: { [Player]: boolean } = {} -- a rescue is about to start on another course
+local times: { [Player]: { number } } = {} -- how long trips take on each stage
 
 -- Counts for Creator Hub. The names of the fields must stay the same, or the charts split.
 local function log(player: Player, event: string, value: number, field: string)
 	pcall(function()
 		AnalyticsService:LogCustomEvent(player, event, value, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = field })
 	end)
+end
+
+local function countBoxes(saved: PlayerData.SquadSave): number
+	local count = 0
+	for _, boxes in saved.Boxes do
+		count += boxes
+	end
+	return count
+end
+
+local function addBoxes(saved: PlayerData.SquadSave, stage: number, count: number)
+	local name = tostring(stage)
+	saved.Boxes[name] = (saved.Boxes[name] or 0) + count
+end
+
+local function isUnlocked(player: Player, stage: number): boolean
+	return Squad.isStage(stage) and Economy.getProgress(Numbers.Level, stage) <= PlayerData.getUpgrades(player).Progress
+end
+
+local function getTimes(player: Player): { number }
+	local list: { number } = {}
+	for stage = 1, Economy.StagesPerWorld do
+		list[stage] = Squad.getTime(PlayerData.getBestTime(player, Economy.getProgress(Numbers.Level, stage)))
+	end
+	return list
+end
+
+-- Whether the squad could go on after this stage, if the player has bought the next one.
+local function hasNext(trip: PlayerData.SquadTrip): boolean
+	return trip.Row < #Numbers.Rows and Squad.isStage(trip.Stage + 1)
 end
 
 local function send(player: Player, news: News?)
@@ -56,40 +99,104 @@ local function send(player: Player, news: News?)
 	for _, fighter in PlayerData.getFighters(player) do
 		table.insert(owned, { Key = fighter.Key, Id = fighter.Id })
 	end
-	local offer = offers[player]
+	local unlocked = 1
+	while isUnlocked(player, unlocked + 1) do
+		unlocked += 1
+	end
+	local offer, choice = offers[player], choices[player]
+	local trip = saved.Trip
 	stateEvent:FireClient(player, {
 		Owned = owned,
-		Boxes = saved.Boxes,
-		Heroes = if saved.Trip then saved.Trip.Heroes else nil,
-		StartedAt = if saved.Trip then saved.Trip.At else nil,
-		Fallen = if saved.Fallen then saved.Fallen.Boxes else 0,
+		Boxes = countBoxes(saved),
+		Unlocked = unlocked,
+		Times = getTimes(player),
+		-- Never the section where they fall.
+		Trip = if trip
+			then { Heroes = trip.Heroes, StartedAt = trip.At, Stage = trip.Stage, Row = trip.Row, Time = trip.Time, Cleared = trip.Cleared == true }
+			else nil,
+		Fallen = if saved.Fallen then { Boxes = saved.Fallen.Boxes, Stage = saved.Fallen.Stage } else nil,
 		OfferEndsAt = if offer then Workspace:GetServerTimeNow() + offer - os.clock() else nil,
+		ChoiceEndsAt = if choice then Workspace:GetServerTimeNow() + choice - os.clock() else nil,
 		News = news,
+	})
+end
+
+-- Rolls the next stage and sends them over it.
+local function startStage(player: Player, saved: PlayerData.SquadSave, heroes: { string }, ids: { string }, stage: number, row: number)
+	local isSafe = random:NextNumber() < Squad.getChance(ids, stage)
+	saved.Trip = {
+		Heroes = heroes,
+		At = os.time(),
+		Stage = stage,
+		Row = row,
+		Time = getTimes(player)[stage],
+		Fall = if isSafe then nil else Squad.pickFall(random, stage),
+	}
+end
+
+-- The squad comes home with its boxes.
+local function bank(player: Player, saved: PlayerData.SquadSave, trip: PlayerData.SquadTrip, isAway: boolean)
+	local boxes = Numbers.Rows[trip.Row]
+	saved.Trip = nil
+	choices[player] = nil
+	addBoxes(saved, trip.Stage, boxes)
+	log(player, "SquadBank", boxes, `Stages - {trip.Row}`)
+	send(player, {
+		Kind = "Back",
+		Boxes = boxes,
+		Stage = trip.Stage,
+		Next = if hasNext(trip) and not isUnlocked(player, trip.Stage + 1) then trip.Stage + 1 else nil,
+		Away = isAway,
 	})
 end
 
 -- Ends a trip when its time has come. It also does this for trips that ended while the player was away.
 local function finishTrip(player: Player, saved: PlayerData.SquadSave, isAway: boolean)
 	local trip = saved.Trip
-	if not trip then
+	if not trip or trip.Cleared then
 		return
 	end
 	local fall = trip.Fall
-	local length = if fall then Squad.getPlan().Falls[fall].Time else Numbers.TripTime
+	local length = if fall then Squad.getPlan(trip.Stage, trip.Time).Falls[fall].Time else trip.Time
 	if os.time() - trip.At < length then
 		return
 	end
-	saved.Trip = nil
 	if fall then
-		saved.Fallen = { Boxes = Numbers.Boxes, Section = fall }
-		send(player, { Kind = "Fell", Boxes = Numbers.Boxes, Section = fall, Away = isAway })
+		local boxes = Squad.getCarried(trip.Row)
+		saved.Trip = nil
+		saved.Fallen = { Boxes = boxes, Stage = trip.Stage, Section = fall }
+		send(player, { Kind = "Fell", Boxes = boxes, Stage = trip.Stage, Section = fall, Away = isAway })
+	elseif hasNext(trip) and isUnlocked(player, trip.Stage + 1) then
+		trip.Cleared = true
+		send(player, { Kind = "Cleared", Stage = trip.Stage, Away = isAway })
 	else
-		saved.Boxes += Numbers.Boxes
-		send(player, { Kind = "Back", Boxes = Numbers.Boxes, Away = isAway })
+		bank(player, saved, trip, isAway)
 	end
 end
 
--- Whether the player could start a rescue right now: at home on the stage of the squad, and not on a run.
+-- The choice waits while the player is on a run, travels or has just joined, so nobody misses it.
+local function updateChoice(player: Player, saved: PlayerData.SquadSave)
+	local trip, choice = saved.Trip, choices[player]
+	if not trip or not trip.Cleared then
+		choices[player] = nil
+		return
+	end
+	local isBusy = player:GetAttribute("Carrying") or player:GetAttribute("Travelling") or os.clock() - (joinedAt[player] or 0) < JOIN_TIME
+	if isBusy then
+		if choice then
+			choices[player] = nil
+			send(player)
+		end
+	elseif not choice then
+		choices[player] = os.clock() + Numbers.PushTime
+		send(player)
+	elseif os.clock() > choice + LATE then
+		log(player, "SquadChoice", trip.Row, "Answer - None")
+		bank(player, saved, trip, false)
+	end
+end
+
+-- Whether the player could start a rescue right now: at home in the world of the squad, and not on a run.
 local function isFree(player: Player): boolean
 	local plot = HouseService.getPlot(player)
 	local character = player.Character
@@ -99,13 +206,15 @@ local function isFree(player: Player): boolean
 		and humanoid ~= nil
 		and humanoid.Health > 0
 		and plot.Level == Numbers.Level
-		and plot.Stage == Numbers.Stage
 		and not player:GetAttribute("Carrying")
 		and not player:GetAttribute("Travelling")
 		and (character:GetPivot().Position - plot.Spawn.Position).Magnitude < NEAR_HOME
 end
 
 local function updateOffer(player: Player, saved: PlayerData.SquadSave)
+	if isMoving[player] then
+		return
+	end
 	local offer = offers[player]
 	if not saved.Fallen then
 		if offer then
@@ -131,6 +240,8 @@ end
 
 local function begin(player: Player, saved: PlayerData.SquadSave)
 	isReady[player] = true
+	joinedAt[player] = os.clock()
+	times[player] = getTimes(player)
 	if not saved.HadGift and #PlayerData.getFighters(player) == 0 then
 		local gift: { PlayerData.NewFighter } = {}
 		for _, id in Numbers.Gift do
@@ -146,10 +257,10 @@ local function begin(player: Player, saved: PlayerData.SquadSave)
 end
 
 -- Where the roof before this section is on the player's own course, or nothing if it isn't there.
-local function findRoof(player: Player, section: number): (Vector3?, number)
+local function findRoof(player: Player, stage: number, section: number): (Vector3?, number)
 	local plot = HouseService.getPlot(player)
-	local spot, seconds = Squad.getRescue(section)
-	if not plot then
+	local spot, seconds = Squad.getRescue(stage, section)
+	if not plot or plot.Stage ~= stage then
 		return nil, seconds
 	end
 	local start = VillageData.Start
@@ -166,10 +277,13 @@ end
 -- What players can ask for. Requests calls these.
 ----------------------------------------------------------------------
 
--- keys are the fighters that go. The player's own fighters, all different.
-function SquadService.send(player: Player, keys: unknown)
+-- keys are the fighters that go. The player's own fighters, all different. stage is one that they have bought.
+function SquadService.send(player: Player, keys: unknown, stage: unknown)
 	local saved = PlayerData.getSquad(player)
-	if not isRunning or not saved or saved.Trip or type(keys) ~= "table" then
+	if not isRunning or not saved or saved.Trip or isMoving[player] or type(keys) ~= "table" then
+		return
+	end
+	if not Squad.isStage(stage) or not isUnlocked(player, stage :: number) then
 		return
 	end
 	local list = keys :: { unknown }
@@ -189,7 +303,7 @@ function SquadService.send(player: Player, keys: unknown)
 		table.insert(heroes, key)
 		table.insert(ids, owned[key])
 	end
-	if saved.Boxes >= Numbers.MostBoxes then
+	if countBoxes(saved) >= Numbers.MostBoxes then
 		notify:FireClient(player, "Fail", "You have too many boxes. Open some first!")
 		return
 	end
@@ -201,24 +315,51 @@ function SquadService.send(player: Player, keys: unknown)
 			log(player, "SquadRescue", 1, "Answer - Ignored")
 		end
 	end
-	local isSafe = random:NextNumber() < Squad.getChance(ids)
-	saved.Trip = { Heroes = heroes, At = os.time(), Fall = if isSafe then nil else Squad.pickFall(random) }
+	startStage(player, saved, heroes, ids, stage :: number, 1)
 	saved.Sent += 1
 	log(player, "SquadSent", 1, if saved.Sent == 1 then "Trip - First" else "Trip - Again")
 	send(player, { Kind = "Sent" })
 end
 
--- Opens as many boxes as fit on the screen and in the inventory.
+-- The answer to Bank or Push.
+function SquadService.choose(player: Player, wantsPush: unknown)
+	local saved = PlayerData.getSquad(player)
+	local trip = if saved then saved.Trip else nil
+	local choice = choices[player]
+	if not isRunning or not saved or not trip or not trip.Cleared or not choice or type(wantsPush) ~= "boolean" then
+		return
+	end
+	if not wantsPush then
+		log(player, "SquadChoice", trip.Row, "Answer - Bank")
+		bank(player, saved, trip, false)
+		return
+	end
+	if not hasNext(trip) or not isUnlocked(player, trip.Stage + 1) then
+		return
+	end
+	local ids: { string } = {}
+	for _, fighter in PlayerData.getFighters(player) do
+		if table.find(trip.Heroes, fighter.Key) then
+			table.insert(ids, fighter.Id)
+		end
+	end
+	choices[player] = nil
+	log(player, "SquadChoice", trip.Row, "Answer - Push")
+	startStage(player, saved, trip.Heroes, ids, trip.Stage + 1, trip.Row + 1)
+	send(player, { Kind = "Sent" })
+end
+
+-- Opens as many boxes as fit on the screen and in the inventory, the ones from the highest stages first.
 function SquadService.open(player: Player)
 	local saved = PlayerData.getSquad(player)
-	if not isRunning or not saved or saved.Boxes < 1 then
+	if not isRunning or not saved or countBoxes(saved) < 1 then
 		return
 	end
 	if player:GetAttribute("Carrying") then
 		notify:FireClient(player, "Fail", "Finish your run before you open a box.")
 		return
 	end
-	local count = math.min(saved.Boxes, Numbers.OpenAtOnce)
+	local count = math.min(countBoxes(saved), Numbers.OpenAtOnce)
 	while count > 0 and not PlayerData.canHold(player, count) do
 		count -= 1
 	end
@@ -230,17 +371,23 @@ function SquadService.open(player: Player)
 	local index = PlayerData.getIndex(player)
 	local heroes: { PlayerData.NewFighter } = {}
 	local shown: { { Id: string, New: boolean, Level: number, Stage: number } } = {}
+	local before = table.clone(saved.Boxes)
+	local stage = Economy.StagesPerWorld
 	for _ = 1, count do
-		local fighter = HeroRolls.fighter(Numbers.Level, Numbers.Stage)
+		while not saved.Boxes[tostring(stage)] do
+			stage -= 1
+		end
+		local name = tostring(stage)
+		saved.Boxes[name] = if saved.Boxes[name] > 1 then saved.Boxes[name] - 1 else nil
+		local fighter = HeroRolls.fighter(Numbers.Level, stage)
 		table.insert(heroes, { Id = fighter.Id })
-		table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = Numbers.Stage })
+		table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = stage })
 		index[fighter.Id] = true
 	end
-	saved.Boxes -= count
 	if PlayerData.addFighters(player, heroes) then
 		reveal:FireClient(player, shown)
 	else
-		saved.Boxes += count
+		saved.Boxes = before
 	end
 	send(player)
 end
@@ -250,7 +397,7 @@ function SquadService.rescue(player: Player, wants: unknown)
 	local saved = PlayerData.getSquad(player)
 	local fallen = if saved then saved.Fallen else nil
 	local offer = offers[player]
-	if not isRunning or not saved or not fallen or not offer or type(wants) ~= "boolean" or os.clock() > offer + LATE then
+	if not isRunning or isMoving[player] or not saved or not fallen or not offer or type(wants) ~= "boolean" or os.clock() > offer + LATE then
 		return
 	end
 	if not wants then
@@ -263,21 +410,37 @@ function SquadService.rescue(player: Player, wants: unknown)
 	if not isFree(player) then
 		return -- updateOffer takes the offer away in a moment
 	end
-	local roof, seconds = findRoof(player, fallen.Section)
+	local plot = HouseService.getPlot(player)
+	if plot and plot.Stage ~= fallen.Stage then
+		-- The boxes are on another course. The offer is accepted, so its time doesn't matter any more.
+		isMoving[player] = true
+		local isThere = IslandService.play(player, Numbers.Level, fallen.Stage)
+		task.wait(COURSE_TIME)
+		isMoving[player] = nil
+		if not isThere or not player.Parent or saved.Fallen ~= fallen or not isFree(player) then
+			offers[player] = nil -- updateOffer makes a new one when they are free
+			return
+		end
+	end
+	local roof, seconds = findRoof(player, fallen.Stage, fallen.Section)
 	if not roof then
 		warn("The squad's rescue has no roof to start on")
 		return
 	end
-	local function onEnd(count: number)
+	-- Three pairs of arms carried them, so with many boxes each one that the player holds stands for several.
+	local held = math.min(fallen.Boxes, Numbers.MostCarried)
+	local function onEnd(heldNow: number)
+		local count = fallen.Boxes * heldNow // held
 		local now = PlayerData.getSquad(player)
 		if now and count > 0 then
-			now.Boxes += count
+			addBoxes(now, fallen.Stage, count)
 			notify:FireClient(player, "Success", if count == 1 then "You saved a box!" else `You saved {count} boxes!`)
 		end
 		log(player, "SquadRescueEnd", count, if count > 0 then "Result - Saved" else "Result - Lost")
 		send(player, { Kind = if count > 0 then "Saved" else "Lost", Boxes = count })
 	end
-	if CarryService.startRescue(player, roof, fallen.Boxes, seconds, onEnd) then
+	player:SetAttribute("RescueBoxes", fallen.Boxes) -- for StackClient
+	if CarryService.startRescue(player, roof, held, seconds, onEnd) then
 		-- From here on the boxes are only in the player's hands. Leaving loses them.
 		saved.Fallen = nil
 		offers[player] = nil
@@ -298,13 +461,27 @@ function SquadService.start()
 	Workspace:SetAttribute("Squad", true) -- the menu and the button only exist with this
 
 	PlayerData.onChanged(function(player)
-		if isReady[player] then
-			send(player) -- their heroes have changed
+		if not isReady[player] then
+			return
 		end
+		-- Their heroes or stages have changed, or they were faster than ever.
+		local before, after = times[player], getTimes(player)
+		times[player] = after
+		for stage, time in after do
+			if before and time < before[stage] then
+				send(player, { Kind = "Faster", Stage = stage, Time = time })
+				return
+			end
+		end
+		send(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		offers[player] = nil
 		isReady[player] = nil
+		choices[player] = nil
+		joinedAt[player] = nil
+		isMoving[player] = nil
+		times[player] = nil
 	end)
 
 	task.spawn(function()
@@ -317,6 +494,7 @@ function SquadService.start()
 						begin(player, saved)
 					end
 					finishTrip(player, saved, isNew)
+					updateChoice(player, saved)
 					updateOffer(player, saved)
 				end
 			end

@@ -1,5 +1,5 @@
 --!strict
--- The hero squad: three heroes who run Stage 1 of the Ninja Village for their owner and bring back boxes. This
+-- The hero squad: three heroes who run the stages of the Ninja Village for their owner and bring back boxes. This
 -- works out their chance, where they are at every moment of a trip, and where a rescue starts. The numbers are
 -- in Config.Squad, and Config.Squad.On turns everything off.
 --
@@ -7,6 +7,7 @@
 -- squad is going to fall must never be sent to a device before it happens.
 
 local Config = require(script.Parent.Config)
+local Economy = require(script.Parent.Economy)
 local Fighters = require(script.Parent.Fighters)
 local VillageRoutes = require(script.Parent.VillageRoutes)
 
@@ -36,6 +37,7 @@ local ROOM = 1.6 -- studs before and after something they jump over
 local LEAP_HIGH = 2.2
 local LEAST = 5 -- studs that a short leap counts for, so that it isn't too quick
 local EDGE = 0.8 -- studs from the edge of a roof where they take off and land
+local RUN_SPEED = 18 -- studs per second. They rest with the time that is left, and run faster if there is none
 local FIRST_FALL = 2 -- the first section they can fall in. "Partway" is never right at the start
 
 local Squad = {}
@@ -50,22 +52,38 @@ function Squad.getShare(id: string): number
 	return if fighter then (Numbers.RarityChance :: { [string]: number })[fighter.Rarity] or 0 else 0
 end
 
--- The chance that these heroes make it, from 0 to 1.
-function Squad.getChance(ids: { string }): number
-	local chance = Numbers.Chance
+-- The chance that these heroes clear a stage, from 0 to 1.
+function Squad.getChance(ids: { string }, stage: number): number
+	local chance = Numbers.Chance - Numbers.StageChance * (stage - 1)
 	for _, id in ids do
 		chance += Squad.getShare(id)
 	end
-	return math.clamp(chance, 0, Numbers.BestChance)
+	return math.clamp(chance, Numbers.LeastChance, Numbers.BestChance)
 end
 
-local plan: Plan? = nil
+-- How many whole seconds a trip takes. best is the player's own fastest run on that stage, if there is one.
+function Squad.getTime(best: number?): number
+	return if best then math.clamp(math.ceil(best), Numbers.LeastTime, Numbers.TripTime) else Numbers.TripTime
+end
 
-function Squad.getPlan(): Plan
-	if plan then
-		return plan
+-- The boxes that a squad has with it on its way over the stage with this number in a row. A fall drops them.
+function Squad.getCarried(row: number): number
+	return Numbers.Rows[math.max(row - 1, 1)]
+end
+
+function Squad.isStage(stage: unknown): boolean
+	return type(stage) == "number" and stage % 1 == 0 and stage >= 1 and stage <= Economy.StagesPerWorld
+end
+
+-- The way over a stage, for a trip of this many seconds.
+local plans: { [string]: Plan } = {}
+
+function Squad.getPlan(stage: number, time: number): Plan
+	local name = `{stage} {time}`
+	if plans[name] then
+		return plans[name]
 	end
-	local layout = VillageRoutes.get(Numbers.Stage)
+	local layout = VillageRoutes.get(stage)
 
 	local side = 1
 	for _, lane in layout.Sections[1].Lanes do
@@ -145,16 +163,17 @@ function Squad.getPlan(): Plan
 	end
 	run(at + Vector3.new(0, 0, 12)) -- into the safe zone
 
-	-- They rest on the wide roofs, and run at the speed that fills the rest of the time.
+	-- They rest on the wide roofs if there is time, and run at the speed that fills the rest of it.
 	local total = 0
 	for _, cost in costs do
 		total += cost
 	end
-	local pace = (Numbers.TripTime - Numbers.RestTime * #layout.Sections) / total -- seconds for each stud
+	local rest = math.clamp((time - total / RUN_SPEED) / #layout.Sections, 0, Numbers.RestTime)
+	local pace = (time - rest * #layout.Sections) / total -- seconds for each stud
 	local now = 0
 	for index, leg in legs do
 		leg.Starts = now
-		now += if leg.Kind == "Rest" then Numbers.RestTime else costs[index] * pace
+		now += if leg.Kind == "Rest" then rest else costs[index] * pace
 		leg.Ends = now
 	end
 
@@ -163,13 +182,13 @@ function Squad.getPlan(): Plan
 		falls[number] = { Time = (leg.Starts + leg.Ends) / 2, At = leg.From:Lerp(leg.To, 0.5) + Vector3.new(0, leg.High, 0) }
 	end
 	local made: Plan = { Legs = legs, Falls = falls, Spots = spots }
-	plan = made
+	plans[name] = made
 	return made
 end
 
 -- Where they are at this many seconds after the start, and in which leg.
-function Squad.getPlace(time: number): (Vector3, Leg)
-	local legs = Squad.getPlan().Legs
+function Squad.getPlace(way: Plan, time: number): (Vector3, Leg)
+	local legs = way.Legs
 	local found = legs[#legs]
 	for _, leg in legs do
 		if time < leg.Ends then
@@ -182,17 +201,17 @@ function Squad.getPlace(time: number): (Vector3, Leg)
 end
 
 -- The section where a squad falls. random gives a whole number between two others.
-function Squad.pickFall(random: Random): number
-	return random:NextInteger(FIRST_FALL, #Squad.getPlan().Falls)
+function Squad.pickFall(random: Random, stage: number): number
+	return random:NextInteger(FIRST_FALL, #Squad.getPlan(stage, Numbers.TripTime).Falls)
 end
 
-function Squad.isSection(section: unknown): boolean
-	return type(section) == "number" and Squad.getPlan().Falls[section] ~= nil
+function Squad.isSection(stage: number, section: unknown): boolean
+	return type(section) == "number" and Squad.getPlan(stage, Numbers.TripTime).Falls[section] ~= nil
 end
 
 -- Where a rescue starts after a fall in this section, and how many seconds the player gets.
-function Squad.getRescue(section: number): (Vector3, number)
-	local spot = Squad.getPlan().Spots[section]
+function Squad.getRescue(stage: number, section: number): (Vector3, number)
+	local spot = Squad.getPlan(stage, Numbers.TripTime).Spots[section]
 	local share = (VillageRoutes.Finish - spot.Z) / (VillageRoutes.Finish - VillageRoutes.Start)
 	local seconds = Config.Levels[Numbers.Level].RunTime * share
 	return spot, math.max(math.round(seconds), Numbers.LeastRescueTime)

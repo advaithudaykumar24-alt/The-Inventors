@@ -115,7 +115,10 @@ local function updatePanel()
 	local count = player:GetAttribute("StackCount") or 0
 	panel.Visible = count > 0
 	if player:GetAttribute("RescueTime") then
-		stack.Text = if count == 1 then "1 box" else `{count} boxes`
+		-- With many boxes, each one in the player's hands stands for several.
+		local all = player:GetAttribute("RescueBoxes")
+		local boxes = if type(all) == "number" then all * count // math.min(all, Config.Squad.MostCarried) else count
+		stack.Text = if boxes == 1 then "1 box" else `{boxes} boxes`
 		reward.Text = "Save them!"
 		luck.Text = ""
 		return

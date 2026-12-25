@@ -1,6 +1,6 @@
 --!strict
 -- The hero squad on the player's screen: its menu, the heroes running over the course, and the question whether
--- the player wants to save the boxes. The server decides everything, in SquadService.
+-- the player wants to save the boxes or push on. The server decides everything, in SquadService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -8,16 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Squad = require(Shared:WaitForChild("Squad"))
 
-export type News = { Kind: string, Boxes: number?, Section: number?, Away: boolean? }
-export type State = {
-	Owned: { { Key: string, Id: string } },
-	Boxes: number, -- unopened
-	Heroes: { string }?, -- keys of the ones on a trip
-	StartedAt: number?, -- in server time
-	Fallen: number, -- boxes that the last trip dropped, and that can still be saved
-	OfferEndsAt: number?, -- in server time
-	News: News?,
-}
+-- SquadMenu, SquadRescue and SquadRun each list the parts of the state that they use. SquadService sends it.
 
 if not Squad.isOn() then
 	return
@@ -38,7 +29,7 @@ SquadRescue.start(request)
 SquadRun.start()
 
 local event = Shared:WaitForChild("SquadState") :: RemoteEvent
-event.OnClientEvent:Connect(function(state: State)
+event.OnClientEvent:Connect(function(state: any)
 	SquadMenu.update(state)
 	SquadRescue.update(state)
 	SquadRun.update(state)

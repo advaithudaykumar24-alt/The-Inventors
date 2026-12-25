@@ -88,20 +88,29 @@ return {
 	Squad = {
 		On = true, -- false turns the whole feature off. Trips and boxes stay in the saves
 		Size = 3, -- heroes
-		Level = 1, -- the world and stage they run. Only this one works, because they need the routes in VillageRoutes
-		Stage = 1,
+		Level = 1, -- the world they run. Only this one works, because they need the routes in VillageRoutes
+		-- A trip takes as long as the player's own best time on that stage, but at least LeastTime. On a stage
+		-- without a best time it takes TripTime.
 		TripTime = 120, -- seconds
-		RestTime = 12, -- seconds on each of the five wide roofs. They run slower with less
-		Boxes = 2, -- for a trip that works out, with one hero in each
+		LeastTime = 20,
+		RestTime = 12, -- seconds on each of the five wide roofs at most. On short trips they rest less
+		-- The boxes for 1 to 5 stages in a row, with one hero in each. After every stage the player can take them
+		-- (Bank), or send the squad on to the next stage (Push). A fall drops the ones they had.
+		Rows = { 2, 3, 4, 6, 10 },
+		PushTime = 25, -- seconds to choose. Without an answer they are banked
 		MostBoxes = 20, -- with this many unopened, no new trip starts
 		OpenAtOnce = 5, -- boxes. More cards don't fit on a phone
-		-- The chance that a trip works out: Chance, and what each hero adds. Never more than BestChance.
+		-- The chance to clear a stage: Chance, and what each hero adds, less StageChance for every stage after the
+		-- first. Always between LeastChance and BestChance.
 		Chance = 0.55,
 		RarityChance = { Rare = 0, Epic = 0.04, Legendary = 0.08, Ascendant = 0.12, Arcane = 0.15 },
+		StageChance = 0.05,
+		LeastChance = 0.05,
 		BestChance = 0.95,
 		OfferTime = 15, -- seconds to choose "Save them!"
 		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
 		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue
+		MostCarried = 3, -- boxes in a rescue. With more, each one stands for several
 		Gift = { "RookieNinja", "MossScout", "PaperFox" }, -- once, for players without any heroes
 	},
 

@@ -1,6 +1,7 @@
 --!strict
--- The messages of the hero squad, at the top of the screen: "Save them!" with its two buttons, and what a trip
--- brought. The server decides whether there is an offer, and takes it back when the player starts a run or travels.
+-- The messages of the hero squad, at the top of the screen: "Save them!" after a fall, Bank or Push after a cleared
+-- stage, and what a trip brought. The server decides whether there is a question, and takes it back when the player
+-- starts a run or travels.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Squad = require(Shared:WaitForChild("Squad"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
@@ -18,10 +20,18 @@ local Colors = UiStyle.Colors
 local Numbers = Config.Squad
 local player = Players.LocalPlayer
 
-type News = { Kind: string, Boxes: number?, Section: number?, Away: boolean? }
-type State = { Fallen: number, OfferEndsAt: number?, StartedAt: number?, News: News? }
+type News = { Kind: string, Boxes: number?, Stage: number?, Time: number?, Next: number?, Away: boolean? }
+type State = {
+	Owned: { { Key: string, Id: string } },
+	Trip: { Heroes: { string }, Stage: number, Row: number, Cleared: boolean }?,
+	Fallen: { Boxes: number, Stage: number }?,
+	OfferEndsAt: number?, -- in server time, like the next one
+	ChoiceEndsAt: number?,
+	News: News?,
+}
 
 local WIDTH, HEIGHT, SHORT = 330, 116, 46 -- pixels
+local HINT = 20 -- pixels more for the line with the chance
 local TOP = 50 -- below the goal
 local STAY = 5 -- seconds that a message stays
 local ABOVE_MENUS = 30
@@ -29,7 +39,8 @@ local CAMERA_BACK, CAMERA_UP = 14, 6
 
 local SquadRescue = {}
 
-local endsAt: number? = nil
+local endsAt: number? = nil -- of the question on the screen
+local isChoice = false -- Bank or Push, not "Save them!"
 local latest = 0
 local update: (State) -> () = function() end
 
@@ -48,13 +59,12 @@ function SquadRescue.start(request: RemoteEvent)
 	UiStyle.box(panel, Colors.Panel, 20, 3)
 	panel.Parent = gui
 	local title = Widgets.createText(panel, "Title", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 10), 20)
+	local hint = Widgets.createText(panel, "Hint", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 36), 14)
+	hint.TextColor3 = Widgets.Hint
 	local yes = Widgets.createButton(panel, "Yes", UDim2.fromOffset(170, 44), UDim2.fromOffset(14, 48), Colors.Green, 21)
-	yes.Text = "Save them!"
 	local no = Widgets.createButton(panel, "No", UDim2.fromOffset(118, 44), UDim2.fromOffset(198, 48), Colors.Grey, 17)
-	no.Text = "No thanks"
 	local track = Instance.new("Frame")
 	track.Name = "Time"
-	track.Position = UDim2.fromOffset(16, HEIGHT - 14)
 	track.Size = UDim2.new(1, -32, 0, 5)
 	track.BackgroundColor3 = Colors.Yellow
 	track.BorderSizePixel = 0
@@ -76,6 +86,10 @@ function SquadRescue.start(request: RemoteEvent)
 		if endsAt then
 			endsAt = nil
 			panel.Visible = false
+			if isChoice then
+				request:FireServer("PushSquad", wants)
+				return
+			end
 			if wants then
 				Menus.open(nil)
 			end
@@ -90,8 +104,11 @@ function SquadRescue.start(request: RemoteEvent)
 	end)
 
 	local function setButtons(on: boolean)
-		yes.Visible, no.Visible, track.Visible = on, on, on
-		panel.Size = UDim2.fromOffset(WIDTH, if on then HEIGHT else SHORT)
+		local more = if isChoice then HINT else 0
+		yes.Visible, no.Visible, track.Visible, hint.Visible = on, on, on, on and isChoice
+		yes.Position, no.Position = UDim2.fromOffset(99, 70 + more), UDim2.fromOffset(257, 70 + more) -- their middles
+		track.Position = UDim2.fromOffset(16, HEIGHT + more - 14)
+		panel.Size = UDim2.fromOffset(WIDTH, if on then HEIGHT + more else SHORT)
 	end
 
 	-- A line of text for a few seconds. An offer goes before it.
@@ -122,10 +139,28 @@ function SquadRescue.start(request: RemoteEvent)
 
 	update = function(state: State)
 		local before = endsAt
-		endsAt = state.OfferEndsAt
+		local trip, fallen = state.Trip, state.Fallen
+		endsAt = nil
+		if fallen and state.OfferEndsAt then
+			endsAt, isChoice = state.OfferEndsAt, false
+			title.Text = `Your squad fell on Stage {fallen.Stage}, with {fallen.Boxes} boxes!`
+			yes.Text, no.Text = "Save them!", "No thanks"
+			no.BackgroundColor3 = Colors.Grey
+		elseif trip and trip.Cleared and state.ChoiceEndsAt then
+			endsAt, isChoice = state.ChoiceEndsAt, true
+			local ids: { string } = {}
+			for _, hero in state.Owned do
+				if table.find(trip.Heroes, hero.Key) then
+					table.insert(ids, hero.Id)
+				end
+			end
+			title.Text = `Your squad cleared Stage {trip.Stage}!`
+			hint.Text = `Stage {trip.Stage + 1}: {math.round(Squad.getChance(ids, trip.Stage + 1) * 100)}% chance. A fall drops the boxes.`
+			yes.Text, no.Text = `Push for {Numbers.Rows[trip.Row + 1]}`, `Bank {Numbers.Rows[trip.Row]}`
+			no.BackgroundColor3 = Colors.Blue
+		end
 		if endsAt then
 			setButtons(true)
-			title.Text = if state.Fallen == 1 then "Your squad fell and dropped a box!" else `Your squad fell and dropped {state.Fallen} boxes!`
 			panel.Visible = true
 			if not before then
 				UiStyle.pop(panel)
@@ -140,12 +175,14 @@ function SquadRescue.start(request: RemoteEvent)
 		if news.Kind == "Gift" then
 			task.spawn(say, `{#Numbers.Gift} heroes joined you! Tap Squad to send them.`)
 		elseif news.Kind == "Back" then
-			task.spawn(say, `Your squad is back with {news.Boxes} boxes!`)
+			task.spawn(say, `Your squad is back with {news.Boxes} boxes!` .. (if news.Next then ` Buy Stage {news.Next} to push on.` else ""))
+		elseif news.Kind == "Faster" then
+			task.spawn(say, `Your best time! Squads now run Stage {news.Stage} in {news.Time} s.`)
 		elseif news.Kind == "Fell" then
 			-- The offer follows at once if the player is free. Otherwise this says what waits for them.
 			task.delay(0.6, function()
 				if not endsAt then
-					say(`Your squad fell! Go home to Stage {Numbers.Stage} to save the boxes.`)
+					say(`Your squad fell on Stage {news.Stage}! You can save the boxes at home.`)
 				end
 			end)
 		elseif news.Kind == "LetGo" then
@@ -157,7 +194,7 @@ function SquadRescue.start(request: RemoteEvent)
 		while true do
 			local ends = endsAt
 			if ends then
-				local share = math.clamp((ends - Workspace:GetServerTimeNow()) / Numbers.OfferTime, 0, 1)
+				local share = math.clamp((ends - Workspace:GetServerTimeNow()) / (if isChoice then Numbers.PushTime else Numbers.OfferTime), 0, 1)
 				track.Size = UDim2.new(share, -32 * share, 0, 5)
 				task.wait()
 			else

@@ -629,6 +629,26 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `roofto
 - **Tested by Claude in the live place with one player:** a real 2-minute trip that came back with 2 boxes, the boxes still there after rejoining, a full inventory, opening both boxes, a delivery of two heroes (the test moved the player to the safe zone), Ninja Village Stages 1 and 9 and World 2 by eye, 56 to 60 frames per second, and no script errors.
 - **Not tested:** a rescue and a whole run in the live place, leaving in the middle of a rescue, reduced motion, a controller, two or more players, a real phone, the published game, and whether people find it fun.
 
+#### Bank or Push (step 2)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-squad`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+
+- **All ten stages:** the player picks the stage in the Squad menu, from the ones they have bought. **Stages are still bought with Yen, and nothing else unlocks them** (AsianPo's decision, 2026-12-25).
+- **Bank or Push:** after a cleared stage the player has 25 seconds to take the boxes, or to send the squad on to the next stage. 1 to 5 stages in a row bring 2, 3, 4, 6 or 10 boxes. Without an answer they are banked. A fall drops the boxes that the squad had. The choice waits while the player is on a run, travels or has just joined.
+- **A trip takes as long as the player's own best time on that stage** (AsianPo's request), at least 20 seconds. A stage that they never delivered on takes 2 minutes.
+  - The time counts from the last pickup at the stand to the safe zone. `CarryService` measures it on the server for every world, and `PlayerData` saves it as `BestTimes`. Rescues don't count.
+- **The chance** is 5% lower for every stage after the first, but never below 5%.
+- **Boxes remember their stage,** and heroes are rolled with the chances of that stage. Old saves, which only had a number of boxes, get them as Stage 1 boxes.
+- **Rescues work from any stage of World 1:** `IslandService.play` changes the player's course first. They hold three boxes at most, and each can stand for several.
+- **Analytics:** also `SquadChoice` (Push, Bank or None) and `SquadBank` (how many stages in a row).
+- **Tested by Claude in a separate copy of the live version with one player:**
+  - A robot's real delivery in 39.5 seconds made the squad's trips 40 seconds long.
+  - Five stages in a row, the end at Stage 10, a stage that isn't bought, no answer, made-up requests, and four quick pushes that count once.
+  - A choice during a run, which came back after dying. A choice that was still open after joining. An old save, and saves with broken values.
+  - Rescues on Stages 2, 4 and 10 from another stage: one saved all 6 boxes (the test moved the player to the safe zone), and one was lost by resetting.
+  - The squad on Stage 3 by eye, at 60 frames per second, and its path on all ten stages by calculation. The menu and the choice on a computer and a simulated iPhone 7. No script errors.
+- **Not tested:** the live place, losing some of the boxes in a rescue where each stands for several, a robot's or person's whole rescue on the later stages, low graphics and reduced motion with these changes, a controller, two or more players, a real phone, and whether the rewards feel right with short trips.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

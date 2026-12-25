@@ -48,11 +48,21 @@ export type Upgrades = {
 	Progress: number, -- both in one number: the place in Economy.Stages
 }
 
+-- One stage of a trip of the hero squad.
+export type SquadTrip = {
+	Heroes: { string }, -- keys of fighters
+	At: number, -- when it began, in os.time()
+	Stage: number,
+	Row: number, -- how many stages in a row, with this one
+	Time: number, -- seconds that it takes
+	Fall: number?, -- the section where they fall
+	Cleared: boolean?, -- they made it, and wait for the player to choose: Bank or Push
+}
 -- The hero squad in a save. SquadService changes it, and Shared/Squad explains it.
 export type SquadSave = {
-	Boxes: number, -- unopened ones. Who is inside is rolled when one is opened
-	Trip: { Heroes: { string }, At: number, Fall: number? }?, -- keys of fighters, when it began in os.time(), and the section where they fall
-	Fallen: { Boxes: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
+	Boxes: { [string]: number }, -- unopened ones by stage: { ["3"] = 4 }. Who is inside is rolled when one is opened
+	Trip: SquadTrip?,
+	Fallen: { Boxes: number, Stage: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
 	Sent: number, -- how many trips there were
 	HadGift: boolean?, -- the first heroes, for players without any
 }
@@ -152,22 +162,39 @@ local function prepareSquad(data: SaveStore.Data)
 		return
 	end
 	local saved: { [string]: any } = if type(data.Squad) == "table" then data.Squad :: any else {}
-	saved.Boxes = wholeNumber(saved.Boxes, 0)
+	-- Saves from before there were more stages only have a number, all from the first one.
+	local boxes: { [string]: number } = {}
+	if type(saved.Boxes) == "table" then
+		for stage, count in saved.Boxes do
+			if Squad.isStage(tonumber(stage)) and wholeNumber(count, 0) > 0 then
+				boxes[tostring(tonumber(stage))] = wholeNumber(count, 0)
+			end
+		end
+	elseif wholeNumber(saved.Boxes, 0) > 0 then
+		boxes["1"] = wholeNumber(saved.Boxes, 0)
+	end
+	saved.Boxes = boxes
 	saved.Sent = wholeNumber(saved.Sent, 0)
 	local trip = saved.Trip
 	if type(trip) ~= "table" or type(trip.Heroes) ~= "table" or type(trip.At) ~= "number" then
 		saved.Trip = nil
 	else
 		trip.At = math.min(trip.At, os.time()) -- a server with a wrong clock can't make a trip last for days
-		if trip.Fall ~= nil and not Squad.isSection(trip.Fall) then
+		trip.Stage = if Squad.isStage(trip.Stage) then trip.Stage else 1
+		trip.Row = math.clamp(wholeNumber(trip.Row, 1), 1, #Config.Squad.Rows)
+		trip.Time = Squad.getTime(if type(trip.Time) == "number" then trip.Time else nil)
+		if trip.Fall ~= nil and not Squad.isSection(trip.Stage, trip.Fall) then
 			trip.Fall = 1 -- the course has changed since
 		end
 	end
 	local fallen = saved.Fallen
 	if type(fallen) ~= "table" or wholeNumber(fallen.Boxes, 0) < 1 then
 		saved.Fallen = nil
-	elseif not Squad.isSection(fallen.Section) then
-		fallen.Section = 1
+	else
+		fallen.Stage = if Squad.isStage(fallen.Stage) then fallen.Stage else 1
+		if not Squad.isSection(fallen.Stage, fallen.Section) then
+			fallen.Section = 1
+		end
 	end
 	data.Squad = saved
 end
@@ -237,6 +264,14 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
+	-- Their fastest delivery on each stage, in seconds, by its place in Economy.Stages: { ["1"] = 41.7 }
+	local times: { [string]: number } = {}
+	for progress, seconds in if type(data.BestTimes) == "table" then data.BestTimes :: any else {} do
+		if type(progress) == "string" and type(seconds) == "number" and seconds > 0 then
+			times[progress] = seconds
+		end
+	end
+	data.BestTimes = times
 	prepareSquad(data)
 end
 
@@ -446,6 +481,21 @@ function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boole
 	end
 	announceChange(player)
 	return true
+end
+
+-- The player's fastest delivery on a stage, by its place in Economy.Stages.
+function PlayerData.getBestTime(player: Player, progress: number): number?
+	local data = getData(player)
+	return if data then data.BestTimes[tostring(progress)] else nil
+end
+
+-- Keeps the time of a delivery if it is the fastest one. addFighters comes right after it and tells everyone.
+function PlayerData.addTime(player: Player, progress: number, seconds: number)
+	local data = getData(player)
+	local best = PlayerData.getBestTime(player, progress)
+	if data and seconds > 0 and (not best or seconds < best) then
+		data.BestTimes[tostring(progress)] = math.floor(seconds * 100) / 100
+	end
 end
 
 -- Everything the player owns, oldest first. These are copies.
