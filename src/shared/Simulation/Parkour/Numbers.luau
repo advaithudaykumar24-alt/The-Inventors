@@ -51,7 +51,7 @@ return {
 		Speed = 22,
 		MostSpeed = 31,
 		Time = 2.1, -- long enough for the walls in VillageRoutes, with a jump at the end
-		Up = 8.5, -- upwards at the start
+		Up = 6.5, -- upwards at the start
 		Falls = 9, -- a second, each second
 		Away = 1.15,
 		Reach = 2,

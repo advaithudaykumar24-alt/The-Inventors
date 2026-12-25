@@ -607,14 +607,19 @@ Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r
 
 #### Longer, taller walls and no puddles
 
-Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, on top of `squad-legacy`). **Not in the live place yet.** Where it differs from the notes above, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, #115, on top of `squad-legacy`). **In the live place since 2026-12-25 (version 258), not published yet.** Where it differs from the notes above, this is newer.
 
 - **Walls to run along** are 33 to 38 studs long instead of 21 to 25 on the High route, and 31 to 35 instead of 20 to 25 in the alleys. Two walls in a row are 41 to 45 instead of 30 to 33. They reach 21 studs above the roofs instead of 12.5, and 14 below instead of 7.
-- **A wall run** lasts 2.1 seconds instead of 1.25, and goes up to about 9 studs up the wall instead of 4 (`WallRun` in `Numbers`). This counts for every wall in the village, not only for these.
+- **A wall run** lasts 2.1 seconds instead of 1.25, and goes up about 5 studs instead of 4 (`WallRun` in `Numbers`). This counts for every wall in the village, not only for these. Don't raise `Up` much: with 8.5, runners flew over the next roof.
 - The roofs before and after the walls are a bit shorter, and Banners and Zigzag have one roof less on the High route. The course is as long as before, and no other jump got longer.
 - **Crisp1237's puddles are switched off, not deleted:** set `PUDDLES` in `Shared/VillageRoutes` to `true` to bring them back. Trap doors stay.
-- **Tested by Claude without a playtest:** the lengths of all ten stages, how far a wall run gets by calculation (47 studs with one hero, 29 with five, both before the jump at the end), and the rule tests of the hero squad.
-- **Not tested:** a playtest of any kind, so also not whether five heroes can still make the longest walls, how the taller walls look, and the camera beside them.
+- **Tested by Claude in the live place with one player,** without script errors:
+  - A robot with real inputs and no heroes made all 25 wall sections of the ten stages, each to its end.
+  - With five heroes and without the Robot ability it made the walls of Stages 1, 7 and 10. It needed the double jump at the drums, which were like that before. The double wall of Stage 10 worked on one of two tries, so that is the hardest spot for a full stack.
+  - The walls of Stage 1 by eye, at 58 frames per second.
+- **Squad menus on a small phone:** the Push or Bank question is at the bottom of the screen now while a menu is open, so the tabs and the X stay free. Checked on a simulated iPhone 7: all four tabs, the Legacy menu, that question, and the bar of the Lantern Maw.
+- **Low graphics:** no effect stays on, the squad is only a marker, and the Lantern Maw has no smoke or light.
+- **Not tested:** whole runs on the new walls, people playing them, reduced motion (a script can't switch it on), two or more players, a real phone, and the published game. On a small phone, the row of keys for the seals covers part of the Trick button.
 
 ### The hero squad
 
@@ -746,7 +751,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
   - With real clicks: all four tabs, Best Squad, sending, a trip that Speed Rush made shorter, Push, a golden box, evolving a hero and finding it again after rejoining, claiming a mission, and the Legacy button with its menu. Boxes found while away.
   - The real data store and friends list of the board loaded, with only one player on it.
   - The Lantern Maw on the real course: the chase, the bar, a bite after standing still in an alley (about 11 seconds), and an escape. That delivery of two heroes paid double Yen and a golden box. The test moved the player along the roofs. 58 frames per second during the chase.
-- **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, if there is room, and it ignores taps in its first half second. On a small phone there is no room, so there it still covers the tabs.
+- **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, and it ignores taps in its first half second. On a small phone it is at the bottom of the screen (`longer-walls`).
 - **Not tested:** starting a Legacy (the save was left alone), training with Yen, the squad chased on Stage 10, whether a person running normally can escape, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and the sounds of the evolving scene by ear.
 
 ### Iwagao Village (Level 1), second design

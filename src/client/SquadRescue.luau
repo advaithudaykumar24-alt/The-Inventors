@@ -79,10 +79,9 @@ function SquadRescue.start(request: RemoteEvent)
 		local menu = if name then menus:FindFirstChild(name) else nil
 		local body = menu and menu:FindFirstChild("Body")
 		if body and body:IsA("GuiObject") then
+			-- Below the menu, or at the bottom of a small screen. So its tabs and its X always stay free.
 			local below = body.AbsolutePosition.Y + body.AbsoluteSize.Y - gui.AbsolutePosition.Y + MENU_GAP
-			if below + panel.Size.Y.Offset <= gui.AbsoluteSize.Y then
-				top = below
-			end
+			top = math.max(math.min(below, gui.AbsoluteSize.Y - panel.Size.Y.Offset - MENU_GAP), TOP)
 		end
 		panel.Position = UDim2.fromOffset(middle, top)
 	end
