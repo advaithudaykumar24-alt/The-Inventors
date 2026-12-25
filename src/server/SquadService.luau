@@ -461,7 +461,8 @@ function SquadService.openGolden(player: Player)
 	local fighter = roll(saved, function()
 		return HeroRolls.withOdds(Numbers.Level, Numbers.GoldenOdds)
 	end)
-	if not PlayerData.addFighters(player, { { Id = fighter.Id } }) then
+	local isAdded, sold = PlayerData.addFighters(player, { { Id = fighter.Id } })
+	if not isAdded then
 		saved.SinceArcane = since
 		return
 	end
@@ -472,7 +473,7 @@ function SquadService.openGolden(player: Player)
 	end
 	PlayerData.countDaily(player, "Opened", 1)
 	log(player, "SquadGolden", 1, `Rarity - {fighter.Rarity}`)
-	reveal:FireClient(player, { { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = getHighest(player) } })
+	reveal:FireClient(player, { { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = getHighest(player), Sold = sold[1] } })
 	send(player)
 end
 
@@ -502,7 +503,7 @@ function SquadService.open(player: Player)
 
 	local index = PlayerData.getIndex(player)
 	local heroes: { PlayerData.NewFighter } = {}
-	local shown: { { Id: string, New: boolean, Level: number, Stage: number } } = {}
+	local shown: { { Id: string, New: boolean, Level: number, Stage: number, Sold: number? } } = {}
 	local before, since = table.clone(saved.Boxes), saved.SinceArcane
 	local stage = Economy.StagesPerWorld
 	for _ = 1, count do
@@ -518,7 +519,11 @@ function SquadService.open(player: Player)
 		table.insert(shown, { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = stage })
 		index[fighter.Id] = true
 	end
-	if PlayerData.addFighters(player, heroes) then
+	local isAdded, sold = PlayerData.addFighters(player, heroes)
+	if isAdded then
+		for place, price in sold do
+			shown[place].Sold = price
+		end
 		PlayerData.countDaily(player, "Opened", count)
 		reveal:FireClient(player, shown)
 	else

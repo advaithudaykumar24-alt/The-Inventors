@@ -754,6 +754,18 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
 - **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, and it ignores taps in its first half second. On a small phone it is at the bottom of the screen (`longer-walls`).
 - **Not tested:** starting a Legacy (the save was left alone), training with Yen, the squad chased on Stage 10, whether a person running normally can escape, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and the sounds of the evolving scene by ear.
 
+### Auto-sell, and coming back to the same stage
+
+Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, on top of `longer-walls`). **Not in the live place yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
+
+- **Auto-sell:** in the Heroes menu, under Sell Mode, players pick rarities from Rare to Ascendant. New heroes of those rarities are sold as soon as they arrive, from a delivery or a box, for the normal price. Their card says "Sold" with the Yen.
+- **Never sold by it:** the first one that a player ever gets of a hero, Arcane heroes, and heroes that they already have. A full inventory still blocks pickups, because nobody may know yet who is on the stand.
+- `PlayerData.addFighters` does it, and also returns what it sold. So everything that gives heroes has it. `Config.AutoSell` lists the rarities.
+- **The stage:** players come back to the stage they left on, not to their highest one. `IslandService` saves it with every change. They still join in town. Unlocking a stage still starts it straight away.
+- **Saving:** `AutoSell` and `LastStage`. Old saves start with nothing sold, on their highest stage.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox, from this branch and merged with the live scripts: 70 checks with the real `IslandService`. Leaving and rejoining, a stage bought during a run, Legacy, broken saves, made-up requests, boxes, golden boxes, and 30 deliveries with one free place. The box in the menu by eye in a preview.
+- **Not tested:** a playtest of any kind, so also not real clicks, the "Sold" text on a card, and a phone.
+
 ### Iwagao Village (Level 1), second design
 
 Asked for by SenzTenBoi, built by SenzTenBoi's Claude (#55). **In the live place since 2026-12-23, not published yet.** `CourseWorlds` belongs to AsianPo, who has been asked to look at it.

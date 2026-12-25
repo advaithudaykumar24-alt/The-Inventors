@@ -129,6 +129,17 @@ local function readMusic(value: any): Music?
 	return { Choice = choice, Volume = math.clamp(math.round(volume), 0, 100), Lobby = lobby, Run = run }
 end
 
+-- The rarities that sell by themselves, for the player's screen: "Rare,Epic"
+local function listAutoSell(data: SaveStore.Data): string
+	local list: { string } = {}
+	for _, rarity in Config.AutoSell do
+		if data.AutoSell[rarity] then
+			table.insert(list, rarity)
+		end
+	end
+	return table.concat(list, ",")
+end
+
 local function show(visit: Visit)
 	local data = visit.Data
 	if not data then
@@ -143,6 +154,7 @@ local function show(visit: Visit)
 		player:SetAttribute("MusicLobby", music.Lobby)
 		player:SetAttribute("MusicRun", music.Run)
 	end
+	player:SetAttribute("AutoSell", listAutoSell(data))
 	player:SetAttribute("Legacy", data.Legacy)
 	player:SetAttribute("Yen", data.Yen)
 	for _, item in Economy.Shop do
@@ -297,6 +309,16 @@ local function prepare(data: SaveStore.Data)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
 	data.Legacy = math.min(wholeNumber(data.Legacy, 0), Config.Legacy.Most)
+	-- The stage they were playing, by its place in Economy.Stages. Empty in saves from before this existed.
+	data.LastStage = if type(data.LastStage) == "number" then wholeNumber(data.LastStage, 1) else nil
+	-- Rarities whose new heroes are sold straight away: { Rare = true }
+	local autoSell: { [string]: boolean } = {}
+	for _, rarity in Config.AutoSell do
+		if type(data.AutoSell) == "table" and data.AutoSell[rarity] == true then
+			autoSell[rarity] = true
+		end
+	end
+	data.AutoSell = autoSell
 	-- Their fastest delivery on each stage, in seconds, by its place in Economy.Stages: { ["1"] = 41.7 }
 	local times: { [string]: number } = {}
 	for progress, seconds in if type(data.BestTimes) == "table" then data.BestTimes :: any else {} do
@@ -498,25 +520,63 @@ end
 
 -- Adds a whole delivery, or nothing if any part of it is wrong or won't fit.
 -- Never waits, so calling it straight after addYen saves both together.
-function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boolean
-	local data = getData(player)
-	if not data or #fighters == 0 or not PlayerData.canHold(player, #fighters) then
-		return false
+-- Heroes of a rarity that the player auto-sells are sold here instead, except the first one they ever get of
+-- a hero. The list has the Yen paid for each of those, by its place in fighters.
+function PlayerData.addFighters(player: Player, fighters: { NewFighter }): (boolean, { [number]: number })
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local sold: { [number]: number } = {}
+	if not visit or not data or #fighters == 0 or not PlayerData.canHold(player, #fighters) then
+		return false, sold
 	end
 	for _, fighter in fighters do
 		if not Fighters[fighter.Id] or (fighter.Modifier ~= nil and type(fighter.Modifier) ~= "string") then
 			warn(`Rejected a delivery with an unknown fighter: {fighter.Id}`)
-			return false
+			return false, sold
 		end
 	end
 
-	for _, fighter in fighters do
-		data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
-		data.NextFighter += 1
-		data.Index[fighter.Id] = true
+	for place, fighter in fighters do
+		if data.Index[fighter.Id] and data.AutoSell[Fighters[fighter.Id].Rarity] then
+			sold[place] = Economy.getSellPrice({ Id = fighter.Id, Modifier = fighter.Modifier })
+			data.Yen += sold[place]
+		else
+			data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
+			data.NextFighter += 1
+			data.Index[fighter.Id] = true
+		end
+	end
+	if next(sold) then
+		show(visit)
 	end
 	announceChange(player)
+	return true, sold
+end
+
+-- Turns auto-sell on or off for new heroes of a rarity. It never touches heroes that the player already has.
+function PlayerData.setAutoSell(player: Player, rarity: string, on: boolean): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data or not table.find(Config.AutoSell, rarity) then
+		return false
+	end
+	data.AutoSell[rarity] = if on then true else nil
+	show(visit)
 	return true
+end
+
+-- The stage that the player was playing last, by its place in Economy.Stages, or nothing if it isn't known.
+function PlayerData.getLastStage(player: Player): number?
+	local data = getData(player)
+	return if data then data.LastStage else nil
+end
+
+-- IslandService calls this when a course changes. It is saved with everything else.
+function PlayerData.setLastStage(player: Player, progress: number)
+	local data = getData(player)
+	if data then
+		data.LastStage = progress
+	end
 end
 
 -- The player's fastest delivery on a stage, by its place in Economy.Stages.

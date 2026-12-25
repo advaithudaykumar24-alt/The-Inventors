@@ -22,6 +22,7 @@ return {
 	MaxPets = 5, -- small copies of owned fighters that follow the player
 	InventoryLimit = 50, -- fighters waiting in the inventory. Ones placed in the house don't count.
 	SellSeconds = 60, -- a sold fighter pays this many seconds of its income
+	AutoSell = { "Rare", "Epic", "Legendary", "Ascendant" }, -- rarities that players can let sell by themselves. Not Arcane.
 
 	OfflineShare = 0.25, -- share of normal income earned while away
 	OfflineHours = 8, -- the most time away that pays

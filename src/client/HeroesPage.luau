@@ -33,6 +33,7 @@ local NOTE_TIME = 3.5 -- seconds
 local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
 local SELL_GUARD = 0.4 -- seconds before that tap counts, so a double tap doesn't sell anything
 local MAIN_GUARD = 0.3 -- the same for the big button, when it turns into another one
+local AUTO_HEIGHT = 80 -- the box with the auto-sell buttons in sell mode
 
 -- Which heroes to show. The button beside the search field goes from one to the next.
 local VIEWS = { { Name = "All", Hint = "Search..." }, { Name = "House", Hint = "Search your house..." }, { Name = "Rest", Hint = "Search outside your house..." } }
@@ -185,7 +186,42 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 	local relicList, noRelics = addList("Relics")
 	noRelics.Text = "No spare relics. Open chests in Town!"
 	local pickList, noPicks = addList("Picks")
-	noPicks.Text = "Tap the heroes you want to sell!"
+	pickList.Size -= UDim2.fromOffset(0, AUTO_HEIGHT + 6)
+
+	-- Below what is picked in sell mode: rarities whose new heroes are sold as soon as they arrive.
+	local side = 8
+	local autoWidth = WIDTH - Menus.Edge - DETAILS - side * 2
+	local autoBox = Column.addBox(column.Frame, "AutoSell", UDim2.fromOffset(autoWidth, AUTO_HEIGHT), UDim2.new(0, side, 1, -(AUTO_HEIGHT + side)), Colors.Accent)
+	local autoTitle = Widgets.createText(autoBox, "Title", UDim2.new(1, -20, 0, 16), UDim2.fromOffset(10, 7), 14)
+	autoTitle.TextXAlignment = Enum.TextXAlignment.Left
+	autoTitle.Text = "Auto-sell new heroes"
+	local autoHint = Widgets.createText(autoBox, "Hint", UDim2.new(1, -20, 0, 13), UDim2.fromOffset(10, 24), 11)
+	autoHint.TextXAlignment = Enum.TextXAlignment.Left
+	autoHint.TextColor3 = Colors.Soft
+	autoHint.Text = "You always keep the first of each hero"
+	local autoButtons: { [string]: TextButton } = {}
+	local autoStep = (autoWidth - 12) / #Config.AutoSell
+	local function isAutoSold(rarity: string): boolean
+		local list = player:GetAttribute("AutoSell")
+		return type(list) == "string" and table.find(string.split(list, ","), rarity) ~= nil
+	end
+	local function showAutoSell()
+		for rarity, button in autoButtons do
+			local isOn = isAutoSold(rarity)
+			button.BackgroundColor3 = if isOn then NeonBox.getColor(rarity, false) else Colors.Grey
+			button.TextTransparency = if isOn then 0 else 0.35
+		end
+	end
+	for index, rarity in Config.AutoSell do
+		local button = Widgets.createButton(autoBox, rarity, UDim2.fromOffset(autoStep - 4, 28), UDim2.fromOffset(8 + (index - 1) * autoStep, 43), Colors.Grey, 12)
+		button.Text = rarity
+		button.Activated:Connect(function()
+			request:FireServer("AutoSell", rarity, not isAutoSold(rarity))
+		end)
+		autoButtons[rarity] = button
+	end
+	player:GetAttributeChangedSignal("AutoSell"):Connect(showAutoSell)
+	showAutoSell()
 	local tapHint = Widgets.createLabel(column.Frame, "TapHint", UDim2.new(1, -40, 0, 70), UDim2.new(0, 20, 0.45, -35))
 	tapHint.Text = "Tap a hero!"
 
@@ -349,6 +385,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 
 		local count, total = getTotal()
 		noPicks.Visible = count == 0
+		noPicks.Text = if next(waiting) then "Tap the heroes you want to sell!" else "Take a hero out of your house to sell it."
 		pickAll.Text = if hasAllUnused() then "Clear" else "Pick All"
 		local sure = os.clock() - sureAt < SELL_CONFIRM_TIME and total == sureTotal
 		if count == 0 then
@@ -379,6 +416,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		info.Visible = isHero and not choosing
 		relicList.Visible, noRelics.Visible = isHero and choosing, false
 		pickList.Visible, noPicks.Visible = selling, false
+		autoBox.Visible = selling
 		tapHint.Visible = not isHero and not selling
 		main.Visible, sellButton.Visible = false, false
 		if selling then
@@ -441,7 +479,6 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		for kind, amount in picks do
 			picks[kind] = if kinds[kind] then math.min(amount, kinds[kind].Count) else nil
 		end
-		selling = selling and next(kinds) ~= nil
 		-- Only the first time. After a sale nothing is selected, so another quick tap can't
 		-- take a different fighter out of the house.
 		if not selected then
@@ -539,11 +576,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		say(if isBiggest then "You already have the biggest house!" else "Buy a bigger house at the Upgrades shop in Town!")
 	end)
 	sellMode.Activated:Connect(function()
-		if next(getWaiting()) then
-			setSelling(true)
-		else
-			say("Take a hero out of your house first!")
-		end
+		setSelling(true) -- also without a hero to sell, because auto-sell is there
 	end)
 	sellButton.Activated:Connect(function()
 		local fighter = getSelected()

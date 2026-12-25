@@ -562,7 +562,7 @@ local function checkPlayer(player: Player)
 		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
+		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Sold: number? } } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
@@ -579,7 +579,11 @@ local function checkPlayer(player: Player)
 			-- These two are before addFighters, which updates the screen.
 			PlayerData.countDelivery(player, count)
 			local hasWon = hasEscaped and PlayerData.countBoss(player)
-			if PlayerData.addFighters(player, delivered) then
+			local isAdded, sold = PlayerData.addFighters(player, delivered)
+			if isAdded then
+				for place, price in sold do
+					shown[place].Sold = price
+				end
 				reveal:FireClient(player, shown)
 			else
 				warn(`Paid {player.UserId}, but the delivered fighters could not be added`)

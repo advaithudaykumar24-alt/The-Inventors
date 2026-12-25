@@ -54,6 +54,12 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			end
 		end
 	end,
+	-- New heroes of this rarity are sold when they arrive, or not any more.
+	AutoSell = function(player, rarity, on)
+		if type(rarity) == "string" and type(on) == "boolean" then
+			PlayerData.setAutoSell(player, rarity, on)
+		end
+	end,
 	OpenCrate = function(player, crateName)
 		local relicId = if type(crateName) == "string" then PlayerData.openCrate(player, crateName) else nil
 		if relicId then

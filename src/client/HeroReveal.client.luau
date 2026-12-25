@@ -46,7 +46,7 @@ local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scen
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
 
-type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number }
+type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Sold: number? }
 
 local cardsGui = Instance.new("ScreenGui")
 cardsGui.Name = "HeroReveal"
@@ -480,6 +480,8 @@ local function flip(card: Card)
 	local new = if hero.New then addLine("New", 0.5, 0.05, 0.02, "New!", Colors.Yellow) else nil
 	if new then
 		new.TextXAlignment = Enum.TextXAlignment.Left
+	elseif hero.Sold then -- auto-sell never takes a new hero, so there is only one of the two
+		addLine("Sold", 0.94, 0.03, 0.02, `Sold ¥{Widgets.shortNumber(hero.Sold)}`, Colors.Green)
 	end
 	if card.Look then
 		card.Look.Show(name, kind, new)

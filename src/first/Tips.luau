@@ -5,6 +5,7 @@
 return {
 	"The faster you deliver, the better your chance of a modifier.",
 	"A fall only costs you the heroes you are carrying.",
+	"Too many heroes? Turn on auto-sell under Sell Mode in the Heroes menu.",
 	"Carry more heroes at once for a bigger payout. They slow you down, though!",
 	"You only find out who you carried in the safe zone.",
 	"Heroes in your house earn Yen every second.",
