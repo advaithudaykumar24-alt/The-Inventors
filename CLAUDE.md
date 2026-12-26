@@ -533,7 +533,7 @@ Requested by AsianPo. **Merged (#34).** All worlds, names and heroes are our own
 |---|---|---|
 | 1 | Ninja Village (called Iwagao Village before): a builders' and potters' village under faces carved in a cliff | Ancient Ninja |
 | 2 | Bellfall Dunes: midnight dunes, whale bones of glass and a giant cracked bell | Shiro, the Last Bell of the Dead |
-| 3 | Shardmoon: crystals, mushrooms and a broken moon | Vorr, the Star Breaker |
+| 3 | Shardmoon: white dome houses, blue trees and a green river | Vorr, the Star Breaker |
 | 4 | Oddwick: a crooked town at midnight | Dante Vex, the Midnight Tailor |
 | 5 | Tidewall: a sea fort of coral and frozen waves | Captain Marrow, the Storm Tyrant |
 
@@ -950,6 +950,19 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, #125). **In the
 - The live `DuneCourse` was newer than every branch, so its older changes, probably Crisp1237's, are in #125 too.
 - **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs but no double jump: all 32 places with walls on all ten stages. It ran off the end, and jumped off 1 and 5 studs before it. Every way worked, except running off the end at two places in Stage 10 and one late jump in Stage 7, where the robot's start failed and it never reached the wall. By eye: Stage 10. No script errors.
 - **Not tested:** those three, whole runs, several heroes, World 1 after this change (the changed lines only work in World 2), low graphics, two or more players, a real phone, and the published game.
+
+### The parkour of Shardmoon (World 3)
+
+Designed by Crisp1237, built by Crisp1237's Claude (#128, `shardmoon-parkour`). **In the live place since 2026-12-26 (version 302), not published yet.** AsianPo and SenzTenBoi agreed to the changes in `MapBuilder`, `CourseWorlds` and `ShardPlains` (told to us by Crisp1237).
+
+- **All ten stages are parkour with three ways,** like Worlds 1 and 2: `Simulation/Parkour` works here too. Players jump over white dome houses, saucers, tree tops and cliffs, kick between walls, swing on bars between trees and ride ropes. The ways meet halfway at a great house, where players can switch. The right way starts from the small step just right of the middle.
+- **The world around it is not ours to change:** `ShardPlains`, `ShardWalker` and the sky stay as they were. Only the small red mushrooms in `ShardPlains` are gone, because Crisp1237 wants trees here, not mushrooms. There are no arches or side scenery next to this course (`isWide` in `CourseWorlds`), because they would stand in the river and in the walker's way.
+- `Server/ShardParkour` builds the course with the tools of `DuneCourse` (`getSteps`, `getGrown`, `fit` and `getFrame` take a kit now). So a change in `DuneCourse` changes Worlds 2 and 3: test both. The island has the attribute `Shards`, and `GiantBeams.getCourse` answers for it, but there are no beams here.
+- `Shared/ShardParkourData` comes from Crisp1237's Blender file, and the middle ways of Stages 6, 8, 9 and 10 were shortened afterwards. Don't edit it by hand.
+- **The 48 models** were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.ShardParkourModels`, only in the live place. **Don't delete or rename them.** Without them, World 3 uses its old course.
+- `ShardPlains`, `ShardWalker` and the live `MapBuilder` aren't in this repo in their live version. Don't copy `MapBuilder` from here into the live place.
+- **Tested by Claude in the live place with one player:** a robot without heroes ran all 30 ways, and 28 went without a miss in their last run. In the left ways of Stages 3 and 8 it missed one jump each, right after the great house, where it vaulted over the saucer. Also a fall, a delivery of two heroes (the robot didn't run it: the player was put at the end), Stage 1 by eye, Worlds 1 and 2 building their courses, 52 frames per second in Studio, and no script errors.
+- **Not tested:** people playing it, running it with heroes, runs in Worlds 1 and 2 after this change, the later stages by eye, low graphics, two or more players, a real phone, and the published game.
 
 ### Midnight Bellfall Dunes (Level 2)
 
