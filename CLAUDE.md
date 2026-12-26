@@ -295,6 +295,23 @@ Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 
 - **Tested with two players, before it could come down in front of the portal:** both new players saw it, and it went away only for the one who got heroes.
 - **Not tested:** the newest version with two or more players, a real phone, and reduced motion.
 
+## How the signs and the PVP portal look
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`, #127). **In the live place since 2026-12-26 (version 295), not published yet.** The PVP portal in town only says "coming soon": there is no race behind it.
+
+- **`Shared/SignLook` is the look of every sign in the world.** Town signs go through `Town/addSign`, which calls `SignLook.write(part, text)`. Menus keep their own letters, in `UiStyle`.
+- **Signs are 3D models:** a thick frame with brass and a line of light, a panel, raised letters, and a round seal with one Japanese character. The idea comes from the signs of other anime games. The shapes and pictures are our own.
+- **Everything on a sign has the colour of its board** (SenzTenBoi's request), also the letters and the seal. It goes by the `Color` of the part: `PAINTS` in `SignLook` has six colours, and the closest one is used. Signposts have their own for wood. `Client/SignColors` lets the signs of the portals follow `PortalWorlds`, which gives them the colour of the player's world.
+- **Every text is a model of its own** (`WORDS` in `SignLook`). A new or changed text gets painted letters (Bangers, a font inside Roblox) on a flat board until it has a model too. SenzTenBoi's Claude can make one.
+- Boards with text that changes (hero chances, the next stage, the name on a house) have painted letters. The first two also have a frame, from `SignLook.frame`.
+- **The models are in `ReplicatedStorage.SignModels` (35, and the pictures of the letters in its folder `Letters`) and `ReplicatedStorage.ArenaPortalModels` (13),** only in the place and not in this repo. **Don't delete or rename them.** Without them, signs are flat boards and the portal is made of plain parts. They were made in Blender and uploaded with SenzTenBoi's account.
+- `Town/RaceGate` builds the PVP portal, and `Client/RacePortal` moves the storm in it.
+- **Changed in AsianPo's scripts:** the letters and frames of two boards, in `MapBuilder` and `QuickActions`. Mokeesan's cafe gets the new sign through `addSign`, without a change in its script.
+- **Tested by Claude in a separate copy of the live game with one player,** without script errors: every kind of sign and the portal by eye, 51 to 60 frames per second on SenzTenBoi's Mac, a portal sign that gets another world's colour and goes back, and walking up to the portal and into its sides. The sign models have collisions off.
+- **In the live place**, with one player and the real Studio save, without script errors: the signs of the relic shop, the cafe and both portals, the PVP portal, and the two boards on the island in Stage 10, by eye. 57 frames per second.
+- **The live scripts have changes from other open pull requests,** so don't copy whole scripts from this branch into the live place.
+- **Not tested:** low graphics, two or more players, a real phone, and the published game.
+
 ## How settings and portal looks work
 
 Requested by AsianPo. Merged (#36), and in the live place.

@@ -112,7 +112,7 @@ function Stalls.buildRelics(parent: Instance, place: CFrame): BasePart
 	end
 	local sign = RelicModels.create("Twin Dawn Rings")
 	sign:ScaleTo(1.8)
-	sign:PivotTo(place * C(0, 19, -7.4))
+	sign:PivotTo(place * C(0, 20.7, -7.4)) -- on top of the beam of the sign
 	sign.Parent = stall
 	for index = -3, 3 do -- potions and old boxes
 		local color = ({ RGB(120, 80, 170), RGB(70, 150, 150), RGB(190, 90, 120) })[index % 3 + 1]
