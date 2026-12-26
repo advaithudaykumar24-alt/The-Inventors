@@ -487,6 +487,7 @@ function CarryService.startRescue(player: Player, roof: Vector3, boxes: number, 
 	end
 	character:PivotTo(CFrame.new(roof + Vector3.new(0, 4, 0))) -- facing the safe zone
 	root.AssemblyLinearVelocity = Vector3.zero
+	Parkour.reset(humanoid)
 
 	local delivery: Delivery = {
 		Stack = {},
