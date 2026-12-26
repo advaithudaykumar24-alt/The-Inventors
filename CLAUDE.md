@@ -297,7 +297,7 @@ Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 
 
 ## How the signs and the PVP portal look
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`). **Not in the live place yet.** The PVP portal in town only says "coming soon": there is no race behind it.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`). **In the live place since 2026-12-26, not published yet.** The PVP portal in town only says "coming soon": there is no race behind it.
 
 - **`Shared/SignLook` is the look of every sign in the world.** Town signs go through `Town/addSign`, which calls `SignLook.write(part, text)`. Menus keep their own letters, in `UiStyle`.
 - **Signs are 3D models:** a thick frame with brass and a line of light, a panel, raised letters, and a round seal with one Japanese character. The idea comes from the signs of other anime games. The shapes and pictures are our own.
@@ -308,7 +308,9 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`). **Not in t
 - `Town/RaceGate` builds the PVP portal, and `Client/RacePortal` moves the storm in it.
 - **Changed in AsianPo's scripts:** the letters and frames of two boards, in `MapBuilder` and `QuickActions`. Mokeesan's cafe gets the new sign through `addSign`, without a change in its script.
 - **Tested by Claude in a separate copy of the live game with one player,** without script errors: every kind of sign and the portal by eye, 51 to 60 frames per second on SenzTenBoi's Mac, a portal sign that gets another world's colour and goes back, and walking up to the portal and into its sides. The sign models have collisions off.
-- **Not tested:** the live place, low graphics, two or more players, and a real phone.
+- **In the live place**, with one player and the real Studio save, without script errors: the signs of the relic shop, the cafe and both portals, the PVP portal, and the two boards on the island in Stage 10, by eye. 57 frames per second.
+- **The live scripts have changes from other open pull requests,** so don't copy whole scripts from this branch into the live place.
+- **Not tested:** low graphics, two or more players, a real phone, and the published game.
 
 ## How settings and portal looks work
 
