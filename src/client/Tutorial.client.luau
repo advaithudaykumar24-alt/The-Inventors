@@ -141,6 +141,15 @@ local GOALS: { [string]: Goal } = {
 			return if stats and stats.Visible then find(stats, "Yen", "Roll") else find(info, "StatsButton")
 		end,
 	},
+	Level = {
+		Menu = "House",
+		Open = { "Buttons", "Heroes" },
+		Find = function(content)
+			local info = find(content, "Details", "Info")
+			local stats = find(info, "StatsPanel")
+			return if stats and stats.Visible then find(stats, "Level", "Raise") else find(info, "LevelButton")
+		end,
+	},
 	Squad = {
 		Menu = "Squad",
 		Open = { "AboveHotbar", "Squad" },

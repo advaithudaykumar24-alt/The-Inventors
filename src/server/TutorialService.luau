@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Levels = require(ReplicatedStorage.Shared.Levels)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local PlayerData = require(script.Parent.PlayerData)
@@ -45,11 +46,11 @@ local function log(player: Player, place: number, name: string)
 	end)
 end
 
--- So that nobody has to wait for the Yen of their first reroll.
-local function giveRollPrice(player: Player)
+-- So that nobody has to wait for the Yen of their first reroll or level.
+local function givePrice(player: Player, id: string)
 	local cheapest = math.huge
 	for _, fighter in PlayerData.getFighters(player) do
-		cheapest = math.min(cheapest, Economy.getRollPrice(fighter.Id))
+		cheapest = math.min(cheapest, if id == "Level" then Economy.getLevelPrice(fighter :: Economy.Owned) or math.huge else Economy.getRollPrice(fighter.Id))
 	end
 	local yen = player:GetAttribute("Yen")
 	if cheapest < math.huge and type(yen) == "number" and yen < cheapest then
@@ -69,8 +70,8 @@ local function begin(player: Player, step: number, isReplay: boolean)
 	local id = Tutorial.Steps[step].Id
 	if not isReplay then
 		PlayerData.setTutorial(player, id)
-		if id == "Reroll" then
-			giveRollPrice(player)
+		if id == "Reroll" or id == "Level" then
+			givePrice(player, id)
 		end
 	end
 	show(player, id)
@@ -122,6 +123,11 @@ local CHECKS: { [string]: (Player, Course) -> boolean } = {
 			return fighter.Stats ~= nil
 		end)
 	end,
+	Level = function(player)
+		return hasFighter(player, function(fighter)
+			return Levels.get(fighter) > 1
+		end)
+	end,
 	Squad = function(player)
 		local squad = PlayerData.getSquad(player)
 		return not squad or not Squad.isOn() or squad.Trip ~= nil or squad.Sent > 0
@@ -151,7 +157,6 @@ local function update(player: Player)
 	if not course.IsReplay then
 		log(player, course.Step + 1, step.Id)
 		PlayerData.addYen(player, step.Yen)
-		PlayerData.addXP(player, Tutorial.XP)
 	end
 	if course.Step < #Tutorial.Steps then
 		begin(player, course.Step + 1, course.IsReplay)

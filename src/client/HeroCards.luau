@@ -11,6 +11,7 @@ local BeastIdles = require(Shared:WaitForChild("BeastIdles"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local HeroIdles = require(Shared:WaitForChild("HeroIdles"))
+local Levels = require(Shared:WaitForChild("Levels"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local CardArt = require(script.Parent:WaitForChild("CardArt"))
 local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
@@ -322,6 +323,8 @@ task.spawn(function()
 	ContentProvider:PreloadAsync(ahead)
 end)
 
+HeroCards.LevelColor = Color3.fromRGB(110, 240, 190)
+
 export type Card = {
 	Cell: Frame, -- the place of the card in its grid
 	Button: TextButton,
@@ -357,6 +360,15 @@ function HeroCards.create(parent: Instance, name: string, fighter: Economy.Owned
 		icon.ZIndex = 4
 	end
 	local marks = 0
+	local level = Levels.get(fighter)
+	if level > 1 then
+		local words = Widgets.createText(button, "HeroLevel", UDim2.fromOffset(52, 15), UDim2.fromOffset(6, 22), 12.5)
+		words.TextXAlignment = Enum.TextXAlignment.Left
+		words.TextColor3 = HeroCards.LevelColor
+		words.Text = `Lv {level}`
+		words.ZIndex = 4
+		marks = 1
+	end
 	local function addMark(icon: string, sign: string, color: Color3)
 		local mark = UiStyle.icon(button, icon, sign, 14, color)
 		mark.Name = "Mark"

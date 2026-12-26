@@ -60,7 +60,7 @@ function SquadHeroes.create(parent: Frame): List
 					continue
 				end
 				local share = Squad.getShare(hero :: Squad.Hero)
-				local name = `{Economy.getPicture(hero :: Squad.Hero)} {hero.Training or 0} {share}`
+				local name = `{Economy.getPicture(hero :: Squad.Hero)} {hero.Level or 1} {share}`
 				local group = groups[name]
 				if group then
 					table.insert(group.Keys, hero.Key)

@@ -1,6 +1,6 @@
 --!strict
--- The second page of the Squad menu: make one hero better for the squad. Training costs Yen, and evolving merges
--- copies of the same hero into it. The server checks both.
+-- The second page of the Squad menu: make one hero better. Yen raise its level, and evolving merges copies of the
+-- same hero into it. The server checks both.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,8 +9,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local Levels = require(Shared:WaitForChild("Levels"))
 local Squad = require(Shared:WaitForChild("Squad"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Column = require(script.Parent:WaitForChild("Column"))
 local SquadHeroes = require(script.Parent:WaitForChild("SquadHeroes"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
@@ -72,8 +74,8 @@ function SquadTrainPage.create(content: Frame, request: RemoteEvent): { update: 
 	local skillName = text("SkillName", beside, 42, WIDE - beside, 16, 13, Colors.Soft)
 	local share = text("Share", beside, 62, WIDE - beside, 24, 19, Colors.Yellow)
 
-	local training = text("Training", 0, 98, WIDE, 16, 14)
-	local setTraining = createSteps(content, "TrainingSteps", WIDE, UDim2.fromOffset(SIDE, 118))
+	local levelText = text("Level", 0, 98, WIDE, 16, 14)
+	local setXP = Column.addBar(content, "XP", UDim2.fromOffset(WIDE, 12), UDim2.fromOffset(SIDE, 117), Colors.Green)
 	local train = Widgets.createButton(content, "Train", UDim2.fromOffset(WIDE, 36), UDim2.fromOffset(SIDE, 134), Colors.Green, 18)
 
 	local row = Widgets.createRow(content, "Evolve", 1, UiStyle.Themes.Violet)
@@ -124,8 +126,8 @@ function SquadTrainPage.create(content: Frame, request: RemoteEvent): { update: 
 			return
 		end
 		local yen = player:GetAttribute("Yen")
-		local price = Squad.getTrainingPrice(hero :: Squad.Hero)
-		train.Text = if price then `Train  ¥{Widgets.shortNumber(price)}` else "Fully trained"
+		local price = Economy.getLevelPrice(hero :: Squad.Hero)
+		train.Text = if price then `Level up  ¥{Widgets.shortNumber(price)}` else "Highest level"
 		train.BackgroundColor3 = if price and type(yen) == "number" and yen >= price then Colors.Green else Colors.Grey
 		local needed = Squad.getCopies(hero.Id)
 		local copies = math.min(countCopies(hero), needed)
@@ -171,23 +173,24 @@ function SquadTrainPage.create(content: Frame, request: RemoteEvent): { update: 
 		if hero then
 			local design = Fighters[hero.Id]
 			local skills = (Numbers.Skills :: { [string]: { string } })[design.Class]
-			local level = hero.Training or 0
+			local level = Levels.get(hero)
+			local needed = Levels.getNeeded(level)
 			name.Text = Widgets.describe(hero :: Squad.Hero)
 			skillName.Text = (Config.Squad.SkillNames :: any)[design.Class]
 			share.Text = `+{math.round(Squad.getShare(hero :: Squad.Hero) * 1000) / 10}% chance`
-			training.Text = if level < Squad.MostTraining then `Training {level}/{Squad.MostTraining}   +{Numbers.TrainingChance * 100}% each` else `Training {level}/{Squad.MostTraining}`
-			setTraining(Squad.MostTraining, level, Colors.Green)
+			levelText.Text = if needed then `Level {level}   {hero.XP or 0}/{needed} XP` else `Level {level}, the highest`
+			setXP(if needed then (hero.XP or 0) / needed else 1)
 			now.Text = skills[1]
 			later.Text = `★ {skills[2]}`
 			later.TextColor3 = if hero.Evolved then Colors.Yellow else Colors.Grey
 		else
-			name.Text, skillName.Text, share.Text, training.Text = "No heroes yet", "", "", ""
-			setTraining(Squad.MostTraining, 0, Colors.Green)
+			name.Text, skillName.Text, share.Text, levelText.Text = "No heroes yet", "", "", ""
+			setXP(0)
 		end
 		showButtons()
 		if content.Visible then
 			list.update(state.Owned, if selected then { selected } else {}, function(other: Squad.Hero): string
-				return `Lv {other.Training or 0}`
+				return `Lv {Levels.get(other)}`
 			end)
 		end
 	end

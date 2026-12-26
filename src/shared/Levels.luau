@@ -1,55 +1,63 @@
 --!strict
--- The level of a player. It never goes down, and every one gives a little more Yen for good. The numbers are in
--- Config.PlayerLevels. PlayerData counts the XP, and Client/LevelBar shows it.
+-- The level of a hero. It never goes down, and every one makes the hero earn more, makes its ability stronger and
+-- helps the squad. Heroes get XP from runs and trips, and players can also pay Yen for the rest of a level. The
+-- numbers are in Config.HeroLevels. PlayerData counts the XP, and Economy uses what a level gives.
 
 local Config = require(script.Parent.Config)
 
-local Numbers = Config.PlayerLevels
+local Numbers = Config.HeroLevels
+
+-- Any fighter that someone owns. Without a Level it is at 1, and without XP at the start of its level.
+export type Hero = { Level: number?, XP: number? }
 
 local Levels = {}
+
+function Levels.get(hero: Hero): number
+	return math.clamp(hero.Level or 1, 1, Numbers.Most)
+end
 
 -- The XP from this level to the next one, or nothing at the highest.
 function Levels.getNeeded(level: number): number?
 	return if level < Numbers.Most then Numbers.First + Numbers.More * (level - 1) else nil
 end
 
--- Adds XP, and returns the new level and the XP in it.
-function Levels.add(level: number, xp: number, more: number): (number, number)
-	xp += more
+-- All the XP that a hero has ever had, with what its levels took.
+function Levels.getTotal(hero: Hero): number
+	local total = hero.XP or 0
+	for level = 1, Levels.get(hero) - 1 do
+		total += Levels.getNeeded(level) or 0
+	end
+	return total
+end
+
+-- Gives a hero XP, and returns how many levels it went up.
+function Levels.add(hero: Hero, amount: number): number
+	local before = Levels.get(hero)
+	local level, xp = before, (hero.XP or 0) + math.max(amount, 0)
 	local needed = Levels.getNeeded(level)
 	while needed and xp >= needed do
 		xp -= needed
 		level += 1
 		needed = Levels.getNeeded(level)
 	end
-	return level, if needed then xp else 0
+	hero.Level = if level > 1 then level else nil
+	hero.XP = if needed and xp > 0 then xp else nil
+	return level - before
 end
 
--- What everything that pays Yen is multiplied by at this level. 1 is normal.
+-- How much more a hero of this level earns. 0.5 is 50%.
 function Levels.getYen(level: number): number
-	return 1 + Numbers.Yen * (math.clamp(level, 1, Numbers.Most) - 1)
+	return Numbers.Yen * (level - 1)
 end
 
--- How many golden boxes the levels after `from`, up to `to`, give.
-function Levels.countGolden(from: number, to: number): number
-	return to // Numbers.GoldenEvery - from // Numbers.GoldenEvery
+-- The same for its ability.
+function Levels.getPower(level: number): number
+	return Numbers.Power * (level - 1)
 end
 
--- A value that PlayerData keeps on the player. Attributes have no room left: all of a player's together have to
--- fit in 1,024 bytes.
-local function getValue(player: Player, folder: string, name: string): number?
-	local values = player:FindFirstChild(folder)
-	local value = values and values:FindFirstChild(name)
-	return if value and value:IsA("IntValue") then value.Value else nil
-end
-
--- 1 until the save has loaded.
-function Levels.get(player: Player): number
-	return math.max(getValue(player, "leaderstats", "Level") or 1, 1)
-end
-
-function Levels.getXP(player: Player): number
-	return getValue(player, "Progress", "XP") or 0
+-- What it adds to the chance of a squad, from 0 to 1.
+function Levels.getChance(level: number): number
+	return Numbers.Chance * (level - 1)
 end
 
 return Levels

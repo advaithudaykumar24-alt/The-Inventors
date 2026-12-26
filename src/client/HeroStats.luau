@@ -1,6 +1,7 @@
 --!strict
--- The stats of a hero in the Heroes menu: a small button that shows both grades, and the panel behind it, where the
--- player rerolls them with Yen. The server rolls. Until it answers, the letter spins through all grades.
+-- The level and the stats of a hero in the Heroes menu: two small buttons that show them, and the panel behind both,
+-- where the player raises the level and rerolls the stats with Yen. The server rolls. Until it answers, the letter
+-- spins through all grades.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -10,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Levels = require(Shared:WaitForChild("Levels"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Chime = require(script.Parent:WaitForChild("Chime"))
 local Column = require(script.Parent:WaitForChild("Column"))
@@ -24,13 +26,16 @@ local GRADES = Config.Stats.Grades
 local SIDE = Column.Side
 
 local BUTTON = Vector2.new(112, 28)
+local LEVEL_WIDE = 80
 local TOP = 43 -- pixels, below the name of the hero
-local ROW, ROW_GAP = 66, 6
+local ROW, ROW_GAP = 62, 5
 local SPIN_TIME, SPIN_STEP = 0.55, 0.06 -- seconds
 local LONGEST = 3 -- seconds to wait for the server
 local KEEP = 4 -- grades from A on need a second tap
 local SURE_TIME, SURE_GUARD = 3, 0.3 -- seconds for that tap, and before it counts
 local CHIMES: { [number]: string } = { [4] = "RelicShimmer", [5] = "RelicTaDah", [6] = "RelicOrchestra" }
+local LEVEL = Color3.fromRGB(110, 240, 190) -- like HeroCards.LevelColor
+local BIG_LEVEL = 10 -- every so many levels sound better
 local BETTER, WORSE = Color3.fromRGB(120, 235, 130), Color3.fromRGB(255, 120, 110)
 
 local STATS: { { Key: Economy.Stat, Name: string, Unit: string } } = {
@@ -71,8 +76,21 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 		small[stat.Key] = letter
 	end
 
-	local panel = Instance.new("Frame")
+	-- The level is on the other side, where it covers no face. It has the place of the
+	-- modifier, which no hero has any more.
+	local openLevel = Widgets.createButton(info, "LevelButton", UDim2.fromOffset(LEVEL_WIDE, BUTTON.Y), UDim2.fromOffset(SIDE, at.Y.Offset - 7), Colors.Dark)
+	openLevel.ZIndex = 3
+	local levelWord = Widgets.createText(openLevel, "Word", UDim2.fromOffset(38, 15), UDim2.new(0, 5, 0.5, -8), 13)
+	levelWord.Text = "Level"
+	local smallLevel = Widgets.createText(openLevel, "Number", UDim2.fromOffset(30, 20), UDim2.new(0, 44, 0.5, -10), 18)
+	smallLevel.TextColor3 = LEVEL
+
+	-- On a small phone it is too low for everything, so it scrolls there.
+	local panel = Instance.new("ScrollingFrame")
 	panel.Name = "StatsPanel"
+	panel.ScrollingDirection = Enum.ScrollingDirection.Y
+	panel.ScrollBarThickness = 5
+	panel.ScrollBarImageColor3 = Widgets.Hint
 	panel.Position = UDim2.fromOffset(0, TOP)
 	panel.Size = UDim2.new(1, 0, 1, -TOP)
 	panel.BackgroundColor3 = Color3.fromRGB(10, 9, 13)
@@ -87,9 +105,20 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 	close.ZIndex = 9
 	close.Visible = false
 
+	local levelRow = Column.addBox(panel, "Level", UDim2.new(1, -SIDE * 2, 0, ROW), UDim2.fromOffset(SIDE, 9), LEVEL)
+	local levelTitle = Widgets.createText(levelRow, "Title", UDim2.fromOffset(68, 18), UDim2.fromOffset(10, 6), 16)
+	levelTitle.TextXAlignment = Enum.TextXAlignment.Left
+	local xpText = Widgets.createText(levelRow, "XP", UDim2.fromOffset(68, 13), UDim2.fromOffset(77, 10), 11)
+	xpText.TextXAlignment = Enum.TextXAlignment.Right
+	xpText.TextColor3 = Widgets.Hint
+	local setXP = Column.addBar(levelRow, "Bar", UDim2.fromOffset(135, 11), UDim2.fromOffset(10, 27), LEVEL)
+	local levelEffect = Widgets.createText(levelRow, "Effect", UDim2.fromOffset(138, 14), UDim2.fromOffset(10, 42), 11.5)
+	levelEffect.TextXAlignment = Enum.TextXAlignment.Left
+	local raise = Widgets.createButton(levelRow, "Raise", UDim2.fromOffset(102, 44), UDim2.new(1, -110, 0, 9), Colors.Green, 15)
+
 	local rows: { [string]: Row } = {}
 	for index, stat in STATS do
-		local frame = Column.addBox(panel, stat.Key, UDim2.new(1, -SIDE * 2, 0, ROW), UDim2.fromOffset(SIDE, 9 + (index - 1) * (ROW + ROW_GAP)), Colors.Accent)
+		local frame = Column.addBox(panel, stat.Key, UDim2.new(1, -SIDE * 2, 0, ROW), UDim2.fromOffset(SIDE, 9 + index * (ROW + ROW_GAP)), Colors.Accent)
 		if stat.Key == "Yen" then
 			local sign = Widgets.createText(frame, "Sign", UDim2.fromOffset(20, 20), UDim2.fromOffset(8, 11), 19)
 			sign.Text = "¥"
@@ -102,13 +131,14 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 		title.Text = stat.Name
 		local effect = Widgets.createText(frame, "Effect", UDim2.fromOffset(98, 16), UDim2.fromOffset(10, 37), 13.5)
 		effect.TextXAlignment = Enum.TextXAlignment.Left
-		local letter = Widgets.createText(frame, "Grade", UDim2.fromOffset(52, 48), UDim2.new(1, -164, 0, 9), 42)
-		local roll = Widgets.createButton(frame, "Roll", UDim2.fromOffset(102, 46), UDim2.new(1, -110, 0, 10), Colors.Green, 15)
+		local letter = Widgets.createText(frame, "Grade", UDim2.fromOffset(52, 46), UDim2.new(1, -164, 0, 8), 40)
+		local roll = Widgets.createButton(frame, "Roll", UDim2.fromOffset(102, 44), UDim2.new(1, -110, 0, 9), Colors.Green, 15)
 		rows[stat.Key] = { Frame = frame, Letter = letter, Effect = effect, Roll = roll, SureAt = -math.huge, Before = 1, Rolled = false }
 	end
 
 	-- The chances, so everyone knows them before they pay.
-	local top = 9 + #STATS * (ROW + ROW_GAP)
+	local top = 9 + (#STATS + 1) * (ROW + ROW_GAP)
+	panel.CanvasSize = UDim2.fromOffset(0, top + 6 + 4 * 16 + 4)
 	local heading = 42
 	for line, text in { "Grade", "Chance", "Money", "Power" } do
 		local label = Widgets.createText(panel, `{text}Heading`, UDim2.fromOffset(heading, 13), UDim2.fromOffset(SIDE, top + 6 + (line - 1) * 16), 11)
@@ -155,10 +185,24 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 		end
 	end
 
+	local function showLevel(fighter: Fighter)
+		local level = Levels.get(fighter)
+		local needed, xp = Levels.getNeeded(level), fighter.XP or 0
+		local price = Economy.getLevelPrice(fighter)
+		smallLevel.Text = tostring(level)
+		levelTitle.Text = `Level {level}`
+		xpText.Text = if needed then `{xp}/{needed} XP` else "Highest"
+		setXP(if needed then xp / needed else 1)
+		levelEffect.Text = `+{math.round(Levels.getYen(level) * 100)}% Yen  +{math.round(Levels.getPower(level) * 1000) / 10}% Power`
+		raise.Text = if price then `Level up ¥{Widgets.shortNumber(price)}` else "Max level"
+		raise.BackgroundColor3 = if price and canPay(price) then Colors.Green else Colors.Grey
+	end
+
 	local function showAll()
 		if not shown then
 			return
 		end
+		showLevel(shown)
 		for _, stat in STATS do
 			local grade = GRADES[Economy.getGrade(shown, stat.Key)]
 			local letter = small[stat.Key]
@@ -239,6 +283,15 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 	open.Activated:Connect(function()
 		setOpen(true)
 	end)
+	openLevel.Activated:Connect(function()
+		setOpen(true)
+	end)
+	raise.Activated:Connect(function()
+		local price = if shown then Economy.getLevelPrice(shown) else nil
+		if shown and price and canPay(price) then
+			request:FireServer("TrainHero", shown.Key)
+		end
+	end)
 	close.Activated:Connect(function()
 		setOpen(false)
 	end)
@@ -249,7 +302,8 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 	end)
 
 	return function(fighter: Fighter)
-		if not shown or shown.Key ~= fighter.Key then
+		local before = if shown and shown.Key == fighter.Key then Levels.get(shown) else nil
+		if not before then
 			for _, row in rows do
 				row.Rolled, row.SureAt = false, -math.huge
 			end
@@ -257,6 +311,15 @@ function HeroStats.create(info: Frame, at: UDim2): (fighter: Fighter) -> ()
 		shown = fighter
 		rolls = Economy.getRolls(fighter)
 		showAll()
+		local level = Levels.get(fighter)
+		if before and level > before and panel.Visible then
+			UiStyle.pop(levelTitle)
+			Chime.play(if level // BIG_LEVEL > before // BIG_LEVEL then "RelicTaDah" else "RelicShimmer")
+			if not Settings.get("LowGraphics") and not GuiService.ReducedMotionEnabled then
+				levelRow.BackgroundColor3 = LEVEL:Lerp(Color3.new(), 0.35)
+				TweenService:Create(levelRow, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = Color3.new() }):Play()
+			end
+		end
 	end
 end
 

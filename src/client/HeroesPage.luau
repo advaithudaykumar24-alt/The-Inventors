@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local Levels = require(Shared:WaitForChild("Levels"))
 local Squad = require(Shared:WaitForChild("Squad"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Column = require(script.Parent:WaitForChild("Column"))
@@ -292,11 +293,11 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 		show()
 	end
 
-	-- Everything that nobody is using: not following the player, not in the hotbar, and not trained or evolved.
+	-- Everything that nobody is using: not following the player, not in the hotbar, still at level 1, and not evolved.
 	local function getUnused(): { [string]: number }
 		local unused = {}
 		for kind, entry in getWaiting() do
-			if Squad.isSpare(entry.Fighter :: any) then
+			if Squad.isSpare(entry.Fighter :: any) and Levels.get(entry.Fighter) == 1 then
 				unused[kind] = entry.Count
 			end
 		end

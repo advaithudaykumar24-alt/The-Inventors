@@ -481,7 +481,7 @@ Asked for by AsianPo, built by AsianPo's Claude (#99, on top of `hero-roles`). *
 - Portals both ways, dying while carrying (back after 4 seconds, and all moves work), and no effects at all in low graphics.
 - **Not tested:** two or more players (so nobody has seen someone else's moves, or lag), a real phone, a controller, reduced motion, emotes, swimming and sitting, abilities at full strength, very unusual avatars, and people playing with the new moves.
 
-## Stats, player levels and the tutorial
+## Stats, hero levels and the tutorial
 
 Asked for by AsianPo, built by AsianPo's Claude (`stats-levels-tutorial`, on top of `normal-idle-living-hotbar`). **In the live place since 2026-12-26 (version 331), not published yet.** `PlayerData`, `Requests`, `Widgets` and `HeroDetails` are SenzTenBoi's, who was told on #2. The live versions of these also have changes of others, so don't copy them from this branch.
 
@@ -502,28 +502,36 @@ Asked for by AsianPo, built by AsianPo's Claude (`stats-levels-tutorial`, on top
 - The limit of x2 on Power still counts. A hero sells for the same price, whatever its stats. Heroes with a stat above D aren't used up for evolving.
 - **If rolls are ever sold for Robux,** Roblox's rules for paid random items apply. The chances are already shown in the panel.
 
-**Player levels**
+**Hero levels**
 
-- This is a level of the player, not of a hero. `Shared/Levels` has the rules, `Config.PlayerLevels` the numbers. The first level needs 100 XP, and each one 40 more. 100 is the highest.
-- **XP:** a delivery 20, plus 20 for each hero. A stage cleared by the squad 15, a box 5, a mission 40, and a hero that is new to the Index 25 to 500.
-- **Rewards:** 1% more Yen for each level, through `Economy.getLegacyYen`, and a golden box every 5 levels.
-- `Client/LevelBar` is the bar above the Yen. A click opens a menu with the rewards, which can also start the tutorial again.
+- **Every hero has a level, from 1 to 50** (AsianPo's request, `hero-levels`, live since version 334). For one day players had a level themselves instead. That is gone, with its bar.
+- **Each level after the first** gives 2% more Yen, 0.5% more Power (the limit of x2 still counts) and 0.1% more chance for the squad. `Config.HeroLevels` has the numbers and `Shared/Levels` the rules.
+- **XP:** a delivery gives 20, plus 10 for each hero that was carried, to every hero that is in the house, in the hotbar or following the player. A stage that the squad clears gives each of its three heroes 40. The first level needs 20 XP, and each one 10 more.
+- **Or pay Yen** for the rest of a level: 1.5 Yen for each XP, times what the hero earns at level 1 (`Economy.getLevelPrice`). The button is in the panel behind "Stats" and "Level" in the Heroes menu (`Client/HeroStats`), and on the Train page of the squad.
+- This replaces the training of the squad. Old saves get five levels for each level of training. A hero that evolves gets the XP of the copies it used up.
+- `PlayerData.addHeroXP` gives XP. It works for certain heroes, or for all that are in use.
+- `leaderstats.Level` and `Progress.XP` don't exist any more.
 
 **Tutorial**
 
-- **Seven steps:** the portal, picking up, delivering, placing, an ability, a reroll and the squad. `Shared/Tutorial` lists them, `Server/TutorialService` decides when one is done, and `Client/Tutorial` shows the text and points at the place or the button.
-- A step that a player has already done counts right away. Each one pays a little Yen and XP, and the last one a golden box. Skipping pays nothing, and neither does doing it again.
+- **Eight steps:** the portal, picking up, delivering, placing, an ability, a reroll, a hero's level and the squad. `Shared/Tutorial` lists them, `Server/TutorialService` decides when one is done, and `Client/Tutorial` shows the text and points at the place or the button.
+- A step that a player has already done counts right away. Each one pays a little Yen, and the last one a golden box. Skipping pays nothing, and neither does doing it again. The Tutorial button in Settings shows it again.
 
 **For all three**
 
-- **Saving:** `Stats` on a fighter, and `PlayerLevel`, `XP` and `Tutorial` on the player. The device reads them from the folder `Progress` and from `leaderstats`, and not from attributes, because those of the `Player` are nearly full.
+- **Saving:** `Stats` on a fighter, `Level` and `XP` too, and `Tutorial` on the player. The device reads the step from the folder `Progress`, and not from attributes, because those of the `Player` are nearly full.
 - Their sounds are some of the relic sounds (`Client/Chime`).
 - The ability and leap cutscenes also hide the tutorial and the tile with friend luck now (`HUD` in `PowerScene` and `LeapScene`).
 - **Tested by Claude in the live place with one player and the real Studio save,** without script errors, at about 51 frames per second:
   - 100,000 rolls match the table. With real clicks: a roll charged once and raised the income, and the second tap. A made-up hero was refused.
-  - From level 1 to 5 with one golden box, and the menu by eye. The level and the step were still there after rejoining.
+  - The step was still there after rejoining.
   - The portal, picking up and delivering step by step (the test moved the player to the safe zone). The other steps finished by themselves, because that save had done them. All pointers, skipping, and the texts by eye.
-  - On a simulated iPhone 7: the tutorial, the Squad menu and the level bar.
+  - On a simulated iPhone 7: the tutorial and the Squad menu.
+- **Hero levels, tested by Claude in the live place with one player and the real Studio save,** without script errors:
+  - The rules by calculation, and XP only for heroes in use. A real squad trip that cleared its stage (40 XP each) and one that fell (none). A delivery, where the test moved the player to the safe zone: "19 heroes leveled up!". Levels were still there after rejoining.
+  - With real clicks: three levels bought, the Tutorial button in Settings, and the squad's Train page by eye. The new step by eye. On a simulated iPhone 7 the panel scrolls, because it doesn't fit there.
+  - The eyes in town from 9 and 3 studs away, in the Heroes menu and in his cutscene.
+- **Not tested for hero levels:** old saves with training between 1 and 9, evolving with levelled copies, a new player's step, the Train page's button, low graphics, reduced motion, scrolling the panel with a finger, and whether the speed and prices feel right.
 - **Not tested:** a really new player from start to finish, the sounds by ear, the stats panel on a phone, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and whether prices and levels feel right.
 
 ## How to edit hero models
@@ -885,7 +893,8 @@ Asked for by AsianPo, built by AsianPo's Claude (`ancient-ninja-card`, on top of
 - **`Client/AncientEye`** is the eye inside: pale violet from corner to corner, a small black pupil, and four thin rings around it at equal distances. It has a thick black eyelid, and long, thick black hair hangs over it (AsianPo's request). It is drawn from frames and not from a picture, so it is sharp at every size. Keep the middle free of hair, or the rings can't be seen.
 - **`Client/AncientCard`** is the frame: violet spirit fire, ripples, stones that circle the card, and a light that runs around the edge. When the pointer is on it, or his ability is used, there are impact frames, a shock ring and lightning.
 - It shows on his card after a delivery and in the hotbar, like those of the Raging Fox and the Wood Ninja. SenzTenBoi's cutscene for him (`AncientScene`, only in the live place) hasn't changed, and still comes first.
-- Only the card was made. The face of his 3D model is as it was.
+- **His 3D model has the same eyes** (AsianPo's request, `hero-levels`, live since version 334): both violet with rings, where one was red before. They are painted in the picture of his body (`rbxassetid://99522809413081`), and a second picture (`rbxassetid://96007919830452`) makes them glow. Both are uploaded with AsianPo's account. The old model is `ServerStorage.OldHeroModels["Level 1"].MoonlitMaster_RedEye`.
+- **For SenzTenBoi:** `AncientScene` cuts his iris out of that picture, so its close-up shows the new rings. But its red glow is so strong that the eye turns almost white there. Less `Brightness` in `irisGui` would solve it. The scene hasn't been changed.
 - **In this branch,** `RevealScenes` still has his first scene. The live one is newer, so don't copy it from here.
 - **Tested by Claude in the live place with one player,** without script errors: a delivery that was only shown, with the cutscene and then the card beside a normal one. Hovering on a big test card, on video. Perfect Susanoo with the real key on the course: the picture in the hotbar reacts once the cutscene is over. A simulated iPhone 7, and low graphics through the menu, where it holds still. 43 frames per second in town.
 - **Good to know:** Perfect Susanoo and Deep Forest Emergence only work on a course. In town and at the stand, nothing happens and nothing tells the player why.
@@ -949,12 +958,12 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squa
 | Safe Landing (sorcerers) | +5% chance | Catches one box after a fall |
 | Heavy Lifter (robots) | +1 box | +3 boxes |
 
-- **Training** costs Yen: 10 levels, 100 to 200,000 Yen, each +0.5% chance. **Relics** with Power help a little too.
+- **Training** is the level of the hero now: see **Stats, hero levels and the tutorial**. **Relics** with Power help a little too.
 - **Evolving** merges copies into one hero: 10 Rare, 8 Epic, 5 Legendary, 3 Ascendant or 2 Arcane, with the hero itself. Only plain copies are used up: not trained, not in the house, not following, not in the hotbar and not on a trip. Their relics come back. It doesn't change the Yen that a hero earns.
 - **An Arcane hero is certain within 1,000 boxes.** The menu shows how many are left.
 - **Evolved heroes wear a crest of light** behind their head, in the house, in menus and on the course. `FighterModels/Crest` builds it, with a shape for each ability: a throwing star, a fan of blades, a moon with charms, or a gear. The parts are called `Crest`, and `HeroCards` leaves them out when it frames a hero.
 - **The Squad menu has tabs.** `SquadMenu` makes them, and each page is a module: `SquadTripPage` and `SquadTrainPage`. `SquadHeroes` is the list of cards on both. `SquadEvolve` is the scene after evolving.
-- **Saving:** `Evolved` and `Training` on a fighter, and `SinceArcane` in `Squad`. `Economy.getPicture` gives the name of a hero's picture, with a `+` for evolved ones, so use it instead of putting the name together yourself. `Pick All` in sell mode leaves out trained and evolved heroes.
+- **Saving:** `Evolved` and `Training` on a fighter, and `SinceArcane` in `Squad`. `Economy.getPicture` gives the name of a hero's picture, with a `+` for evolved ones, so use it instead of putting the name together yourself. `Pick All` in sell mode leaves out heroes above level 1 and evolved ones.
 - **Tested by Claude without a playtest,** because no second Studio could be opened: the real server scripts ran in a small stand-in for Roblox, once from this branch and once merged with the live scripts. 51 checks passed, with about 6,000 trips: every skill, prices, copies in use, relics coming back, made-up requests, an old save, broken values, rejoining, a save followed by a real fall, a rescue, and the 1,000th box.
 - **By eye,** in a preview in Edit mode with made-up heroes: both pages, the scene and the crests of nine heroes. All 55 heroes build with a crest.
 - **Not tested:** a playtest of any kind, so also not the crest in a house or on the course, frames per second, a phone, low graphics, reduced motion, and the sounds in the scene (two of the relic sounds) by ear.

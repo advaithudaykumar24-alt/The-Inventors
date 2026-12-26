@@ -408,7 +408,7 @@ end
 function Widgets.getKind(fighter: Economy.Owned): string
 	local relics = table.clone(fighter.Relics or {})
 	table.sort(relics)
-	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}/{fighter.Evolved == true}/{fighter.Training or 0}/{Economy.getGrade(fighter, "Yen")}{Economy.getGrade(fighter, "Power")}/{Economy.getLegacyYen(Players.LocalPlayer)}`
+	return `{fighter.Id}/{fighter.Modifier or ""}/{table.concat(relics, ",")}/{fighter.Pet == true}/{fighter.Ability or ""}/{fighter.Evolved == true}/{fighter.Level or 1}/{Economy.getGrade(fighter, "Yen")}{Economy.getGrade(fighter, "Power")}/{Economy.getLegacyYen(Players.LocalPlayer)}`
 end
 
 -- What a relic does, such as "+20% Yen  +6% Power". Give a fighter's id to leave out Power when it
