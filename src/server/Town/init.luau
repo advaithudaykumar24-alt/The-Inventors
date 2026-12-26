@@ -19,6 +19,7 @@ local GrandPortal = require(script.GrandPortal)
 local Ground = require(script.Ground)
 local IslandPortal = require(script.IslandPortal)
 local Mountains = require(script.Mountains)
+local RaceGate = require(script.RaceGate)
 local Ruins = require(script.Ruins)
 local Scenery = require(script.Scenery)
 local Stalls = require(script.Stalls)
@@ -151,6 +152,11 @@ function Town.start(map: MapBuilder.Map): SpawnLocation
 	addPrompt(upgrades, Vector3.new(0, 2.5, -3), "Shop", "Upgrades"):SetAttribute("Menu", "Upgrades")
 	local relics = Stalls.buildRelics(town, floor * CFrame.new(26, 0, -5) * CFrame.Angles(0, math.rad(155), 0))
 	addPrompt(relics, Vector3.new(0, 2.5, -3), "Open chests", "Relic shop"):SetAttribute("Menu", "Crates")
+
+	-- The PVP portal, turned to where players join. For show only until there are races.
+	local spot = Ground.RacePortal
+	local foot = Vector3.new(spot.X, Ground.getHeight(spot.X, spot.Y), -spot.Y)
+	RaceGate(town, center * CFrame.lookAt(foot, Vector3.new(0, foot.Y, SPAWN_BACK)))
 
 	-- Behind the arrival spot, with a way home on every side.
 	for _, marker in GrandPortal.build(town, floor * CFrame.new(0, 0, PORTAL_BACK), "MY ISLAND") do

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local SignLook = require(ReplicatedStorage.Shared.SignLook)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local Decorations = require(script.Parent.Decorations)
@@ -405,7 +406,7 @@ local function addSign(beam: BasePart): TextLabel
 	sign.Size = UDim2.fromScale(1, 1)
 	sign.BackgroundTransparency = 1
 	sign.TextSize = 60
-	UiStyle.text(sign, 5)
+	SignLook.paint(sign)
 	sign.Text = "Empty house"
 	sign.Parent = gui
 	gui.Parent = beam
@@ -483,9 +484,10 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	label.BackgroundTransparency = 1
 	label.TextSize = 44
 	label.RichText = true
-	UiStyle.text(label, 4)
+	SignLook.paint(label, true) -- every rarity has its own colour
 	label.Parent = gui
 	gui.Parent = board
+	SignLook.frame(board, "Odds", board.CFrame * CFrame.Angles(0, math.pi, 0))
 	return label
 end
 

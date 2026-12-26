@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local SignLook = require(ReplicatedStorage.Shared.SignLook)
 local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local HouseService = require(script.Parent.HouseService)
@@ -76,9 +77,11 @@ local function buildStand(plot: MapBuilder.Plot): Stand
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.RichText = true
-	UiStyle.text(label, 4)
+	SignLook.paint(label, true) -- the price is yellow
 	label.Parent = gui
 	gui.Parent = board
+	SignLook.frame(board, "Unlock", board.CFrame * CFrame.Angles(0, math.pi, 0))
+	board.Color = board.Color:Lerp(Color3.new(), 0.45) -- dark inside the frame, like the signs in town
 
 	local point = Instance.new("Attachment")
 	point.Name = "PromptPoint"
