@@ -1,7 +1,8 @@
 --!strict
 -- For show only: the short film of the big leap over a gorge in the Ninja Village, as one calm shot from the side. It
 -- begins beside the gate that the player bursts out of, flies along with them, comes closer while time is slow, and
--- goes behind them after the landing, before they can steer again. The menus are away until then.
+-- goes back after the landing to where the player looked before, also with shift lock, so it never turns them. The menus
+-- are away until then.
 -- Only on the device of the player who leaps. Simulation/Parkour moves them, so the film can never change where they
 -- land.
 --
@@ -15,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Parkour = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
+local FilmTurn = require(script.Parent:WaitForChild("FilmTurn"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
@@ -36,6 +38,8 @@ local BAR = 0.1 -- how much of the screen each black bar covers
 local BARS_IN, BARS_OUT = 0.14, 0.3 -- seconds
 local LEAST_BACK, MOST_BACK = 10, 22 -- studs behind the player when it is over, whatever their zoom was
 local AIM = 1.6 -- studs above the middle of the player, where the normal camera looks
+local MOST_AIM = 6 -- studs. When it looks farther away than this from the player, AIM counts
+local GROUND = 2.3 -- studs below the middle of the player, as low as the camera goes when it is over
 -- What is away during the film. The buttons of a phone stay, or a thumb on the stick would lose it.
 local HUD = { "Dock", "Hotbar", "Dash", "Moves", "Sprint", "ParkourHud", "EventBanner", "FoodTiles", "LuckTimer" }
 
@@ -115,18 +119,22 @@ local function getValue(share: number, name: string): number
 	return (2 * t3 - 3 * t2 + 1) * from[name] + (t3 - 2 * t2 + t) * long * getSlope(index, name) + (3 * t2 - 2 * t3) * to[name] + (t3 - t2) * long * getSlope(index + 1, name)
 end
 
-type Film = { From: Vector3, To: Vector3, Way: Vector3, Side: Vector3, High: number, Slow: number, Seconds: number, Back: number, View: number }
+type Film = { From: Vector3, To: Vector3, Way: Vector3, Side: Vector3, High: number, Slow: number, Seconds: number, Back: number, View: number, Look: Vector3, Aim: Vector3, HasLanded: boolean }
 local film: Film? = nil
 local isFilming = false -- whether the camera is ours
 local cover = 0 -- how far the bars are in, from 0 to 1
 
--- Gives the camera back to the player, looking the way it looks now.
+-- Gives the camera back to the player, looking the way they looked before the leap.
 local function stop()
 	local camera = Workspace.CurrentCamera
 	if isFilming and camera then
 		camera.CameraType = Enum.CameraType.Custom
+		FilmTurn.release()
 		if film then
 			camera.FieldOfView = film.View
+			if film.HasLanded then
+				camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, film.Look)
+			end
 		end
 	end
 	isFilming, film = false, nil
@@ -134,17 +142,20 @@ local function stop()
 	setHud(true)
 end
 
-local function begin(state: any)
+local function begin(state: any, place: Vector3)
 	local camera = Workspace.CurrentCamera
 	local way = ((state.B - state.A) * Vector3.new(1, 0, 1)).Unit
 	local back = if camera then (camera.CFrame.Position - camera.Focus.Position).Magnitude else LEAST_BACK
+	local aim = if camera then camera.Focus.Position - place else UP * AIM -- with shift lock it is beside the player
 	film = {
 		From = state.A, To = state.B, Way = way, Side = way:Cross(UP), High = state.C.X, Slow = state.D.Y, Seconds = math.max(state.D.X, 0.1),
 		Back = math.clamp(back, LEAST_BACK, MOST_BACK), View = if camera then camera.FieldOfView else 70,
+		Look = if camera then camera.CFrame.LookVector else way, Aim = if aim.Magnitude > MOST_AIM then UP * AIM else aim, HasLanded = false,
 	}
 	isFilming = camera ~= nil and camera.CameraType == Enum.CameraType.Custom
 	if isFilming and camera then
 		camera.CameraType = Enum.CameraType.Scriptable
+		FilmTurn.hold()
 	end
 end
 
@@ -167,17 +178,23 @@ local function getShot(now: Film, place: Vector3, share: number): (CFrame, numbe
 	return CFrame.lookAt(center + getPlace(now, math.rad(getValue(share, "Angle")), getValue(share, "Far"), getValue(share, "High")), center), getValue(share, "View")
 end
 
--- After the landing, this many seconds ago. It ends where the normal camera goes on, behind the player.
+-- After the landing, this many seconds ago. It ends where the normal camera goes on.
 local function getLanding(now: Film, place: Vector3, since: number, length: number): (CFrame, number)
 	local last = SHOT[#SHOT]
 	local swing = smooth(SWINGS, length, since)
-	local down = 1.1 / math.sqrt(1.1 * 1.1 + 16) -- how far the normal camera looks down
+	local back = now.Back
+	if now.Look.Y > 0.01 then -- they looked up, so the camera is low
+		back = math.min(back, math.max(now.Aim.Y + GROUND, 0.5) / now.Look.Y)
+	end
+	local goal = now.Aim - now.Look * back
 	-- Around the player on a circle, because a straight line would go through them.
-	local angle = math.rad(math.lerp(last.Angle, 180, swing))
-	local far, high = math.lerp(last.Far, now.Back * math.sqrt(1 - down * down), swing), math.lerp(last.High, AIM + now.Back * down, swing)
+	local from = math.rad(last.Angle)
+	local turn = (math.atan2(goal:Dot(now.Side), goal:Dot(now.Way)) - from + math.pi) % (2 * math.pi) - math.pi
+	local angle = from + turn * swing
+	local far, high = math.lerp(last.Far, (goal * Vector3.new(1, 0, 1)).Magnitude, swing), math.lerp(last.High, goal.Y, swing)
 	local center = place + getLag(now, 1 + since / now.Seconds) * (1 - swing)
 	local rough = SHAKE * math.max(1 - since / SHAKES, 0) ^ 2
-	local at = CFrame.lookAt(center + getPlace(now, angle, far, high), center + UP * AIM * swing)
+	local at = CFrame.lookAt(center + getPlace(now, angle, far, high), center + now.Aim * swing)
 	return at * CFrame.new(math.sin(since * 83) * rough, math.sin(since * 97 + 1) * rough, 0), math.lerp(last.View, now.View, swing)
 end
 
@@ -191,14 +208,16 @@ local function step(deltaTime: number)
 	if humanoid and root and root:IsA("BasePart") and humanoid.Health > 0 and (move == Parkour.Moves.Soar or hasLanded) and not TravelScreen.isUp() then
 		local state = Parkour.look(humanoid)
 		if not film and state.D.Y > 0 then
-			begin(state)
+			begin(state, root.Position)
 		end
 		local camera = Workspace.CurrentCamera
 		if film and isFilming and camera then
 			isOn = not hasLanded -- the bars go away while they land
 			setHud(false)
+			FilmTurn.hold()
 			local since = math.max(time() - state.At, 0)
 			if hasLanded then
+				film.HasLanded = true
 				camera.CFrame, camera.FieldOfView = getLanding(film, root.Position, since, Parkour.Numbers.HeroLand.Time - 0.04)
 			else
 				camera.CFrame, camera.FieldOfView = getShot(film, root.Position, math.clamp(since / film.Seconds, 0, 1))

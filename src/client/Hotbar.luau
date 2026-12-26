@@ -15,6 +15,8 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local FoxCard = require(script.Parent:WaitForChild("FoxCard"))
+local ForestCard = require(script.Parent:WaitForChild("ForestCard"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local HeroesPage = require(script.Parent:WaitForChild("HeroesPage"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
@@ -30,6 +32,10 @@ local NUMBER_WIDTH = 31 -- how wide "0.0" is
 local PHONE_SCALE = 0.8 -- so it fits between the thumbstick and the jump button
 local GAMEPAD_KEYS = { "L1", "R1", "Y" }
 
+-- Heroes with a living picture instead of a model, the same one as on their card after a delivery. It reacts to the
+-- pointer, and to their ability.
+local LIVING: { [string]: typeof(FoxCard.dress) } = { GearGuardian = FoxCard.dress, RootQueen = ForestCard.dress :: any }
+
 type Slot = {
 	Button: TextButton,
 	Key: TextLabel,
@@ -38,6 +44,7 @@ type Slot = {
 	Seconds: TextLabel,
 	Picture: ViewportFrame?,
 	Neon: HeroCards.Neon?,
+	Living: { Box: Frame, Hover: (isHovering: boolean) -> (), Pause: (isOff: boolean) -> () }?,
 	Shown: string, -- the hero in the picture
 	Class: string?,
 	Waiting: boolean,
@@ -50,6 +57,7 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Hotbar"
 	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- the living pictures need it
 	-- Between the thumbstick and the jump button.
 	local area = Instance.new("Frame")
 	area.Name = "Slots"
@@ -95,6 +103,18 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		key.ZIndex = 4
 		slots[index] = { Button = button, Key = key, Name = name, Plus = plus, Seconds = seconds, Shown = "", Waiting = false }
 
+		local function hover(isHovering: boolean)
+			local living = slots[index].Living
+			if living then
+				living.Hover(isHovering)
+			end
+		end
+		button.MouseEnter:Connect(function()
+			hover(true)
+		end)
+		button.MouseLeave:Connect(function()
+			hover(false)
+		end)
 		button.Activated:Connect(function()
 			if not slots[index].Class then
 				onEmpty()
@@ -120,8 +140,21 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateKeys)
 
+	-- The living pictures rest while a menu or a cutscene hides them.
+	local function isHidden(): boolean
+		return not area.Visible or not gui.Enabled
+	end
+	local function rest()
+		for _, slot in slots do
+			if slot.Living then
+				slot.Living.Pause(isHidden())
+			end
+		end
+	end
+	gui:GetPropertyChangedSignal("Enabled"):Connect(rest)
 	Menus.onChanged(function(open)
 		area.Visible = open == nil
+		rest()
 	end)
 
 	RunService.PreRender:Connect(function()
@@ -179,7 +212,30 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 					slot.Neon = nil
 					slot.Button.BackgroundTransparency = 1
 				end
-				if hero then
+				if slot.Living then
+					slot.Living.Box:Destroy()
+					slot.Living = nil
+				end
+				local border = slot.Button:FindFirstChild("Border")
+				local dress = if hero then LIVING[hero.Id] else nil
+				if border and border:IsA("UIStroke") then
+					border.Enabled = dress == nil -- it has its own edge
+				end
+				if hero and dress then
+					local box = Instance.new("Frame")
+					box.Name = "Living"
+					box.AnchorPoint = Vector2.new(0.5, 0.5)
+					box.Position, box.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(SIZE, SIZE)
+					box.BorderSizePixel = 0
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0.08, 0)
+					corner.Parent = box
+					box.Parent = slot.Button
+					local look = dress(box, slot.Class)
+					look.Show()
+					look.Pause(isHidden())
+					slot.Living = { Box = box, Hover = look.Hover, Pause = look.Pause }
+				elseif hero then
 					slot.Neon = HeroCards.light(slot.Button, hero.Id)
 					slot.Picture = HeroCards.createPicture(slot.Button, hero.Id, hero.Modifier, UDim2.fromOffset(PICTURE, PICTURE), UDim2.new(0.5, -PICTURE / 2, 1, -PICTURE - 2), false, hero.Evolved)
 				end

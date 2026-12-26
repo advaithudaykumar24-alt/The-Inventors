@@ -11,8 +11,9 @@ local PowerState = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):W
 
 local AbilityWatch = {}
 
--- Call what this returns in every frame. It says whether an ability was used since the last time.
-function AbilityWatch.start(): () -> boolean
+-- Call what this returns in every frame. It says whether an ability was used since the last time. With only, such as
+-- "DeepForest", just that one counts.
+function AbilityWatch.start(only: string?): () -> boolean
 	local player = Players.LocalPlayer
 	local function getNumber(item: Instance?, name: string): number
 		local value = item and item:GetAttribute(name)
@@ -33,19 +34,19 @@ function AbilityWatch.start(): () -> boolean
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local isUsed = false
 		for _, class in { "Ninja", "Swordsman", "Sorcerer" } do
-			isUsed = hasGrown(root, `{class}Ready`, 1) or isUsed
+			isUsed = hasGrown(root, `{class}Ready`, 1) and (only == nil or only == class) or isUsed
 		end
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			for id, ability in Config.Abilities :: any do
-				local used = if ability.Power then PowerState.get(humanoid, id) else 0
+				local used = if ability.Power and (only == nil or only == id) then PowerState.get(humanoid, id) else 0
 				if used > lastPower + 0.1 then
 					lastPower = used
 					isUsed = true
 				end
 			end
 		end
-		if hasGrown(player, "StackCount", 0) then
+		if hasGrown(player, "StackCount", 0) and (only == nil or only == "Robot") then
 			for slot = 1, Config.AbilitySlots do
 				isUsed = isUsed or player:GetAttribute(`Ability{slot}`) == "Robot"
 			end

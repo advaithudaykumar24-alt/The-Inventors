@@ -20,6 +20,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local CameraKick = require(script.Parent:WaitForChild("CameraKick"))
+local FilmTurn = require(script.Parent:WaitForChild("FilmTurn"))
 local PowerScreen = require(script.Parent:WaitForChild("PowerScreen"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
@@ -215,6 +216,7 @@ local function stop(isDone: boolean)
 	PowerScreen.setMood(nil)
 	if camera and now then
 		camera.CameraType = Enum.CameraType.Custom
+		FilmTurn.release()
 		camera.FieldOfView = now.View
 		if isDone then
 			CameraKick.play(now.Id, 0)
@@ -237,6 +239,7 @@ local function begin(id: string, long: number, character: Model, root: BasePart)
 		Start = camera.CFrame - root.Position, View = camera.FieldOfView, HasTitle = false, Params = params,
 	}
 	camera.CameraType = Enum.CameraType.Scriptable
+	FilmTurn.hold()
 	light.Color = film.Color
 	PowerScreen.setMood(film.Color, film.Dark)
 	local ability = (Config.Abilities :: any)[id]
@@ -335,6 +338,7 @@ local function step(deltaTime: number)
 				isOn = true
 				local age = time() - at
 				setHud(false)
+				FilmTurn.hold()
 				film(filming, root.Position, age)
 				if not filming.HasTitle and age >= filming.Film.Title then
 					filming.HasTitle = true

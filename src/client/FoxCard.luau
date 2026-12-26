@@ -93,9 +93,11 @@ end
 local FoxCard = {}
 
 -- box is the empty box of a card, and all of this goes away together with it. RevealScenes explains
--- what this returns.
-function FoxCard.dress(box: Frame)
+-- what this returns. In the hotbar, slot is the ability of the hero: then it only reacts to that one, and saves work
+-- while nothing happens.
+function FoxCard.dress(box: Frame, slot: string?)
 	local random = Random.new()
+	local outside = if slot then 0.72 else 1 -- how big everything around the card is, so it stays off the next slot
 	local pixels = box.AbsoluteSize.Y / 170 -- how much smaller or bigger than usual the lines are
 	box.BackgroundColor3 = INK
 	box.BackgroundTransparency = 0
@@ -121,7 +123,7 @@ function FoxCard.dress(box: Frame)
 
 	local flames: { { Holders: { Frame }, Look: Flame, Shift: number } } = {}
 	for _, look in FLAMES do
-		table.insert(flames, { Holders = addFlame(box, "Flame", look.Size, 2.5), Look = look, Shift = random:NextNumber(0, 2 * PI) })
+		table.insert(flames, { Holders = addFlame(box, "Flame", look.Size * outside, 2.5), Look = look, Shift = random:NextNumber(0, 2 * PI) })
 	end
 
 	local sparks: { { Holders: { Frame }, X: number, Y: number, Shift: number, Life: number } } = {}
@@ -192,7 +194,9 @@ function FoxCard.dress(box: Frame)
 	local eye: FoxEye.Eye? = nil
 	local isOver = false -- the pointer, over the card
 	local burstAt, joltedAt = 0, -10
-	local hasUsedAbility = AbilityWatch.start()
+	local hasUsedAbility = AbilityWatch.start(slot)
+	local isPaused = false
+	local saved: number? = nil -- seconds since the last picture, if it skips every second one
 
 	local function hit()
 		if eye and eye.hit() then
@@ -235,8 +239,8 @@ function FoxCard.dress(box: Frame)
 		for _, flame in flames do
 			local look, shift = flame.Look, flame.Shift
 			local lean = math.rad(look.Lean)
-			local out = (sin(time * 7 + shift) * 0.6 + sin(time * 11.3 + shift * 2) * 0.4) * look.Size * 0.34
-			local big = look.Size * size * (1 + sin(time * 9 + shift * 3) * 0.06)
+			local out = (sin(time * 7 + shift) * 0.6 + sin(time * 11.3 + shift * 2) * 0.4) * look.Size * outside * 0.34
+			local big = look.Size * outside * size * (1 + sin(time * 9 + shift * 3) * 0.06)
 			setFlame(flame.Holders, look.X + sin(lean) * out, look.Y - cos(lean) * out, big, look.Lean + sin(time * 4.3 + shift * 1.7) * 7)
 		end
 		glow.Transparency = 0.25 + sin(time * 3.4) * 0.08 - hot * 0.2
@@ -293,7 +297,17 @@ function FoxCard.dress(box: Frame)
 	end
 
 	local wasResting: boolean? = nil
+	local wasUsed = false
 	local moving = RunService.RenderStepped:Connect(function(step)
+		wasUsed = hasUsedAbility() or wasUsed
+		if isPaused then -- it reacts once it can be seen again, such as after the cutscene of an ability
+			return
+		elseif slot and not saved and not isOver and not wasUsed and now - burstAt > 1.2 then
+			saved = step
+			return
+		end
+		step += saved or 0
+		saved = nil
 		local isResting = GuiService.ReducedMotionEnabled or Settings.get("LowGraphics")
 		if isResting ~= wasResting then
 			wasResting = isResting
@@ -312,7 +326,8 @@ function FoxCard.dress(box: Frame)
 		now += step
 		hot += (heat - hot) * math.min(step * 14, 1)
 		update(if isResting then 0.4 else now, isResting)
-		local isUsed = hasUsedAbility()
+		local isUsed = wasUsed
+		wasUsed = false
 		if shownAt and eye then
 			if isUsed and not isResting then
 				hit()
@@ -398,10 +413,20 @@ function FoxCard.dress(box: Frame)
 				eye.watch(nil)
 			end
 		end,
-		Show = function(name: TextLabel, rarity: TextLabel, new: TextLabel?)
+		-- For when nobody can see it.
+		Pause = function(isOff: boolean)
+			isPaused = isOff
+		end,
+		-- Without a name and a rarity it is just the picture.
+		Show = function(name: TextLabel?, rarity: TextLabel?, new: TextLabel?)
 			heat, hot = 0, 1.2 -- the flames shoot up once more
 			light.BackgroundTransparency = 1
 			eye = FoxEye.create(box, V2(0.5, 0.5), V2(0.88, 0.88), 1)
+			shownAt, burstAt = now, now
+			wasResting = nil
+			if not name or not rarity then
+				return
+			end
 			ribbon = addRibbon(name)
 			thicken(name, 1.8)
 			thicken(rarity, 2.6)
@@ -414,8 +439,6 @@ function FoxCard.dress(box: Frame)
 			rarity.ZIndex = RIBBON + 2
 			kind = rarity
 			shimmer = addGradient(rarity, Enum.GradientType.Linear, { { 0, GOLD }, { 0.42, GOLD }, { 0.5, WHITE }, { 0.58, GOLD }, { 1, GOLD } })
-			shownAt, burstAt = now, now
-			wasResting = nil
 		end,
 	}
 end
