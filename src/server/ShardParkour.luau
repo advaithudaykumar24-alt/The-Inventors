@@ -13,6 +13,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DuneCourse = require(script.Parent.DuneCourse)
 local ShardParkourData = require(ReplicatedStorage.Shared.ShardParkourData)
 
 local V = Vector3.new
@@ -26,6 +27,18 @@ local WALL_BACK = 4 -- how far they reach back beside the start
 local BAR = V(13, 0.5, 0.5)
 local BAR_UP = 7 -- above the way
 local ROPE, ROPE_COLOR = 0.35, Color3.fromRGB(244, 246, 242)
+
+-- As in DuneCourse, which works out the steps: how many times wider and longer than its model a step may be, and how
+-- many times taller a wall is. Domes and tree tops stay as they are, because a ball can't be wider than it is tall.
+local KIT: DuneCourse.Kit = {
+	Data = ShardParkourData,
+	Grow = {
+		Mesa = { 1.25, 1.25 }, MesaB = { 1.4, 1.4 }, MesaTall = { 1.3, 1.3 }, Saucer = { 1.3, 1.3 }, Slab = { 1.25, 1.25 }, SlabB = { 1.3, 1.3 },
+		Log = { 1.65, 1.15 }, RockArch = { 1.6, 1 }, RockStairs = { 1.2, 1.2 }, LongHouse = { 1.25, 1 }, GrassSlide = { 1.25, 1 },
+	},
+	Walls = { RunHull = 1.35, RunCliff = 1.3, RunLong = 1.45 },
+	Short = "RunHull",
+}
 
 local ShardParkour = {}
 
@@ -45,8 +58,9 @@ function ShardParkour.isReady(): boolean
 	return true
 end
 
--- What players see, with its comic outline. frame is where the model stands and which way it looks.
-local function show(parent: Instance, model: string, name: string, frame: CFrame, scale: number)
+-- What players see, with its comic outline. frame is where the model stands and which way it looks. grown is how
+-- many times wider, taller and longer it is.
+local function show(parent: Instance, model: string, name: string, frame: CFrame, grown: Vector3)
 	for _, which in { model, `{model}Ink` } do
 		local info = ShardParkourData.Models[which]
 		if not info then
@@ -55,8 +69,8 @@ local function show(parent: Instance, model: string, name: string, frame: CFrame
 		local part = (ReplicatedStorage :: any).ShardParkourModels[which]:Clone() :: MeshPart
 		part.Name = name
 		part.Anchored = true
-		part.Size = info.Size * scale
-		part.CFrame = frame * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
+		part.Size = info.Size * grown
+		part.CFrame = frame * CFrame.new(info.Middle * grown) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		if which ~= model then
 			part.CastShadow = false
@@ -87,10 +101,10 @@ local function block(parent: Instance, name: string, size: Vector3, at: CFrame, 
 	return part
 end
 
-local function solids(parent: Instance, model: string, frame: CFrame, scale: number)
+local function solids(parent: Instance, model: string, frame: CFrame, scale: number, grown: Vector3)
 	for _, solid in ShardParkourData.Solids[model] do
-		local at = solid[3] :: CFrame
-		block(parent, "Roof", solid[2] * scale, frame * (at.Rotation + at.Position * scale), solid[1])
+		local size, at = DuneCourse.fit(solid, frame, scale, grown)
+		block(parent, "Roof", size, at, solid[1])
 	end
 end
 
@@ -110,10 +124,11 @@ end
 -- start is the middle of the front edge of the start. Returns how far away the finish begins, and how
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
 function ShardParkour.build(folder: Instance, start: Vector3, stage: number): (number, number)
-	for index, step in ShardParkourData.Stages[stage] do
-		local frame = CFrame.new(start + V(step.X, step.Up, -step.Along)) * CFrame.Angles(0, step.Turn, 0) * CFrame.Angles(step.Pitch or 0, 0, 0) * CFrame.Angles(0, 0, -(step.Roll or 0))
-		show(folder, step.Model, `Step{index}`, frame, step.Scale)
-		solids(folder, step.Model, frame, step.Scale)
+	local grown = DuneCourse.getGrown(stage, KIT)
+	for index, step in DuneCourse.getSteps(stage, KIT) do
+		local frame = CFrame.new(start) * DuneCourse.getFrame(step)
+		show(folder, step.Model, `Step{index}`, frame, grown[index] * step.Scale)
+		solids(folder, step.Model, frame, step.Scale, grown[index])
 		if step.Model == "BarTrees" then -- the model shows its bar already
 			line(folder, "Bar", "SwingBar", BAR * step.Scale, frame * CFrame.new(0, BAR_UP * step.Scale, 0)).Transparency = 1
 		end
@@ -125,8 +140,8 @@ function ShardParkour.build(folder: Instance, start: Vector3, stage: number): (n
 		rope.Material = Enum.Material.Fabric
 	end
 	local hub = CFrame.new(start + V(0, ShardParkourData.Hub.Up, -ShardParkourData.Hub.Along))
-	show(folder, "GreatHouse", "GreatHouse", hub, 1)
-	solids(folder, "GreatHouse", hub, 1)
+	show(folder, "GreatHouse", "GreatHouse", hub, V(1, 1, 1))
+	solids(folder, "GreatHouse", hub, 1, V(1, 1, 1))
 
 	local finish = ShardParkourData.Finish
 	local length = finish.Along + finish.Length + WALL_BACK
