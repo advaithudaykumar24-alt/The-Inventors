@@ -1,7 +1,8 @@
 --!strict
--- The city around the course of World 5, by Crisp1237: a big zebra crossing at dusk, between towers with video
--- screens, golden trees, people who wait at the corners, cars and a train. For show only, and only on the device of the
--- player who is there, so nothing here can be stood on. The course itself is in Server/ShibuyaCourse.
+-- The city around the course of World 5, by Crisp1237: Shibuya at night after a huge fight. Broken towers, craters in
+-- the big zebra crossing, wrecks, smoke, and pieces of houses that float in the air. Only a few screens still
+-- work, and they flicker. For show only, and only on the device of the player who is there, so nothing here can be
+-- stood on. The course itself is in Server/ShibuyaCourse.
 --
 -- The models are in ReplicatedStorage.ShibuyaModels, only in the place and not in this repo.
 -- Where everything stands is in Shared/ShibuyaData, which is written by a script.
@@ -18,22 +19,20 @@ local ShibuyaData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 local WORLD = 5
 local HOME_DISTANCE = 2000 -- studs. The town is much farther away.
 local BATCH = 20 -- pieces to place before waiting for the next frame
-local LOW = { People = true, PeopleB = true, Lamp = true, StreetTree = true, CarRed = true, CarWhite = true, CarTaxi = true, CarBus = true } -- only half of these in low graphics
-local GLOWS: { [string]: Color3 } = ShibuyaData.Glows
+local LOW = { WreckA = true, WreckB = true, WreckC = true, Lamp = true, DeadTree = true, RubbleB = true } -- only half of these in low graphics
 
 local STREET = -45 -- how far below the start the street is
-local LAND = Color3.fromRGB(50, 60, 84) -- behind the last houses
+local LAND = Color3.fromRGB(26, 30, 42) -- behind the last houses
 
--- The evening sky: a ring of walls that fade from the horizon upwards, and a flat ceiling.
+-- The night sky: a ring of walls that fade from the horizon upwards, and a flat ceiling.
 local MIDDLE = 150 -- studs along the course: the sky is around this place
 local WALLS, WALL_AWAY, WALL_TALL = 32, 1160, 1400
-local TOP, HIGH, LOWER, HORIZON = Color3.fromRGB(44, 40, 104), Color3.fromRGB(104, 66, 150), Color3.fromRGB(236, 112, 132), Color3.fromRGB(255, 190, 120)
-local BACKING = Color3.fromRGB(70, 44, 84) -- Neon is much brighter than it says
-local SUN = { X = -330, Up = 330, Along = 1010, Wide = 210 }
-local SUN_TOP, SUN_LOW = Color3.fromRGB(255, 226, 130), Color3.fromRGB(255, 112, 110)
+local TOP, HIGH, LOWER, HORIZON = Color3.fromRGB(9, 12, 26), Color3.fromRGB(18, 26, 50), Color3.fromRGB(44, 56, 88), Color3.fromRGB(92, 88, 108)
+local BACKING = Color3.fromRGB(12, 15, 28) -- Neon is much brighter than it says
 
--- The train behind the finish goes back and forth.
-local METRO = { Along = 404, Up = -18, Reach = 760, Time = 15, Wait = 6 } -- studs to each side, seconds for the way, and between two trips
+local BOB, BOB_TIME, TURN = 1.6, 9, 0.05 -- what floats: studs up and down, seconds for one time, and how far it turns
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FLICKER = { ["BldAPink"] = true, ["BldACyan"] = true, ["BldAGold"] = true, ["BldECyan"] = true, ["BldEndPink"] = true } -- the signs that go off for a moment now and then
 
 local player = Players.LocalPlayer
 local map = Workspace:WaitForChild("Map")
@@ -68,16 +67,17 @@ local function hideOthers(mine: Instance?)
 	end
 end
 
--- What drives: every part of it, and where that is from the middle of the whole thing.
-type Mover = { Parts: { BasePart }, Offsets: { CFrame }, Get: (number) -> CFrame }
+-- What floats: every part of it, and where that is from the middle of the whole thing.
+type Mover = { Parts: { BasePart }, Offsets: { CFrame }, At: CFrame, Shift: number }
 local movers: { Mover } = {}
+local flickers: { BasePart } = {}
 
 local function add(folder: Instance, model: string, frame: CFrame, scale: number, isLow: boolean): ({ BasePart }, { CFrame })
 	local parts: { BasePart }, offsets: { CFrame } = {}, {}
-	for _, ending in { "", "Ink", "Gold", "Pink", "Cyan" } do
+	for ending, look in ShibuyaData.Looks do
 		local name = model .. ending
 		local info = ShibuyaData.Models[name]
-		if not info or (isLow and ending == "Ink") then
+		if not info or (isLow and ending == "Rust") then
 			continue
 		end
 		local template = models:WaitForChild(name, 30) :: MeshPart?
@@ -88,17 +88,17 @@ local function add(folder: Instance, model: string, frame: CFrame, scale: number
 		part.Anchored = true
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.CastShadow = false
+		part.TextureID = "" -- or its material doesn't show
+		part.Material, part.Color = look.Material, look.Color
+		part.Transparency, part.Reflectance = look.Transparency or 0, look.Reflectance or 0
+		part.DoubleSided = true -- walls and glass are thin
 		part.Size = info.Size * scale
 		local offset = CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 		part.CFrame = frame * offset
-		if ending == "Ink" then
-			part.DoubleSided = false -- an outline only shows its inside
-		elseif GLOWS[ending] then
-			part.TextureID = "" -- before it is in the world, or it stays dull
-			part.Material = Enum.Material.Neon
-			part.Color = GLOWS[ending]
-		end
 		part.Parent = folder
+		if FLICKER[name] then
+			table.insert(flickers, part)
+		end
 		table.insert(parts, part)
 		table.insert(offsets, offset)
 	end
@@ -163,26 +163,57 @@ local function addSky(folder: Instance, start: CFrame)
 	for corner = 0, 3 do -- a part can't be larger than 2,048 studs, so the ceiling and the land are made of four
 		local spot = CFrame.new((corner % 2 - 0.5) * 2048, 0, -MIDDLE + (corner // 2 - 0.5) * 2048)
 		addPlate(addScreen(folder, start * CFrame.new(0, STREET - 21 + WALL_TALL, 0) * spot * CFrame.Angles(-math.pi / 2, 0, 0), 2048, 2048, Vector2.new(64, 64), true), TOP)
-		block(folder, "Land", Vector3.new(2048, 2, 2048), start * CFrame.new(0, STREET - 2.2, 0) * spot, LAND, Enum.Material.SmoothPlastic)
+		block(folder, "Land", Vector3.new(2048, 2, 2048), start * CFrame.new(0, STREET - 18, 0) * spot, LAND, Enum.Material.SmoothPlastic)
 	end
-	-- The low sun, with a soft light around it.
-	local spot = Vector3.new(SUN.X, SUN.Up, -SUN.Along)
-	local gui = addScreen(folder, start * CFrame.lookAt(spot, Vector3.new(0, 20, 0)), SUN.Wide * 2, SUN.Wide * 2, Vector2.new(512, 512), false)
-	for index, ring in { { 500, 0.88 }, { 400, 0.8 }, { 320, 0.7 }, { 256, 0 } } do
-		local disc = addPlate(gui, if index == 4 then Color3.new(1, 1, 1) else HORIZON)
-		disc.AnchorPoint, disc.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-		disc.Size = UDim2.fromOffset(ring[1], ring[1])
-		disc.BackgroundTransparency = ring[2]
-		disc.ZIndex = index
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = disc
-		if index == 4 then
-			local fade = Instance.new("UIGradient")
-			fade.Rotation = 90
-			fade.Color = ColorSequence.new(SUN_TOP, SUN_LOW)
-			fade.Parent = disc
+end
+
+-- An invisible block that something comes out of.
+local function addSource(folder: Instance, name: string, size: Vector3, at: CFrame): Part
+	local source = block(folder, name, size, at, TOP, Enum.Material.SmoothPlastic)
+	source.Transparency = 1
+	return source
+end
+
+local function addAir(folder: Instance, start: CFrame, isLow: boolean)
+	for index, spot in ShibuyaData.Smoke do
+		if isLow and index % 2 == 0 then
+			continue
 		end
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Texture = SMOKE
+		smoke.Color = ColorSequence.new(Color3.fromRGB(34, 36, 46), Color3.fromRGB(58, 62, 78))
+		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 14), NumberSequenceKeypoint.new(1, 58) })
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.5), NumberSequenceKeypoint.new(0.6, 0.72), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Lifetime = NumberRange.new(13, 17)
+		smoke.Rate = 1.6
+		smoke.Speed = NumberRange.new(10, 14)
+		smoke.SpreadAngle = Vector2.new(7, 7)
+		smoke.Acceleration = Vector3.new(0.9, 0, 0)
+		smoke.Rotation, smoke.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-7, 7)
+		smoke.LightInfluence = 0
+		smoke.Parent = addSource(folder, "Smoke", Vector3.new(12, 1, 12), start * CFrame.new(spot))
+		smoke:Emit(16)
+	end
+	-- Dust and small crumbs that slowly rise, as if things there had no weight.
+	local dust = Instance.new("ParticleEmitter")
+	dust.Texture = SMOKE
+	dust.Color = ColorSequence.new(Color3.fromRGB(168, 176, 198))
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0.22) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.25), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	dust.Lifetime = NumberRange.new(8, 12)
+	dust.Rate = if isLow then 12 else 40
+	dust.Speed = NumberRange.new(0.6, 2)
+	dust.SpreadAngle = Vector2.new(50, 50)
+	dust.LightInfluence = 0
+	dust.Parent = addSource(folder, "Dust", Vector3.new(100, 30, 300), start * CFrame.new(0, 4, -MIDDLE))
+	for index, lamp in ShibuyaData.Lamps do
+		if isLow and index > 3 then
+			break
+		end
+		local light = Instance.new("PointLight")
+		light.Color = ShibuyaData.Looks[lamp.Look].Color
+		light.Range, light.Brightness = lamp.Range, 1.5
+		light.Parent = addSource(folder, "Lamp", Vector3.one, start * CFrame.new(lamp.At))
 	end
 end
 
@@ -190,6 +221,7 @@ local function build(island: Instance, isLow: boolean)
 	run += 1
 	local mine = run
 	table.clear(movers)
+	table.clear(flickers)
 	if city then
 		city:Destroy()
 	end
@@ -199,54 +231,41 @@ local function build(island: Instance, isLow: boolean)
 	city = folder
 	local start = CFrame.new(Vector3.new(island:GetAttribute("Middle") :: number, ShibuyaData.Start.Y, ShibuyaData.Start.Z))
 	addSky(folder, start)
+	addAir(folder, start, isLow)
 
 	local count, skipped = 0, 0
-	for line in string.gmatch(ShibuyaData.Scenery, "[^\n]+") do
-		local piece = string.split(line, ",")
-		local name = piece[1]
-		if isLow and LOW[name] then
-			skipped += 1
-			if skipped % 2 == 0 then
-				continue
+	local function place(list: string, isFloating: boolean): boolean -- false when something newer is being built
+		for line in string.gmatch(list, "[^\n]+") do
+			local piece = string.split(line, ",")
+			local name = piece[1]
+			if isLow and (isFloating or LOW[name]) then
+				skipped += 1
+				if skipped % 2 == 0 then
+					continue
+				end
+			end
+			local x, along, up, turn, scale = tonumber(piece[2]) :: number, tonumber(piece[3]) :: number, tonumber(piece[4]) :: number, tonumber(piece[5]) :: number, tonumber(piece[6]) :: number
+			local at = start * CFrame.new(x, up, -along) * CFrame.Angles(0, turn, 0)
+			local parts, offsets = add(folder, name, at, scale, isLow)
+			if run ~= mine then
+				return false
+			end
+			if isFloating then
+				table.insert(movers, { Parts = parts, Offsets = offsets, At = at, Shift = #movers * 1.7 })
+			end
+			count += 1
+			if count % BATCH == 0 then
+				task.wait()
+				if run ~= mine then
+					return false
+				end
 			end
 		end
-		local x, along, up, turn, scale = tonumber(piece[2]) :: number, tonumber(piece[3]) :: number, tonumber(piece[4]) :: number, tonumber(piece[5]) :: number, tonumber(piece[6]) :: number
-		add(folder, name, start * CFrame.new(x, up, -along) * CFrame.Angles(0, turn, 0), scale, isLow)
-		count += 1
-		if count % BATCH == 0 then
-			task.wait()
-		end
-		if run ~= mine then
-			return
-		end
+		return true
 	end
-
-	for index, car in ShibuyaData.Cars do
-		if isLow and index % 2 == 0 then
-			continue
-		end
-		local turn = if car.To > car.From then 0 else math.pi
-		local function get(now: number): CFrame
-			local share = (now / car.Time + car.Share) % 1
-			return start * CFrame.new(car.X, STREET - 0.3, -(car.From + (car.To - car.From) * share)) * CFrame.Angles(0, turn, 0)
-		end
-		local parts, offsets = add(folder, car.Model, get(0), 1, isLow)
-		if run ~= mine then
-			return
-		end
-		table.insert(movers, { Parts = parts, Offsets = offsets, Get = get })
+	if place(ShibuyaData.Scenery, false) then
+		place(ShibuyaData.Floating, true)
 	end
-	local function getMetro(now: number): CFrame
-		local trip = METRO.Time + METRO.Wait
-		local share = math.min(now % trip / METRO.Time, 1)
-		local way = if now // trip % 2 == 0 then 1 else -1
-		return start * CFrame.new(way * (share * 2 - 1) * METRO.Reach, METRO.Up, -METRO.Along)
-	end
-	local parts, offsets = add(folder, "Metro", getMetro(METRO.Time / 2), 1, isLow)
-	if run ~= mine then
-		return
-	end
-	table.insert(movers, { Parts = parts, Offsets = offsets, Get = getMetro })
 end
 
 RunService.RenderStepped:Connect(function()
@@ -256,13 +275,27 @@ RunService.RenderStepped:Connect(function()
 	local now = time()
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	for _, mover in movers do
-		local at = mover.Get(now)
+		local wave = now / BOB_TIME * 2 * math.pi + mover.Shift
+		local at = mover.At * CFrame.new(0, math.sin(wave) * BOB, 0) * CFrame.Angles(math.sin(wave * 0.6) * TURN * 0.5, math.sin(wave * 0.4) * TURN, math.cos(wave * 0.5) * TURN * 0.5)
 		for index, part in mover.Parts do
 			table.insert(parts, part)
 			table.insert(places, at * mover.Offsets[index])
 		end
 	end
 	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+end)
+
+-- Now and then one of the screens goes off for a moment. Never quickly on and off again, because that isn't safe for everyone.
+task.spawn(function()
+	while true do
+		task.wait(math.random(30, 70) / 10)
+		if #flickers > 0 and not GuiService.ReducedMotionEnabled then
+			local part = flickers[math.random(#flickers)]
+			part.Transparency = 0.75
+			task.wait(math.random(4, 9) / 10)
+			part.Transparency = 0
+		end
+	end
 end)
 
 local function update()
@@ -287,6 +320,7 @@ local function update()
 		if city then
 			run += 1
 			table.clear(movers)
+			table.clear(flickers)
 			city:Destroy()
 			city = nil
 			builtFor = ""

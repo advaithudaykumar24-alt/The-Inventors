@@ -1,9 +1,10 @@
 --!strict
--- The course of World 5, Shibuya, by Crisp1237: a parkour course like those of Worlds 1 to 3, high above a
--- big zebra crossing. Three routes run next to each other: over slim towers, paper lanterns, street clocks,
--- billboards, trains and buses, from side to side between video screens, on the bars of traffic lights, on
--- cables, and down an escalator. They meet at the glass dome of the station in the middle, where a train on each
--- side leads to another route. The moves are in Shared/Simulation/Parkour. MapBuilder uses this for World 5.
+-- The course of World 5, Shibuya, by Crisp1237: a parkour course like those of Worlds 1 to 3, high above a zebra
+-- crossing after a huge fight that left the whole city in ruins. Three routes run next to each other over what floats
+-- in the air: pieces of road and floors, broken glass, a billboard, a bus and a train. They go from side to side
+-- between torn fronts of houses, on bars, on cables, and down a glass front. All three run right through a broken
+-- building in the middle, where players can change to another route. The moves are in Shared/Simulation/Parkour.
+-- MapBuilder uses this for World 5.
 --
 -- The models were made in Blender, and are in ReplicatedStorage.ShibuyaModels (only in the place, not
 -- in this repo). Without them isReady() is false, and MapBuilder builds the old parkour instead.
@@ -27,7 +28,7 @@ local WALL_BACK = 4 -- how far they reach back beside the start
 -- For Simulation/Parkour: the bar between two traffic lights to swing on, and the cables to slide down.
 local BAR = V(13, 0.5, 0.5)
 local BAR_UP = 7 -- above the way
-local ROPE, ROPE_COLOR = 0.35, Color3.fromRGB(38, 44, 80)
+local ROPE, ROPE_COLOR = 0.35, Color3.fromRGB(26, 28, 36)
 
 -- RAIL is the height of the railing around the roof where players start. That roof is a circle that is cut off
 -- straight at the front, exactly like the one of World 2.
@@ -35,19 +36,19 @@ local RAIL = 3.4
 local ROOF_RADIUS, ROOF_MIDDLE, ROOF_STRIP = 48.4, 38, 4
 
 -- As in DuneCourse, which works out the steps: how many times wider and longer than its model a step may be, and how
--- many times taller a wall is. Lanterns and tree tops stay as they are, because a ball can't be wider than it is tall.
+-- many times taller a wall is.
 local KIT: DuneCourse.Kit = {
 	Data = ShibuyaData,
 	Grow = {
-		Tower = { 1.25, 1.25 }, TowerB = { 1.4, 1.4 }, TowerTall = { 1.3, 1.3 }, Clock = { 1.3, 1.3 }, Board = { 1.25, 1.25 }, BoardB = { 1.3, 1.3 },
-		Train = { 1.65, 1.15 }, Gate = { 1.6, 1 }, Stairs = { 1.2, 1.2 }, Bus = { 1.25, 1 }, Escalator = { 1.25, 1 },
+		SlabA = { 1.25, 1.25 }, SlabB = { 1.4, 1.4 }, SlabC = { 1.25, 1.25 }, Walk = { 1.3, 1.3 }, GlassA = { 1.25, 1.25 }, GlassB = { 1.35, 1.35 }, GlassC = { 1.3, 1.3 },
+		Block = { 1.3, 1.3 }, Board = { 1.25, 1.25 }, BoardB = { 1.3, 1.3 }, Train = { 1.65, 1.15 }, Girder = { 1.6, 1 }, Stairs = { 1.2, 1.2 }, Bus = { 1.25, 1 }, Slide = { 1.25, 1 },
 	},
 	Walls = { RunScreen = 1.35, RunGlass = 1.3, RunLong = 1.45 },
 	Short = "RunScreen",
 }
 
--- The parts of a model that glow, each in one colour.
-local GLOWS: { [string]: Color3 } = ShibuyaData.Glows
+-- The steps with a screen or a sign that still works light up what is around them.
+local LIT = { RunScreen = 34, BoardB = 18, ColumnA = 20 }
 
 local ShibuyaCourse = {}
 
@@ -67,29 +68,31 @@ function ShibuyaCourse.isReady(): boolean
 	return true
 end
 
--- What players see: the model, its comic outline and its lights. frame is where the model stands and which way it
--- looks. grown is how many times wider, taller and longer it is.
+-- What players see: a model has one part for each thing it is made of, like concrete, glass or rust. frame is where the
+-- model stands and which way it looks. grown is how many times wider, taller and longer it is.
 local function show(parent: Instance, model: string, name: string, frame: CFrame, grown: Vector3)
-	for _, ending in { "", "Ink", "Gold", "Pink", "Cyan" } do
+	for ending, look in ShibuyaData.Looks do
 		local which = model .. ending
 		local info = ShibuyaData.Models[which]
 		if not info then
 			continue
 		end
 		local part = (ReplicatedStorage :: any).ShibuyaModels[which]:Clone() :: MeshPart
+		local isLight = look.Material == Enum.Material.Neon
 		part.Name = name
 		part.Anchored = true
+		part.TextureID = "" -- or its material doesn't show
+		part.Material, part.Color = look.Material, look.Color
+		part.Transparency, part.Reflectance = look.Transparency or 0, look.Reflectance or 0
+		part.DoubleSided = true -- walls and glass are thin
 		part.Size = info.Size * grown
 		part.CFrame = frame * CFrame.new(info.Middle * grown) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-		if ending == "Ink" then
-			part.CastShadow = false
-			part.DoubleSided = false -- an outline only shows its inside
-		elseif GLOWS[ending] then
-			part.CastShadow = false
-			part.TextureID = "" -- before it is in the world, or it stays dull
-			part.Material = Enum.Material.Neon
-			part.Color = GLOWS[ending]
+		part.CastShadow = not isLight and not look.Transparency and ending ~= "Rust"
+		if isLight and LIT[model] and ending ~= "Gold" then
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness = look.Color, LIT[model], 1.4
+			light.Parent = part
 		end
 		part.Parent = parent
 	end
@@ -155,8 +158,8 @@ function ShibuyaCourse.build(folder: Instance, start: Vector3, stage: number): (
 		rope.Material = Enum.Material.SmoothPlastic
 	end
 	local hub = CFrame.new(start + V(0, ShibuyaData.Hub.Up, -ShibuyaData.Hub.Along))
-	show(folder, "Station", "Station", hub, V(1, 1, 1))
-	solids(folder, "Station", hub, 1, V(1, 1, 1))
+	show(folder, "Hub", "BrokenHouse", hub, V(1, 1, 1))
+	solids(folder, "Hub", hub, 1, V(1, 1, 1))
 
 	local finish = ShibuyaData.Finish
 	show(folder, "Plaza", "FinishLook", CFrame.new(start + V(0, finish.Up, -finish.Along)), V(1, 1, 1))
