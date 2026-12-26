@@ -43,7 +43,7 @@ return {
 		{ World = "Bellfall Dunes", RunTime = 55, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
 		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
 		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },
-		{ World = "Tidewall", RunTime = 75, Income = 81, Odds = { 40, 32, 18, 8, 2 }, Prices = { 6500000, 8000000, 9500000, 11500000, 14000000, 16500000, 20000000, 24000000, 29000000, 35000000 } },
+		{ World = "Shibuya", RunTime = 75, Income = 81, Odds = { 40, 32, 18, 8, 2 }, Prices = { 6500000, 8000000, 9500000, 11500000, 14000000, 16500000, 20000000, 24000000, 29000000, 35000000 } },
 	},
 
 	-- Chance that a hero on the stand is one made for its level's world, once its rarity is picked.

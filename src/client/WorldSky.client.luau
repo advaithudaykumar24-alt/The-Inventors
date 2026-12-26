@@ -1,7 +1,7 @@
 --!strict
 -- The sky and light of each world: a clear day over Iwagao Village, a white desert under a
--- crescent moon in Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a golden, stormy
--- evening over Tidewall, and a warm afternoon in Town. Players only get the one of the level on
+-- crescent moon in Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a pink and
+-- golden evening over Shibuya, and a warm afternoon in Town. Players only get the one of the level on
 -- their own island, and the normal one comes back on levels without a look. It also hides the
 -- landmarks of other players' courses, because the islands are close together and the landmarks
 -- are as big as mountains.
@@ -101,12 +101,13 @@ local LOOKS: { [number | string]: Look } = {
 		Sky = { StarCount = 3000 },
 		Clouds = { Cover = 0.6, Density = 0.25, Color = Color3.fromRGB(120, 112, 160) },
 	},
+	-- Shibuya just after sunset, when the windows light up. Client/ShibuyaCity draws the sky itself.
 	[5] = {
-		Sea = Color3.fromRGB(92, 178, 214),
-		Lighting = { ClockTime = 16.9, Brightness = 3.2, ColorShift_Top = Color3.fromRGB(70, 40, 10), OutdoorAmbient = Color3.fromRGB(73, 69, 81) },
-		Atmosphere = { Color = Color3.fromRGB(214, 190, 176), Decay = Color3.fromRGB(150, 118, 120), Density = 0.27, Haze = 1.2 },
-		Grade = { Saturation = 0.05, Contrast = 0.09, TintColor = Color3.fromRGB(255, 246, 234) },
-		Clouds = { Cover = 0.68, Density = 0.5, Color = Color3.fromRGB(236, 214, 204) },
+		Sea = Color3.fromRGB(60, 62, 92),
+		Lighting = { ClockTime = 17.2, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(80, 34, 30), OutdoorAmbient = Color3.fromRGB(150, 122, 158), Ambient = Color3.fromRGB(120, 98, 132) },
+		Atmosphere = { Color = Color3.fromRGB(206, 132, 150), Decay = Color3.fromRGB(120, 70, 130), Density = 0.2, Offset = 0, Haze = 1 },
+		Grade = { Saturation = 0.06, Contrast = 0.1, TintColor = Color3.fromRGB(255, 240, 238) },
+		Clouds = { Cover = 0, Density = 0 },
 	},
 }
 
