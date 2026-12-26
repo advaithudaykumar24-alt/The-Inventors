@@ -68,9 +68,11 @@ end
 local ForestCard = {}
 
 -- box is the empty box of a card, and all of this goes away together with it. RevealScenes explains
--- what this returns.
-function ForestCard.dress(box: Frame)
+-- what this returns. In the hotbar, slot is the ability of the hero: then it only reacts to that one, and saves work
+-- while nothing happens.
+function ForestCard.dress(box: Frame, slot: string?)
 	local random = Random.new()
+	local outside = if slot then 0.68 else 1 -- how big everything around the card is, so it stays off the next slot
 	local pixels = box.AbsoluteSize.Y / 170 -- how much smaller or bigger than usual the lines are
 	box.BackgroundColor3 = INK
 	box.BackgroundTransparency = 0
@@ -99,11 +101,11 @@ function ForestCard.dress(box: Frame)
 
 	local wreath: { { Leaf: Twigs.Leaf, X: number, Y: number, Way: number, Shift: number } } = {}
 	for index, look in WREATH_LEAVES do
-		table.insert(wreath, { Leaf = Twigs.addLeaf(box, look[4], WREATH + index % 2, index), X = look[1], Y = look[2], Way = math.rad(look[3]), Shift = random:NextNumber(0, 2 * PI) })
+		table.insert(wreath, { Leaf = Twigs.addLeaf(box, look[4] * outside, WREATH + index % 2, index), X = look[1], Y = look[2], Way = math.rad(look[3]), Shift = random:NextNumber(0, 2 * PI) })
 	end
 	local vines: { Twigs.Branch } = {}
 	for index, look in VINES do
-		vines[index] = Twigs.addBranch(box, { X = look[1], Y = look[2], Way = math.rad(look[3]), Long = look[4], Wide = 0.05, Bend = math.rad(look[5]), Pieces = 8, Bark = 3, Leaf = 0.13 }, VINE, index * 1.7)
+		vines[index] = Twigs.addBranch(box, { X = look[1], Y = look[2], Way = math.rad(look[3]), Long = look[4] * outside, Wide = 0.05, Bend = math.rad(look[5]), Pieces = 8, Bark = 3, Leaf = 0.13 }, VINE, index * 1.7)
 	end
 
 	----------------------------------------------------------------------
@@ -214,7 +216,9 @@ function ForestCard.dress(box: Frame)
 	local isOver = false
 	local burstAt, usedAt = -10, -10
 	local aim = V2(0.5, 0.42)
-	local hasUsedAbility = AbilityWatch.start()
+	local hasUsedAbility = AbilityWatch.start(slot)
+	local isPaused = false
+	local saved: number? = nil -- seconds since the last picture, if it skips every second one
 
 	-- Leaves shoot out from behind the card.
 	local function shed()
@@ -322,7 +326,17 @@ function ForestCard.dress(box: Frame)
 
 	local wasResting: boolean? = nil
 	local isDrawn = false -- while it rests, everything only has to be drawn once
+	local wasUsed = false
 	local moving = RunService.RenderStepped:Connect(function(step)
+		wasUsed = hasUsedAbility() or wasUsed
+		if isPaused then -- it reacts once it can be seen again, such as after the cutscene of an ability
+			return
+		elseif slot and not saved and not isOver and not wasUsed and spike < 0.1 and hover < 0.1 then
+			saved = step
+			return
+		end
+		step += saved or 0
+		saved = nil
 		local isResting = GuiService.ReducedMotionEnabled or Settings.get("LowGraphics")
 		if isResting ~= wasResting then
 			wasResting, isDrawn = isResting, false
@@ -336,7 +350,8 @@ function ForestCard.dress(box: Frame)
 				flower.Holder.Visible = shownAt ~= nil
 			end
 		end
-		local isUsed = hasUsedAbility()
+		local isUsed = wasUsed
+		wasUsed = false
 		now += step
 		if isResting then
 			if not isDrawn then
@@ -439,9 +454,20 @@ function ForestCard.dress(box: Frame)
 				burstAt = now
 			end
 		end,
-		Show = function(name: TextLabel, rarity: TextLabel, new: TextLabel?)
+		-- For when nobody can see it.
+		Pause = function(isOff: boolean)
+			isPaused = isOff
+		end,
+		-- Without a name and a rarity it is just the picture.
+		Show = function(name: TextLabel?, rarity: TextLabel?, new: TextLabel?)
 			heat, spike = 0, 1
 			light.BackgroundTransparency = 1
+			shownAt, burstAt = now, now
+			wasResting = nil
+			shed()
+			if not name or not rarity then
+				return
+			end
 			sign = addSign(name)
 			thicken(name, 2)
 			thicken(rarity, 2.6)
@@ -453,9 +479,6 @@ function ForestCard.dress(box: Frame)
 			rarity.TextColor3 = WHITE
 			rarity.ZIndex = SIGN + 3
 			shimmer = addGradient(rarity, Enum.GradientType.Linear, { { 0, LIME }, { 0.42, LIME }, { 0.5, WHITE }, { 0.58, LIME }, { 1, LIME } })
-			shownAt, burstAt = now, now
-			wasResting = nil
-			shed()
 		end,
 	}
 end

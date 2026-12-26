@@ -787,7 +787,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-abilities`, #130). **In t
 - **`Client/PoseFlow`** turns a list of poses into one movement. Before, a move braked at every pose, and often held one. `PlayerMoves`, `PowerMoves` and `ParkourPoses` all use it.
   - The same pose in two keys isn't a stop: the body coils a bit deeper, or follows through. The hips lead, and the chest, arms and hands come after them.
   - With a loop, the last key flows into the first. `liven` adds breathing on top.
-- **Players stand in a fighting stance** that never holds still (`READY` in `Client/Locomotion`), everywhere and for everyone, but not with heroes in their arms.
+- Players stood in a fighting stance until later that day. Now they have a normal idle: see **A normal idle, and a new walk and run**.
 - Speeds, jumps and what players bump into haven't changed.
 - The live `PlayerAnimator` has one change that isn't in this branch (`MaxAbilitySlots`), so don't copy it from here.
 - **Measured by calculation:** the abilities stood still for 40 to 87% of their time before, and 0 to 2% now. Tricks went from about 44% to 0. The Robot's lift (34%), the quick leap without the film (16%) and the glide (16%) still have calm moments.
@@ -811,6 +811,27 @@ Asked for by AsianPo, built by AsianPo's Claude (`smooth-moves`, on top of `fore
   - With two heroes: the whole cutscene of Deep Forest Emergence, running, a double jump, and losing them in a fall. 56 frames per second.
   - Two followers, and a real squad of three on Stage 10 for about 9 seconds.
 - **Not tested:** the squad's landing, cheer and fall by eye, the other parkour moves and abilities by eye (only by calculation), a real delivery, several players, low graphics, reduced motion, a real phone, and the published game.
+
+##### A normal idle, and a new walk and run
+
+Asked for by AsianPo, built by AsianPo's Claude (`normal-idle-living-hotbar`, on top of `smooth-moves`). **In the live place since 2026-12-26 (version 325), not published yet.** Where it differs from the notes above, this is newer.
+
+- **`Client/Gait` makes the idle, walk, run and sprint** from smooth curves, without keys or clips. AsianPo wants a normal, relaxed idle, not a fighting stance, and steps as smooth as in Anime Vanguards. Speeds and what players bump into haven't changed.
+  - A foot on the ground goes back exactly as fast as the player goes ahead, so it doesn't slide. The legs are worked out from the hips and the feet, so keep the steps within the reach of the leg, or the knees snap.
+  - To change how they move, edit the numbers in `GAITS`. There is a set for 5.5, 16 and 26 studs a second, and every speed in between is a mix.
+  - `PlayerClips` is only used for the jump on the spot now. Keep it.
+- **The big leap no longer turns the player** (AsianPo's request). The camera goes back to where they looked before. With shift lock, Roblox also turned the player along with the film's camera, so they flew sideways. `Client/FilmTurn` stops that, in the leap and in the ability cutscenes. A new film needs its `hold` and `release` too.
+- **Living pictures in the hotbar** (AsianPo's request): the Raging Fox and the Wood Ninja show the design of their cards there (`LIVING` in `Client/Hotbar`). They react to the pointer and to their own ability, not to other ones. After a cutscene they react once the hotbar is back.
+  - `FoxCard.dress` and `ForestCard.dress` take the ability as a second value for this. Then the flames and leaves around it are smaller, and while nothing happens it only draws every second frame.
+  - All slots are equally big (AsianPo's request).
+  - The ScreenGui `Hotbar` has the `ZIndexBehavior` `Sibling` now, because the eye needs it.
+- The live `Hotbar`, `AbilityWatch` and `LeapScene` have lines of others that aren't in this branch, so don't copy them from here.
+- **Measured by calculation:** a foot that is flat on the ground slides 0.0001 studs at most. At 60 frames per second there are no jumps between frames, and one hard jolt in standing, running, sprinting and a jump together.
+- **Tested by Claude in the live place with one player,** with real keys and without script errors:
+  - The leap with shift lock, looking 35 degrees to the side: camera and player look the same way before and after, and shift lock stays on. The same with the cutscene of Nine-Tails Rampage.
+  - Standing and running on video, and running with Shift. No jump in 508 frames, at 56 frames per second.
+  - The hotbar by eye, hovering over both pictures, and both abilities. 54 to 59 frames per second.
+- **Not tested:** a full sprint and slow walking by eye (only by calculation), the new steps with several heroes, other avatars, slopes, two or more players, low graphics and reduced motion with the new pictures, five slots, a real phone, and the published game.
 
 ### The hero squad
 

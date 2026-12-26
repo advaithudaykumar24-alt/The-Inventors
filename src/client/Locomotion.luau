@@ -2,13 +2,13 @@
 -- For show only: how players stand, walk, run, jump, fall and land. PlayerAnimator asks for a pose in every
 -- frame. Nothing here changes where a player is.
 --
--- Standing, walking, running and jumping on the spot are the clips in ReplicatedStorage.PlayerClips, which is
+-- Standing, walking and running are in Gait. Jumping on the spot is the clip in ReplicatedStorage.PlayerClips, which is
 -- only in the live place (see CLAUDE.md). A place without it keeps Roblox's own animations. Steps follow the
 -- distance that a player moves, so feet don't slide. Leaning, running jumps and falling are made here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
+local Gait = require(script.Parent:WaitForChild("Gait"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
@@ -21,22 +21,7 @@ local FRAMES = 30 -- of a clip in a second
 local DETAIL = 2 -- samples for every frame of a clip
 local MIRRORED = { 1, -1, -1, -1, 1, 1 } -- what a mirror does to the three turns and the three moves
 
--- Each way of moving has its own speed, and a distance for one step with each leg, both in studs.
-type Gait = { Clip: string, Speed: number, Distance: number }
-local GAITS: { Gait } = {
-	{ Clip = "Idle", Speed = 0, Distance = 4.4 },
-	{ Clip = "Walk", Speed = 5.5, Distance = 4.4 },
-	{ Clip = "Run", Speed = 16, Distance = 8.53 },
-	{ Clip = "Sprint", Speed = 26, Distance = 10.4 },
-}
--- The clips are a bit calm for this game, so the chest and arms swing wider. The legs stay as they are, or
--- the feet would slide.
-local WIDER: { [string]: { [string]: number } } = {
-	Run = { UpperTorso = 1.3, RightUpperArm = 1.18, LeftUpperArm = 1.18, Head = 1.1 },
-	Sprint = { UpperTorso = 1.25, RightUpperArm = 1.2, LeftUpperArm = 1.2, Head = 1.15 },
-	Walk = { UpperTorso = 1.2, RightUpperArm = 1.2, LeftUpperArm = 1.2 },
-}
-
+local WALKS = 3.5 -- studs a second. Slower is a mix of standing and walking
 local SPEED_TIME = 0.07 -- seconds to get used to another speed
 local STANDS = 0.6 -- studs a second. Slower is standing still.
 local HIPS_TURN, HIPS_MOST = 0.8, 62 -- how far the hips turn towards where the player goes, for walking sideways
@@ -144,50 +129,10 @@ for index, key in LEAP do
 	LEAP_LEFT[index] = { Rise = key.Rise, Pose = R15Pose.mirror(key.Pose) }
 end
 
--- Standing still: low, one leg back and both fists up, ready to attack. The legs stay where they are, or the feet
--- would slide. The chest, head and arms roll through these poses without a stop.
-local function getReady(chest: Pose): Pose
-	local pose: Pose = {
-		LowerTorso = body(5, -26, 0, 0, -0.2),
-		RightUpperLeg = limb(1, -12, 12), RightLowerLeg = knee(41), RightFoot = bend(37),
-		LeftUpperLeg = limb(-1, 50, 10), LeftLowerLeg = knee(56), LeftFoot = bend(11),
-	}
-	for name, place in chest do
-		pose[name] = place
-	end
-	return pose
-end
-local READY: { PoseFlow.Key } = {
-	{ At = 0, Pose = getReady({ -- the front hand feels for the distance
-		UpperTorso = body(13, -14), Head = body(-15, 38),
-		RightUpperArm = limb(1, -6, 24), RightLowerArm = bend(112), RightHand = bend(-10),
-		LeftUpperArm = limb(-1, 66, 10, 10), LeftLowerArm = bend(62), LeftHand = bend(-22),
-	}) },
-	{ At = 1.15, Pose = getReady({ -- sinks, and pulls both fists in
-		UpperTorso = body(20, -6, 3), Head = body(-22, 31),
-		RightUpperArm = limb(1, 16, 20), RightLowerArm = bend(118), RightHand = bend(4),
-		LeftUpperArm = limb(-1, 48, 14, 8), LeftLowerArm = bend(88), LeftHand = bend(-6),
-	}) },
-	{ At = 2.1, Pose = getReady({ -- rolls the back shoulder
-		UpperTorso = body(10, -24, -4), Head = body(-12, 47),
-		RightUpperArm = limb(1, -26, 32), RightLowerArm = bend(104), RightHand = bend(-16),
-		LeftUpperArm = limb(-1, 74, 4, 14), LeftLowerArm = bend(54), LeftHand = bend(-30),
-	}) },
-	{ At = 3.3, Pose = getReady({ -- the head leans out to the side, eyes ahead
-		UpperTorso = body(17, -10, 6), Head = body(-19, 34, -7),
-		RightUpperArm = limb(1, 6, 18), RightLowerArm = bend(120), RightHand = bend(-2),
-		LeftUpperArm = limb(-1, 60, 18, 4), LeftLowerArm = bend(76), LeftHand = bend(-14),
-	}) },
-}
-local READY_TIME = 4.4 -- seconds for all of them
-local READY_IN, READY_OUT = 0.17, 0.07 -- seconds to get into it, and out of it
-local ROCK, ROCK_SPEED = 0.035, 4.3 -- studs that the knees give, all the time
-
 -- What a player does right now. Rise is how fast they go up, and Velocity how they move over the ground, all in
--- studs a second. Rush goes from 0 to 1. Calm players stand without a fighting stance, such as with heroes in their arms.
-export type Senses = { Velocity: Vector3, Facing: CFrame, InAir: boolean, Rise: number, Rush: number, Calm: boolean? }
+-- studs a second. Rush goes from 0 to 1.
+export type Senses = { Velocity: Vector3, Facing: CFrame, InAir: boolean, Rise: number, Rush: number }
 export type Walker = {
-	Time: number, -- standing still
 	Phase: number, -- of the steps, from 0 to 1. The right foot comes down at 0 and the left one at 0.5.
 	Speed: number,
 	Hips: number, -- degrees that they turn away from ahead
@@ -204,8 +149,8 @@ export type Walker = {
 	Landed: number, -- seconds since coming down
 	Planted: number, -- how much a foot has to stand on the ground because of that, from 0 to 1
 	Impact: number, -- how hard: 1 is a normal jump
-	Ready: number, -- how much of the fighting stance shows, from 0 to 1
-	Clock: number, -- seconds, for that stance
+	Still: number, -- how much they stand still, from 0 to 1
+	Clock: number, -- seconds, for standing still
 }
 
 local Locomotion = {}
@@ -327,8 +272,7 @@ local function build(raw: Raw): Clip
 			for channel, numbers in channels do
 				values[channel] = getValue(raw.Times, numbers, at, raw.Length, loops)
 			end
-			local wider = WIDER[raw.Name] and WIDER[raw.Name][name] or 1
-			local turn = Vector3.new(values[1], values[2], values[3]) * wider
+			local turn = Vector3.new(values[1], values[2], values[3])
 			local angle = turn.Magnitude
 			local rotation = if angle > 0.01 then CFrame.fromAxisAngle(turn / angle, math.rad(angle)) else CFrame.identity
 			pose[name] = rotation + Vector3.new(values[4], values[5], values[6]) / 100
@@ -345,9 +289,11 @@ function Locomotion.load(): boolean
 		return false
 	end
 	for _, raw in read((require :: any)(module)) do
-		clips[raw.Name] = build(raw)
+		if raw.Name == "Jump" then
+			clips.Jump = build(raw)
+		end
 	end
-	return clips.Idle ~= nil and clips.Walk ~= nil and clips.Run ~= nil and clips.Sprint ~= nil and clips.Jump ~= nil
+	return clips.Jump ~= nil
 end
 
 -- A clip at one of its frames.
@@ -366,7 +312,6 @@ Locomotion.sample = sample
 ----------------------------------------------------------------------
 function Locomotion.create(): Walker
 	return {
-		Time = 0,
 		Phase = 0,
 		Speed = 0,
 		Hips = 0,
@@ -383,8 +328,8 @@ function Locomotion.create(): Walker
 		Landed = math.huge,
 		Planted = 0,
 		Impact = 0,
-		Ready = 0,
-		Clock = math.random() * READY_TIME,
+		Still = 0,
+		Clock = math.random() * 60, -- so not everyone breathes together
 	}
 end
 
@@ -395,27 +340,14 @@ end
 -- Standing, walking, running or sprinting, whatever fits the speed.
 local function getSteps(walker: Walker, deltaTime: number): Pose
 	local speed = walker.Speed
-	local index = 1
-	while index < #GAITS - 1 and speed >= GAITS[index + 1].Speed do
-		index += 1
+	walker.Phase = (walker.Phase + speed * deltaTime / Gait.getCycle(speed) * walker.Way) % 1
+	walker.Still = 1 - smooth(speed / WALKS)
+	if walker.Still >= 1 then
+		return Gait.stand(walker.Clock)
 	end
-	local from, to = GAITS[index], GAITS[index + 1]
-	local share = math.clamp((speed - from.Speed) / (to.Speed - from.Speed), 0, 1)
-	if index == 1 then
-		share = smooth(speed / 3.5)
-	end
-	local distance = mix(from.Distance, to.Distance, share)
-	walker.Phase = (walker.Phase + speed * deltaTime / distance * walker.Way) % 1
-	local function get(gait: Gait): Pose
-		local clip = clips[gait.Clip]
-		return sample(gait.Clip, if gait.Clip == "Idle" then walker.Time * FRAMES else walker.Phase * clip.Length)
-	end
-	if share <= 0 then
-		return get(from)
-	end
-	local pose = get(to)
-	if share < 1 then
-		pose = R15Pose.between(get(from), pose, share)
+	local pose = Gait.move(speed, walker.Phase)
+	if walker.Still > 0 then
+		pose = R15Pose.between(pose, Gait.stand(walker.Clock), walker.Still)
 	end
 	return pose
 end
@@ -492,26 +424,15 @@ function Locomotion.step(walker: Walker, senses: Senses, deltaTime: number): Pos
 		walker.Impact = if walker.Fell > 0.12 then math.clamp(-walker.Rise, 0.25, 1.5) else 0
 		walker.Landed, walker.Fell = 0, 0
 		walker.Phase = if walker.Leads > 0 then 0.02 else 0.52
-		walker.Time = 0
 	end
 	walker.Speed = mix(walker.Speed, speed, getCloser(SPEED_TIME, deltaTime))
 	if walker.Speed < 0.05 then
 		walker.Speed = 0
 	end
-	walker.Time = if walker.Speed < 3 then walker.Time + deltaTime else 0
 	walker.Landed += deltaTime
 
-	local pose = getSteps(walker, if senses.InAir then 0 else deltaTime)
-
-	-- Standing still, ready to attack.
-	local isReady = speed == 0 and not senses.InAir and not senses.Calm
 	walker.Clock += deltaTime
-	walker.Ready = mix(walker.Ready, if isReady then 1 else 0, getCloser(if isReady then READY_IN else READY_OUT, deltaTime))
-	if walker.Ready > 0.01 then
-		local ready = PoseFlow.get(READY, walker.Clock, 0.14, READY_TIME)
-		R15Pose.crouch(ready, ROCK * (1.2 + math.sin(walker.Clock * ROCK_SPEED)))
-		R15Pose.blend(pose, ready, walker.Ready)
-	end
+	local pose = getSteps(walker, if senses.InAir then 0 else deltaTime)
 
 	-- A Speed Rush: low and forward, with the arms trailing behind.
 	local rush = senses.Rush * math.clamp((walker.Speed - RUSH_FROM) / 6, 0, 1)
@@ -550,7 +471,7 @@ function Locomotion.step(walker: Walker, senses: Senses, deltaTime: number): Pos
 
 	-- Bent legs would leave the feet in the air.
 	walker.Planted = if senses.InAir or walker.Impact == 0 then 0 else 1 - smooth((walker.Landed - LAND_TIME) / 0.12)
-	walker.Planted = math.max(walker.Planted, if senses.InAir then 0 else walker.Ready)
+	walker.Planted = math.max(walker.Planted, if senses.InAir then 0 else walker.Still)
 
 	-- In the air.
 	walker.Air = math.clamp(walker.Air + (if senses.InAir then deltaTime / AIR_IN else -deltaTime / AIR_OUT), 0, 1)
