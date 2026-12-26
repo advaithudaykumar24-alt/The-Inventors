@@ -54,6 +54,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI has its own anime look.
 - **Every player is R15** (AsianPo's request, 2026-12-24; they were R6 before). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R6 parts such as `Torso`. Heroes are still R6. See **How players move**.
 - **Everything stored on a player's `HumanoidRootPart` has to fit in 1,024 bytes.** With more attributes, Roblox gives the error `Attribute total payload exceeds 1024 bytes` in every step, and the groups in `Simulation` after that one stop working. It happened on 2026-12-24, in World 1 with the shurikens.
+  - **The same limit counts for the `Player`,** which uses about 900 of them at rest. During a boss chase it was too much, so `AbilityPower1` to `3` are called `Pow1` to `3` now.
   - Measured: an attribute costs the length of its name plus 6, plus its value: 1 for yes or no, 8 for a number or a `Vector2`, 12 for a `Vector3`, and 4 plus its length for a text.
   - Roblox's own animation script takes about 400 of them, and only 78 to 103 are left when everything is in use. So use short names, don't store what can be worked out, and put several yes and no values in one number, like `SlotsHeld` in `PlayerMovement`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
@@ -392,6 +393,7 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Time running out | Player attribute `RunEndsAt`, in server time |
 | Double jump and dash | On the `HumanoidRootPart`, in `time()`: `AirJumpAt` is when the last double jump was, and `DashReady` goes up when a dash starts. A dash lasts `Config.Moves.Dash.Time`. `DashEnds` doesn't exist any more |
 | Hero abilities | The same for `NinjaReady` (Thunder Dash), `SwordsmanReady` (Speed Rush) and `SorcererReady` (glide). The first two last `Config.Abilities[class].Time`. `GlideEnds` is 0 again when a glide is over |
+| The ten abilities of the Ninja Village | On the `Humanoid`, read with `Simulation/PowerState`: `getDo` is what the player is doing, `getScene` whether a cutscene runs, `PwAt` when it began, and `PwHit` when something bounced off |
 | Changes in these times | The server can correct them by a tiny bit. That isn't a new start: see `SIGNALS` in `Client/PlayerAnimator` |
 | Portals | Parts tagged `PortalSurface`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
@@ -431,10 +433,10 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 - `Shared/Fighters` lists every fighter with its role, class, rarity, level and colours. Players only see the role: the class is just the ability it has (see "Offensive and defensive heroes"). `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
-- **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
+- **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes with the same ability can't be equipped together: the new one replaces the old one. **The ten heroes of the Ninja Village have an ability of their own:** see **The ten abilities of the Ninja Village**. The rest of this list is about the four that the other heroes give.
   - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas give a **Thunder Dash** (a burst up and forward, see **Lightning moves**) and swordsmen a **Speed Rush** (35% faster for 5 seconds). Sorcerers glide, in the air only. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
   - Until 2026-12-24 ninjas gave a double jump and swordsmen a dash. Everyone can do those now, so AsianPo wanted something else for these heroes. Nobody lost a hero or a slot.
-  - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
+  - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the ability) and `Pow1` to `Pow3` (its strength).
   - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
   - **The slots** (AsianPo's request) are see-through with only an outline, and big enough for the heroes to move in. The cooldown counts down in seconds below the slot, such as 3.4. Tested by Claude in the live place with one player: every number from start to end on all three abilities, and the layout on a simulated iPhone 7, between the thumbstick and the jump button.
   - Their animations and effects are in **How players move**.
@@ -585,6 +587,8 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 
 ### Shurikens in the Ninja Village
 
+**Switched off since 2026-12-26 (AsianPo's request), not deleted.** Set `group.ON` in `Shared/Simulation/Shurikens` to `true` to bring them back, and add their tip to `ReplicatedFirst/Loading/Tips` again. The beams of World 2 use the same attributes and still work. Older notes about shurikens describe how they were.
+
 Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). In the live place since version 183. AsianPo agreed to the line in `Shared/Simulation` and the change in `CarryService` (told to us by Crisp1237).
 
 - On the course of World 1 a puff of smoke appears beside the player, and 0.9 seconds later a shuriken flies out of it across where they are heading. The first smoke comes 1.5 seconds after they step onto the course, then one every 4 seconds.
@@ -697,6 +701,42 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `clic
   - Zigzag by eye. All ten stages by calculation: no houses in the way, and as long as before.
 - **Not tested:** people playing it, whole runs, several heroes, the squad on the new walls, the other stages with a robot, two or more players, a real phone, and the published game.
 
+#### The ten abilities of the Ninja Village
+
+Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-abilities`, on top of `fix-fall-reset`). **In the live place since 2026-12-26 (version 311), not published yet.** Where it differs from older notes, this is newer.
+
+| Hero (id) | Ability | What it does |
+|---|---|---|
+| Misunderstood Ninja (`MossScout`) | Rescue Rush | A short dash over a gap or past a hazard |
+| Pink Ninja (`PaperFox`) | Chakra Punch | Punches hazards out of the way |
+| The Chosen Ninja (`RookieNinja`) | Clone Boost | A clone throws the player up, also in the air |
+| Shy Ninja (`BambooBlade`) | Byakugan Focus | 5 seconds: shows where the player lands and what is coming |
+| Depressed Ninja (`BeetleGuard`) | Wire Shuriken | Pulls the player to a ledge nearby |
+| Zuna (`InkWitch`) | Heavenly Stomp | Blasts hazards away and throws the player high up |
+| Crow Ninja (`NightOwl`) | Crow Substitution | Back to the last safe place, with the carried heroes |
+| Raging Fox Ninja (`GearGuardian`) | Nine-Tails Rampage | 8 seconds: three times as fast, jumps twice as high |
+| Wood Ninja (`RootQueen`) | Deep Forest Emergence | 10 seconds: roots grow into a path to the next big roof |
+| Ancient Ninja (`MoonlitMaster`) | Perfect Susanoo | 10 seconds of flight inside a giant guardian. Jump goes up, slide goes down |
+
+- **Which hero has which** is `Ability` in `Shared/Fighters`. Names, times and cooldowns are in `Config.Abilities`, and all other numbers in `Simulation/Powers/Numbers`.
+- `Shared/Simulation/Powers` moves the player, on the server and the device. `PowerState` keeps what happens, in attributes that start with `Pw` on the `Humanoid`. `Places` finds ledges and safe places, and `Roots` makes the path.
+- **Hazards that they clear:** spinning bars, toads, the Lantern Maw, and the beams of World 2.
+- **On the device:** `PowerMoves` has the poses, `PowerEffects` the effects, `PowerRoots` the path, `PowerFocus` what Byakugan Focus shows, `PowerSounds` the sounds, and `PowerScreen` the impact frames. Low graphics turns the effects off, so the guardian can't be seen then either.
+- **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
+  - **The run timer and the Lantern Maw stand still meanwhile,** and the scene doesn't count for the best time.
+  - A new screen on the game's HUD has to go in the list `HUD` there, or it shows on top of the scene.
+- **The guardian** (`Client/PowerGuardian`) hits with its whole body: slowly back, through, and back into its fighting stance. The stances are in `STRIKES`, and the times below them. The player inside does the same.
+  - `ReplicatedStorage.GuardianModel` is its armour, made from about 1,000 small parts and only in the live place. **Don't delete or rename it.** To change the armour, change `sculpt`, run `bake()` in Edit mode, and look at it in the game. Without the model it is built from the small parts, which is slower.
+  - It rises over walls by itself while the player flies straight ahead.
+- **How animations should look** (AsianPo's rule, for every animation): over-exaggerated, clean, and always looking ready to attack.
+- **The squad** still goes by the class of a hero. Its skills have their own names now, because not every ninja has Thunder Dash any more: Trailblazer, Quick March, Safe Landing and Heavy Lifter.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors. The test put the abilities in the slots by itself:
+  - All ten with real keys. Nine of them on video in their final look, and Crow Substitution only in its first version.
+  - The three cutscenes with one or two carried heroes. The timer showed 136.7 seconds before and after the longest one. Mostly 50 to 60 frames per second, with single slow frames of about 20.
+  - Flying straight ahead for 331 studs with two heroes, over the high roofs.
+  - Both switches in Settings with real clicks, and a delivery with the abilities in the slots (the test moved the player to the safe zone).
+- **Not tested:** the sounds by ear, equipping them in the Heroes menu after the last changes, the last change to the fox's first pose by eye, whole runs, other worlds, reduced motion, a controller, touch, two or more players, a real phone, and the published game.
+
 #### Going home ends every move
 
 AsianPo reported that falling didn't reset the player. Fixed by AsianPo's Claude (`fix-fall-reset`, #129). **In the live place since 2026-12-26 (version 300), not published yet.**
@@ -779,10 +819,10 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squa
 
 | Ability | Skill | After evolving |
 |---|---|---|
-| Thunder Dash | Later stages are easier | Saves the squad from one fall in a row of stages |
-| Speed Rush | Trips are 15% shorter | A 25% chance of 2 more boxes |
-| Glide | +5% chance | Catches one box after a fall |
-| Heavy Lifter | +1 box | +3 boxes |
+| Trailblazer (ninjas) | Later stages are easier | Saves the squad from one fall in a row of stages |
+| Quick March (swordsmen) | Trips are 15% shorter | A 25% chance of 2 more boxes |
+| Safe Landing (sorcerers) | +5% chance | Catches one box after a fall |
+| Heavy Lifter (robots) | +1 box | +3 boxes |
 
 - **Training** costs Yen: 10 levels, 100 to 200,000 Yen, each +0.5% chance. **Relics** with Power help a little too.
 - **Evolving** merges copies into one hero: 10 Rare, 8 Epic, 5 Legendary, 3 Ascendant or 2 Arcane, with the hero itself. Only plain copies are used up: not trained, not in the house, not following, not in the hotbar and not on a trip. Their relics come back. It doesn't change the Yen that a hero earns.
@@ -1079,7 +1119,7 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
-- Abilities have cooldowns of 6 to 12 seconds, a dash has one of 2.5, and two heroes of the same class can't be equipped together. AsianPo didn't ask for any of these. Claude added them so that the harder parkours stay hard.
+- Abilities have cooldowns of 6 to 12 seconds, a dash has one of 2.5, and two heroes with the same ability can't be equipped together. AsianPo didn't ask for any of these. Claude added them so that the harder parkours stay hard.
 - Dash and double jump make every parkour easier. Should the parkours or the time limits get harder for that?
 
 **Decided:** levels unlock with Yen.
