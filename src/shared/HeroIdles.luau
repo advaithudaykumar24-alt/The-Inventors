@@ -12,6 +12,7 @@ export type Arm = {
 	Out: number?, -- away from the body
 	Shoulder: number?, -- studs the shoulder is drawn in
 	Raise: number?, -- studs the shoulder goes up, for a breath
+	Roll: number?, -- turns the fist around its own arm
 	-- For arms that lie across the chest, instead of all the others: the middle of the arm goes from one place
 	-- towards the other. Both are seen from the middle of the body.
 	From: Vector3?,
@@ -215,6 +216,27 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 			LeftFoot = Vector2.new(-0.54, 0.24),
 		}
 	end,
+
+	-- The Wood Ninja stands like an old tree: feet wide, and both hands at his waist all the time. A
+	-- loop of 4 seconds: one deep breath lifts his chest and shoulders, his weight goes from one leg
+	-- to the other, and his head tips to the side and comes back.
+	RootQueen = function(now)
+		local breath, late = wave(now, 4), wave(now, 4, -0.08)
+		local shift, lateShift = wave(now, 4, 0.2), wave(now, 4, 0.1)
+		local tip = sometimes(now - 0.9, 4, 2.6)
+		return {
+			Side = shift * 0.16,
+			Up = -0.2 + breath * 0.09,
+			Lean = 2 + breath * 4,
+			Sway = shift * -5,
+			Twist = lateShift * 6,
+			Head = Vector3.new(1 - late * 4, lateShift * -5, shift * 4 + tip * 13),
+			Right = { Forward = 36 - breath * 3, In = 40, Raise = 0.02 + late * 0.08 },
+			Left = { Forward = 36 - breath * 3, In = 40, Raise = 0.02 + late * 0.08 },
+			RightFoot = Vector2.new(0.78, 0.16),
+			LeftFoot = Vector2.new(-0.78, -0.2),
+		}
+	end,
 }
 
 local HeroIdles = {}
@@ -248,7 +270,7 @@ local function placeArm(torso: CFrame, arm: Arm, side: number): CFrame
 	end
 	local shoulder = CFrame.new(side * (ARM_SIDE - (arm.Shoulder or 0)), ARM_HEIGHT + (arm.Raise or 0), 0)
 	local swing = turn(arm.Forward or 0, side * (arm.In or 0), side * (arm.Out or 0))
-	return torso * shoulder * swing * CFrame.new(side * (1.5 - ARM_SIDE), -0.5, 0)
+	return torso * shoulder * swing * CFrame.new(side * (1.5 - ARM_SIDE), -0.5, 0) * turn(0, side * (arm.Roll or 0), 0)
 end
 
 -- From the hip to a foot that stays where it is, with the sole on the ground.
@@ -287,9 +309,8 @@ function HeroIdles.mix(from: Places, to: Places, share: number): Places
 	return mixed
 end
 
--- Where each limb of the rig is at this time, seen from its HumanoidRootPart.
-function HeroIdles.getPlaces(id: string, now: number): Places
-	local pose = IDLES[id](now)
+-- Where each limb of the rig is in this pose, seen from its HumanoidRootPart. Cutscenes use it too.
+function HeroIdles.place(pose: Pose): Places
 	local base = turn(0, pose.Turn or 0, 0)
 	local torso = base * CFrame.new(pose.Side or 0, pose.Up, 0) * turn(pose.Lean, pose.Twist or 0, pose.Sway or 0)
 	return lift({
@@ -300,6 +321,11 @@ function HeroIdles.getPlaces(id: string, now: number): Places
 		["Right Leg"] = placeLeg(base, torso, pose.RightFoot, 1),
 		["Left Leg"] = placeLeg(base, torso, pose.LeftFoot, -1),
 	}, pose.Lift or 0)
+end
+
+-- The same for the idle of a hero at this time.
+function HeroIdles.getPlaces(id: string, now: number): Places
+	return HeroIdles.place(IDLES[id](now))
 end
 
 -- What Templates wrote on a part about the limb it belongs to.

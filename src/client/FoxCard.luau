@@ -9,14 +9,13 @@
 -- fire with one outline. Places and sizes are shares of the card, from its top left corner.
 
 local GuiService = game:GetService("GuiService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local AbilityWatch = require(script.Parent:WaitForChild("AbilityWatch"))
 local Drawing = require(script.Parent:WaitForChild("Drawing"))
 local FoxEye = require(script.Parent:WaitForChild("FoxEye"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
@@ -26,7 +25,7 @@ local rgb = Color3.fromRGB
 local PI = math.pi
 local sin, cos = math.sin, math.cos
 local draw, createHolder, round, outline = Drawing.draw, Drawing.createHolder, Drawing.round, Drawing.outline
-local addGradient, cutTip, CIRCLE = Drawing.addGradient, Drawing.cutTip, Drawing.CIRCLE
+local addGradient, addDrop, cutTip, CIRCLE = Drawing.addGradient, Drawing.addDrop, Drawing.cutTip, Drawing.CIRCLE
 
 local INK, WHITE = UiStyle.Colors.Outline, UiStyle.Colors.White
 local GOLD, CREAM = rgb(255, 208, 64), rgb(255, 246, 206)
@@ -56,47 +55,6 @@ local FLAMES: { Flame } = {
 local SPARKS = 6 -- little flames that let go and float up
 local WISPS = 3 -- balls of foxfire that circle the card
 local STARS = { V2(-0.1, 0.42), V2(1.1, 0.08), V2(1.1, 0.6), V2(-0.05, 0.76), V2(0.62, -0.2) } -- where it twinkles
-
--- Counts the abilities this player uses, from the same attributes as AbilityPoses. A Robot has no
--- button: it helps with every hero that is picked up.
-local function watchAbilities(): () -> boolean
-	local player = Players.LocalPlayer
-	local function getNumber(item: Instance?, name: string): number
-		local value = item and item:GetAttribute(name)
-		return if type(value) == "number" then value else 0
-	end
-	local last: { [string]: number } = {}
-	-- Whether a number went up by more than least since the last time.
-	local function hasGrown(item: Instance?, name: string, least: number): boolean
-		local value = getNumber(item, name)
-		local before = last[name]
-		last[name] = value
-		return before ~= nil and value > before + least
-	end
-	return function(): boolean
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local isUsed = false
-		for _, class in { "Ninja", "Swordsman", "Sorcerer" } do
-			isUsed = hasGrown(root, `{class}Ready`, 1) or isUsed
-		end
-		if hasGrown(player, "StackCount", 0) then
-			for slot = 1, Config.AbilitySlots do
-				isUsed = isUsed or player:GetAttribute(`Ability{slot}`) == "Robot"
-			end
-		end
-		return isUsed
-	end
-end
-
--- A drop, with its tip up. A radius of 1 fits the holder. reach is how far away the tip is.
-local function addDrop(holder: Frame, radius: number, reach: number, color: Color3, order: number)
-	round(draw(holder, "Drop", V2(0.5, 0.5), V2(radius, radius) * 2, color, order), CIRCLE)
-	local half = math.asin(1 / reach)
-	local tall = radius * (reach - 1 / reach)
-	local tip = draw(holder, "Tip", V2(0.5, 0.5 - radius / reach - tall / 2), V2(radius * 2 * cos(half), tall), color, order)
-	cutTip(tip, 90, math.deg(half))
-end
 
 -- The layers of a flame, from the ink to the hot middle. Each has its own holder, so that it can share
 -- its layer with the other flames.
@@ -234,7 +192,7 @@ function FoxCard.dress(box: Frame)
 	local eye: FoxEye.Eye? = nil
 	local isOver = false -- the pointer, over the card
 	local burstAt, joltedAt = 0, -10
-	local hasUsedAbility = watchAbilities()
+	local hasUsedAbility = AbilityWatch.start()
 
 	local function hit()
 		if eye and eye.hit() then

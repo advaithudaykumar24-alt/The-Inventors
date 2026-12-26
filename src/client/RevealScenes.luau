@@ -1,11 +1,12 @@
 --!strict
 -- The cutscenes. Every Arcane hero has its own. Ascendant heroes share a short one in their own
--- colours, except the Raging Fox, which has FoxScene. Build makes the set and returns a function that moves it:
+-- colours, except the Raging Fox (FoxScene) and the Wood Ninja (ForestScene). Build makes the set and returns a function that moves it:
 --   t is the time in the scene, which stops at Time, when the hero is revealed
 --   r is the time since the reveal, or nil before it
 -- Everything is worked out from t and r, so a scene can be skipped at any moment.
 -- To add one, use the hero's id. Without one, a hero gets the shared scene.
 
+local ForestScene = require(script.Parent:WaitForChild("ForestScene"))
 local FoxScene = require(script.Parent:WaitForChild("FoxScene"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 
@@ -25,6 +26,9 @@ export type Scene = {
 	Title: string?, -- for heroes without a title in Shared/Fighters
 	-- The last shot: how much further away the camera is, how high it is, and how high it looks.
 	Shot: { Far: number, From: number, At: number }?,
+	Headline: string?, -- shown instead of the hero's name and title, with the rarity below it
+	-- For a hero who is in view before the reveal: how many seconds the last shot stays. There is no flash.
+	Stay: number?,
 }
 
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -41,6 +45,7 @@ end
 local scenes: { [string]: Scene } = {}
 
 scenes.GearGuardian = FoxScene
+scenes.RootQueen = ForestScene
 
 -- The moon rises over still water, and is cut in two.
 scenes.MoonlitMaster = {
@@ -694,7 +699,6 @@ local WHISPERS: { [string]: string } = {
 	HorizonKnight = "The horizon draws a line...",
 	CinderOracle = "The ashes remember a name...",
 	OrbitSentinel = "A signal from far above...",
-	RootQueen = "The roots are listening...",
 	MirageDancer = "Is that music, or the heat?",
 	GravityDuke = "Everything feels heavier...",
 	MirrorTwin = "Two smiles, one mirror...",
