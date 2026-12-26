@@ -46,7 +46,7 @@ local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scen
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
 
-type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number }
+type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Lucky: boolean? }
 
 local cardsGui = Instance.new("ScreenGui")
 cardsGui.Name = "HeroReveal"
@@ -217,7 +217,7 @@ local function playScene(hero: Delivered)
 		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Role} hero`
 		local chance = createLine("Chance", 0.855, 0.05, 24)
 		chance.TextColor3 = Colors.Yellow
-		chance.Text = `{rarity.Name}  •  {Economy.getStage(hero.Level, hero.Stage).Odds[place]}% chance{if hero.New then "  •  New!" else ""}`
+		chance.Text = `{rarity.Name}  •  {Economy.getOdds(hero.Level, hero.Stage, hero.Lucky == true)[place]}% chance{if hero.New then "  •  New!" else ""}`
 		local hint = createLine("Hint", 0.95, 0.04, 18)
 		local names = { { Label = name, At = 0.45 }, { Label = title, At = 0.8 }, { Label = chance, At = 1.1 } }
 		for _, line in names do

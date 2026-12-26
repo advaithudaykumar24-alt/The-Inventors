@@ -1,7 +1,7 @@
 --!strict
 -- For show only: what the mystery heroes do while they are carried. Each of the five has a habit of
 -- its own, by the place it gets from CarryPose: 1 in the arms, 2 and 3 in the box, 4 under the
--- right arm and 5 on top of the box. They look the same, so nothing here says who is inside.
+-- right arm and 5 on top of the box. With a gamepass, 6 to 8 are a tower on top of that one. They look the same, so nothing here says who is inside.
 --
 -- The heroes weigh nothing and can't be bumped into, so moving them changes nothing in the game.
 
@@ -16,7 +16,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local limb, body, mix, smooth = R6Pose.limb, R6Pose.body, R6Pose.mix, R6Pose.smooth
 
 local HERO = "CarriedFighter" -- and a number. CarryService names them.
-local ON_TOP = 5 -- the number of the one that sits on the box
+local ON_TOP = 5 -- the number of the one that sits on the box. The next ones sit on its head.
 local DRAW_DISTANCE = 120
 local LONGEST_FRAME = 1 / 20
 
@@ -103,6 +103,20 @@ local IDLES: { (now: number) -> R6Pose.Pose } = {
 		}
 	end,
 }
+-- The ones in the tower keep their balance, with both arms out. Each starts a little later.
+for place = 1, 3 do
+	table.insert(IDLES, function(now)
+		local sway = wave(now, 2.8, place * 0.2)
+		return {
+			Body = body(0, 0, sway * 4),
+			Head = body(4, wave(now, 5.6, place * 0.3) * 14, sway * -6),
+			RightArm = limb(8, 82 + sway * 16),
+			LeftArm = limb(8, -82 + sway * 16),
+			RightLeg = limb(0),
+			LeftLeg = limb(0),
+		}
+	end)
+end
 
 type Hero = {
 	Joints: { [Motor6D]: CFrame }, -- with their own C0
@@ -161,7 +175,7 @@ RunService:BindToRenderStep("CarriedIdles", Enum.RenderPriority.Character.Value,
 			if not hero then
 				continue
 			end
-			if not heroes[model] and index == ON_TOP then
+			if not heroes[model] and index >= ON_TOP then
 				hideLegs(model)
 			end
 			heroes[model] = hero

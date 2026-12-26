@@ -461,7 +461,7 @@ function HeroesPage.create(content: Frame, request: RemoteEvent): Page
 			local id = if fighter.Spot then `Placed/{fighter.Key}/{Widgets.getKind(fighter)}` else Widgets.getKind(fighter)
 			if fighter.Spot then
 				placed += 1
-				income += Economy.getIncome(fighter)
+				income += Widgets.getIncome(fighter)
 			else
 				waiting += 1
 			end

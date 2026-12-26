@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Luck = require(Shared:WaitForChild("Luck"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Catalog = require(script.Parent:WaitForChild("Catalog"))
 local Column = require(script.Parent:WaitForChild("Column"))
@@ -66,8 +67,10 @@ local function showStage(progress: number)
 	catalog.Column.Name.Text = `Stage {stage.Stage}`
 	catalog.Column.Kind.Text = stage.World
 	catalog.Column.Kind.TextColor3 = UiStyle.Themes.Teal.Bright
+	local odds, isLucky = Luck.getOdds(stage.Level, stage.Stage), Luck.isOn()
 	for index, chance in chances do
-		chance.Text = `{stage.Odds[index]}%`
+		chance.Text = `{odds[index]}%`
+		chance.TextColor3 = if isLucky and odds[index] > stage.Odds[index] then Colors.Green else Colors.White
 	end
 	if progress == playing then
 		catalog.About.Text = "You are playing this one."
@@ -153,6 +156,9 @@ for _, name in { "Progress", "PlayLevel", "PlayStage", "Yen" } do
 		end
 	end)
 end
+Luck.onChanged(function()
+	showStage(picked)
+end)
 open.Activated:Connect(function()
 	Menus.toggle("Levels")
 end)

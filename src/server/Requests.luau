@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local BuffService = require(script.Parent.BuffService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
@@ -83,6 +84,10 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 				PlayerData.setMusic(player, settings)
 			end
 		end
+	end,
+	-- For Robux. Roblox asks the player first.
+	BuyLuck = function(player)
+		BuffService.promptLuck(player)
 	end,
 	Buy = function(player, itemId)
 		local item = if type(itemId) == "string" then Economy.getShopItem(itemId) else nil

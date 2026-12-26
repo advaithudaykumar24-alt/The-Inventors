@@ -12,14 +12,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
+local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local SIZE = Vector2.new(98, 48)
 local SMALL_SCREEN = 500 -- pixels. Roblox makes its jump button smaller below this.
--- From the middle of the screen to the end of the hotbar, and from the bottom to the middle of its slots.
-local HOTBAR_END, HOTBAR_MIDDLE = 146, 74
+local HOTBAR_MIDDLE = 74 -- from the bottom of the screen to the middle of the hotbar's slots
 local HOTBAR_FULL, HOTBAR_SMALLEST = 600, 0.8 -- it is smaller in windows that aren't this high
 
 local player = Players.LocalPlayer
@@ -61,7 +61,7 @@ local function update()
 		-- Beside the hotbar.
 		local scale = math.clamp(screen.Y / HOTBAR_FULL, HOTBAR_SMALLEST, 1)
 		button.AnchorPoint = Vector2.new(0, 0.5)
-		button.Position = UDim2.new(0.5, HOTBAR_END * scale + 22, 1, -4 - HOTBAR_MIDDLE * scale)
+		button.Position = UDim2.new(0.5, Hotbar.getEnd() * scale + 22, 1, -4 - HOTBAR_MIDDLE * scale)
 	elseif math.min(screen.X, screen.Y) <= SMALL_SCREEN then
 		-- Above the jump button. Sprint is to its left.
 		button.AnchorPoint = Vector2.new(0.5, 1)
@@ -74,6 +74,7 @@ local function update()
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+player:GetAttributeChangedSignal("AbilitySlots"):Connect(update)
 update()
 
 Menus.onChanged(function(open)

@@ -2,6 +2,7 @@
 -- The right side of the Heroes menu: one hero as a big picture, with its relics, its numbers and the
 -- hotbar slot that its ability is in. It only shows things: taps go to the functions in Actions.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -143,23 +144,40 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	warm.Color = ColorSequence.new(Color3.fromRGB(240, 145, 52), Color3.fromRGB(250, 232, 78))
 	warm.Parent = hint
 	local slots: { { Button: TextButton, Icon: TextLabel } } = {}
-	for slot = 1, Config.AbilitySlots do
-		local share = 1 / Config.AbilitySlots
-		local room = (SIDE * 2 + GAP * (Config.AbilitySlots - 1)) * share
-		local place = UDim2.new((slot - 1) * share, SIDE + (slot - 1) * (GAP - room), 1, -FLOOR + 37)
-		local button = Widgets.createButton(info, `Slot{slot}`, UDim2.new(share, -room, 0, 30), place, Colors.Dark, 16)
+	for slot = 1, Config.MaxAbilitySlots do
+		local button = Widgets.createButton(info, `Slot{slot}`, UDim2.new(0.3, 0, 0, 30), UDim2.new(), Colors.Dark, 16)
 		local corner = button:FindFirstChildOfClass("UICorner")
 		if corner then
 			corner.CornerRadius = UDim.new(0, 6)
 		end
 		button.Text = tostring(slot)
 		local icon = UiStyle.icon(button, "star", "", 16)
-		icon.Position = UDim2.new(1, -20, 0.5, -8)
 		slots[slot] = { Button = button, Icon = icon }
 		button.Activated:Connect(function()
 			actions.tapSlot(slot)
 		end)
 	end
+
+	-- As many as the player has, next to each other. A gamepass gives more.
+	local player = Players.LocalPlayer
+	local function placeSlots()
+		local value = player:GetAttribute("AbilitySlots")
+		local count = if type(value) == "number" then value else Config.AbilitySlots
+		local share = 1 / count
+		local room = (SIDE * 2 + GAP * (count - 1)) * share
+		for slot, entry in slots do
+			local button = entry.Button
+			local isNarrow = count > Config.AbilitySlots
+			entry.Icon.Position = UDim2.new(1, if isNarrow then -10 else -20, 0.5, -8)
+			entry.Icon.TextSize = if isNarrow then 13 else 16
+			button.Visible = slot <= count
+			button.Size = UDim2.new(share, -room, 0, 30)
+			-- Its middle.
+			button.Position = UDim2.new((slot - 0.5) * share, SIDE + (slot - 1) * (GAP - room) - room / 2, 1, -FLOOR + 52)
+		end
+	end
+	player:GetAttributeChangedSignal("AbilitySlots"):Connect(placeSlots)
+	placeSlots()
 
 	local shownPicture = "" -- what the big picture shows, so it isn't made again every time
 	local function showPicture(fighter: OwnedFighter)
@@ -224,7 +242,7 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		local most = if power >= Config.MaxAbilityPower then " max" else ""
 		ability.Text = `{design.Name} x{math.floor(power * 100 + 0.5) / 100}{most}`
 		setBar((power - 1) / (Config.MaxAbilityPower - 1))
-		pills[1].Text = `{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
+		pills[1].Text = `{Widgets.shortNumber(Widgets.getIncome(fighter))}/s`
 		pills[2].Text = `x{math.floor(power * 100 + 0.5) / 100}`
 		pills[3].Text = if design.Cooldown > 0 then `{design.Cooldown}s` else "None"
 		hint.Text = if class == "Robot" then `{design.Hint}, in any slot` else `{design.Hint}, from the hotbar`

@@ -14,6 +14,7 @@ local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local PassService = require(script.Parent.PassService)
 local PlayerData = require(script.Parent.PlayerData)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
 local Trips = require(ReplicatedStorage.Shared.Simulation.Trips)
@@ -24,8 +25,9 @@ local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent --
 
 type Delivery = {
 	Stack: { Fighters.Fighter },
+	Lucky: { boolean }, -- for each hero in Stack, whether it was rolled with the 2x Luck buff
 	Models: { Model },
-	Dropped: { { Fighter: Fighters.Fighter, Model: Model, At: Vector3 } }, -- after tripping on a wet spot
+	Dropped: { { Fighter: Fighters.Fighter, Lucky: boolean, Model: Model, At: Vector3 } }, -- after tripping on a wet spot
 	LastTrip: number, -- the last trip, from Simulation/Trips
 	Character: Model,
 	EarliestFinish: number,
@@ -79,6 +81,11 @@ local function distanceTo(zone: BasePart, position: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
+-- A gamepass allows bigger stacks than the list has. Those pay as much for each hero as the last one.
+local function getStackMultiplier(count: number): number
+	return Config.StackMultipliers[math.min(count, #Config.StackMultipliers)]
+end
+
 local function getReward(player: Player, delivery: Delivery): number
 	local total = 0
 	if #delivery.Stack == 0 then
@@ -88,8 +95,8 @@ local function getReward(player: Player, delivery: Delivery): number
 		total += fighter.Reward * Config.Levels[fighter.Level].Income
 	end
 	local bonus = Config.DeliveryBonuses[PlayerData.getUpgrades(player).DeliveryBonus]
-	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward()
-	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
+	local multiplier = (if bonus then bonus.Multiplier else 1) * EventService.getReward() * PassService.getYen(player)
+	return math.floor(total * getStackMultiplier(#delivery.Stack) * multiplier)
 end
 
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
@@ -101,9 +108,12 @@ end
 local function getCarrySpeed(player: Player, delivery: Delivery): number
 	local slow = 0
 	for index, fighter in delivery.Stack do
+		if index > Config.MaxStack then
+			break -- the extra heroes of a gamepass weigh nothing, or nobody could finish in time
+		end
 		slow += if index == 1 then fighter.Slow else fighter.Slow * Config.ExtraSlowShare
 	end
-	for slot = 1, Config.AbilitySlots do
+	for slot = 1, Config.MaxAbilitySlots do
 		if player:GetAttribute(`Ability{slot}`) == "Robot" then
 			local power = player:GetAttribute(`AbilityPower{slot}`)
 			slow *= 1 - Config.Abilities.Robot.Strength * (if type(power) == "number" then power else 1)
@@ -166,12 +176,27 @@ local function getHit(root: BasePart): number
 	return if type(hit) == "number" then hit else 0
 end
 
+-- A carried hero never bumps into anything. The stack is really a tall column over the player's head,
+-- whatever CarryPose shows, so a solid one catches on roofs and pushes the player off ledges. Every
+-- hero has a Humanoid, which makes its torso solid when it joins the world. So call this after that:
+-- it also stops the Humanoid from doing it again.
+local function setSolid(model: Model, isSolid: boolean)
+	for _, item in model:GetDescendants() do
+		if item:IsA("Humanoid") then
+			item.EvaluateStateMachine = isSolid
+		elseif item:IsA("BasePart") then
+			item.CanCollide = isSolid and item.Name == "Torso" and item.Parent == model
+		end
+	end
+end
+
 -- A shuriken knocks one hero away, the last one that was picked up. The run ends with the last hero.
 local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid, root: BasePart, plot: MapBuilder.Plot)
 	if #delivery.Stack == 0 then
 		return
 	end
 	table.remove(delivery.Stack)
+	table.remove(delivery.Lucky)
 	local model = table.remove(delivery.Models)
 	local body = model and model.PrimaryPart
 	local joint = body and body:FindFirstChild("StackJoint")
@@ -180,6 +205,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 		joint:Destroy()
 		model.Name = "KnockedFighter"
 		model.Parent = Workspace
+		setSolid(model, true) -- so it bounces on the floor
 		-- It tumbles along beside the player for a moment, so they see it go.
 		body.AssemblyLinearVelocity = Vector3.new((if type(way) == "number" then way else 1) * 9, 34, root.AssemblyLinearVelocity.Z)
 		body.AssemblyAngularVelocity = Vector3.new(4, 3, 9)
@@ -207,7 +233,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 end
 
 -- Adds a hero to the top of the stack.
-local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.Fighter)
+local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.Fighter, isLucky: boolean)
 	local below = delivery.Models[#delivery.Models]
 	local support = if below then below.PrimaryPart :: BasePart else root
 	local offset = if below then NEXT_OFFSET else FIRST_OFFSET
@@ -224,8 +250,10 @@ local function addToStack(delivery: Delivery, root: BasePart, fighter: Fighters.
 	joint.C0 = offset
 	joint.Parent = body
 	model.Parent = delivery.Character
+	setSolid(model, false)
 
 	table.insert(delivery.Stack, fighter)
+	table.insert(delivery.Lucky, isLucky)
 	table.insert(delivery.Models, model)
 end
 
@@ -241,8 +269,10 @@ local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, r
 	local start = VillageData.Start
 	local at = Vector3.new(middle + spot[1], start.Y + spot[3], start.Z - spot[2])
 	local edge = spot[5] - 1.6 -- never too close to the edge of the roof
+	local before = #delivery.Dropped
+	local apart = 360 / math.max(before + #delivery.Stack, 5) -- degrees
 	for index, fighter in delivery.Stack do
-		local turn = math.rad(90 + (#delivery.Dropped + index - 1) * 72)
+		local turn = math.rad(90 + (before + index - 1) * apart)
 		local place = at + Vector3.new(math.clamp(math.cos(turn) * edge * 1.3, -edge, edge), 0.9, math.clamp(math.sin(turn) * edge * 1.3, -edge, edge))
 		local model = FighterModels.createMystery(true)
 		model.Name = "DroppedFighter"
@@ -254,12 +284,13 @@ local function dropAll(player: Player, delivery: Delivery, humanoid: Humanoid, r
 			end
 		end
 		model.Parent = Workspace
-		table.insert(delivery.Dropped, { Fighter = fighter, Model = model, At = place })
+		table.insert(delivery.Dropped, { Fighter = fighter, Lucky = delivery.Lucky[index], Model = model, At = place })
 	end
 	for _, model in delivery.Models do
 		model:Destroy()
 	end
 	table.clear(delivery.Stack)
+	table.clear(delivery.Lucky)
 	table.clear(delivery.Models)
 	delivery.TrippedAt = os.clock()
 	local speed = getCarrySpeed(player, delivery)
@@ -279,7 +310,7 @@ local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Human
 		if math.abs(offset.Y) < 6 and (offset * Vector3.new(1, 0, 1)).Magnitude < REACH then
 			dropped.Model:Destroy()
 			table.remove(delivery.Dropped, index)
-			addToStack(delivery, root, dropped.Fighter)
+			addToStack(delivery, root, dropped.Fighter, dropped.Lucky)
 			local speed = getCarrySpeed(player, delivery)
 			humanoid.WalkSpeed = speed
 			delivery.EarliestFinish = os.clock() + distanceTo(plot.SafeZone, root.Position) / (speed * FASTEST + DASH_ROOM)
@@ -307,7 +338,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	end
 
 	local delivery = deliveries[player]
-	if delivery and (delivery.Character ~= character or #delivery.Stack + #delivery.Dropped >= Config.MaxStack) then
+	if delivery and (delivery.Character ~= character or #delivery.Stack + #delivery.Dropped >= PassService.getMaxStack(player)) then
 		return
 	end
 
@@ -331,6 +362,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 	local current: Delivery = delivery
 		or {
 			Stack = {},
+			Lucky = {},
 			Models = {},
 			Dropped = {},
 			LastTrip = Trips.getCount(root),
@@ -341,7 +373,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 			EndsAt = Workspace:GetServerTimeNow() + runTime, -- later pickups don't extend it
 		}
 
-	addToStack(current, root, plot.Fighter)
+	addToStack(current, root, plot.Fighter, plot.Lucky == true)
 	deliveries[player] = current
 
 	local speed = getCarrySpeed(player, current)
@@ -398,12 +430,12 @@ local function checkPlayer(player: Player)
 		local reward = getReward(player, delivery)
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number } } = {}
+		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Lucky: boolean } } = {}
 		local index = PlayerData.getIndex(player)
-		for _, fighter in delivery.Stack do
+		for place, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
 			table.insert(delivered, { Id = fighter.Id, Modifier = modifier })
-			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage })
+			table.insert(shown, { Id = fighter.Id, Modifier = modifier, New = not index[fighter.Id], Level = plot.Level, Stage = plot.Stage, Lucky = delivery.Lucky[place] })
 			index[fighter.Id] = true
 		end
 
@@ -418,7 +450,7 @@ local function checkPlayer(player: Player)
 			end
 			local text = if count == 1
 				then `Delivered! +¥{reward}`
-				else `{count} heroes delivered! x{Config.StackMultipliers[count]} bonus! +¥{reward}`
+				else `{count} heroes delivered! x{getStackMultiplier(count)} bonus! +¥{reward}`
 			notify:FireClient(player, "Success", text)
 		end
 		return
@@ -456,7 +488,7 @@ local function onPlayerAdded(player: Player)
 	end)
 	-- These change when the save loads, a boost is bought or a hero's ability is equipped.
 	local boosts = { "SpeedLevel", "JumpLevel" }
-	for slot = 1, Config.AbilitySlots do
+	for slot = 1, Config.MaxAbilitySlots do
 		table.insert(boosts, `Ability{slot}`)
 		table.insert(boosts, `AbilityPower{slot}`)
 	end
@@ -482,6 +514,11 @@ function CarryService.start(map: MapBuilder.Map)
 		for player, delivery in deliveries do
 			showStack(player, delivery)
 		end
+	end)
+
+	-- A gamepass can make a stack worth more.
+	PassService.onChanged(function(player)
+		showStack(player, deliveries[player])
 	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)

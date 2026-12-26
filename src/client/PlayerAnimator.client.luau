@@ -131,7 +131,7 @@ local function hasStarted(someone: Someone, name: string): boolean
 end
 
 local function hasRobot(owner: Player): boolean
-	for slot = 1, Config.AbilitySlots do
+	for slot = 1, Config.MaxAbilitySlots do
 		if owner:GetAttribute(`Ability{slot}`) == "Robot" then
 			return true
 		end

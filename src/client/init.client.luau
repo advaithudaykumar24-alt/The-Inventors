@@ -22,8 +22,7 @@ ShopMenus.start(Shared:WaitForChild("Request") :: RemoteEvent)
 HousePanel.start(Shared:WaitForChild("Request") :: RemoteEvent, Shared:WaitForChild("Inventory") :: RemoteEvent)
 
 -- Hide pickup prompts once the player can't carry any more. The server checks this too.
--- Until Config.MaxStack exists, the limit is one fighter.
-local maxStack: number = (Config :: any).MaxStack or 1
+-- PassService sets MaxStack, because a gamepass raises it.
 
 local function updatePrompts()
 	local stackCount = player:GetAttribute("StackCount")
@@ -31,10 +30,12 @@ local function updatePrompts()
 		then stackCount
 		elseif player:GetAttribute("Carrying") then 1
 		else 0
-	ProximityPromptService.Enabled = count < maxStack
+	local most = player:GetAttribute("MaxStack")
+	ProximityPromptService.Enabled = count < (if type(most) == "number" then most else Config.MaxStack)
 end
 player:GetAttributeChangedSignal("StackCount"):Connect(updatePrompts)
 player:GetAttributeChangedSignal("Carrying"):Connect(updatePrompts)
+player:GetAttributeChangedSignal("MaxStack"):Connect(updatePrompts)
 updatePrompts()
 
 print(`[{Config.GameName}] Client started`)

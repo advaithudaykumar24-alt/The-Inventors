@@ -1,6 +1,6 @@
 --!strict
 -- The buttons on the left side of the screen, in one tidy block: the wide Heroes button, small tiles
--- below it, and a little gear in the corner. Yen is above the hotbar. Each menu's own script adds its
+-- below it, the wide Shop button, and a little gear in the corner. Yen is above the hotbar. Each menu's own script adds its
 -- button here.
 
 local Players = game:GetService("Players")
@@ -18,6 +18,8 @@ local White, Black = Colors.White, Color3.new()
 -- Pixels. Sizes are without the dark line around a button.
 local TILE, GAP = 52, 6
 local WIDTH, MAIN_HEIGHT = TILE * 2 + GAP, 44
+local TILES_HEIGHT = MAIN_HEIGHT + (TILE + GAP) * 2 -- with the Heroes button
+local HEIGHT = TILES_HEIGHT + GAP + MAIN_HEIGHT
 local GEAR = 34
 local OUTLINE = 2
 local LEFT = 9 -- from the side of the screen
@@ -33,7 +35,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local frame = Instance.new("Frame")
 frame.Name = "Buttons"
-frame.Size = UDim2.fromOffset(WIDTH, MAIN_HEIGHT + (TILE + GAP) * 2)
+frame.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 frame.BackgroundTransparency = 1
 frame.Parent = gui
 
@@ -57,11 +59,16 @@ local function place()
 	-- Computers have the chat above the buttons, and phones the thumbstick below them. All of it stands
 	-- on whole pixels, for the fine pattern.
 	local isSmall = height < SMALL_SCREEN
-	local top = math.round(height * (if isSmall then 0.4 else 0.5) - frame.Size.Y.Offset / 2)
+	local top = math.round(height * 0.5 - TILES_HEIGHT / 2)
+	if isSmall then
+		top = math.max(math.round(height * 0.4 + TILES_HEIGHT / 2) - HEIGHT, 4)
+	end
 	frame.Position = UDim2.fromOffset(LEFT, top)
 	if corner then
-		local y = if isSmall then top - GEAR - GAP else height - GEAR - 9
-		corner.Position = UDim2.fromOffset(LEFT + GEAR / 2, y + GEAR / 2)
+		-- On a phone there is only room for it beside the Heroes button.
+		local x = if isSmall then LEFT + WIDTH + GAP else LEFT
+		local y = if isSmall then top + (MAIN_HEIGHT - GEAR) / 2 else height - GEAR - 9
+		corner.Position = UDim2.fromOffset(x + GEAR / 2, y + GEAR / 2)
 	end
 	-- Above the heads of the heroes in Hotbar, which is smaller on small screens too.
 	yen.Position = UDim2.new(0.5, 0, 1, -20 - 116 * math.clamp(height / 600, 0.8, 1))
@@ -235,9 +242,9 @@ end
 
 local moving: { (time: number) -> () } = {}
 
--- The wide button on top. Light travels across it all the time.
-function Dock.addMain(name: string, icon: string, sign: string, theme: UiStyle.Theme): TextButton
-	local button = addButton(frame, name, Vector2.new(WIDTH, MAIN_HEIGHT), UDim2.new(), theme)
+-- A wide button. Light travels across it all the time.
+local function addWide(name: string, icon: string, sign: string, theme: UiStyle.Theme, y: number): TextButton
+	local button = addButton(frame, name, Vector2.new(WIDTH, MAIN_HEIGHT), UDim2.fromOffset(0, y), theme)
 	local middle = addMiddle(button)
 	addPattern(middle, Vector2.new(WIDTH - INSET * 2, MAIN_HEIGHT - INSET * 2), WIDE, theme)
 	local rays = UiStyle.addRays(button, UDim2.fromOffset(25, MAIN_HEIGHT / 2), 78, 5, 0.75, Color3.fromRGB(255, 200, 110), Color3.fromRGB(255, 80, 80))
@@ -274,6 +281,16 @@ function Dock.addMain(name: string, icon: string, sign: string, theme: UiStyle.T
 		rays.Rotation = time / RAY_TURN % 1 * 360
 	end)
 	return button
+end
+
+-- The wide button on top.
+function Dock.addMain(name: string, icon: string, sign: string, theme: UiStyle.Theme): TextButton
+	return addWide(name, icon, sign, theme, 0)
+end
+
+-- The wide button below the tiles.
+function Dock.addBottom(name: string, icon: string, sign: string, theme: UiStyle.Theme): TextButton
+	return addWide(name, icon, sign, theme, HEIGHT - MAIN_HEIGHT)
 end
 
 -- A small tile with an icon and its name. at counts from 1, left to right and down. The icons are in

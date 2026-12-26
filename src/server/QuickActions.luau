@@ -10,6 +10,7 @@ local Surfaces = require(ReplicatedStorage.Shared.Surfaces)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local HouseService = require(script.Parent.HouseService)
 local MapBuilder = require(script.Parent.MapBuilder)
+local PassService = require(script.Parent.PassService)
 local PlayerData = require(script.Parent.PlayerData)
 
 local equipEvent = ReplicatedStorage.Shared:WaitForChild("EquipBest") :: RemoteEvent
@@ -197,7 +198,7 @@ local function equipBest(player: Player)
 	if moved == 0 then
 		notify:FireClient(player, "Success", "Your best heroes are already in the house!")
 	else
-		notify:FireClient(player, "Success", `Best heroes placed! +¥{withCommas(math.floor(after - before))}/s`)
+		notify:FireClient(player, "Success", `Best heroes placed! +¥{withCommas(math.floor((after - before) * PassService.getYen(player)))}/s`)
 	end
 end
 

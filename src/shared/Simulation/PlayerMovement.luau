@@ -23,6 +23,9 @@ group.Actions = {
 	{ Name = "Ability1Action", Keys = { Enum.KeyCode.One, Enum.KeyCode.ButtonL1 } },
 	{ Name = "Ability2Action", Keys = { Enum.KeyCode.Two, Enum.KeyCode.ButtonR1 } },
 	{ Name = "Ability3Action", Keys = { Enum.KeyCode.Three, Enum.KeyCode.ButtonY } },
+	-- Only with a gamepass. HouseService never gives other players an ability in these.
+	{ Name = "Ability4Action", Keys = { Enum.KeyCode.Four, Enum.KeyCode.DPadLeft } },
+	{ Name = "Ability5Action", Keys = { Enum.KeyCode.Five, Enum.KeyCode.DPadRight } },
 }
 
 -- What the player stands on.

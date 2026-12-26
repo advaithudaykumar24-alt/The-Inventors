@@ -67,6 +67,7 @@ return {
 	-- holds one owned hero, and two heroes of the same class can't be equipped together.
 	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
 	AbilitySlots = 3,
+	MaxAbilitySlots = 5, -- with the gamepass in Shared/Passes
 	Abilities = {
 		Ninja = { Name = "High Jump", Sign = "跳", Hint = "Jump much higher for 5 seconds", Strength = 0.5, Time = 5, Cooldown = 12 }, -- how much higher
 		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster

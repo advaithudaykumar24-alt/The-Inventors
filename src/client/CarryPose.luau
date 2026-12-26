@@ -1,7 +1,8 @@
 --!strict
 -- How players hold the heroes they carry: the first in both arms, two in a wooden box on their back,
 -- where they peek out of the doors, and the fifth on top of the box. With four or more there is one
--- under each arm. The more weight on their back, the deeper they crouch.
+-- under each arm. Players with a gamepass can carry more, in a tower on top of the fifth. The more
+-- weight on their back, the deeper they crouch.
 --
 -- For show only, on every player's own device. CarryService decides who carries what, and joins the
 -- heroes in a tower overhead. PlayerAnimator calls this just before each frame is drawn: it bends the
@@ -16,11 +17,12 @@ local limb, body, bend = R15Pose.limb, R15Pose.body, R15Pose.bend
 
 local HERO = "CarriedFighter" -- and a number. CarryService names them.
 local JOINT = "StackJoint"
-local MOST = 5
+local MOST = 8
 -- Carried heroes are drawn smaller, or they would hide the player and not fit in the box.
-local SIZES = { 0.75, 0.41, 0.41, 0.75, 0.6 }
+local SIZES = { 0.75, 0.41, 0.41, 0.75, 0.6, 0.52, 0.46, 0.4 }
 local FEET = 2.95 -- studs from the middle of a hero of normal size to its feet
 local LAP = 1.9 -- and to where it sits. Everything lower is hidden on top of the box.
+local HEAD = 2.1 -- and to the top of its head, where the next one of the tower sits
 
 -- By the number of heroes: how far the body leans forwards, in degrees, how far it sinks, and how
 -- far the hips go back, in studs.
@@ -130,13 +132,22 @@ function CarryPose.drop(character: Model)
 end
 
 
-local function getPlace(index: number, count: number): CFrame
+-- lean is how far the chest leans forward.
+local function getPlace(index: number, count: number, lean: number): CFrame
 	if index == 1 or index == 4 then
 		if count < 4 then
 			return IN_ARMS
 		end
 		local side = if index == 1 then -1 else 1
 		return CFrame.new(UNDER_ARM.X * side, UNDER_ARM.Y, UNDER_ARM.Z) * UNDER_ARM.Rotation
+	end
+	if index > 5 then
+		-- Straight up, however far the body leans.
+		local up = 0
+		for below = 5, index - 1 do
+			up += HEAD * SIZES[below] + LAP * SIZES[below + 1]
+		end
+		return CFrame.new(getPlace(5, count, lean).Position + CFrame.Angles(lean, 0, 0):VectorToWorldSpace(Vector3.yAxis * up))
 	end
 	if index == 5 then
 		return BOX * CFrame.new(0, HEIGHT / 2 + LID + LAP * SIZES[index], 0.1)
@@ -212,7 +223,7 @@ function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body,
 
 	-- Move everything a little closer to where it should be.
 	local step = math.min(deltaTime, 1 / 30)
-	local goal = CROUCHES[count]
+	local goal = CROUCHES[math.min(count, #CROUCHES)]
 	local push = (Vector3.new(goal.Lean, goal.Sink, goal.Back) - carrier.Crouch) * STIFF - carrier.CrouchSpeed * DAMPING
 	carrier.CrouchSpeed += push * step
 	carrier.Crouch += carrier.CrouchSpeed * step
@@ -253,7 +264,7 @@ function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body,
 		local place = carrier.Places[hero]
 		if not place then
 			place = chest:Inverse() * tower * joint.C0 -- where CarryService put it
-			if index == 5 then
+			if index >= 5 then
 				local middle = (hero.PrimaryPart :: BasePart).CFrame
 				for _, part in hero:GetChildren() do
 					if part:IsA("BasePart") and middle:PointToObjectSpace(part.Position).Y < -LAP then
@@ -264,9 +275,9 @@ function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body,
 			hero:ScaleTo(SIZES[index])
 		end
 		tower = tower * joint.C0
-		place = place:Lerp(getPlace(index, count), closer)
+		place = place:Lerp(getPlace(index, count, lean), closer)
 		carrier.Places[hero] = place
-		local level = if index == 1 or index == 4 then CFrame.Angles(lean, 0, 0) else CFrame.identity
+		local level = if index == 1 or index == 4 or index > 5 then CFrame.Angles(lean, 0, 0) else CFrame.identity
 		local at = chest * CFrame.new(place.Position) * level * place.Rotation
 		joint.C0 = before:Inverse() * at
 		before = at

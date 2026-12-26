@@ -46,6 +46,21 @@ function Economy.getStage(level: number, stage: number): Stage
 	return Economy.Stages[Economy.getProgress(level, stage)]
 end
 
+-- The percent chance of each rarity on a stand. With luck, Legendary and everything above it is twice
+-- as likely. Epic is too, as far as there is room, and Rare is what is left.
+function Economy.getOdds(level: number, stage: number, isLucky: boolean): { number }
+	local odds = table.clone(Economy.getStage(level, stage).Odds)
+	if isLucky then
+		local left = 100
+		for index = #odds, 2, -1 do
+			odds[index] = math.min(odds[index] * 2, left)
+			left = math.round((left - odds[index]) * 100) / 100
+		end
+		odds[1] = left
+	end
+	return odds
+end
+
 -- In the order the shop shows them.
 Economy.Shop = {
 	{
