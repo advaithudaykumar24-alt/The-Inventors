@@ -1,10 +1,14 @@
 --!strict
--- What the cutscene of the Raging Fox sounds like, on this device only. HeroReveal says what is
--- happening in the attributes of its ScreenGui, and MOMENTS says what plays then.
+-- What the cutscenes of the Raging Fox and the Wood Ninja sound like, on this device only. HeroReveal
+-- says what is happening in the attributes of its ScreenGui, and SCENES says what plays then.
 --
 -- The songs of Client/Music make way for it: they fade out when the card starts to shake, and come
 -- back after it. The ominous music belongs to the scene, just like its sound effects. So players who
 -- turned the songs of the game off hear it too.
+--
+-- Two sounds of the Wood Ninja can be changed in Studio without any code: Landing and Summon in
+-- SoundService.WoodNinjaSounds. Change the SoundId, Volume or PlaybackSpeed there, or put another Sound
+-- with the same name in its place. Without that folder, the ones below play.
 --
 -- All of it is free, from official Creator Store accounts. It is listed here instead of in
 -- Shared/Sounds, because that list is Crisp1237's. The volumes come from measuring, not from listening.
@@ -13,10 +17,12 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-local HERO = "GearGuardian"
 local LOUDNESS = 0.55 -- of everything. This makes the hits about as loud as an Arcane relic from a crate.
 
-type Sound = { Title: string, Asset: string, Volume: number, Creator: string }
+local STUDIO = "WoodNinjaSounds" -- the folder with the sounds that can be changed in Studio
+
+-- Studio is the name of the Sound in that folder that is used instead.
+type Sound = { Title: string, Asset: string, Volume: number, Creator: string, Studio: string? }
 local SOUNDS = {
 	-- Music: one until the reveal, and one from there
 	Dread = { Title = "Mark Of The Beast", Asset = "rbxassetid://1845126750", Volume = 0.55, Creator = "APMOfficial" },
@@ -45,12 +51,31 @@ local SOUNDS = {
 	Boom = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125402735", Volume = 1.2, Creator = "ProSoundEffects" },
 	Fire = { Title = "Fire Whoosh 1 (SFX)", Asset = "rbxassetid://9114439212", Volume = 0.9, Creator = "ProSoundEffects" },
 	Flare = { Title = "Fire Whoosh 1 (SFX)", Asset = "rbxassetid://9114439212", Volume = 0.7, Creator = "ProSoundEffects" },
+	-- The Wood Ninja. Some recordings are in here more than once, because they overlap.
+	CardCreak = { Title = "Wood Creak Intense Cracking Splintering 2 (SFX)", Asset = "rbxassetid://9120831677", Volume = 0.45, Creator = "ProSoundEffects" },
+	Birds = { Title = "Birds Park 2 (SFX)", Asset = "rbxassetid://9113444360", Volume = 0.6, Creator = "ProSoundEffects" },
+	LeavesOne = { Title = "Foliage Movement 1 (SFX)", Asset = "rbxassetid://9114518077", Volume = 0.7, Creator = "ProSoundEffects" },
+	LeavesTwo = { Title = "Foliage Movement 2 (SFX)", Asset = "rbxassetid://9114518070", Volume = 0.35, Creator = "ProSoundEffects" },
+	RootsGrow = { Title = "Wood Crack Thick Splintering Bursts Creaking (SFX)", Asset = "rbxassetid://9126239755", Volume = 0.6, Creator = "ProSoundEffects" },
+	Leap = { Title = "Whooshes Fast Wipes Quick Airy Slices 3 (SFX)", Asset = "rbxassetid://9120704978", Volume = 0.7, Creator = "ProSoundEffects" },
+	Spin = { Title = "Whoosh Heavy Punches 3 (SFX)", Asset = "rbxassetid://9120729007", Volume = 0.8, Creator = "ProSoundEffects" },
+	Kick = { Title = "Fist Hit Palm 5 (SFX)", Asset = "rbxassetid://9114456898", Volume = 0.8, Creator = "ProSoundEffects" },
+	Landing = { Title = "Body Fall 1 (SFX)", Asset = "rbxassetid://9113469292", Volume = 1, Creator = "ProSoundEffects", Studio = "Landing" },
+	LandingBoom = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125403433", Volume = 0.9, Creator = "ProSoundEffects" },
+	LandingRocks = { Title = "Deep Impacts 7 (SFX)", Asset = "rbxassetid://9114036511", Volume = 0.8, Creator = "ProSoundEffects" },
+	Rustle = { Title = "Foliage Movement 1 (SFX)", Asset = "rbxassetid://9114518077", Volume = 0.7, Creator = "ProSoundEffects" }, -- its card
+	Summon = { Title = "Deep Gaia Rolling Impact 3", Asset = "rbxassetid://1841354543", Volume = 1, Creator = "APMOfficial", Studio = "Summon" },
+	GuardianWood = { Title = "Wood Crack Thick Splintering Bursts Creaking (SFX)", Asset = "rbxassetid://9126239755", Volume = 0.8, Creator = "ProSoundEffects" },
+	SettleThud = { Title = "Boom Impact Deep Distant Thumping Hits Boomi (SFX)", Asset = "rbxassetid://9125403433", Volume = 0.9, Creator = "ProSoundEffects" },
+	Gong = { Title = "Gong Hit Resonant Trail 1 (SFX)", Asset = "rbxassetid://9114630316", Volume = 0.7, Creator = "ProSoundEffects" },
 } :: { [string]: Sound }
 
 -- From skips the quiet start of a recording, and After waits. A Speed below 1 is slower and deeper.
+-- From doesn't count for another recording that was picked in Studio.
 type Play = { Sound: string, From: number?, After: number?, Speed: number? }
 -- What plays at each moment. A moment with more than one list takes the next one every time.
-local MOMENTS: { [string]: { { Play } } } = {
+type Moments = { [string]: { { Play } } }
+local FOX: Moments = {
 	Shake = { { { Sound = "Bang", From = 0.4 }, { Sound = "Flare", From = 1.2 }, { Sound = "Rattle", From = 0.3, After = 0.5 } } },
 	Buildup = { { { Sound = "Dread", From = 0.25 } } },
 	Heart = { { { Sound = "HeartOne" }, { Sound = "HeartTwo", After = 0.17, Speed = 0.85 } } },
@@ -69,6 +94,20 @@ local MOMENTS: { [string]: { { Play } } } = {
 	Reveal = { { { Sound = "Boom" }, { Sound = "Fire", From = 1.2 }, { Sound = "Gate" } } },
 	Flip = { { { Sound = "Flare", From = 1.2 } } }, -- the flames of its card
 }
+local FOREST: Moments = {
+	Shake = { { { Sound = "CardCreak", Speed = 0.8 } } },
+	Stir = { { { Sound = "Birds", From = 2 }, { Sound = "LeavesOne" } } },
+	Leap = { { { Sound = "Leap" }, { Sound = "LeavesTwo" } } },
+	Kick = { { { Sound = "Kick", Speed = 0.8 } } },
+	Spin = { { { Sound = "Spin" } } },
+	Land = { { { Sound = "Landing" }, { Sound = "LandingBoom" }, { Sound = "LandingRocks" } } },
+	Pulse = { { { Sound = "Summon", From = 0.36 }, { Sound = "RootsGrow" } } },
+	Guardian = { { { Sound = "GuardianWood", Speed = 0.7 } } },
+	Reveal = { { { Sound = "SettleThud" }, { Sound = "Gong", After = 0.4, Speed = 0.8 } } },
+	Flip = { { { Sound = "Rustle" } } }, -- the leaves of its card
+}
+-- By the id of the hero
+local SCENES: { [string]: Moments } = { GearGuardian = FOX, RootQueen = FOREST }
 
 local output = Instance.new("AudioDeviceOutput")
 output.Name = "RevealOutput"
@@ -107,11 +146,38 @@ for name, look in SOUNDS do
 	connect(sound, before)
 	sounds[name] = sound
 end
-for fader, moment in { [after] = "Reveal", [card] = "Flip" } do
-	for _, item in MOMENTS[moment][1] do
-		local wire = sounds[item.Sound]:FindFirstChildWhichIsA("Wire")
-		if wire then
-			wire.TargetInstance = fader
+
+-- What was picked in Studio. It is read before every scene, so changes in the middle of a playtest count too.
+type Pick = { Volume: number, Speed: number, IsOther: boolean }
+local picks: { [string]: Pick } = {}
+local function readPicks()
+	local folder = SoundService:FindFirstChild(STUDIO)
+	for name, look in SOUNDS do
+		local own = if folder and look.Studio then folder:FindFirstChild(look.Studio) else nil
+		local pick = { Volume = look.Volume, Speed = 1, IsOther = false }
+		if own and (own:IsA("Sound") or own:IsA("AudioPlayer")) then
+			local asset: string = if own:IsA("Sound") then own.SoundId else own.Asset
+			pick.Volume = math.clamp(own.Volume, 0, 3) -- an AudioPlayer can't be louder
+			pick.Speed = own.PlaybackSpeed
+			pick.IsOther = string.match(asset, "%d+") ~= string.match(look.Asset, "%d+")
+			local wanted = if pick.IsOther then asset else look.Asset
+			if sounds[name].Asset ~= wanted then
+				sounds[name].Asset = wanted
+			end
+		end
+		picks[name] = pick
+	end
+end
+readPicks() -- already here, so they have time to load
+local cardSounds: { [string]: boolean } = {} -- these go on after the scene
+for _, moments in SCENES do
+	for fader, moment in { [after] = "Reveal", [card] = "Flip" } do
+		for _, item in if moments[moment] then moments[moment][1] else {} do
+			cardSounds[item.Sound] = cardSounds[item.Sound] or moment == "Flip"
+			local wire = sounds[item.Sound]:FindFirstChildWhichIsA("Wire")
+			if wire then
+				wire.TargetInstance = fader
+			end
 		end
 	end
 end
@@ -132,18 +198,20 @@ local function fade(item: AudioFader | AudioPlayer, volume: number, duration: nu
 end
 
 local isPlaying = false
+local moments: Moments = {} -- of the hero whose scene is on
 local part = 0 -- goes up at the start, the reveal and the end, so sounds that were still waiting stay silent
 local counts: { [string]: number } = {}
 
 local function play(item: Play)
 	local sound = sounds[item.Sound]
-	sound.PlaybackSpeed = item.Speed or 1
-	sound.TimePosition = item.From or 0
+	local pick = picks[item.Sound]
+	sound.PlaybackSpeed = (item.Speed or 1) * pick.Speed
+	sound.TimePosition = if pick.IsOther then 0 else item.From or 0
 	sound:Play()
 end
 
 local function playMoment(moment: string)
-	local lists = MOMENTS[moment]
+	local lists = moments[moment]
 	if not lists then
 		return
 	end
@@ -163,13 +231,15 @@ local function playMoment(moment: string)
 	end
 end
 
-local function start()
+local function start(scene: Moments)
 	isPlaying = true
+	moments = scene
 	part += 1
 	table.clear(counts)
+	readPicks()
 	for name, sound in sounds do
 		sound:Stop()
-		fade(sound, SOUNDS[name].Volume, 0.01)
+		fade(sound, picks[name].Volume, 0.01)
 	end
 	fade(before, LOUDNESS, 0.01)
 	fade(after, LOUDNESS, 0.01)
@@ -186,7 +256,7 @@ local function stop()
 	task.delay(1.6, function()
 		if part == current then
 			for name, sound in sounds do
-				if name ~= "Flare" then
+				if not cardSounds[name] then
 					sound:Stop()
 				end
 			end
@@ -197,14 +267,15 @@ end
 local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("HeroReveal")
 gui:GetAttributeChangedSignal("Moments"):Connect(function()
 	local moment = gui:GetAttribute("Moment") :: string
-	local isFox = gui:GetAttribute("Hero") == HERO
-	if moment == "Shake" and isFox then
-		start()
+	local scene = SCENES[gui:GetAttribute("Hero") or ""]
+	if moment == "Shake" and scene then
+		start(scene)
 	elseif moment == "End" or moment == "Flip" or moment == "Cards" then
 		if isPlaying then
 			stop() -- a scene that failed has no End
 		end
-		if moment == "Flip" and isFox then
+		if moment == "Flip" and scene then
+			moments = scene
 			playMoment(moment)
 		end
 		return
