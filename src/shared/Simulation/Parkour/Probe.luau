@@ -195,6 +195,19 @@ function Probe.chainAhead(place: Vector3, reach: number): Chain?
 	return nil
 end
 
+-- The chain that someone on the roof before it is about to jump into. far is how far ahead its first seal can be, and
+-- side how far beside its middle they can stand.
+function Probe.chainBefore(place: Vector3, far: number, side: number): Chain?
+	for _, chain in chains do
+		local away = chain.Spots[1] - place
+		local ahead = away:Dot(chain.Way)
+		if ahead > 0 and ahead < far and math.abs(away.Y) < 7 and math.abs((chain.Exit - place):Dot(chain.Way:Cross(UP))) < side then
+			return chain
+		end
+	end
+	return nil
+end
+
 -- The chain that has this place in it.
 function Probe.chainWith(place: Vector3): Chain?
 	for _, chain in chains do

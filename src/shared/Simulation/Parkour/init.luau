@@ -88,9 +88,10 @@ local MOVES = {
 	Zip = 10, -- A and B: the ends of the line, C.X: the speed
 	Stumble = 11, -- a bad landing. A.X: how long
 	Bail = 12, -- a fall. A: the speed over the ground
-	Seals = 13, -- from seal to seal. A and B: from where to where, C: which seal, its key, and the answer, D: the seconds, and how many were perfect
+	Seals = 13, -- charges up before the seals. A: where they stand, B: the first seal, C: which key it is now, and its number in Keys, D: the seconds for all of them, and 1 on a roof
 	Soar = 14, -- the big leap over a gorge. A and B: from where to where, C: how high, the key, and the answer, D: the seconds, and how much time slows down (0 without the film)
 	HeroLand = 15, -- how it ends: on one knee and one hand. A: the speed over the ground, B: the answer, and 1 without the film
+	Bolt = 16, -- shoots through all seals as lightning. A: from where, B: the first seal, C.X: 1 if it was perfect, D: the seconds
 }
 group.Moves = MOVES
 -- How a quick time event went. Parries are 10 more.
@@ -101,10 +102,10 @@ local RESULTS = group.Results
 local OWN = {
 	[MOVES.Vault] = true, [MOVES.PullUp] = true, [MOVES.Climb] = true, [MOVES.Hang] = true, [MOVES.WallRun] = true,
 	[MOVES.Slide] = true, [MOVES.Roll] = true, [MOVES.Swing] = true, [MOVES.Zip] = true, [MOVES.Bail] = true,
-	[MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true,
+	[MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true, [MOVES.Bolt] = true,
 }
 -- Nothing else can be done during these.
-local QUIET = { [MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true }
+local QUIET = { [MOVES.Seals] = true, [MOVES.Soar] = true, [MOVES.HeroLand] = true, [MOVES.Bolt] = true }
 
 -- In PkKeys. The first five are keys that were held in the last step.
 local JUMP, ROLL, TRICK, DASH = 1, 2, 4, 8
@@ -112,7 +113,7 @@ local STEPPED_OFF = 16 -- left the ground without a jump
 local HIGHER = 32 -- still holds the jump that they left the ground with
 local TOOK_JUMP = 64 -- this press of the jump key was used here, so it is no double jump
 local FRESH = 128 -- touched a wall, bar or line, which gives the double jump back
-local MISSED = 256 -- missed a seal in this jump
+local MISSED = 256 -- pressed a wrong key at the seals in this jump
 local QUICK = 512
 
 group.Actions = {
@@ -527,69 +528,84 @@ local function getAnswer(input: Input, wanted: number): boolean?
 	return if table.find(pressed, true) then false else nil
 end
 
-local function flyToSeal(me: Me, chain: Probe.Chain, number: number, perfect: number)
-	local spot = chain.Spots[number]
-	local key, seconds = 0, Numbers.Seals.Throw
-	if spot then
-		key = Seals.getKeys(me.Player, me.State.Quick.Z, #chain.Spots, chain.Kinds)[number]
-		seconds = chain.Seconds + (if number == 1 then Numbers.Seals.First else 0)
-	end
-	enter(me, MOVES.Seals, me.Place, spot or chain.Exit, Vector3.new(number, key, 0), Vector3.new(seconds, perfect, 0))
+-- The places that lightning goes by: from the player to every seal, and to the roof.
+local function getBoltPath(from: Vector3, chain: Probe.Chain): { Vector3 }
+	local path = table.clone(chain.Spots)
+	table.insert(path, 1, from)
+	table.insert(path, chain.Exit)
+	return path
 end
 
+-- Where it is when this share of the time is over.
+local function getBolt(path: { Vector3 }, share: number): Vector3
+	local along = math.clamp(share, 0, 1) * (#path - 1)
+	local leg = math.min(math.floor(along) + 1, #path - 1)
+	local part = along - leg + 1
+	local arc = if leg == #path - 1 then Numbers.Seals.LastArc * 4 * part * (1 - part) else 0
+	return path[leg]:Lerp(path[leg + 1], part) + UP * arc
+end
+
+-- Stands still and charges up, with one key after the other.
 GOES[MOVES.Seals] = function(me: Me)
 	local state, numbers = me.State, Numbers.Seals
-	local number, wanted, result = state.C.X, state.C.Y, state.C.Z
-	local seconds, perfect, age = state.D.X, state.D.Y, me.Now - state.At
+	local number, wanted = state.C.X, state.C.Y
+	local seconds, age = state.D.X, me.Now - state.At
 	local chain = Probe.chainWith(state.B)
 	if not chain then
 		leave(me, Vector3.zero) -- the course has just changed
 		return
 	end
-	local share = math.clamp((age + me.Step) / seconds, 0, 1)
-	if wanted == 0 then -- from the last seal to the roof
-		if age >= seconds then
-			leave(me, chain.Way * numbers.Out * me.Pace - UP * 4)
-			set(state, FRESH, true)
-			state.Quick += Vector3.new(0, 0, 1)
-			Style.add(state, me.Now, if perfect == #chain.Spots then 17 else 16)
+	local count = #chain.Spots
+	local answer = if age < numbers.Deaf then nil else getAnswer(me.Input, wanted)
+	if answer then
+		local isPerfect = number == count and age <= seconds * numbers.Perfect
+		state.Quick = Vector3.new(me.Now, if isPerfect then RESULTS.Perfect else RESULTS.Good, state.Quick.Z)
+		Style.add(state, me.Now, 11)
+		if number == count then
+			enter(me, MOVES.Bolt, me.Place, chain.Spots[1], Vector3.new(if isPerfect then 1 else 0, 0, 0), Vector3.new(numbers.Leg * (count + 1), 0, 0))
+			GOES[MOVES.Bolt](me)
 			return
 		end
-		steerTo(me, state.A:Lerp(state.B, share) + UP * numbers.ThrowArc * 4 * share * (1 - share), chain.Way)
-		return
-	end
-
-	if result == 0 then
-		local answer = if age < numbers.Deaf then nil else getAnswer(me.Input, wanted)
-		if answer then
-			result = if age >= seconds - numbers.Perfect then RESULTS.Perfect else RESULTS.Good
-			Style.add(state, me.Now, if result == RESULTS.Perfect then 12 else 11)
-		elseif answer == false or age > seconds + numbers.Late then
-			result = RESULTS.Missed
-		end
-		if result ~= 0 then
-			state.C = Vector3.new(number, wanted, result)
-			state.Quick = Vector3.new(me.Now, result, state.Quick.Z)
-		end
-	end
-	if result == RESULTS.Missed then
-		-- They slip off the wall. A double jump, or the walls beside them, can still save them.
-		local side = chain.Way:Cross(UP)
-		local away = -side * math.sign((state.B - chain.Exit):Dot(side))
-		leave(me, away * 5 + chain.Way * 7 - UP * 6)
-		set(state, FRESH, true)
-		set(state, MISSED, true)
-		state.Wall = Vector3.zero
-		state.Quick += Vector3.new(0, 0, 1)
+		local keys = Seals.getKeys(me.Player, state.Quick.Z, count, chain.Kinds)
+		state.C = Vector3.new(number + 1, keys[number + 1], 0)
+	elseif answer == false or age > seconds then
+		local isOnRoof = state.D.Y == 1
+		state.Quick = Vector3.new(me.Now, RESULTS.Missed, state.Quick.Z + 1) -- so they get other keys next time
 		Style.fail(state)
-		return
-	elseif result ~= 0 and age >= seconds then
-		flyToSeal(me, chain, number + 1, perfect + (if result == RESULTS.Perfect then 1 else 0))
-		GOES[MOVES.Seals](me)
+		state.Wall = Vector3.zero
+		if isOnRoof then
+			-- Thrown back, away from the edge. They can try again, but it costs time.
+			local back = -chain.Way * numbers.Shock
+			leave(me, back + UP * numbers.Hop)
+			enter(me, MOVES.Stumble, Vector3.new(numbers.Stumble, 0, 0), back)
+		else
+			-- They fall. A double jump, or the walls beside them, can still save them.
+			leave(me, chain.Way * 7 - UP * 6)
+			set(state, FRESH, true)
+			set(state, MISSED, true)
+		end
 		return
 	end
-	local eased = 1 - (1 - share) ^ numbers.Ease
-	steerTo(me, state.A:Lerp(state.B, eased) + UP * numbers.Arc * math.sin(eased * math.pi), chain.Way)
+	steerTo(me, state.A, chain.Way, 30)
+end
+
+GOES[MOVES.Bolt] = function(me: Me)
+	local state, numbers = me.State, Numbers.Seals
+	local seconds, age = state.D.X, me.Now - state.At
+	local chain = Probe.chainWith(state.B)
+	if not chain then
+		leave(me, Vector3.zero)
+		return
+	end
+	if age >= seconds then
+		local isPerfect = state.C.X == 1
+		leave(me, chain.Way * numbers.Out * me.Pace - UP * 4)
+		set(state, FRESH, true)
+		state.Quick += Vector3.new(0, 0, 1)
+		Style.add(state, me.Now, if isPerfect then 17 else 16)
+		return
+	end
+	steerTo(me, getBolt(getBoltPath(state.A, chain), (age + me.Step) / seconds), chain.Way, 260)
 end
 
 -- How much of a big leap is behind someone when this share of its time is over. Both go from 0 to 1. Slow makes the
@@ -651,8 +667,12 @@ end
 
 GOES[MOVES.Stumble] = function(me: Me)
 	local state = me.State
-	if me.Now - state.At > state.A.X then
+	local age = me.Now - state.At
+	if age > state.A.X then
 		enter(me, MOVES.None)
+		return
+	elseif state.B ~= Vector3.zero and age < Numbers.Seals.ShockTime then
+		setSpeed(me, state.B + UP * me.Speed.Y) -- the seals threw them back
 		return
 	end
 	if not me.InAir then
@@ -854,14 +874,21 @@ end
 
 local function trySeals(me: Me, toward: Vector3): boolean
 	local numbers = Numbers.Seals
-	if has(me.State, MISSED) then
+	local chain = nil
+	if not me.InAir then
+		chain = Probe.chainBefore(me.Place, numbers.Before, numbers.Side)
+	elseif not has(me.State, MISSED) then
+		chain = Probe.chainAhead(me.Place, numbers.Reach)
+	end
+	if not chain or toward:Dot(chain.Way) < (if me.InAir then numbers.Toward else numbers.Heading) then
 		return false
 	end
-	local chain = Probe.chainAhead(me.Place, numbers.Reach)
-	if not chain or toward:Dot(chain.Way) < numbers.Toward then
-		return false
-	end
-	flyToSeal(me, chain, 1, 0)
+	local count = #chain.Spots
+	local key = Seals.getKeys(me.Player, me.State.Quick.Z, count, chain.Kinds)[1]
+	local skid = if me.InAir then 0 else math.min(me.Fast * 0.05, numbers.Skid)
+	local seconds = numbers.First + numbers.Each * chain.Seconds * count
+	enter(me, MOVES.Seals, me.Place + chain.Way * skid, chain.Spots[1], Vector3.new(1, key, 0), Vector3.new(seconds, if me.InAir then 0 else 1, 0))
+	me.State.Trick = Vector3.zero
 	return true
 end
 
@@ -1107,7 +1134,7 @@ local function start(me: Me)
 			setSpeed(me, me.Over + UP * math.sqrt(2 * Workspace.Gravity * me.Humanoid.JumpHeight))
 			me.Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 			startTrick(me)
-		elseif wants and toward and not tryLedge(me, toward) then
+		elseif wants and toward and not trySeals(me, toward) and not tryLedge(me, toward) then
 			tryClimb(me)
 		end
 		return
@@ -1305,11 +1332,17 @@ end
 function group.getSeals(player: Player, humanoid: Humanoid, place: Vector3, reach: number): (Probe.Chain?, { number })
 	local quick = humanoid:GetAttribute("PkQuick")
 	local move, at = humanoid:GetAttribute("PkMove"), humanoid:GetAttribute("PkB")
-	local chain = if move == MOVES.Seals and typeof(at) == "Vector3" then Probe.chainWith(at) else Probe.chainAhead(place, reach)
+	local chain = if (move == MOVES.Seals or move == MOVES.Bolt) and typeof(at) == "Vector3" then Probe.chainWith(at) else Probe.chainAhead(place, reach)
 	if not chain then
 		return nil, {}
 	end
 	return chain, Seals.getKeys(player, if typeof(quick) == "Vector3" then quick.Z else 0, #chain.Spots, chain.Kinds)
+end
+-- The way of someone who shoots through the seals, or is about to: from where they are, by every seal, to the roof.
+function group.getBoltPath(humanoid: Humanoid): { Vector3 }?
+	local from, at = humanoid:GetAttribute("PkA"), humanoid:GetAttribute("PkB")
+	local chain = if typeof(at) == "Vector3" then Probe.chainWith(at) else nil
+	return if chain and typeof(from) == "Vector3" then getBoltPath(from, chain) else nil
 end
 -- Seconds until a shuriken comes that the player can kick away.
 group.getShuriken = Parry.getTime

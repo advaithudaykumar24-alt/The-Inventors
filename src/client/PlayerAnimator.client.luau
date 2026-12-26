@@ -39,7 +39,6 @@ local STUMBLE, SUDDEN = 0.07, 12 -- seconds in the air that don't count, and the
 local OWN_TIME = 0.15 -- seconds to change between these animations and Roblox's
 local RUSH_TIME = 0.18 -- seconds to get into the run of a Speed Rush, and out of it
 local FLOW_ON, FLOW_OFF = 75, 55 -- with this much flow players run like that too, until it falls below the second
-local LEAPS_FROM = 25 -- studs a second upwards. Slower is no jump.
 local DASH_TURN = 0.05 -- seconds for the body to follow another direction in a dash
 local WATER = 4 -- studs above the middle of a player to look for the surface
 
@@ -49,7 +48,7 @@ local flat = Vector3.new(1, 0, 1)
 -- Attributes on the HumanoidRootPart that go up when something starts, and by how much at least. The server can
 -- correct a time a little, and that isn't a new start.
 local SIGNALS = { AirJumpAt = 0.1, DashReady = 1, NinjaReady = 1, SwordsmanReady = 1, SorcererReady = 1 }
-local DASHES = { Dash = true, Slide = true, AirDash = true }
+local DASHES = { Dash = true, Slide = true, AirDash = true, Ninja = true }
 
 type Someone = {
 	Character: Model,
@@ -65,10 +64,8 @@ type Someone = {
 	Side: number, -- of the next dash
 	Own: number, -- how much of these animations shows instead of Roblox's, from 0 to 1
 	Air: number, -- seconds since they stood on something
-	Leaps: boolean, -- already saw this jump
 	Rush: number, -- how much of a Speed Rush shows, from 0 to 1
 	RushUntil: number, -- in os.clock()
-	HighUntil: number,
 }
 
 local people: { [Model]: Someone } = {}
@@ -114,15 +111,13 @@ local function meet(owner: Player, character: Model): Someone?
 		Side = 1,
 		Own = if hasClips then 1 else 0,
 		Air = 0,
-		Leaps = false,
 		Rush = 0,
 		RushUntil = 0,
-		HighUntil = 0,
 	}
 end
 
 local function leave(someone: Someone)
-	someone.RushUntil, someone.HighUntil = 0, 0 -- ends their effects
+	someone.RushUntil = 0 -- ends its effects
 	PlayerMoves.clear(someone.Moves)
 	R15Pose.putBack(someone.Body)
 	R15Pose.forget(someone.Character)
@@ -167,14 +162,11 @@ end
 local function listen(owner: Player, someone: Someone, isShown: boolean)
 	local root, now, abilities = someone.Root, os.clock(), Config.Abilities
 	local jumps, dashes = hasStarted(someone, "AirJumpAt"), hasStarted(someone, "DashReady")
-	local high, rush = hasStarted(someone, "NinjaReady"), hasStarted(someone, "SwordsmanReady")
+	local thunder, rush = hasStarted(someone, "NinjaReady"), hasStarted(someone, "SwordsmanReady")
 	local glides = hasStarted(someone, "SorcererReady")
 	local stack = getNumber(owner, "StackCount")
 	local lifts = stack > someone.Stack and hasRobot(owner)
 	someone.Stack = stack
-	if high then
-		someone.HighUntil = now + abilities.Ninja.Time
-	end
 	if rush then
 		someone.RushUntil = now + abilities.Swordsman.Time
 	end
@@ -183,10 +175,12 @@ local function listen(owner: Player, someone: Someone, isShown: boolean)
 	end
 
 	local inAir = root:GetAttribute("InAir") == true
-	if high then
-		start(someone, "Ninja", "Ninja", nil, function()
-			return os.clock() < someone.HighUntil
-		end)
+	if thunder then
+		start(someone, "Ninja", "Ninja", someone.Side)
+		someone.Side = -someone.Side
+		if owner == player then
+			CameraKick.play("Thunder", 0)
+		end
 	end
 	if rush then
 		start(someone, "Swordsman", "Swordsman", nil, function()
@@ -220,25 +214,13 @@ local function listen(owner: Player, someone: Someone, isShown: boolean)
 	end
 end
 
-local function sense(someone: Someone, deltaTime: number, isShown: boolean): Locomotion.Senses
+local function sense(someone: Someone, deltaTime: number): Locomotion.Senses
 	local root = someone.Root
 	local velocity = root.AssemblyLinearVelocity
 	local inAir = root:GetAttribute("InAir") == true
 	someone.Air = if inAir then someone.Air + deltaTime else 0
 	if someone.Air < STUMBLE and math.abs(velocity.Y) < SUDDEN then
 		inAir = false -- a small step down
-	end
-
-	-- A High Jump throws up light with every jump.
-	if not inAir then
-		someone.Leaps = false
-	elseif not someone.Leaps then
-		someone.Leaps = true
-		if isShown and velocity.Y > LEAPS_FROM and os.clock() < someone.HighUntil then
-			AbilityEffects.play("Leap", someone.Character, root, function()
-				return false
-			end)
-		end
 	end
 
 	-- Someone who stands on a moving platform doesn't walk.
@@ -275,7 +257,7 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 	if not isShown then
 		PlayerMoves.clear(moves)
 	end
-	local senses = sense(someone, deltaTime, isShown)
+	local senses = sense(someone, deltaTime)
 	local usesOwn = hasClips and isNear and not isBusy(someone)
 	someone.Own = math.clamp(someone.Own + (if usesOwn then deltaTime else -deltaTime) / OWN_TIME, 0, 1)
 	if someone.Own == 0 and #moves == 0 and not CarryPose.isCarrying(someone.Character) then

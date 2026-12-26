@@ -1,7 +1,7 @@
 --!strict
 -- What an evolved hero wears: a crest of light that hangs behind its head and shoulders, like the halo of a
 -- shrine statue. Its shape shows the hero's skill, and its colours are the hero's own with gold:
---   High Jump: a throwing star. Speed Rush: a fan of blades. Glide: a moon with charms. Heavy Lifter: a gear.
+--   Thunder Dash: a throwing star. Speed Rush: a fan of blades. Glide: a moon with charms. Heavy Lifter: a gear.
 -- HeroEffects turns the parts with Spin on each player's device.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

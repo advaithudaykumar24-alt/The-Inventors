@@ -114,17 +114,26 @@ return {
 
 	-- The quick time events. A key that comes in the last moments before the ring closes is perfect.
 	Seals = {
-		Reach = 8.5, -- studs from the first seal
-		Toward = 0.25, -- how much the player has to go towards them: 1 is exactly
-		First = 0.15, -- seconds more for the first one
-		Deaf = 0.12, -- seconds at the start of each flight in which no key counts, so an old one does no harm
-		Perfect = 0.2,
-		Late = 0.12, -- a key still counts this long after the moment
-		Ease = 2.2, -- fast at first, and slow close to the wall
-		Arc = 1.1, -- how far each flight curves up
-		Throw = 0.62, -- seconds of the last flight, to the roof
-		ThrowArc = 4.2,
-		Out = 21, -- the speed after it
+		-- It starts on the roof, this many studs before the first seal and this far beside the middle. The seal is 6
+		-- studs behind the edge.
+		Before = 8,
+		Side = 5.5,
+		Heading = 0.6, -- how much the player has to run towards them: 1 is exactly
+		Reach = 8.5, -- studs from the first seal, for someone who has already jumped
+		Toward = 0.25, -- and how much they have to go towards it
+		First = 0.7, -- seconds for all keys together
+		Each = 0.75, -- and for each key this much of the time that VillageRoutes gives a seal
+		Deaf = 0.22, -- seconds at the start in which no key counts, so a jump at the edge does no harm
+		Perfect = 0.5, -- the share of the time in which all keys have to be done
+		Skid = 0.8, -- studs that runners still slide on, at most
+		Leg = 0.08, -- seconds from one seal to the next, as lightning
+		LastArc = 1.2, -- studs that the last bit goes up, over the edge of the roof
+		Out = 24, -- the speed after it
+		-- A wrong key throws them back on the roof, and then they stumble. Studs per second and seconds.
+		Shock = 12,
+		Hop = 20,
+		ShockTime = 0.25,
+		Stumble = 0.65,
 	},
 	-- The big leap from a gate over a gorge. The key to land well counts at the end of it.
 	Soar = {

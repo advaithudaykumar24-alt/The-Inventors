@@ -18,6 +18,9 @@ type Look = { View: number, Back: number, Down: number, Lean: number }
 type Kick = { View: number, Back: number, Down: number?, Lean: number, Shake: number?, In: number, Out: number }
 local KICKS: { [string]: Kick } = {
 	Dash = { View = 9, Back = 0.7, Lean = 2.5, In = 0.06, Out = 0.28 },
+	Thunder = { View = 14, Back = 1.1, Lean = 0, Shake = 0.14, In = 0.05, Out = 0.42 }, -- the ability of ninjas
+	Bolt = { View = 10, Back = 1, Lean = 0, Shake = 0.3, In = 0.05, Out = 0.6 }, -- lightning through the seals
+	Struck = { View = -6, Back = -0.4, Down = 0.7, Lean = 0, Shake = 0.35, In = 0.03, Out = 0.4 }, -- and where it ends
 	DoubleJump = { View = 4, Back = 0.3, Lean = 0, In = 0.06, Out = 0.26 },
 	-- Parkour
 	Vault = { View = 3, Back = 0.2, Down = 0.3, Lean = 1.6, In = 0.08, Out = 0.26 },
@@ -42,6 +45,9 @@ local isFocused, focused = false, 0
 local shownView = 0
 local written: number? = nil -- the view that was set here last
 local isBound = false
+-- After lightning: the camera stays where the player was, and then flies after them.
+type Trail = { Root: BasePart, From: Vector3, Now: number, Stay: number, Fly: number }
+local trail: Trail? = nil
 
 -- Portals change the view too. Only the part that comes from here is taken away again.
 local function setView(camera: Camera, more: number)
@@ -67,6 +73,7 @@ function CameraKick.stop()
 	kicked, current, written, shownView = NOTHING, nil, nil, 0
 	held, wanted = Vector2.zero, Vector2.zero
 	isFocused, focused = false, 0
+	trail = nil
 end
 
 local function smooth(part: number): number
@@ -104,12 +111,21 @@ local function step(deltaTime: number)
 	end
 	held += (wanted - held) * (1 - math.exp(-deltaTime * HOLD_SPEED))
 	focused = if isFocused then math.min(focused + FOCUS_SPEED * deltaTime, FOCUS_MOST) else focused * math.exp(-deltaTime * FOCUS_BACK)
-	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 and not isFocused and focused < 0.05 then
+	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 and not isFocused and focused < 0.05 and not trail then
 		CameraKick.stop()
 		return
 	end
 	-- Kicks hardly change the view while it moves in, so that stays smooth.
 	setView(camera, (kicked.View + held.X) * (if isFocused then 0.2 else 1) - focused)
+	if trail then
+		trail.Now += deltaTime
+		local share = 1 - smooth((trail.Now - trail.Stay) / trail.Fly)
+		if share <= 0 or not trail.Root:IsDescendantOf(Workspace) then
+			trail = nil
+		else
+			camera.CFrame += (trail.From - trail.Root.Position) * share
+		end
+	end
 	camera.CFrame *= CFrame.new(shake.X, shake.Y - kicked.Down, kicked.Back) * CFrame.Angles(0, 0, math.rad(kicked.Lean + held.Y))
 end
 
@@ -126,6 +142,14 @@ function CameraKick.play(name: string, side: number)
 	if not GuiService.ReducedMotionEnabled then
 		before = kicked
 		current = { Kick = KICKS[name], Side = side, Now = 0 }
+		bind()
+	end
+end
+
+-- Keeps the camera behind while the player shoots away, and lets it follow after some seconds.
+function CameraKick.trail(root: BasePart, stay: number, fly: number)
+	if not GuiService.ReducedMotionEnabled then
+		trail = { Root = root, From = root.Position, Now = 0, Stay = stay, Fly = fly }
 		bind()
 	end
 end

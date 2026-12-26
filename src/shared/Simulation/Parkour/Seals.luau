@@ -1,6 +1,7 @@
 --!strict
--- The quick time event of the Ninja Village: a player kicks from seal to seal, up between two houses, and has to
--- press the right key at each one. Shared/VillageRoutes says where the seals are, Server/VillageRoofs builds them,
+-- The quick time event of the Ninja Village: at the edge of the roof before some seals, a player presses the keys of
+-- all of them, one after the other. Then they turn into lightning and shoot from seal to seal, up between two houses.
+-- Shared/VillageRoutes says where the seals are, Server/VillageRoofs builds them,
 -- and Client/QuickPrompts shows the keys.
 --
 -- The order of the keys follows from the player and from how many chains they did before, so their device and the
