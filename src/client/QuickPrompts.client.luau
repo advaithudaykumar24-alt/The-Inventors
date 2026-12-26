@@ -1,6 +1,6 @@
 --!strict
--- The quick time events of the Ninja Village on the screen: a ring closes around the key to press, for kicking from
--- seal to seal, for kicking a shuriken away, for rolling after a deep fall, and for landing a big leap. Players can also tap the ring, and
+-- The quick time events of the Ninja Village on the screen: a ring closes around the key to press, for charging up
+-- before the seals (one ring for all keys), for kicking a shuriken away, for rolling after a deep fall, and for landing a big leap. Players can also tap the ring, and
 -- that is always the right key, so phones need no more than this.
 -- Display only. Simulation/Parkour decides when a key counts, and this reads the same numbers.
 
@@ -172,6 +172,13 @@ local function setKey(target: Disc, key: string, size: number)
 	target.Edge.Color = TINTS[key]
 end
 
+local function pop()
+	if not GuiService.ReducedMotionEnabled then
+		discScale.Scale = 1.25
+		TweenService:Create(discScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+end
+
 local wordUntil = 0
 local function say(text: string, color: Color3)
 	word.Text = text
@@ -182,15 +189,14 @@ local function say(text: string, color: Color3)
 	if not GuiService.ReducedMotionEnabled then
 		wordScale.Scale = scale.Scale * 1.7
 		TweenService:Create(wordScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = scale.Scale }):Play()
-		discScale.Scale = 1.25
-		TweenService:Create(discScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	else
 		wordScale.Scale = scale.Scale
 	end
+	pop()
 end
 
 -- What to show. Left is how long until the ring closes, or nil while it only says what is coming.
-type Prompt = { Key: string, Title: string, Color: Color3, Left: number?, From: number, Good: number, Perfect: number, More: { number }?, IsDone: boolean? }
+type Prompt = { Key: string, Title: string, Color: Color3, Left: number?, From: number, Good: number, Perfect: number, More: { number }?, IsDone: boolean?, Fast: number? } -- Fast: it is perfect while more than this is left
 
 local sees = RaycastParams.new()
 sees.FilterType = Enum.RaycastFilterType.Exclude
@@ -226,14 +232,14 @@ local function getPrompt(character: Model, humanoid: Humanoid, root: BasePart, s
 	local seals = Numbers.Seals
 	if state.Move == Moves.Seals then
 		local number, wanted = state.C.X, state.C.Y
-		if wanted == 0 then
-			return nil
-		end
 		local _, keys = Parkour.getSeals(player, humanoid, root.Position, 0)
-		local seconds: number, perfect: number, key: string, left: number = state.D.X, seals.Perfect, Parkour.Keys[wanted], state.At + state.D.X - now
+		local seconds: number, key: string, left: number = state.D.X, Parkour.Keys[wanted], state.At + state.D.X - now
 		return {
-			Key = key, Title = "", Color = CHAKRA, Left = left, From = seconds, Good = seconds, Perfect = perfect, More = getRest(keys, number + 1), IsDone = state.C.Z ~= 0,
+			Key = key, Title = "Charge up!", Color = CHAKRA, Left = left, From = seconds, Good = seconds, Perfect = 0, More = getRest(keys, number + 1), Fast = seconds * (1 - seals.Perfect),
 		}
+	end
+	if state.Move == Moves.Bolt then
+		return nil
 	end
 	if state.Move == Moves.Soar then
 		local soar, left = Numbers.Soar, state.At + state.D.X - now
@@ -262,7 +268,7 @@ local function getPrompt(character: Model, humanoid: Humanoid, root: BasePart, s
 	end
 	local chain, keys = Parkour.getSeals(player, humanoid, root.Position, SHOWS_SEALS)
 	if chain and root.CFrame.LookVector:Dot(chain.Way) > 0.4 and math.abs((chain.Exit - root.Position):Dot(chain.Way:Cross(Vector3.yAxis))) < 6 then
-		return { Key = Parkour.Keys[keys[1]], Title = "Jump in!", Color = CHAKRA, From = 1, Good = 0, Perfect = 0, More = getRest(keys, 2) }
+		return { Key = Parkour.Keys[keys[1]], Title = "Run at the seals!", Color = CHAKRA, From = 1, Good = 0, Perfect = 0, More = getRest(keys, 2) }
 	end
 	return nil
 end
@@ -286,7 +292,8 @@ local function show(prompt: Prompt)
 		local size = DISC * (1 + (WIDEST - 1) * share)
 		ring.Size = UDim2.fromOffset(size, size)
 		-- White while it is too early, then the colour of the event, and gold when it would be perfect.
-		ringEdge.Color = if left <= prompt.Perfect then GOLD elseif left <= prompt.Good then prompt.Color else WHITE
+		-- For the seals it is gold at first, for as long as it can still be perfect, and red at the end.
+		ringEdge.Color = if prompt.Fast then (if left >= prompt.Fast then GOLD elseif share < 0.2 then RED else prompt.Color) elseif left <= prompt.Perfect then GOLD elseif left <= prompt.Good then prompt.Color else WHITE
 		ringEdge.Thickness = if left <= prompt.Perfect then 8 else 5
 	end
 end
@@ -302,14 +309,16 @@ RunService.PreRender:Connect(function(deltaTime)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local prompt: Prompt? = nil
-	local isFlying = false -- from the last seal to the roof
+	local isCharging = false
 	local wasFilm = isFilm
 	if character and humanoid and root and root:IsA("BasePart") and Parkour.isAllowed(player) and Menus.getOpen() == nil and not TravelScreen.isUp() then
 		local state = Parkour.look(humanoid)
 		local at, how = state.Quick.X, state.Quick.Y
 		if lastQuick and at > lastQuick + 0.05 then
 			local result = if how > Results.Parry then how - Results.Parry else how
-			if result == Results.Perfect then
+			if result == Results.Good and state.Move == Moves.Seals then
+				pop() -- one of several keys
+			elseif result == Results.Perfect then
 				say("PERFECT!", GOLD)
 			elseif result == Results.Good then
 				say("GOOD!", Colors.Green)
@@ -320,7 +329,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		lastQuick = at
 		if humanoid.Health > 0 then
 			prompt = getPrompt(character, humanoid, root, state, time())
-			isFlying = state.Move == Moves.Seals
+			isCharging = state.Move == Moves.Seals
 			isFilm = (state.Move == Moves.Soar and state.D.Y > 0) or (isFilm and state.Move == Moves.HeroLand)
 		end
 	else
@@ -333,7 +342,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		show(prompt)
 	end
 	holder.Visible = prompt ~= nil
-	QuickFocus.set(isFlying or (prompt ~= nil and prompt.Left ~= nil), not isFlying, isFilm)
+	QuickFocus.set(isCharging or (prompt ~= nil and prompt.Left ~= nil), not isCharging, isFilm)
 end)
 
 -- The server makes this once its map is built, so a slow start needs a long wait.

@@ -53,6 +53,43 @@ Sounds.List = {
 		Volume = 0.5,
 		Creator = "ProSoundEffects",
 	},
+	-- For Client/LightningSounds: a Thunder Dash, and the quick time event at the seals.
+	LightningDash = {
+		Title = "Lightning Flashes Quick Electrical Bursts 11 (SFX)",
+		Asset = "rbxassetid://9116276051",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	LightningCharge = {
+		Title = "Lightning Flashes Quick Electrical Bursts 57 (SFX)",
+		Asset = "rbxassetid://9116279763",
+		Volume = 0.22,
+		Creator = "ProSoundEffects",
+	},
+	LightningKey = {
+		Title = "Electric Zaps 12 (SFX)",
+		Asset = "rbxassetid://9114277757",
+		Volume = 0.9,
+		Creator = "ProSoundEffects",
+	},
+	LightningStrike = {
+		Title = "Lightning Flashes Quick Electrical Bursts 10 (SFX)",
+		Asset = "rbxassetid://9116275766",
+		Volume = 0.65,
+		Creator = "ProSoundEffects",
+	},
+	LightningRush = {
+		Title = "Lightning Flashes Quick Electrical Bursts 55 (SFX)",
+		Asset = "rbxassetid://9116279561",
+		Volume = 0.55,
+		Creator = "ProSoundEffects",
+	},
+	LightningFizzle = {
+		Title = "Electric Zaps 8 (SFX)",
+		Asset = "rbxassetid://9114277623",
+		Volume = 0.8,
+		Creator = "ProSoundEffects",
+	},
 	-- For Client/PortalSounds.
 	PortalShimmer = {
 		Title = "Portal Shimmer",

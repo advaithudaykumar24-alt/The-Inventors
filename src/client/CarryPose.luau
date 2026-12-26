@@ -166,6 +166,12 @@ local function getHeroes(character: Model): { Model }
 	return heroes
 end
 
+-- The box on their back. It isn't a part of the character.
+function CarryPose.getBox(character: Model): Model?
+	local carrier = carriers[character]
+	return if carrier then carrier.Box else nil
+end
+
 function CarryPose.isCarrying(character: Model): boolean
 	return character:FindFirstChild(HERO .. 1) ~= nil
 end

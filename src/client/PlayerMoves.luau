@@ -187,26 +187,23 @@ local ARROW: Pose = {
 	LeftHand = bend(-16),
 }
 
--- The start of a High Jump: gathers it, then lets it go. The legs only sink.
-local GATHER: Pose = {
-	UpperTorso = body(30),
-	Head = body(-18),
-	RightUpperArm = limb(1, -52, 20),
-	RightLowerArm = bend(34),
-	RightHand = bend(-10),
-	LeftUpperArm = limb(-1, -52, 20),
-	LeftLowerArm = bend(34),
-	LeftHand = bend(-10),
-}
-local RELEASE: Pose = {
-	UpperTorso = body(-16),
-	Head = body(-16),
-	RightUpperArm = limb(1, 22, 46),
-	RightLowerArm = bend(104),
-	RightHand = bend(8),
-	LeftUpperArm = limb(-1, 22, 46),
-	LeftLowerArm = bend(104),
-	LeftHand = bend(8),
+-- A Thunder Dash: one arm points the way like a spear, the other one is tight across the chest.
+local SPEAR: Pose = {
+	LowerTorso = body(0),
+	UpperTorso = body(-6, 12),
+	Head = body(-22, -8),
+	RightUpperLeg = limb(1, 22, -2),
+	RightLowerLeg = knee(46),
+	RightFoot = bend(-54),
+	LeftUpperLeg = limb(-1, -10, -2),
+	LeftLowerLeg = knee(10),
+	LeftFoot = bend(-58),
+	RightUpperArm = limb(1, 172, 3),
+	RightLowerArm = bend(4),
+	RightHand = bend(-6),
+	LeftUpperArm = limb(-1, 44, -4, 34),
+	LeftLowerArm = bend(118),
+	LeftHand = bend(6),
 }
 -- The start of a Speed Rush: winds up, then throws the arms behind the back.
 local WIND_UP: Pose = {
@@ -284,7 +281,7 @@ end
 local FRONT_FLIP, SIDE_WHEEL, SPIN = flip(TUCK), flip(STAR), flip(DRILL)
 local DASH: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.08, Pose = STRETCH }, { At = 0.22, Pose = STRETCH }, { At = 0.34, Pose = BRAKE } }
 local AIR_DASH: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.07, Pose = ARROW }, { At = 0.26, Pose = ARROW }, { At = 0.4, Pose = OPEN } }
-local HIGH_JUMP: { Key } = { { At = 0, Pose = GATHER }, { At = 0.13, Pose = GATHER }, { At = 0.24, Pose = RELEASE } }
+local THUNDER: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.07, Pose = SPEAR }, { At = 0.36, Pose = SPEAR }, { At = 0.52, Pose = OPEN } }
 local RUSH: { Key } = { { At = 0, Pose = WIND_UP }, { At = 0.12, Pose = WIND_UP }, { At = 0.24, Pose = THROW_BACK } }
 local LIFT: { Key } = { { At = 0, Pose = BRACE }, { At = 0.2, Pose = BRACE }, { At = 0.46, Pose = HEAVE } }
 
@@ -379,13 +376,15 @@ local MOVES: { [string]: Move } = {
 		end,
 	},
 
+	-- Lies along the way through the air, and spins around its own length three times.
 	Ninja = {
-		Time = 0.52,
-		FadeIn = 0.07,
+		Time = 0.72,
+		FadeIn = 0.04,
 		FadeOut = 0.2,
+		Turns = true,
 		Look = function(now)
-			local sink = if now < 0.13 then smooth(now / 0.13) else 1 - smooth((now - 0.13) / 0.12)
-			return { Pose = getPose(HIGH_JUMP, now), Sink = 0.66 * sink }
+			local lies = math.sin(math.clamp(now / FLIP_TIME, 0, 1) * math.pi) ^ 0.3
+			return { Pose = getPose(THUNDER, now), Spin = CFrame.Angles(math.rad(-84 * lies), 0, 0) * CFrame.Angles(0, -3 * getTurn(now, FLIP_TIME), 0) }
 		end,
 	},
 	Swordsman = {

@@ -11,12 +11,13 @@ local Workspace = game:GetService("Workspace")
 local Parkour = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
 local AbilityEffects = require(script.Parent:WaitForChild("AbilityEffects"))
 local CameraKick = require(script.Parent:WaitForChild("CameraKick"))
+local CarryPose = require(script.Parent:WaitForChild("CarryPose"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 
 local Tools = AbilityEffects.Tools
 local ring, airStep, puff, sparks, lines = Tools.ring, Tools.airStep, Tools.puff, Tools.sparks, Tools.lines
 local flash, ghost, ribbons, during, pause = Tools.flash, Tools.ghost, Tools.ribbons, Tools.during, Tools.pause
-local getAhead, getFeet = Tools.getAhead, Tools.getFeet
+local getAhead, getFeet, bolt, arcs = Tools.getAhead, Tools.getFeet, Tools.bolt, Tools.arcs
 
 local WHITE, SKY, GOLD, RED = Color3.new(1, 1, 1), Color3.fromRGB(84, 190, 255), Color3.fromRGB(255, 190, 56), Color3.fromRGB(255, 92, 116)
 local CHAKRA = Color3.fromRGB(84, 214, 255) -- the seals, like in Server/VillageRoofs/Look
@@ -67,14 +68,41 @@ end
 
 type Around = { Character: Model, Root: BasePart, Humanoid: Humanoid, Color: Color3, IsOwn: boolean }
 
--- The board of the seal that a player flies to: its middle, and the direction that it faces.
-local function getSeal(around: Around): CFrame?
-	local at, from = around.Humanoid:GetAttribute("PkB"), around.Humanoid:GetAttribute("PkA")
-	if typeof(at) ~= "Vector3" or typeof(from) ~= "Vector3" then
-		return nil
+-- Someone who is lightning can't be seen, and neither can the heroes and the box that they carry. Returns what
+-- shows them again.
+local function hide(character: Model): () -> ()
+	local hidden: { [Instance]: number } = {}
+	local function add(from: Instance)
+		for _, item in from:GetDescendants() do
+			if (item:IsA("BasePart") or item:IsA("Decal")) and hidden[item] == nil then
+				hidden[item] = (item :: any).LocalTransparencyModifier
+				;(item :: any).LocalTransparencyModifier = 1
+			end
+		end
 	end
-	local right = around.Root.CFrame.RightVector
-	local side = if (at - from):Dot(right) < 0 then -right else right
+	add(character)
+	local box = CarryPose.getBox(character)
+	if box then
+		add(box)
+	end
+	return function()
+		for item, before in hidden do
+			(item :: any).LocalTransparencyModifier = before
+		end
+	end
+end
+
+-- The way through the seals: the player's place, the middle of every seal, and the roof.
+local function getPath(around: Around): { Vector3 }
+	return Parkour.getBoltPath(around.Humanoid) or {}
+end
+
+-- The board of a seal. It hangs beside the way, on the side that the way bends to.
+local function getBoard(path: { Vector3 }, index: number): CFrame
+	local at = path[index]
+	local ahead = (path[#path] - path[1]) * Vector3.new(1, 0, 1)
+	local right = ahead.Unit:Cross(UP)
+	local side = if (at - path[index - 1]):Dot(right) < 0 then -right else right
 	return facing(at + side * 1.1 - UP * 0.8, -side)
 end
 
@@ -381,69 +409,113 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 		puff(feet, if around.IsOwn then 7 else 4, 9, Vector2.new(88, 88))
 	end,
 
-	-- Quick time events. The seal lights up when the key was right.
-	SealGood = function(around)
-		local seal = getSeal(around)
-		if seal then
-			ring(seal, 6, 0.36, CHAKRA, 0.24)
-			sparks(seal, CHAKRA, if around.IsOwn then 12 else 6, 11, Vector2.new(70, 70))
+	-- The quick time event at the seals. While they charge up, lightning crawls over them, more with every key, and
+	-- the ground around them glows.
+	Charge = function(around)
+		local root, isOn = around.Root, whileMove(around.Humanoid, MOVES.Seals)
+		ring(getFeet(root), 9, 0.45, CHAKRA, 0.24)
+		while isOn() do
+			local state = around.Humanoid:GetAttribute("PkC")
+			local number = if typeof(state) == "Vector3" then state.X else 1
+			arcs(root.Position, 2.7, CHAKRA, if around.IsOwn then number else 1)
+			local feet, angle = getFeet(root).Position, math.random() * 2 * math.pi
+			bolt(feet, feet + Vector3.new(math.cos(angle), 0.05, math.sin(angle)) * (2 + number * 0.7), CHAKRA, 0.1, 0.16)
+			pause(0.075)
 		end
 	end,
-	SealPerfect = function(around)
-		local seal = getSeal(around)
-		if seal then
-			flash(around.Root, GOLD, 0.35)
-			airStep(seal, 9, 0.42, GOLD)
-			ring(seal, 9.5, 0.42, GOLD, 0.32)
-			sparks(seal, GOLD, if around.IsOwn then 26 else 12, 17, Vector2.new(75, 75))
+	-- Every right key. The seal of that key lights up.
+	SealGood = function(around)
+		local path, state = getPath(around), around.Humanoid:GetAttribute("PkC")
+		local isLast = getMove(around.Humanoid) == MOVES.Bolt
+		local index = if isLast then #path - 1 elseif typeof(state) == "Vector3" then state.X else 0
+		flash(around.Root, CHAKRA, 0.3)
+		ring(getFeet(around.Root), 6.5, 0.32, CHAKRA, 0.24)
+		sparks(CFrame.new(around.Root.Position), CHAKRA, if around.IsOwn then 12 else 6, 12, Vector2.new(180, 180))
+		if index >= 2 and index < #path then
+			local seal = getBoard(path, index)
+			ring(seal, 7, 0.4, CHAKRA, 0.28)
+			sparks(seal, CHAKRA, if around.IsOwn then 12 else 6, 11, Vector2.new(70, 70))
 		end
 	end,
 	SealMiss = function(around)
 		local place = facing(around.Root.Position - UP, UP)
-		ring(place, 7, 0.4, RED, 0.24)
+		flash(around.Root, RED, 0.4)
+		ring(place, 8, 0.4, RED, 0.26)
+		arcs(around.Root.Position, 3.4, RED, if around.IsOwn then 7 else 3)
 		puff(place, if around.IsOwn then 12 else 6, 10, Vector2.new(180, 180))
 	end,
-	SealKick = function(around)
-		local from = around.Humanoid:GetAttribute("PkA")
-		local seal = getSeal(around)
-		if typeof(from) == "Vector3" and seal then
-			local out = -seal.UpVector -- away from the wall behind them
-			local wall = facing(from - out * 1.1 - UP * 0.8, out)
-			ring(wall, 8, 0.4, around.Color, 0.26)
-			puff(wall, if around.IsOwn then 9 else 4, 13, Vector2.new(70, 70))
-			lines(from, out, if around.IsOwn then 7 else 3, around.Color, 1.6, 6)
+	-- They are lightning now: a strike from the sky, one bolt from seal to seal, and a strike on the next roof.
+	Bolt = function(around)
+		local root, isOn, path = around.Root, whileMove(around.Humanoid, MOVES.Bolt), getPath(around)
+		local info = around.Humanoid:GetAttribute("PkC")
+		local color = if typeof(info) == "Vector3" and info.X == 1 then GOLD else CHAKRA
+		if #path < 3 then
+			return
 		end
-		task.spawn(ribbons, around.Character, ALL_FOUR, around.Color, 0.17, during(0.42))
-		pause(0.06)
-		ghost(around.Character, around.Color:Lerp(WHITE, 0.2), 0.3, 0.6)
-		pause(0.09)
-		ghost(around.Character, around.Color:Lerp(WHITE, 0.2), 0.3, 0.7)
-	end,
-	SealThrow = function(around)
-		local root, ahead = around.Root, getAhead(around.Root)
-		local back = facing(root.Position, -ahead)
-		flash(root, GOLD, 0.6)
-		airStep(back, 13, 0.5, around.Color)
-		ring(back, 13, 0.5, GOLD, 0.34)
-		lines(root.Position + ahead * 2, (ahead + UP).Unit, if around.IsOwn then 14 else 6, GOLD, 2.4, 9)
-		task.spawn(ribbons, around.Character, ALL_FOUR, GOLD, 0.2, during(0.62))
-		for _ = 1, 4 do
-			pause(0.09)
-			ghost(around.Character, GOLD:Lerp(WHITE, 0.25), 0.3, 0.6)
+		local start = root.Position
+		local show = hide(around.Character)
+		local ahead = ((path[#path] - start) * Vector3.new(1, 0, 1)).Unit
+		if around.IsOwn then
+			CameraKick.trail(root, 0.3, 0.42) -- so they see it shoot away
 		end
-	end,
-	SealChain = function(around)
-		local feet = getFeet(around.Root)
-		ring(feet, 11, 0.5, CHAKRA, 0.28)
-		puff(feet, if around.IsOwn then 14 else 7, 14, Vector2.new(88, 88))
-	end,
-	PerfectChain = function(around)
-		local feet = getFeet(around.Root)
-		flash(around.Root, GOLD, 0.6)
-		ring(feet, 16, 0.6, GOLD, 0.4)
-		airStep(feet, 13, 0.55, GOLD)
-		puff(feet, if around.IsOwn then 18 else 9, 17, Vector2.new(88, 88))
-		sparks(feet, GOLD, if around.IsOwn then 34 else 14, 20, Vector2.new(60, 60))
+		bolt(start + UP * 46 + ahead * 14, start - UP * 2, color, 0.42, 0.42, 4)
+		flash(root, color, 0.7)
+		ring(getFeet(root), 15, 0.5, color, 0.36)
+		puff(getFeet(root), if around.IsOwn then 16 else 7, 18, Vector2.new(88, 88))
+		sparks(CFrame.new(start), color, if around.IsOwn then 26 else 10, 24, Vector2.new(180, 180))
+
+		local head = Instance.new("Part") -- the ball of light in front
+		head.Shape = Enum.PartType.Ball
+		head.Material = Enum.Material.Neon
+		head.Color = color:Lerp(WHITE, 0.7)
+		head.Size = Vector3.one * 1.5
+		head.Anchored, head.CanCollide, head.CanTouch, head.CanQuery, head.CastShadow = true, false, false, false, false
+		head.CFrame = root.CFrame
+		head.Parent = Workspace.Terrain
+		local passed, drawn = 1, start
+		local function pass(index: number)
+			bolt(drawn, path[index], color, 0.44, 0.55, if around.IsOwn then 2 else 1)
+			drawn, passed = path[index], index
+			if index < #path then
+				local seal = getBoard(path, index)
+				ring(seal, 9.5, 0.42, color, 0.32)
+				airStep(seal, 8, 0.4, color)
+				sparks(seal, color, if around.IsOwn then 16 else 7, 18, Vector2.new(75, 75))
+				bolt(path[index], seal.Position, color, 0.22, 0.3)
+			end
+		end
+		while isOn() and root:IsDescendantOf(Workspace) do
+			RunService.PreRender:Wait()
+			head.CFrame = root.CFrame
+			local along = (path[#path] - start).Unit
+			while passed < #path and (path[passed + 1] - root.Position):Dot(along) < 0.6 do
+				pass(passed + 1)
+			end
+			arcs(root.Position, 2, color, 1)
+		end
+		while passed < #path do -- a slow frame can jump over the last ones
+			pass(passed + 1)
+		end
+		head:Destroy()
+		show()
+		-- And out of it again.
+		local feet = getFeet(root)
+		flash(root, color, 0.6)
+		ring(feet, 17, 0.55, color, 0.38)
+		airStep(feet, 11, 0.5, color)
+		puff(feet, if around.IsOwn then 14 else 7, 16, Vector2.new(88, 88))
+		sparks(feet, color, if around.IsOwn then 30 else 12, 20, Vector2.new(70, 70))
+		for number = 1, if around.IsOwn then 6 else 3 do
+			local angle = number * 1.05
+			bolt(feet.Position, feet.Position + Vector3.new(math.cos(angle), 0.1, math.sin(angle)) * 6, color, 0.16, 0.3)
+		end
+		if around.IsOwn and getMove(around.Humanoid) ~= MOVES.Stumble then
+			CameraKick.play("Struck", 0)
+		end
+		for _ = 1, 5 do -- the rest of it runs off the body
+			pause(0.06)
+			arcs(root.Position, 2.6, color, if around.IsOwn then 2 else 1)
+		end
 	end,
 	-- The big leap over a gorge. Little on purpose, so the spins stay clear: one ring at the gate, the two ribbons,
 	-- and a few lines of wind on the way down.
@@ -516,7 +588,7 @@ local EFFECTS: { [string]: (around: Around) -> () } = {
 local KICKS: { [string]: string } = {
 	Vault = "Vault", StepUp = "Vault", WallJump = "WallJump", LetGo = "LetGo", Roll = "Roll", Land = "Land",
 	Stumble = "Crash", Bail = "Crash", Bounce = "Bounce", SlideJump = "LetGo", Burst = "Burst",
-	SealKick = "WallJump", SealThrow = "Bounce", SealMiss = "Crash", PerfectChain = "Roll", SealChain = "Roll",
+	SealMiss = "Crash", Bolt = "Bolt",
 	Parry = "Parry", PerfectParry = "Parry",
 }
 

@@ -69,7 +69,8 @@ return {
 	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
 	AbilitySlots = 3,
 	Abilities = {
-		Ninja = { Name = "High Jump", Sign = "跳", Hint = "Jump much higher for 5 seconds", Strength = 0.5, Time = 5, Cooldown = 12 }, -- how much higher
+		-- Speed forward and Rise upwards, in studs per second, for as long as Time. Strength: how much more for each point of power above 1.
+		Ninja = { Name = "Thunder Dash", Sign = "雷", Hint = "Burst up and forward in a spin", Strength = 0.25, Speed = 46, Rise = 24, Time = 0.3, Cooldown = 6 },
 		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster
 		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
 		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed

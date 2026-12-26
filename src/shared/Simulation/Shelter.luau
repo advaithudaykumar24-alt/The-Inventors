@@ -36,23 +36,20 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		return
 	end
 	local move = humanoid:GetAttribute("PkMove")
-	if move == Parkour.Moves.Soar or move == Parkour.Moves.HeroLand then
-		root:SetAttribute("ShurikenWay", 0) -- a hit over a gorge would be the end
+	local moves = Parkour.Moves
+	if move == moves.Soar or move == moves.HeroLand or move == moves.Seals or move == moves.Bolt then
+		root:SetAttribute("ShurikenWay", 0) -- a hit over a gorge would be the end, and at the seals they can't get away
 		return
 	end
 	if time() - Shurikens.getTime(start, count, Shurikens.getPeriod(player)) > NEW then
 		return
 	end
-	local isBusy = humanoid:GetAttribute("PkMove") == Parkour.Moves.Seals
-	if not isBusy then
-		local sees = RaycastParams.new()
-		sees.FilterType = Enum.RaycastFilterType.Exclude
-		sees.FilterDescendantsInstances = { root.Parent :: Instance }
-		sees.RespectCanCollide = true
-		local over = Vector3.new(root.Position.X, from.Y, from.Z) -- where they will be when it comes
-		isBusy = Workspace:Raycast(over, from - over, sees) ~= nil
-	end
-	if isBusy then
+	local sees = RaycastParams.new()
+	sees.FilterType = Enum.RaycastFilterType.Exclude
+	sees.FilterDescendantsInstances = { root.Parent :: Instance }
+	sees.RespectCanCollide = true
+	local over = Vector3.new(root.Position.X, from.Y, from.Z) -- where they will be when it comes
+	if Workspace:Raycast(over, from - over, sees) then
 		root:SetAttribute("ShurikenWay", 0)
 	end
 end

@@ -15,7 +15,7 @@ local SPARKLE, SMOKE = TEXTURES .. "sparkles_main.dds", TEXTURES .. "smoke_main.
 local WHITE = Color3.new(1, 1, 1)
 local COLORS = {
 	Basic = Color3.fromRGB(84, 190, 255), -- what everyone can do
-	Ninja = Color3.fromRGB(96, 255, 160),
+	Ninja = Color3.fromRGB(92, 196, 255),
 	Swordsman = Color3.fromRGB(255, 176, 62),
 	Sorcerer = Color3.fromRGB(186, 128, 255),
 	Robot = Color3.fromRGB(255, 142, 66),
@@ -302,6 +302,68 @@ local function ribbons(character: Model, names: { string }, color: Color3, wide:
 	end
 end
 
+-- Lightning from one place to another: a white core in a coloured glow. It jumps to another shape once, and gets
+-- thinner until it is gone. Thick is the width in studs. Long ones have a few branches.
+local BOLT_PIECE = 2.2 -- studs, about
+local function bolt(from: Vector3, to: Vector3, color: Color3, thick: number, time: number, branches: number?)
+	local way = to - from
+	local long = way.Magnitude
+	if long < 0.3 then
+		return
+	end
+	local count = math.clamp(math.round(long / BOLT_PIECE), 3, 16)
+	local along = CFrame.lookAt(from, to, if math.abs(way.Unit.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis)
+	local wild = math.min(long * 0.14, 1.5)
+	local pieces: { Part } = {}
+	for index = 1, count * 2 do
+		local isCore = index <= count
+		local piece = createPart(Vector3.one * 0.05, along)
+		piece.Material = Enum.Material.Neon
+		piece.Color = if isCore then color:Lerp(WHITE, 0.85) else color
+		piece.Transparency = if isCore then 0 else 0.68
+		pieces[index] = piece
+	end
+	local function shape(share: number) -- share of the time that is left
+		local before = from
+		for index = 1, count do
+			local point = to
+			if index < count then
+				point = (along * CFrame.new(random:NextNumber(-wild, wild), random:NextNumber(-wild, wild), -long * (index + random:NextNumber(-0.3, 0.3)) / count)).Position
+			end
+			local piece = (point - before).Magnitude
+			local place = CFrame.lookAt((before + point) / 2, point)
+			local wide = thick * share * (1 - 0.35 * index / count)
+			pieces[index].Size, pieces[index].CFrame = Vector3.new(wide, wide, piece + wide * 0.5), place
+			pieces[count + index].Size, pieces[count + index].CFrame = Vector3.new(wide * 2.6, wide * 2.6, piece + wide), place
+			before = point
+		end
+	end
+	shape(1)
+	for _, piece in pieces do
+		piece.Parent = folder
+	end
+	for _ = 1, branches or 0 do
+		local root = from + way * random:NextNumber(0.15, 0.85)
+		bolt(root, root + (way.Unit * 0.8 + random:NextUnitVector()).Unit * random:NextNumber(2.5, 5.5), color, thick * 0.45, time * 0.7)
+	end
+	task.delay(time * 0.4, shape, 0.7)
+	for _, piece in pieces do
+		task.delay(time * 0.55, function()
+			tween(piece, time * 0.45, { Size = Vector3.new(0.02, 0.02, piece.Size.Z), Transparency = 1 }, Enum.EasingStyle.Linear)
+		end)
+		task.delay(time + 0.05, piece.Destroy, piece)
+	end
+end
+
+-- Little lightning that crawls around a body.
+local function arcs(place: Vector3, wide: number, color: Color3, count: number)
+	for _ = 1, count do
+		local out = random:NextUnitVector()
+		local to = (out + random:NextUnitVector() * 0.9).Unit
+		bolt(place + out * wide * 0.7, place + to * wide, color, 0.09, 0.13)
+	end
+end
+
 local function during(seconds: number): () -> boolean
 	local ends = os.clock() + seconds
 	return function()
@@ -377,40 +439,38 @@ local EFFECTS: { [string]: Effect } = {
 		end
 	end,
 
-	-- A High Jump: springs of light on the floor, and sparks that rise around the feet while it lasts.
-	Ninja = function(character, root, isOn, isOwn)
+	-- A Thunder Dash: lightning strikes the feet, crawls over the body while it spins, and stays behind for a moment
+	-- as one long bolt. No shadows of light here, because they would hide the spin.
+	Ninja = function(character, root, _, isOwn)
 		local color = COLORS.Ninja
-		pause(0.12)
-		local feet = getFeet(root)
-		flash(root, color, 0.5)
-		for step = 0, 2 do
-			task.delay(step * 0.07, function()
-				ring(feet * CFrame.new(0, 0.2 + step * 1.3, 0), 8 - step * 1.8, 0.45, color:Lerp(WHITE, step * 0.25), 0.26 - step * 0.05)
-			end)
+		local start, feet = root.Position, getFeet(root)
+		local ahead = getAhead(root)
+		local back = CFrame.lookAt(start, start - ahead - Vector3.yAxis * 0.5) * CFrame.Angles(math.rad(-90), 0, 0) -- its top points back
+		flash(root, color, 0.6)
+		ring(back, 11, 0.4, color, THICK)
+		ring(feet, 8, 0.4, WHITE, 0.18)
+		if root:GetAttribute("InAir") ~= true then
+			puff(feet, if isOwn then 12 else 6, 14, Vector2.new(88, 88))
 		end
-		lines(feet.Position + Vector3.new(0, 1, 0), Vector3.yAxis, if isOwn then 12 else 5, color, 2.2, 6)
-		sparks(feet, color, 16, 15, Vector2.new(35, 35))
-		local source = createHub(Vector3.new(2.2, 0.2, 2.2), feet)
-		local emitter = createEmitter({ Texture = SPARKLE, Color = color, Count = 0, Size = 0.4, Speed = 5, Life = 0.8, Spread = Vector2.new(12, 12), Up = 7, Glow = 1 })
-		emitter.Rate = if isOwn then 20 else 10
-		emitter.Enabled = true
-		emitter.Parent = source
-		source.Parent = folder
-		task.spawn(ribbons, character, FOOTS, color, 0.14, isOn)
+		sparks(CFrame.new(start), color, if isOwn then 22 else 10, 17, Vector2.new(180, 180))
+		for number = 1, if isOwn then 6 else 3 do -- over the ground
+			local angle = number * 1.05 + random:NextNumber(-0.4, 0.4)
+			local out = Vector3.new(math.cos(angle), 0.12, math.sin(angle)) * random:NextNumber(3, 6)
+			bolt(feet.Position, feet.Position + out, color, 0.11, 0.24)
+		end
+		task.spawn(ribbons, character, ALL_FOUR, color, 0.17, during(0.42))
+		local isOn, isFast, last = during(0.5), during(0.34), start
 		while isOn() and root.Parent do
-			RunService.PreRender:Wait()
-			source.CFrame = getFeet(root)
+			pause(0.035)
+			local place = root.Position
+			local behind = place - (place - last).Unit * 2.2 -- it ends at the feet, so the spin stays clear
+			if isFast() and (place - last).Magnitude > 4.5 then
+				bolt(last, behind, color, 0.14, 0.24)
+				last = behind
+			end
+			arcs(place, 2.6, color, if isOwn then 3 else 1)
 		end
-		emitter.Enabled = false
-		task.delay(1, source.Destroy, source)
-	end,
-	-- Every jump while it lasts.
-	Leap = function(_, root, _, isOwn)
-		local color, feet = COLORS.Ninja, getFeet(root)
-		ring(feet, 10, 0.45, color, THICK)
-		ring(feet * CFrame.new(0, 0.6, 0), 6, 0.4, WHITE, 0.16)
-		puff(feet, if isOwn then 10 else 5, 12, Vector2.new(88, 88))
-		lines(feet.Position + Vector3.new(0, 1.5, 0), Vector3.yAxis, if isOwn then 9 else 4, color, 1.9, 6)
+		sparks(CFrame.new(root.Position), color, if isOwn then 12 else 6, 12, Vector2.new(180, 180))
 	end,
 
 	-- A Speed Rush: bursts off, then ribbons, dust and lines follow the player until it ends.
@@ -494,6 +554,8 @@ AbilityEffects.Tools = {
 	ghost = ghost,
 	ribbons = ribbons,
 	burst = burst,
+	bolt = bolt,
+	arcs = arcs,
 	during = during,
 	pause = pause,
 	getAhead = getAhead,

@@ -234,28 +234,21 @@ local THREAD: Pose = { -- narrow, with crossed arms
 	RightUpperLeg = limb(1, 14, -3), RightLowerLeg = knee(28), RightFoot = bend(-48),
 	LeftUpperLeg = limb(-1, -6, -3), LeftLowerLeg = knee(12), LeftFoot = bend(-52),
 }
--- From seal to seal. The wall that they fly to is on the right, and the one that they come from on the left.
-local SEAL_OFF: Pose = { -- pushes off with one leg
-	LowerTorso = body(16, -10, -38, 0, 0.15), UpperTorso = body(-8, -14, -6), Head = body(-8, 16, 24),
-	RightUpperArm = limb(1, 110, 50), RightLowerArm = bend(20), RightHand = bend(-16),
-	LeftUpperArm = limb(-1, -30, 46), LeftLowerArm = bend(14), LeftHand = bend(-20),
-	RightUpperLeg = limb(1, 108, 8), RightLowerLeg = knee(110), RightFoot = bend(-16),
-	LeftUpperLeg = limb(-1, -14, 26), LeftLowerLeg = knee(4), LeftFoot = bend(-46),
+-- Charges up before the seals: low and wide, with both hands making a sign in front of the chest. There are two
+-- signs, which take turns with every right key.
+local SIGN_ONE: Pose = {
+	LowerTorso = body(14, 24, 0, 0, -0.62), UpperTorso = body(16, -14), Head = body(-22, -10),
+	RightUpperArm = limb(1, 58, 2, 30), RightLowerArm = bend(98), RightHand = bend(12),
+	LeftUpperArm = limb(-1, 58, 2, 30), LeftLowerArm = bend(98), LeftHand = bend(12),
+	RightUpperLeg = limb(1, 72, 20), RightLowerLeg = knee(78), RightFoot = bend(2),
+	LeftUpperLeg = limb(-1, -20, 26), LeftLowerLeg = knee(48), LeftFoot = bend(-10),
 }
-local SEAL_FLY: Pose = { -- small, so it spins fast
-	LowerTorso = body(12, 0, 18, 0, 0.25), UpperTorso = body(10, 10), Head = body(-12, -10, -8),
-	RightUpperArm = limb(1, -36, 40), RightLowerArm = bend(30), RightHand = bend(-20),
-	LeftUpperArm = limb(-1, 70, -6, 24), LeftLowerArm = bend(112), LeftHand = bend(-4),
-	RightUpperLeg = limb(1, 104, 10), RightLowerLeg = knee(116), RightFoot = bend(-20),
-	LeftUpperLeg = limb(-1, 62, 4), LeftLowerLeg = knee(100), LeftFoot = bend(-34),
-}
--- Crouches on the wall as if it was the floor, with two fingers in front of the face.
-local SEAL_PLANT: Pose = {
-	LowerTorso = body(12, -12, 56, 0.15, 0.1), UpperTorso = body(18, -10, 2), Head = body(-16, 16, -32),
-	RightUpperArm = limb(1, 22, 36), RightLowerArm = bend(6), RightHand = bend(54),
-	LeftUpperArm = limb(-1, 66, -4, 26), LeftLowerArm = bend(122), LeftHand = bend(-6),
-	RightUpperLeg = limb(1, 78, 30), RightLowerLeg = knee(106), RightFoot = bend(28),
-	LeftUpperLeg = limb(-1, 40, -30), LeftLowerLeg = knee(62), LeftFoot = bend(22),
+local SIGN_TWO: Pose = {
+	LowerTorso = body(20, -10, 0, 0, -0.74), UpperTorso = body(14, 16), Head = body(-26, -6),
+	RightUpperArm = limb(1, 84, 8, 26), RightLowerArm = bend(84), RightHand = bend(-10),
+	LeftUpperArm = limb(-1, 36, 6, 34), LeftLowerArm = bend(112), LeftHand = bend(20),
+	RightUpperLeg = limb(1, 72, 20), RightLowerLeg = knee(78), RightFoot = bend(2),
+	LeftUpperLeg = limb(-1, -20, 26), LeftLowerLeg = knee(48), LeftFoot = bend(-10),
 }
 -- Kicks a shuriken away with the heel. It comes from the right.
 local PARRY_WIND: Pose = {
@@ -337,8 +330,6 @@ local KICK_OFF: { Key } = { { At = 0, Pose = WALL_KICK }, { At = 0.16, Pose = WA
 local LET_GO: { Key } = { { At = 0, Pose = LAYOUT }, { At = 0.3, Pose = FLY } }
 local TRIP: { Key } = { { At = 0, Pose = CRASH }, { At = 0.2, Pose = CRASH }, { At = 0.62, Pose = REEL } }
 local BAIL: { Key } = { { At = 0, Pose = SPLAT }, { At = 0.16, Pose = SPLAT }, { At = 0.42, Pose = FLAT }, { At = 0.72, Pose = FLAT }, { At = 1.02, Pose = PUSH_UP }, { At = 1.25, Pose = ROLL_RISE } }
-local SEAL: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.12, Pose = SEAL_OFF }, { At = 0.32, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
-local TO_SEAL: { Key } = { { At = 0, Pose = SEAL_FLY }, { At = 0.3, Pose = SEAL_FLY }, { At = 0.58, Pose = SEAL_PLANT }, { At = 1, Pose = SEAL_PLANT } }
 local PARRY: { Key } = { { At = 0, Pose = PARRY_WIND }, { At = 0.16, Pose = PARRY_KICK }, { At = 0.62, Pose = PARRY_KICK }, { At = 1, Pose = PARRY_WIND } }
 -- The big leap over a gorge. The body follows the way through the air like an arrow. It rolls once on the way up, and
 -- hangs there with open arms while time is slow. Then the arms close and it spins down like a drill, does one tight
@@ -431,7 +422,6 @@ local function trick(pose: Pose): { Key }
 	return { { At = 0, Pose = TAKE_OFF }, { At = 0.24, Pose = pose }, { At = 0.7, Pose = pose }, { At = 1, Pose = FLY } }
 end
 local TUCKED, LAID_OUT, WIDE, NARROW, KICKED = trick(TUCK), trick(LAYOUT), trick(STAR), trick(THREAD), trick(SPLIT)
-local THROWN: { Key } = { { At = 0, Pose = SEAL_OFF }, { At = 0.22, Pose = STAR }, { At = 0.62, Pose = STAR }, { At = 0.86, Pose = TUCK }, { At = 1.1, Pose = KONG_LAND } }
 
 type Show = {
 	Look: (info: Info) -> Look,
@@ -643,21 +633,29 @@ local SHOWS: { [number]: Show } = {
 		end,
 	},
 
-	-- Spins over to the next seal and sticks to the wall. Kind 0 comes from a jump, 1 and 2 are two ways to spin,
-	-- and 3 is the last one, onto the roof.
+	-- Along is which key it is now, and Turn the seconds since the last right one: the hands change their sign then.
+	-- The body shakes more and more.
 	[MOVES.Seals] = {
 		Hands = 1,
+		Stands = true,
 		Look = function(info)
-			local share = info.Now / math.max(info.Length, 0.3)
-			if info.Kind == 3 then
-				return { Pose = getPose(THROWN, share), Spin = CFrame.Angles(-getTurn(share, 0.95), 0, 0) * CFrame.Angles(0, -getTurn(share, 0.95), 0) }
+			local isOdd = info.Along % 2 == 1
+			local from, to = if isOdd then SIGN_TWO else SIGN_ONE, if isOdd then SIGN_ONE else SIGN_TWO
+			local share = if info.Along <= 1 then 1 else smooth(math.clamp(info.Turn / 0.11, 0, 1))
+			local pose: Pose = {}
+			for name, place in to do
+				pose[name] = from[name]:Lerp(place, share)
 			end
-			local pose = getPose(if info.Kind == 0 then TO_SEAL else SEAL, share)
-			local sticks = smooth((share - 0.58) / 0.42) -- slips down a little while they wait
-			pose.LowerTorso = CFrame.new(0, -0.22 * sticks, 0) * pose.LowerTorso
-			local turn = -getTurn(share, 0.54)
-			local spin = if info.Kind == 1 then CFrame.Angles(0, turn, 0) elseif info.Kind == 2 then CFrame.Angles(0, 0, turn) else nil
-			return { Pose = pose, Spin = spin }
+			local shake = math.min(0.5 + info.Along * 0.35, 2.2)
+			pose.UpperTorso *= body(shake * math.sin(info.Clock * 47), 0, shake * 0.6 * math.sin(info.Clock * 61))
+			return { Pose = pose }
+		end,
+	},
+	-- As lightning nobody sees them. This is for low graphics and reduced motion.
+	[MOVES.Bolt] = {
+		Hands = 1,
+		Look = function(info)
+			return { Pose = THREAD, Spin = CFrame.Angles(math.rad(-70), 0, 0) * CFrame.Angles(0, info.Now * 26, 0) }
 		end,
 	},
 	[MOVES.Soar] = {
@@ -787,7 +785,7 @@ local function pick(at: number, count: number): (number, number)
 end
 
 -- What there is to see when these give points. By their number in Style.Rewards.
-local WORTH: { [number]: string } = { [16] = "SealChain", [17] = "PerfectChain", [18] = "Parry", [19] = "PerfectParry", [30] = "PerfectLeap" }
+local WORTH: { [number]: string } = { [18] = "Parry", [19] = "PerfectParry", [30] = "PerfectLeap" }
 
 -- What is new since the last frame. Returns what has just begun, for ParkourEffects. Someone who carries heroes
 -- always uses the right hand, because the other arm holds one.
@@ -814,10 +812,8 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 			start(showing, move, if state.A:Dot(right) < 0 then 1 else -1)
 			began = "WallRun"
 		elseif move == MOVES.Seals then
-			local number, isLast = state.C.X, state.C.Y == 0
-			local kind = if number == 1 then 0 elseif isLast then 3 else 1 + number % 2
-			start(showing, move, if (state.B - state.A):Dot(right) < 0 then -1 else 1, kind, state.D.X)
-			began = if isLast then "SealThrow" elseif number > 1 then "SealKick" else nil
+			start(showing, move, 1)
+			began = "Charge"
 		elseif move == MOVES.Soar then
 			local isPlain = state.D.Y == 0
 			start(showing, move, 1, if isPlain then 1 else 0, state.D.X)
@@ -868,7 +864,7 @@ local function watch(showing: Showing, state: any, root: BasePart, carries: bool
 				began = nil
 			end
 		elseif move ~= MOVES.Soar and state.Last ~= 29 and state.Last ~= 30 then
-			table.insert(more, if how == results.Perfect then "SealPerfect" elseif how == results.Good then "SealGood" else "SealMiss")
+			table.insert(more, if how == results.Missed then "SealMiss" else "SealGood")
 		end
 	end
 	showing.Quick = state.Quick.X
@@ -922,6 +918,8 @@ function ParkourPoses.apply(showing: Showing, humanoid: Humanoid, root: BasePart
 		local away = root.Position - state.A
 		info.Angle = math.atan2(away:Dot(state.B), -away.Y)
 		info.Turn += (state.C.Y - info.Turn) * (1 - math.exp(-deltaTime * 40))
+	elseif showing.Move == MOVES.Seals then
+		info.Along, info.Turn = state.C.X, time() - state.Quick.X
 	elseif showing.Move == MOVES.Hang then
 		local along = root.CFrame.RightVector:Dot(root.AssemblyLinearVelocity)
 		info.Along += (math.clamp(along / 4, -1, 1) - info.Along) * (1 - math.exp(-deltaTime * 14))

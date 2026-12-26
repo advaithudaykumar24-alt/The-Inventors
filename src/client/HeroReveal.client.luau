@@ -1,11 +1,13 @@
 --!strict
 -- Shows who was inside after a delivery. Every hero gets a mystery card that flips over. The two
 -- rarest kinds can also get a cutscene first: a short one for Ascendant, and a different one for
--- every Arcane hero and the Raging Fox. For show only: the server has already saved the heroes, so
--- skipping or leaving never loses anything.
+-- every Arcane hero, the Raging Fox and the Wood Ninja. For show only: the server has already saved
+-- the heroes, so skipping or leaving never loses anything.
+-- The cards stay until the player puts them all away with one click or tap anywhere, and the server gives
+-- no more heroes before that: see Server/Reveals.
 -- For sounds, the ScreenGui HeroReveal has the attributes Moment (Cards, Flip, Shake, Buildup,
--- Reveal, End) and Hero (the hero's id). Moments counts up with every new one. Scenes can add their
--- own with stage:cue, and Client/RevealSounds plays those of the Raging Fox.
+-- Reveal, End, Away) and Hero (the hero's id). Moments counts up with every new one. Scenes can add their
+-- own with stage:cue, and Client/RevealSounds plays those of the Raging Fox and the Wood Ninja.
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -24,27 +26,34 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local CardArt = require(script.Parent:WaitForChild("CardArt"))
+local Dock = require(script.Parent:WaitForChild("Dock"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local RevealScenes = require(script.Parent:WaitForChild("RevealScenes"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
+local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
+local remote = Shared:WaitForChild("Reveal") :: RemoteEvent
 
 -- Off for now, at AsianPo's request. With this off, only the heroes in ALWAYS get a cutscene.
 local CUTSCENES = false
-local ALWAYS = { GearGuardian = true } -- the Raging Fox, also at AsianPo's request
+local ALWAYS = { GearGuardian = true, RootQueen = true } -- the Raging Fox and the Wood Ninja, also at AsianPo's request
 
 local WAIT = 0.75 -- before the first card flips
 local BETWEEN = 0.45 -- between cards
 local SHAKE = 1.4 -- how long a card shakes before its cutscene
-local STAY = 2.8 -- how long the flipped cards stay
-local CLICK_DELAY = 0.6 -- so the tap that ends a scene doesn't also put its card away
+local CLICK_DELAY = 0.6 -- so quick clicks don't put the cards away before anyone has seen the last one
+local HOP, FALL, NEXT = 0.16, 0.5, 0.04 -- how the cards leave, and how much later each one is
 local SKIP_DELAY = 0.8 -- so a jump tap during the landing doesn't skip the scene
 local CLOSE_DELAY = 1 -- after the reveal, so a tap to skip doesn't also close it
 local CLOSE_AFTER = 7 -- nobody gets stuck in a scene
+local TO_BLACK = 0.35 -- how a scene with its own Stay ends, and the cards come back out of the black
+local BLACK = 0.5 -- the black in between. Roblox needs that to draw the ground again, which is rough and brown at first.
+local TOP, HINT = 42, 23 -- pixels above the cards, and for the line below them
+local ABOVE, BELOW = 0.72, 0.73 -- how far a card and its text reach from its middle, in card widths
 
 type Delivered = { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Sold: number? }
 
@@ -115,6 +124,13 @@ local function takeOver(): () -> ()
 			set(gui, "Enabled", false)
 		end
 	end
+	-- Client/SprintButton switches its screen back on in every frame, so hide what is in it.
+	local sprint = cardsGui.Parent:FindFirstChild("Sprint")
+	for _, item in if sprint then sprint:GetChildren() else {} do
+		if item:IsA("GuiObject") then
+			set(item, "Visible", false)
+		end
+	end
 	for _, kind in CORE do
 		if StarterGui:GetCoreGuiEnabled(kind) then
 			StarterGui:SetCoreGuiEnabled(kind, false)
@@ -134,11 +150,21 @@ local function takeOver(): () -> ()
 	end
 
 	local camera = Workspace.CurrentCamera
-	local place, view = camera.CFrame, camera.FieldOfView
+	local place, view, character = camera.CFrame, camera.FieldOfView, player.Character
 	table.insert(undo, function()
 		camera.CameraType = Enum.CameraType.Custom
 		camera.CFrame = place
 		camera.FieldOfView = view
+		-- Roblox doesn't point the camera at a new character while a scene has it.
+		local new = player.Character
+		if new and new ~= character then
+			task.spawn(function()
+				local humanoid = new:WaitForChild("Humanoid", 10)
+				if humanoid and player.Character == new then
+					camera.CameraSubject = humanoid
+				end
+			end)
+		end
 	end)
 
 	return function()
@@ -169,13 +195,15 @@ local function getSpoken(text: string, seconds: number): number
 	return count
 end
 
-local function playScene(hero: Delivered)
+-- Returns for how many more seconds the screen stays black.
+local function playScene(hero: Delivered): number
 	local fighter = Fighters[hero.Id]
 	local rarity, place = getRarity(hero.Id)
 	local scene = RevealScenes.get(hero.Id)
 	local shot = scene.Shot or { Far = 1, From = 3.6, At = 2.5 }
 	local stage = RevealStage.new(hero.Id, hero.Modifier, fighter.MainColor, fighter.AccentColor)
 	local camera = Workspace.CurrentCamera
+	local character = player.Character
 	sceneGui.Enabled = true
 
 	local ok, problem = pcall(function()
@@ -212,12 +240,17 @@ local function playScene(hero: Delivered)
 		local voice = createLine("Voice", 0.8, 0.12, 60)
 		local name = createLine("HeroName", 0.71, 0.12, 64)
 		name.TextColor3 = rarity.Color
-		name.Text = if hero.Modifier then `[{hero.Modifier}] {fighter.Name}` else fighter.Name
+		local called = scene.Headline or fighter.Name
+		name.Text = if hero.Modifier then `[{hero.Modifier}] {called}` else called
 		local title = createLine("Title", 0.795, 0.055, 30)
 		title.Text = fighter.Title or scene.Title or `the {rarity.Name} {fighter.Role} hero`
 		local chance = createLine("Chance", 0.855, 0.05, 24)
 		chance.TextColor3 = Colors.Yellow
 		chance.Text = `{rarity.Name}  •  {Economy.getStage(hero.Level, hero.Stage).Odds[place]}% chance{if hero.New then "  •  New!" else ""}`
+		if scene.Headline then
+			title.Text, title.TextColor3 = rarity.Name, rarity.Color
+			chance.Text = string.gsub(chance.Text, `^{rarity.Name}  •  `, "")
+		end
 		local hint = createLine("Hint", 0.95, 0.04, 18)
 		local names = { { Label = name, At = 0.45 }, { Label = title, At = 0.8 }, { Label = chance, At = 1.1 } }
 		for _, line in names do
@@ -235,16 +268,22 @@ local function playScene(hero: Delivered)
 			local step = RunService.RenderStepped:Wait()
 			local now = os.clock()
 			local time = now - start
+			if player.Character ~= character then
+				break -- they died and came back, so they need their camera
+			end
 			if not revealedAt then
 				if time < SKIP_DELAY then
 					tapped = false
 				end
 				if tapped or time >= scene.Time then
+					local isSkipped = tapped
 					revealedAt = now
 					tapped = false
 					stage:runEvents(scene.Time)
 					stage:reveal()
-					stage:boom(0.7, 1, Color3.new(1, 1, 1):Lerp(rarity.Color, 0.25))
+					if isSkipped or not scene.Stay then
+						stage:boom(0.7, 1, Color3.new(1, 1, 1):Lerp(rarity.Color, 0.25))
+					end
 					tell("Reveal", hero.Id)
 				else
 					stage:runEvents(time)
@@ -269,7 +308,7 @@ local function playScene(hero: Delivered)
 				end
 				if after < CLOSE_DELAY then
 					tapped = false
-				elseif tapped or after > CLOSE_AFTER then
+				elseif tapped or after > (scene.Stay or CLOSE_AFTER) then
 					break
 				end
 			end
@@ -290,14 +329,15 @@ local function playScene(hero: Delivered)
 			if cue then
 				tell(cue, hero.Id)
 			end
-			hint.Text = if after then (if after > CLOSE_DELAY then "Tap to continue" else "") elseif time > 1.5 then "Tap to skip" else ""
+			hint.Text = if after then (if after > CLOSE_DELAY and not scene.Stay then "Tap to continue" else "") elseif time > 1.5 then "Tap to skip" else ""
 
 			camera.CameraType = Enum.CameraType.Scriptable
 			camera.CFrame = stage:getCamera(step)
 			camera.FieldOfView = stage.View
 			flash.BackgroundColor3 = stage.FlashColor
 			flash.BackgroundTransparency = 1 - stage.Flash * (if stage.Calm then 0.35 else 0.9)
-			fade.BackgroundTransparency = RevealStage.ramp(time, 0, 0.5)
+			local dark = if after and scene.Stay then RevealStage.ramp(after, scene.Stay - TO_BLACK, scene.Stay) else 0
+			fade.BackgroundTransparency = RevealStage.ramp(time, 0, 0.5) - dark
 			local bar = 0.09 * RevealStage.ramp(time, 0, 0.6)
 			bars[1].Size = UDim2.fromScale(1, bar)
 			bars[2].Size = UDim2.fromScale(1, bar)
@@ -305,12 +345,29 @@ local function playScene(hero: Delivered)
 	end)
 
 	stage:destroy()
+	local fade = if ok and scene.Stay then (sceneGui:FindFirstChild("Fade") :: Frame?) else nil
+	if fade then
+		fade.BackgroundTransparency = 0 -- also when the last shot was closed early, or the player died
+		fade.Parent = nil
+	end
 	sceneGui:ClearAllChildren()
-	sceneGui.Enabled = false
+	if fade then
+		fade.Parent = sceneGui
+		local info = TweenInfo.new(TO_BLACK, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, BLACK)
+		local tween = TweenService:Create(fade, info, { BackgroundTransparency = 1 })
+		tween.Completed:Once(function()
+			fade:Destroy()
+			sceneGui.Enabled = false
+		end)
+		tween:Play()
+	else
+		sceneGui.Enabled = false
+	end
 	tell("End", hero.Id)
 	if not ok then
 		warn(`Could not show the cutscene of {hero.Id}: {problem}`)
 	end
+	return if fade then BLACK else 0
 end
 
 ----------------------------------------------------------------------
@@ -323,34 +380,81 @@ local PICTURE = 1.24 -- how much bigger than its box a hero is
 local BUTTONS = 152 -- pixels on the left that the menu buttons need
 local LONG_NAME = 12 -- longer names get two lines, or their letters would be tiny
 
--- Look is for a card with its own frame, such as the burning one in Client/FoxCard. That kind stays until
--- the player clicks it.
-type Card = { Holder: Frame, Box: Frame, Back: CardArt.Art, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, IsDropped: boolean?, Early: ViewportFrame? }
+-- Look is for a card with its own frame, such as the burning one in Client/FoxCard.
+type Card = { Holder: Frame, Box: Frame, Back: CardArt.Art, Mark: TextLabel, Hero: Delivered, Look: RevealScenes.CardLook?, Early: ViewportFrame? }
 
-local waiting: { { Delivered } } = {} -- deliveries that still have to be shown
-local staying: { Card } = {}
-Menus.onChanged(function(open)
-	for _, card in staying do
-		card.Holder.Visible = open == nil -- they would cover the menu
+-- All the cards on the screen.
+type Row = {
+	Frame: Frame, -- they are in here
+	Hint: TextLabel?, -- from when the last one has turned
+	ClickFrom: number, -- os.clock(). Clicks before this don't count.
+	IsHurried: boolean, -- clicked too early, so the other cards turn without a pause
+	IsDone: boolean, -- the player puts them away
+}
+local row: Row? = nil
+local waiting: { { Heroes: { Delivered }, Number: number } } = {} -- deliveries that still have to be shown
+
+local function click()
+	local now = row
+	if not now or os.clock() < now.ClickFrom or sceneGui.Enabled or Menus.getOpen() or GuiService.MenuIsOpen then
+		return
+	elseif now.Hint then
+		now.IsDone = true
+	else
+		now.IsHurried = true
+	end
+end
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonB then
+		click()
 	end
 end)
+-- Walking and looking around are touches too, so on a phone only taps count, and not those on a button such as Jump.
+-- A card can lie over a button, and a tap on a card always counts.
+UserInputService.TouchTap:Connect(function(places: { Vector2 })
+	local isOnButton = false
+	for _, item in (cardsGui.Parent :: PlayerGui):GetGuiObjectsAtPosition(places[1].X, places[1].Y) do
+		if item:IsDescendantOf(cardsGui) and string.find(item.Name, "^Card%d") then
+			isOnButton = false
+			break
+		elseif item:IsA("GuiButton") then
+			isOnButton = true
+		end
+	end
+	if not isOnButton then
+		click()
+	end
+end)
+Menus.onChanged(function(open)
+	local now = row
+	if not now then
+		return
+	elseif not open then
+		now.ClickFrom = math.max(now.ClickFrom, os.clock() + CLICK_DELAY)
+	elseif now.Hint then
+		now.IsDone = true -- whoever opens a menu has seen them
+	end
+	now.Frame.Visible = open == nil -- they would cover the menu
+end)
 
-local function createCard(hero: Delivered, index: number, count: number): Card
+-- bottom is how many pixels at the bottom of the screen are taken.
+local function createCard(frame: Frame, bottom: number, hero: Delivered, index: number, count: number): Card
 	-- One big card, or up to five small ones that still fit a phone, between the goal and the hotbar.
 	-- The gaps are as wide as the heroes stand out, so nobody covers the next one. The row only leaves
 	-- the middle of the screen if it would cover the menu buttons.
 	local screen = cardsGui.AbsoluteSize
 	local free = screen.X - BUTTONS
-	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3)
+	local room = math.max((screen.Y - TOP - bottom - HINT) / (ABOVE + BELOW), screen.Y * 0.25) -- on a very small phone they reach higher
+	local width = math.min(if count == 1 then 170 else 128, (free - 10) / count / PICTURE, screen.Y * 0.3, room)
 	local step = width * PICTURE
 	local middle = math.max(screen.X / 2, BUTTONS + count * step / 2)
 	local holder = Instance.new("Frame")
 	holder.Name = `Card{index}`
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Size = UDim2.fromOffset(width, width)
-	holder.Position = UDim2.new(0, middle + (index - (count + 1) / 2) * step, 0.5, -37)
+	holder.Position = UDim2.new(0, middle + (index - (count + 1) / 2) * step, 0.5, math.min(-37, screen.Y / 2 - bottom - HINT - width * BELOW))
 	holder.BackgroundTransparency = 1
-	holder.Parent = cardsGui
+	holder.Parent = frame
 
 	local box = Instance.new("Frame")
 	box.Name = "Box"
@@ -379,10 +483,6 @@ end
 
 -- Hops up, and falls out of the screen.
 local function drop(card: Card)
-	if card.IsDropped then
-		return
-	end
-	card.IsDropped = true
 	local holder = card.Holder
 	local calm = GuiService.ReducedMotionEnabled
 	local place = holder.Position
@@ -392,60 +492,45 @@ local function drop(card: Card)
 		tween.Completed:Wait()
 	end
 	if not calm then
-		move(0.16, Enum.EasingDirection.Out, { Position = place - UDim2.fromOffset(0, 26), Rotation = -5 })
+		move(HOP, Enum.EasingDirection.Out, { Position = place - UDim2.fromOffset(0, 26), Rotation = -5 })
 	end
 	local below = UDim2.new(place.X.Scale, place.X.Offset, 1, holder.AbsoluteSize.Y * 1.3)
-	move(0.5, Enum.EasingDirection.In, { Position = below, Rotation = if calm then 0 else 24 })
+	move(FALL, Enum.EasingDirection.In, { Position = below, Rotation = if calm then 0 else 24 })
 	holder:Destroy()
 end
 
--- Clicks, taps and B put the card away.
-local function letStay(card: Card)
+-- A card with its own frame does something while the mouse is on it.
+local function addHover(card: Card)
 	local look = card.Look
 	if not look then
 		return
 	end
-	table.insert(staying, card)
-	card.Holder.Visible = Menus.getOpen() == nil
-	local shownAt = os.clock()
-	local function putAway()
-		if card.Holder.Visible and os.clock() - shownAt > CLICK_DELAY then
-			drop(card)
-		end
-	end
-
-	local button = Instance.new("TextButton")
-	button.Name = "Click"
-	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Position, button.Size = UDim2.fromScale(0.5, 0.52), UDim2.fromScale(1.2, 1.4)
-	button.BackgroundTransparency = 1
-	button.Text = ""
-	button.Selectable = false
-	button.ZIndex = 20
-	button.Parent = card.Holder
-	button.Activated:Connect(putAway)
-	button.MouseEnter:Connect(function()
+	local area = Instance.new("Frame")
+	area.Name = "Hover"
+	area.AnchorPoint = Vector2.new(0.5, 0.5)
+	area.Position, area.Size = UDim2.fromScale(0.5, 0.52), UDim2.fromScale(1.2, 1.4)
+	area.BackgroundTransparency = 1
+	area.ZIndex = 20
+	area.Parent = card.Holder
+	area.MouseEnter:Connect(function()
 		look.Hover(true)
 	end)
-	button.MouseLeave:Connect(function()
+	area.MouseLeave:Connect(function()
 		look.Hover(false)
 	end)
+end
 
-	local context = Instance.new("InputContext")
-	context.Name = "CardContext"
-	local action = Instance.new("InputAction")
-	action.Name = "PutAwayAction"
-	action.Type = Enum.InputActionType.Bool
-	local binding = Instance.new("InputBinding")
-	binding.KeyCode = Enum.KeyCode.ButtonB
-	binding.Parent = action
-	action.Parent = context
-	context.Parent = card.Holder
-	action.Pressed:Connect(putAway)
-
-	local hint = Widgets.createText(card.Holder, "Hint", UDim2.fromScale(1.2, 0.11), UDim2.fromScale(-0.1, 1.23), 16)
+-- One line below all the cards.
+local function addHint(frame: Frame, cards: { Card }): TextLabel
+	local first, last = cards[1].Holder, cards[#cards].Holder
+	local middle = (first.Position.X.Offset + last.Position.X.Offset) / 2
+	local top = first.Position.Y.Offset + first.Size.Y.Offset * BELOW + 3
+	local hint = Widgets.createText(frame, "Hint", UDim2.fromOffset(340, HINT - 3), UDim2.new(0, middle, 0.5, top), 18)
+	hint.AnchorPoint = Vector2.new(0.5, 0)
 	local input = UserInputService.PreferredInput
-	hint.Text = if input == Enum.PreferredInput.Gamepad then "B to put away" elseif input == Enum.PreferredInput.Touch then "Tap to put away" else "Click to put away"
+	hint.Text = if input == Enum.PreferredInput.Gamepad then "B to continue" elseif input == Enum.PreferredInput.Touch then "Tap anywhere to continue" else "Click anywhere to continue"
+	UiStyle.pop(hint)
+	return hint
 end
 
 local function flip(card: Card)
@@ -489,7 +574,7 @@ local function flip(card: Card)
 	tell("Flip", hero.Id)
 	turnCard(card, 1)
 	UiStyle.pop(card.Holder)
-	letStay(card)
+	addHover(card)
 end
 
 local function hasCutscene(hero: Delivered): boolean
@@ -529,7 +614,7 @@ local function shakeCard(card: Card)
 	box.Rotation, box.Position, box.Size = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
 end
 
-local function show(delivered: { Delivered })
+local function show(delivered: { Delivered }, number: number)
 	local isSpecial = false
 	for _, hero in delivered do
 		isSpecial = isSpecial or hasCutscene(hero)
@@ -538,9 +623,18 @@ local function show(delivered: { Delivered })
 	if isSpecial then
 		holdStill(true)
 	end
+	local frame = Instance.new("Frame")
+	frame.Name = "Row"
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundTransparency = 1
+	frame.Visible = Menus.getOpen() == nil
+	frame.Parent = cardsGui
+	local now: Row = { Frame = frame, ClickFrom = 0, IsHurried = false, IsDone = false }
+	row = now
+	local bottom = Dock.makeRoom(true)
 	local cards = {}
 	for index, hero in delivered do
-		local card = createCard(hero, index, #delivered)
+		local card = createCard(frame, bottom, hero, index, #delivered)
 		if not hasCutscene(hero) then
 			-- Behind the mystery side, so its colours have loaded when the card turns.
 			card.Early = HeroCards.createPicture(card.Box, hero.Id, hero.Modifier, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1), true)
@@ -548,10 +642,14 @@ local function show(delivered: { Delivered })
 		table.insert(cards, card)
 	end
 	tell("Cards", nil)
-	-- Starting a new run puts the cards away, unless a cutscene is coming.
+	-- Saving a fallen squad starts a run, and that puts the cards away too, unless a cutscene is coming.
+	local function isRunning(): boolean
+		local count = player:GetAttribute("StackCount")
+		return not isSpecial and type(count) == "number" and count > 0
+	end
 	local function wait(seconds: number)
 		local start = os.clock()
-		while os.clock() - start < seconds and (isSpecial or (player:GetAttribute("StackCount") or 0) == 0) do
+		while os.clock() - start < seconds and not now.IsHurried and not isRunning() do
 			task.wait()
 		end
 	end
@@ -561,10 +659,12 @@ local function show(delivered: { Delivered })
 		if hasCutscene(card.Hero) then
 			shakeCard(card)
 			local release = takeOver()
-			local ok, problem = pcall(playScene, card.Hero)
+			local ok, result = pcall(playScene, card.Hero)
 			release()
-			if not ok then
-				warn(`Could not show the cutscene of {card.Hero.Id}: {problem}`)
+			if ok then
+				task.wait(result)
+			else
+				warn(`Could not show the cutscene of {card.Hero.Id}: {result}`)
 			end
 		end
 		flip(card)
@@ -574,48 +674,47 @@ local function show(delivered: { Delivered })
 		holdStill(false)
 		isSpecial = false
 	end
-	wait(STAY)
-	for _, card in cards do
-		if not card.Look then
-			card.Holder:Destroy()
-		end
-	end
 
-	-- The next delivery needs the place of the cards that are still there.
-	local function isAnyLeft(): boolean
-		for _, card in staying do
-			if card.Holder.Parent then
-				return true
-			end
-		end
-		return false
-	end
-	while isAnyLeft() do
-		if #waiting > 0 then
-			for _, card in staying do
-				task.spawn(drop, card)
-			end
-		end
+	local hint = addHint(frame, cards)
+	now.Hint, now.ClickFrom = hint, math.max(now.ClickFrom, os.clock() + CLICK_DELAY)
+	while not now.IsDone and #waiting == 0 and not isRunning() do
 		task.wait()
 	end
+	remote:FireServer(number) -- right away, so the player can go on while the cards fall
+	Dock.makeRoom(false)
+	tell("Away", nil)
+	hint:Destroy()
+	for index, card in cards do
+		task.delay((index - 1) * NEXT, drop, card)
+	end
+	task.wait(HOP + FALL + #cards * NEXT + 0.1)
 end
 
 local playing = false
-local remote = Shared:WaitForChild("Reveal") :: RemoteEvent
-remote.OnClientEvent:Connect(function(delivered: { Delivered })
-	table.insert(waiting, delivered)
+remote.OnClientEvent:Connect(function(delivered: { Delivered }, number: number)
+	table.insert(waiting, { Heroes = delivered, Number = number })
 	if playing then
 		return
 	end
 	playing = true
 	while #waiting > 0 do
-		local ok, problem = pcall(show, table.remove(waiting, 1) :: { Delivered })
+		-- The loading screen would cover it. If that closes during a scene, the end of the scene brings it
+		-- back: nobody sees it then, but it catches every click.
+		while TravelScreen.isUp() do
+			task.wait()
+		end
+		local new = table.remove(waiting, 1) :: { Heroes: { Delivered }, Number: number }
+		local ok, problem = pcall(show, new.Heroes, new.Number)
+		row = nil
 		cardsGui:ClearAllChildren()
-		table.clear(staying)
 		if not ok then
-			holdStill(false) -- an error must never leave the player stuck
+			-- An error must never leave the player stuck.
+			holdStill(false)
+			Dock.makeRoom(false)
+			remote:FireServer(new.Number)
 			warn(`Could not show the delivered heroes: {problem}`)
 		end
 	end
 	playing = false
 end)
+remote:FireServer(0) -- this device can show cards, so from now on the server waits until they are gone

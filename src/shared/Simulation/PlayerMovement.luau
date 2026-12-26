@@ -1,7 +1,8 @@
 --!strict
 -- The hero abilities in the hotbar, and the events that change how players move. HouseService
 -- sets which abilities a player has, from the owned heroes they equipped. The numbers are in
--- Shared/Config. What everyone can do, dashing and jumping twice, is in BasicMoves.
+-- Shared/Config. What everyone can do, dashing and jumping twice, is in BasicMoves. So is the flight of a
+-- Thunder Dash, because it has to come after Parkour.
 --
 -- Attributes on the HumanoidRootPart, for the hotbar, effects and sounds: NinjaReady,
 -- SwordsmanReady and SorcererReady say when that ability can be used again, so they go up when it
@@ -77,7 +78,7 @@ end
 
 -- Multiplies the walking speed or the jump height while a boost is on. CarryService sets their normal
 -- value: if it isn't the one that was set here in the last step, CarryService has just changed it.
--- HighJump and Rush hold both: the normal value, and the one that was set.
+-- Rush holds both: the normal value, and the one that was set.
 local function boost(humanoid: Humanoid, root: BasePart, property: string, name: string, factor: number)
 	local value: number = (humanoid :: any)[property]
 	if property == "WalkSpeed" then
@@ -111,7 +112,7 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 	local now = time()
 	local before, holds = getNumber(root, "SlotsHeld", 0), 0
 	local glideEnds = getNumber(root, "GlideEnds", 0)
-	local powers = { Ninja = 1, Swordsman = 1, Sorcerer = 1 }
+	local powers = { Swordsman = 1, Sorcerer = 1 }
 
 	for slot, wanted in group.Actions do
 		local action = context:FindFirstChild(wanted.Name) :: InputAction?
@@ -133,6 +134,11 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 				continue -- a glide only works in the air, so a press on the ground costs nothing
 			end
 			glideEnds = now + ability.Time
+		elseif class == "Ninja" then
+			if Parkour.isBusy(humanoid) or humanoid.Health <= 0 then
+				continue -- something else moves them, so the press would be wasted
+			end
+			glideEnds = 0
 		end
 		root:SetAttribute(`{class}Ready`, now + ability.Cooldown)
 	end
@@ -147,7 +153,6 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, fall, velocity.Z)
 		end
 	end
-	boost(humanoid, root, "JumpHeight", "HighJump", getFactor(root, "Ninja", powers.Ninja))
 	boost(humanoid, root, "WalkSpeed", "Rush", getFactor(root, "Swordsman", powers.Swordsman) * Parkour.getSpeed(humanoid))
 
 	root:SetAttribute("SlotsHeld", holds)

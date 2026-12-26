@@ -1,7 +1,7 @@
 --!strict
 -- The buttons on the left side of the screen, in one tidy block: the wide Heroes button, small tiles
--- below it, and a little gear in the corner. Yen is above the hotbar. Each menu's own script adds its
--- button here.
+-- below it, and a little gear in the corner. The big Squad button is above the hotbar, with the Yen. Each
+-- menu's own script adds its button here.
 
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
@@ -24,7 +24,9 @@ local LEFT = 9 -- from the side of the screen
 local BIG_CORNER, SMALL_CORNER = 13, 4 -- see UiStyle.leaf
 local INSET = 4 -- from the outside of the rim to the striped middle
 local SMALL_SCREEN = 500 -- pixels high
-local LOW_HEIGHT = 40 -- of the wide button below the tiles
+local BIG, BIG_ON_PHONE = Vector2.new(240, 60), Vector2.new(150, 38) -- the button above the hotbar
+local YEN = Vector2.new(220, 28)
+local MOVES = 119 -- from the right side of a phone to the Dash button
 local LIGHT_TIME = 2.8 -- seconds from one light on the wide button to the next
 local RAY_TURN = 24 -- seconds for a whole turn of the rays behind its icon
 
@@ -41,39 +43,69 @@ frame.Parent = gui
 local Dock = {}
 Dock.Width = LEFT + WIDTH + 16 -- pixels that other things on the left have to stay clear of
 
+local above = Instance.new("Frame") -- what is above the hotbar
+above.Name = "AboveHotbar"
+above.Size = UDim2.fromScale(1, 1)
+above.BackgroundTransparency = 1
+above.Parent = gui
+
 local yen = Instance.new("TextLabel")
 yen.Name = "Yen"
-yen.AnchorPoint = Vector2.new(0.5, 1)
-yen.Size = UDim2.fromOffset(220, 28)
 yen.BackgroundTransparency = 1
 yen.TextScaled = true
 UiStyle.text(yen, 3)
 yen.TextColor3 = Colors.Yellow
-yen.Parent = gui
+yen.Parent = above
 Dock.Yen = yen
 
 local corner: TextButton? = nil -- the gear
-local low: TextButton? = nil -- the wide button of addLow
+-- The big button of addBig. Draw makes everything on it in another size.
+type Big = { Button: TextButton, Size: Vector2?, Draw: (size: Vector2) -> (), IsShown: boolean }
+local big: Big? = nil
+local isCrowded = false -- see Dock.makeRoom
+-- Where the heads of the heroes in Hotbar end, in pixels from the bottom. It is smaller on small screens too.
+local function getHotbarTop(): number
+	return 20 + 116 * math.clamp(gui.AbsoluteSize.Y / 600, 0.8, 1)
+end
+-- The big button is above the hotbar, and the Yen above that. On a phone the two would cover the whole player,
+-- so there the Yen is beside the button.
+local function placeAbove(isSmall: boolean)
+	local screen, bottom = gui.AbsoluteSize, getHotbarTop()
+	local isBeside, x, width = false, 0, YEN.X
+	if big then
+		local size = if isSmall then BIG_ON_PHONE else BIG
+		if big.Size ~= size then
+			big.Size = size
+			big.Draw(size)
+		end
+		big.Button.Position = UDim2.fromOffset(math.round(screen.X / 2), math.round(screen.Y - bottom - size.Y / 2))
+		big.Button.Visible = big.IsShown
+		if big.IsShown and isSmall then
+			isBeside, x = true, size.X / 2 + 8
+			width = math.min(YEN.X, screen.X / 2 - x - MOVES)
+			bottom += (size.Y - YEN.Y) / 2
+		elseif big.IsShown then
+			bottom += size.Y + GAP
+		end
+	end
+	yen.AnchorPoint = Vector2.new(if isBeside then 0 else 0.5, 1)
+	yen.TextXAlignment = if isBeside then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	yen.Size = UDim2.fromOffset(width, YEN.Y)
+	yen.Position = UDim2.new(0.5, x, 1, -bottom)
+	above.Visible = not (isCrowded and isSmall)
+end
 local function place()
 	local height = gui.AbsoluteSize.Y
 	-- Computers have the chat above the buttons, and phones the thumbstick below them. All of it stands
 	-- on whole pixels, for the fine pattern.
 	local isSmall = height < SMALL_SCREEN
-	local tall = MAIN_HEIGHT + (TILE + GAP) * 2
-	if low then
-		-- Below the tiles it would be on the thumbstick of a phone, so there it is beside the gear.
-		low.Position = UDim2.fromOffset(WIDTH / 2, LOW_HEIGHT / 2)
-			+ (if isSmall then UDim2.fromOffset(GEAR + GAP, 3 - GAP - LOW_HEIGHT) else UDim2.fromOffset(0, tall + GAP))
-		frame.Size = UDim2.fromOffset(WIDTH, if isSmall then tall else tall + GAP + LOW_HEIGHT)
-	end
 	local top = math.round(height * (if isSmall then 0.4 else 0.5) - frame.Size.Y.Offset / 2)
 	frame.Position = UDim2.fromOffset(LEFT, top)
 	if corner then
 		local y = if isSmall then top - GEAR - GAP else height - GEAR - 9
 		corner.Position = UDim2.fromOffset(LEFT + GEAR / 2, y + GEAR / 2)
 	end
-	-- Above the heads of the heroes in Hotbar, which is smaller on small screens too.
-	yen.Position = UDim2.new(0.5, 0, 1, -20 - 116 * math.clamp(height / 600, 0.8, 1))
+	placeAbove(isSmall)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 place()
@@ -244,6 +276,28 @@ end
 
 local moving: { (time: number) -> () } = {}
 
+-- Light that travels across a wide button, and turns the rays behind its icon. Returns what moves them.
+local function addLight(middle: Frame, theme: UiStyle.Theme, rays: Frame): (time: number) -> ()
+	local layer, light = addLayer(middle, "Light")
+	layer.ZIndex = 4
+	layer.BackgroundColor3 = theme.Bright:Lerp(White, 0.5)
+	light.Rotation = 25
+	light.TileMode = Enum.GradientTileMode.Repeat
+	light.Scale = 1.25 -- one light behind the other, without a pause
+	light.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.36, 1),
+		NumberSequenceKeypoint.new(0.47, 0.62),
+		NumberSequenceKeypoint.new(0.53, 0.62),
+		NumberSequenceKeypoint.new(0.64, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	return function(time: number)
+		light.Offset = Vector2.new((time / LIGHT_TIME % 1 - 0.5) * light.Scale, 0)
+		rays.Rotation = time / RAY_TURN % 1 * 360
+	end
+end
+
 -- The wide button on top. Light travels across it all the time.
 function Dock.addMain(name: string, icon: string, sign: string, theme: UiStyle.Theme): TextButton
 	local button = addButton(frame, name, Vector2.new(WIDTH, MAIN_HEIGHT), UDim2.new(), theme)
@@ -264,24 +318,7 @@ function Dock.addMain(name: string, icon: string, sign: string, theme: UiStyle.T
 	})
 	warm.Parent = caption
 
-	local layer, light = addLayer(middle, "Light")
-	layer.ZIndex = 4
-	layer.BackgroundColor3 = theme.Bright:Lerp(White, 0.5)
-	light.Rotation = 25
-	light.TileMode = Enum.GradientTileMode.Repeat
-	light.Scale = 1.25 -- one light behind the other, without a pause
-	light.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.36, 1),
-		NumberSequenceKeypoint.new(0.47, 0.62),
-		NumberSequenceKeypoint.new(0.53, 0.62),
-		NumberSequenceKeypoint.new(0.64, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	table.insert(moving, function(time: number)
-		light.Offset = Vector2.new((time / LIGHT_TIME % 1 - 0.5) * light.Scale, 0)
-		rays.Rotation = time / RAY_TURN % 1 * 360
-	end)
+	table.insert(moving, addLight(middle, theme, rays))
 	return button
 end
 
@@ -297,20 +334,72 @@ function Dock.addTile(name: string, at: number, icon: string, sign: string, them
 	return button
 end
 
--- A wide button below the tiles, or beside the gear on a phone, with an icon, its name and a line of text
--- under it. There can be one. Returns the button and that line.
-function Dock.addLow(name: string, icon: string, sign: string, theme: UiStyle.Theme): (TextButton, TextLabel)
-	local size = Vector2.new(WIDTH, LOW_HEIGHT)
-	local button = addButton(frame, name, size, UDim2.new(), theme)
-	addPattern(addMiddle(button), size - Vector2.new(INSET, INSET) * 2, WIDE, theme)
-	addIcon(button, icon, sign, 27, 21, LOW_HEIGHT / 2, theme).ZIndex = 3
-	addCaption(button, name, UDim2.new(1, -42, 0, 19), UDim2.fromOffset(38, 3), 17)
-	local line = addCaption(button, "", UDim2.new(1, -42, 0, 14), UDim2.fromOffset(38, 21), 12)
-	line.Name = "Line"
-	line.TextColor3 = Colors.Yellow
-	low = button
+-- The big button above the hotbar, with an icon, its name and a line of text under it. There can be one.
+-- Returns the button, and a function that changes the line.
+function Dock.addBig(name: string, icon: string, sign: string, theme: UiStyle.Theme): (TextButton, (text: string) -> ())
+	local button = addButton(above, name, BIG, UDim2.new(), theme)
+	local parts: { GuiObject } = {}
+	local text = ""
+	local setLine: () -> ()
+	local move: (time: number) -> ()
+	local function draw(size: Vector2)
+		for _, part in parts do
+			part:Destroy()
+		end
+		local scale = size.Y / BIG.Y
+		button.Size = UDim2.fromOffset(size.X, size.Y)
+		local middle = addMiddle(button)
+		addPattern(middle, size - Vector2.new(INSET, INSET) * 2, WIDE, theme)
+		local at = Vector2.new(40 * scale, size.Y / 2)
+		local rays = UiStyle.addRays(button, UDim2.fromOffset(at.X, at.Y), 116 * scale, 5, 0.75, Color3.fromRGB(214, 200, 255), Color3.fromRGB(120, 96, 255))
+		local symbol = addIcon(button, icon, sign, math.round(48 * scale), at.X, at.Y, theme)
+		symbol.ZIndex = 3
+		move = addLight(middle, theme, rays)
+
+		local left, high, low = math.round(72 * scale), math.round(33 * scale), math.max(math.round(20 * scale), 14)
+		local caption = addCaption(button, name, UDim2.new(1, -left - 8, 0, high), UDim2.new(), 30 * scale)
+		local line = addCaption(button, "", UDim2.new(1, -left - 8, 0, low), UDim2.new(), math.max(17 * scale, 12))
+		line.Name = "Line"
+		line.TextColor3 = Colors.Yellow
+		setLine = function()
+			line.Text = text
+			local top = math.round((size.Y - high - (if text == "" then 0 else low)) / 2) -- alone, the name is in the middle
+			caption.Position, line.Position = UDim2.fromOffset(left, top), UDim2.fromOffset(left, top + high)
+		end
+		setLine()
+		parts = { middle, rays, symbol, caption, line }
+	end
+	big = { Button = button, Draw = draw, IsShown = true }
 	place()
-	return button, line
+	table.insert(moving, function(time: number)
+		move(time)
+	end)
+	return button, function(new: string)
+		if new ~= text then
+			text = new
+			setLine()
+		end
+	end
+end
+
+-- Takes the big button off the screen, or brings it back. The Yen takes its place.
+function Dock.showBig(on: boolean)
+	if big and big.IsShown ~= on then
+		big.IsShown = on
+		place()
+	end
+end
+
+-- For the cards of new heroes, which need the space above the hotbar. On a phone the big button and the Yen go
+-- away for them. Returns how many pixels at the bottom of the screen are still taken.
+function Dock.makeRoom(on: boolean): number
+	isCrowded = on
+	place()
+	local bottom = getHotbarTop()
+	if gui.AbsoluteSize.Y >= SMALL_SCREEN then
+		bottom += YEN.Y + GAP + (if big then BIG.Y + GAP else 0)
+	end
+	return bottom
 end
 
 -- A button in the same look for another place on the screen, such as Sprint. It has an icon on the left,
