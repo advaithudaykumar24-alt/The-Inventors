@@ -11,6 +11,8 @@ return {
 	"Heroes in your house earn Yen every second.",
 	"Your heroes keep earning while you are away, for up to 8 hours.",
 	"Relics make a hero earn more. Each hero can wear three.",
+	"Reroll a hero's Money and Power under Stats in the Heroes menu.",
+	"Every level you gain pays more Yen for good, and every fifth one a golden box.",
 	"Ninja relics also make the abilities of Ninja Village heroes stronger.",
 	"A relic with three stars is the strongest of its kind.",
 	"Every stage has better chances for rare heroes than the one before.",

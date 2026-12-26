@@ -481,6 +481,51 @@ Asked for by AsianPo, built by AsianPo's Claude (#99, on top of `hero-roles`). *
 - Portals both ways, dying while carrying (back after 4 seconds, and all moves work), and no effects at all in low graphics.
 - **Not tested:** two or more players (so nobody has seen someone else's moves, or lag), a real phone, a controller, reduced motion, emotes, swimming and sitting, abilities at full strength, very unusual avatars, and people playing with the new moves.
 
+## Stats, player levels and the tutorial
+
+Asked for by AsianPo, built by AsianPo's Claude (`stats-levels-tutorial`, on top of `normal-idle-living-hotbar`). **In the live place since 2026-12-26 (version 331), not published yet.** `PlayerData`, `Requests`, `Widgets` and `HeroDetails` are SenzTenBoi's, who was told on #2. The live versions of these also have changes of others, so don't copy them from this branch.
+
+**Stats**
+
+- **Every hero has two stats, Money and Power,** with a grade from D to SS. Players reroll one of them for Yen in the Heroes menu (`Client/HeroStats`). `Config.Stats` has the numbers, and the server rolls in `PlayerData.rollStat`.
+
+| Grade | Chance | Yen it earns | Power |
+|---|---|---|---|
+| D | 40% | +0% | +0% |
+| C | 28% | +10% | +3% |
+| B | 18% | +20% | +6% |
+| A | 9% | +35% | +10% |
+| S | 4% | +60% | +16% |
+| SS | 1% | +100% | +25% |
+
+- A roll costs 100 Yen for a Rare hero of World 1, and more by rarity and world (`Economy.getRollPrice`). A new grade always replaces the old one, so grades from A up need a second tap.
+- The limit of x2 on Power still counts. A hero sells for the same price, whatever its stats. Heroes with a stat above D aren't used up for evolving.
+- **If rolls are ever sold for Robux,** Roblox's rules for paid random items apply. The chances are already shown in the panel.
+
+**Player levels**
+
+- This is a level of the player, not of a hero. `Shared/Levels` has the rules, `Config.PlayerLevels` the numbers. The first level needs 100 XP, and each one 40 more. 100 is the highest.
+- **XP:** a delivery 20, plus 20 for each hero. A stage cleared by the squad 15, a box 5, a mission 40, and a hero that is new to the Index 25 to 500.
+- **Rewards:** 1% more Yen for each level, through `Economy.getLegacyYen`, and a golden box every 5 levels.
+- `Client/LevelBar` is the bar above the Yen. A click opens a menu with the rewards, which can also start the tutorial again.
+
+**Tutorial**
+
+- **Seven steps:** the portal, picking up, delivering, placing, an ability, a reroll and the squad. `Shared/Tutorial` lists them, `Server/TutorialService` decides when one is done, and `Client/Tutorial` shows the text and points at the place or the button.
+- A step that a player has already done counts right away. Each one pays a little Yen and XP, and the last one a golden box. Skipping pays nothing, and neither does doing it again.
+
+**For all three**
+
+- **Saving:** `Stats` on a fighter, and `PlayerLevel`, `XP` and `Tutorial` on the player. The device reads them from the folder `Progress` and from `leaderstats`, and not from attributes, because those of the `Player` are nearly full.
+- Their sounds are some of the relic sounds (`Client/Chime`).
+- The ability and leap cutscenes also hide the tutorial and the tile with friend luck now (`HUD` in `PowerScene` and `LeapScene`).
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors, at about 51 frames per second:
+  - 100,000 rolls match the table. With real clicks: a roll charged once and raised the income, and the second tap. A made-up hero was refused.
+  - From level 1 to 5 with one golden box, and the menu by eye. The level and the step were still there after rejoining.
+  - The portal, picking up and delivering step by step (the test moved the player to the safe zone). The other steps finished by themselves, because that save had done them. All pointers, skipping, and the texts by eye.
+  - On a simulated iPhone 7: the tutorial, the Squad menu and the level bar.
+- **Not tested:** a really new player from start to finish, the sounds by ear, the stats panel on a phone, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and whether prices and levels feel right.
+
 ## How to edit hero models
 
 Requested by AsianPo. **Merged (#56)**, and in the live place. **The models in `Workspace.HeroModels` are what the game uses.** The old design scripts only made the first version of them, so changing those scripts no longer changes a hero.

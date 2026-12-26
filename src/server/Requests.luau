@@ -10,6 +10,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local PlayerData = require(script.Parent.PlayerData)
 local SquadService = require(script.Parent.SquadService)
+local TutorialService = require(script.Parent.TutorialService)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -85,6 +86,19 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 	EquipAbility = function(player, key, slot)
 		if type(key) == "string" and (type(slot) == "number" or slot == false) then
 			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
+		end
+	end,
+	-- stat is Yen or Power. Client/HeroStats sees the answer on the fighter.
+	RollStat = function(player, key, stat)
+		if type(key) == "string" and (stat == "Yen" or stat == "Power") then
+			PlayerData.rollStat(player, key, stat)
+		end
+	end,
+	Tutorial = function(player, wish)
+		if wish == "Skip" then
+			TutorialService.skip(player)
+		elseif wish == "Replay" then
+			TutorialService.replay(player)
 		end
 	end,
 	-- The hero squad. SquadService checks everything.

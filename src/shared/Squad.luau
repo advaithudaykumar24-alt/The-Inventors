@@ -116,7 +116,7 @@ end
 -- Whether this fighter may merge into another one: a plain one that nobody is using. Whoever calls this also has
 -- to check that it isn't on a trip.
 function Squad.isSpare(fighter: Hero & { Spot: number? }): boolean
-	return not (fighter.Evolved or fighter.Training or fighter.Spot or fighter.Pet or fighter.Ability or Economy.getModifier(fighter.Modifier))
+	return not (fighter.Evolved or fighter.Training or Economy.hasStats(fighter :: any) or fighter.Spot or fighter.Pet or fighter.Ability or Economy.getModifier(fighter.Modifier))
 end
 
 -- 0 if none of these heroes has the skill of this class, 1 if one does, and 2 if that one has evolved.

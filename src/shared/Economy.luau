@@ -4,6 +4,7 @@
 
 local Config = require(script.Parent.Config)
 local Fighters = require(script.Parent.Fighters)
+local Levels = require(script.Parent.Levels)
 
 export type ShopItem = {
 	Id: string,
@@ -14,9 +15,14 @@ export type ShopItem = {
 	Describe: (level: { [string]: any }, number: number) -> string,
 }
 
+-- The two stats of a fighter, by the place of their grade in Config.Stats, and how often they were rerolled. Only
+-- fighters that were rerolled have them.
+export type Stat = "Yen" | "Power"
+export type Stats = { Yen: number, Power: number, Rolls: number }
+
 -- A fighter someone owns. Relics is a list of ids from Economy.Relics. Evolved and Training only make it better
 -- in the hero squad: see Shared/Squad.
-export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number? }
+export type Owned = { Id: string, Modifier: string?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number?, Stats: Stats? }
 
 -- One stage of a world. Level is the number of the world.
 export type Stage = { Level: number, Stage: number, World: string, Price: number, Odds: { number } }
@@ -39,10 +45,10 @@ for level, world in Config.Levels do
 	end
 end
 
--- How much more Yen a player earns because of their Legacies. 1 is normal. PlayerData sets the attribute.
+-- How much more Yen a player earns because of their Legacies and their level. 1 is normal. PlayerData sets both.
 function Economy.getLegacyYen(player: Player): number
 	local count = player:GetAttribute("Legacy")
-	return 1 + Config.Legacy.Yen * (if type(count) == "number" then count else 0)
+	return (1 + Config.Legacy.Yen * (if type(count) == "number" then count else 0)) * Levels.getYen(Levels.get(player))
 end
 
 function Economy.getProgress(level: number, stage: number): number
@@ -237,8 +243,37 @@ function Economy.getModifier(name: string?): string?
 	return if findNamed(Config.Modifiers :: any, name) then name else nil
 end
 
+-- The place of a stat's grade in Config.Stats. 1 is the lowest.
+function Economy.getGrade(owned: Owned, stat: Stat): number
+	local stats = owned.Stats
+	return if not stats then 1 elseif stat == "Yen" then stats.Yen else stats.Power
+end
+
+function Economy.getRolls(owned: Owned): number
+	return if owned.Stats then owned.Stats.Rolls else 0
+end
+
+-- Whether a fighter has a stat above the lowest grade.
+function Economy.hasStats(owned: Owned): boolean
+	return Economy.getGrade(owned, "Yen") > 1 or Economy.getGrade(owned, "Power") > 1
+end
+
+-- Yen for rerolling one stat of this fighter.
+function Economy.getRollPrice(fighterId: string): number
+	return math.floor(Config.Stats.Price * Economy.getIncome({ Id = fighterId }))
+end
+
+-- The grade that a random number from 0 to 1 gives.
+function Economy.pickGrade(roll: number): number
+	local odds: { number } = {}
+	for place, grade in Config.Stats.Grades do
+		odds[place] = grade.Odds
+	end
+	return pickPlace(odds, roll)
+end
+
 -- Yen per second while placed in a house:
--- base x rarity x level x modifier x (1 + its relic bonuses).
+-- base x rarity x level x modifier x (1 + its relic bonuses) x (1 + its Money stat).
 function Economy.getIncome(owned: Owned): number
 	local fighter = Fighters[owned.Id]
 	if not fighter then
@@ -256,6 +291,7 @@ function Economy.getIncome(owned: Owned): number
 		* Config.Levels[fighter.Level].Income
 		* (if modifier then modifier.Income else 1)
 		* (1 + bonus)
+		* (1 + Config.Stats.Grades[Economy.getGrade(owned, "Yen")].Yen)
 end
 
 -- Whether a relic's Power counts for this fighter: only for heroes of the relic's own world.
@@ -274,13 +310,14 @@ function Economy.getRelicPower(owned: Owned): number
 	return power
 end
 
--- How strong a fighter's ability is, from its rarity and its relics. 1 is normal.
+-- How strong a fighter's ability is, from its rarity, its relics and its Power stat. 1 is normal.
 function Economy.getAbilityPower(owned: Owned): number
 	local fighter = Fighters[owned.Id]
 	if not fighter then
 		return 1
 	end
-	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + Economy.getRelicPower(owned)), Config.MaxAbilityPower)
+	local power = Economy.getRelicPower(owned) + Config.Stats.Grades[Economy.getGrade(owned, "Power")].Power
+	return math.min((Config.AbilityPower :: any)[fighter.Rarity] * (1 + power), Config.MaxAbilityPower)
 end
 
 -- The name of its model in ReplicatedStorage.FighterPictures. Evolved heroes have another look.
@@ -288,7 +325,7 @@ function Economy.getPicture(owned: Owned): string
 	return (if owned.Modifier then `{owned.Id}/{owned.Modifier}` else owned.Id) .. (if owned.Evolved then "+" else "")
 end
 
--- Yen for selling a fighter. Relics don't count, because the player gets them back.
+-- Yen for selling a fighter. Relics don't count, because the player gets them back. Stats don't either.
 function Economy.getSellPrice(owned: Owned): number
 	return math.floor(Economy.getIncome({ Id = owned.Id, Modifier = owned.Modifier }) * Config.SellSeconds)
 end

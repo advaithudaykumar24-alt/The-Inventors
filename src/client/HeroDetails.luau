@@ -11,10 +11,11 @@ local Fighters = require(Shared:WaitForChild("Fighters"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Column = require(script.Parent:WaitForChild("Column"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
+local HeroStats = require(script.Parent:WaitForChild("HeroStats"))
 local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number? }
+export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number?, Stats: Economy.Stats? }
 
 export type Actions = {
 	follow: () -> (),
@@ -108,6 +109,8 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	relics.BackgroundTransparency = 1
 	relics.ZIndex = 3
 	relics.Parent = info
+	-- Below them, its two stats.
+	local showStats = HeroStats.create(info, UDim2.new(1, -SIDE, 0, 52 + RELIC + 8))
 
 	-- Its ability, and how close that is to the strongest.
 	local ability = Widgets.createText(info, "AbilityName", UDim2.new(1, -SIDE * 2, 0, 17), UDim2.new(0, SIDE + 1, 1, -FLOOR - 68), 13)
@@ -212,6 +215,7 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	return info, function(fighter: OwnedFighter, all: { OwnedFighter })
 		showPicture(fighter)
 		showRelics(fighter)
+		showStats(fighter)
 		follow.BackgroundColor3 = if fighter.Pet then PINK else Colors.Grey
 
 		local class = getAbility(fighter.Id)

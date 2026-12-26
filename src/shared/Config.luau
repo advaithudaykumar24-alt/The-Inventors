@@ -191,6 +191,35 @@ return {
 		StopBefore = 24, -- studs before the end platform, where it gives up
 	},
 
+	-- Every hero has two stats: Money, how much more it earns, and Power, how much stronger its ability is. New heroes
+	-- start with the lowest grade of both, and players reroll one at a time for Yen. Odds are in percent, 100 together,
+	-- and the screen shows them. The Power of stats and relics is added up, and MaxAbilityPower is still the limit.
+	-- Only for Yen: selling rolls for Robux would bring in Roblox's paid random item rules.
+	Stats = {
+		Price = 100, -- Yen for a roll of a Rare hero of the first world. Others cost as many times more as they earn
+		Grades = {
+			{ Name = "D", Odds = 40, Yen = 0, Power = 0, Color = Color3.fromRGB(176, 182, 198) },
+			{ Name = "C", Odds = 28, Yen = 0.1, Power = 0.03, Color = Color3.fromRGB(112, 224, 128) },
+			{ Name = "B", Odds = 18, Yen = 0.2, Power = 0.06, Color = Color3.fromRGB(92, 172, 255) },
+			{ Name = "A", Odds = 9, Yen = 0.35, Power = 0.1, Color = Color3.fromRGB(208, 122, 255) },
+			{ Name = "S", Odds = 4, Yen = 0.6, Power = 0.16, Color = Color3.fromRGB(255, 200, 64) },
+			{ Name = "SS", Odds = 1, Yen = 1, Power = 0.25, Color = Color3.fromRGB(255, 92, 122) },
+		},
+	},
+
+	-- The level of a player. Shared/Levels has the rules. The first one takes First XP, and each one after it More
+	-- than the one before.
+	PlayerLevels = {
+		Most = 100,
+		First = 100,
+		More = 40,
+		Yen = 0.01, -- more Yen for each level, from everything that heroes and deliveries earn
+		GoldenEvery = 5, -- levels until the next golden box
+		-- For a run, and for each hero in it. The other names are kinds that PlayerData.countDaily counts.
+		XP = { Run = 20, Hero = 20, Cleared = 15, Opened = 5, Mission = 40 },
+		NewHero = { Rare = 25, Epic = 50, Legendary = 100, Ascendant = 200, Arcane = 500 }, -- the first one of each
+	},
+
 	-- Legacy: with every stage of every world unlocked, players can start the worlds and their Yen again. They keep
 	-- everything else, and earn more for good.
 	Legacy = {
