@@ -40,6 +40,7 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Yen is saved by `PlayerData` through `SaveStore`. Studio playtests use separate saves from the live game.
 
 - **The live place** has everything up to #52, the new look (#51), and the new crate sounds from Crisp1237. **Published on 2026-12-23** by AsianPo (version 174), with everything that was in the live place then: also Ninja Village, the worlds and stages (#69), the new relics (#70), the loading screen, the ability hotbar, and the Raging Fox's card and cutscene. The game is private, so only people with access can play. Older notes that say "not published yet" are out of date.
+- **In the live place since 2026-12-25 (version 252), and not published:** the longer parkour of the Ninja Village and the hero squad. See **Free running in the Ninja Village** and **The hero squad**. Since version 268 also auto-sell and the big leaps: see **Auto-sell, and coming back to the same stage** and **No way around, bigger gaps and big leaps**.
 - **Before making the game public,** test these with two or more players and on a real phone.
 - **Glitching fix:** AsianPo reported getting stuck on nothing and being thrown sideways. Bumping into other players caused it in a test with a stand-in player and mobile-like lag: 54 sudden corrections before the fix, none after. Walking, carrying, moving platforms and all five courses showed no such jumps with one player. Not tested with two real players. A likely second cause was found and fixed later: see **Climbing is switched off**.
 
@@ -49,9 +50,12 @@ Shared by everyone: `Server`, `Shared/Config`, `Shared/Fighters`, `Shared/Notify
 - Never move the character or set its speed from a LocalScript. The server ignores or undoes it.
 - Predicted movement mechanics go through `RunService:BindToSimulation`. Load the `rbx-server-authority` skill from the Roblox Studio MCP server first.
 - Roblox changes quickly. Check the Studio MCP skills and `get_best_practices` instead of relying on memory, and flag anything you cannot verify.
-- **All UI looks like a clean anime game** (AsianPo's request, 2026-12-23, instead of the glossy candy look). Build every screen and sign with `Shared/UiStyle`: `text` for slanted comic letters, `box` for ink panels and flat buttons, `slash` for a slanted bar beside a title, `pop` for a bounce, and `Colors` (`Panel` for menus, `Accent` for what needs attention). The font has no small letters, so keep text short. Boxes with a radius of 20 or more are panels and get a slanted cut. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen. Checked by Claude by eye in the live place with one player: the buttons, hotbar, Heroes, Index, Levels, the run panel, the reveal card and the odds board, and the buttons and Heroes on a simulated iPhone 7. Not checked in the new look: both shops, the crate opening, My Items, Music, Settings, and a real phone.
+- **All UI is almost black, with a bright colour of its own for every menu** (SenzTenBoi's request, `ui-redesign` and `ui-reference`, after pictures of an anime game's menus). It replaces the purple ink panels and slanted comic letters. Build every screen and sign with `Shared/UiStyle`; see **How the UI looks**. Keep text short. Every button made with `box` squashes when pressed, so don't give it another `UIScale`. Menu buttons go in `Client/Dock`, never loose on the screen.
 - **The 3D world is realistic and slightly cartoony, and a little worn** (the team's decision, 2026-12-22). No studs: use round shapes, real materials, natural models, and some moss, cracks or rust. See **How the new look works**. UI has its own anime look.
-- **Every player is R6** (AsianPo's request). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R15 parts such as `UpperTorso`.
+- **Every player is R15** (AsianPo's request, 2026-12-24; they were R6 before). `Characters` spawns and respawns everyone, because `Players.CharacterAutoLoads` is off. Don't call `LoadCharacterAsync`, and don't rely on R6 parts such as `Torso`. Heroes are still R6. See **How players move**.
+- **Everything stored on a player's `HumanoidRootPart` has to fit in 1,024 bytes.** With more attributes, Roblox gives the error `Attribute total payload exceeds 1024 bytes` in every step, and the groups in `Simulation` after that one stop working. It happened on 2026-12-24, in World 1 with the shurikens.
+  - Measured: an attribute costs the length of its name plus 6, plus its value: 1 for yes or no, 8 for a number or a `Vector2`, 12 for a `Vector3`, and 4 plus its length for a text.
+  - Roblox's own animation script takes about 400 of them, and only 78 to 103 are left when everything is in use. So use short names, don't store what can be worked out, and put several yes and no values in one number, like `SlotsHeld` in `PlayerMovement`.
 - **Players pass through each other.** `Characters` puts them in the `Players` collision group. With Server Authority a device shows other players slightly late, so bumping into one felt like an invisible block and threw people up to 4.7 studs. Don't turn those collisions back on.
 - Test on a phone layout. Keep the UI clear of the thumbstick and jump button.
 - Fighters must be original. Do not copy real anime characters.
@@ -107,20 +111,20 @@ Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ninja-relics`, on top of
 
 - **15 relics, all for the first world.** Five rarities of their own (Common, Uncommon, Rare, Fabled, Divine) with three relics each, and every relic has one, two or three stars. The numbers are in `Config.RelicRarities`, `Config.Relics`, `Config.ChestKinds` and `Config.Crates`, and in the tables under **Starter balance**.
 - **Yen** counts for whoever wears the relic, from any world. **Power** makes an ability stronger, and only counts for heroes of the relic's own world: a ninja relic for the heroes of Ninja Village, whatever their class.
-- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. With it a double jump lifts a player about 21 studs, instead of 5 for a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "Double Jump x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
-- **Every world gets its own chests**, which only hold that world's relics. Only the Ninja Wooden, Silver and Golden Chest exist now. To add a world's: add its relics (at least one of each rarity) and chests to `Config` with its `Level`, and a design for each in `RelicModels`. The shop and My Items show them by themselves.
+- **Limit on Power:** `Config.MaxAbilityPower` is 2, rarity and relics together. A Thunder Dash with it goes a quarter faster and higher than with a Rare hero without relics. The Heroes menu shows the strength beside the ability, such as "Thunder Dash x1.45", and "max" at the limit. `Economy.getAbilityPower` works it out, and `HouseService` puts it in `AbilityPower1` to `3`.
+- **Every world gets its own chests**, which only hold that world's relics. Only the Ninja Wooden, Silver and Golden Chest exist now. To add a world's: add its relics (at least one of each rarity) and chests to `Config` with its `Level`, and a design for each in `RelicModels`. The shop and the Items menu show them by themselves.
 - **Saving:** a relic is saved as its name and stars, such as `Stray Scroll|2`. Never change or remove a name once the game is out. Relics the game doesn't know are dropped when a save loads. That is how the old five disappear, without anything in return, because nobody plays yet (SenzTenBoi's decision).
 - The names are SenzTenBoi's. The designs are our own originals: keep them that way.
 - `Sounds.Relics` (Crisp1237's) goes by these rarities now: nothing extra for Common, then the same four sounds as before.
 - **Tested by Claude in a separate test place, with one player and a made-up save:** 200,000 rolls of each chest match the tables, and the chances add up to 100%. Buying a golden chest in the shop took 100,000 Yen once. An old save with old relics loads without them. Equipping, taking off, a fourth relic, relics and chests that don't exist, and getting relics back after a sale. Yen and Power on heroes of world 1, only Yen on one of world 2, and the limit. The shop, the opening, the relic slots, the list and My Items on a simulated iPhone 7. All 18 models by eye.
-- **Not tested:** real saves, the sounds (nobody has listened to them with the new rarities), dash, glide and the Robot at full strength, whole runs with a lot of Power, whether prices feel right, two or more players, and a real phone.
+- **Not tested:** real saves, the sounds (nobody has listened to them with the new rarities), Speed Rush, glide and the Robot at full strength, whole runs with a lot of Power, whether prices feel right, two or more players, and a real phone.
 
 ## How the islands work
 
 Requested by AsianPo. Built, and tested by Claude in Studio with one player: spawning, delivering, falling, dying and changing level. Buying Levels 2 to 5 was tested by SenzTenBoi's Claude in a separate test place with a made-up save. Not tested: two or more players, and a phone.
 
-- Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart, one for each of the 6 players.
-- **Players join in town** (SenzTenBoi's request), looking at the great portal, and the goal at the top of the screen sends them to their island. Falling, dying or running out of time returns them to their own island. `Town.start` returns the spawn, and `IslandService` uses it for the first character only.
+- Every player gets their own island, with their house, a fighter stand and their own parkour course. The islands are 140 studs apart (160 on `rooftop-parkour`), one for each of the 6 players.
+- **Players join in town** (SenzTenBoi's request), looking at the great portal. Falling, dying or running out of time returns them to their own island. `Town.start` returns the spawn, and `IslandService` uses it for the first character only.
 - Reaching the safe zone pays out, then teleports the player back to their island. The parkour stays the same until they choose another stage.
 - **Parkours:** `CourseLayouts` holds one for each stage. A world has eight or nine hand-made sections, and a stage is a row of three to five of them. A minus sign mirrors a section. A section starts and ends near the middle, has no longer jumps than the others, and nothing more than 11 studs from the middle. A course may be up to 320 studs long, with its end platform: for more, raise `REACH` in `CourseWorlds`, or its land is cut off.
 - **Longer and harder parkours** (AsianPo's request, 2026-12-23): see **Level design: parkour**.
@@ -128,7 +132,7 @@ Requested by AsianPo. Built, and tested by Claude in Studio with one player: spa
 - Buying a stage changes only that player's course. It never changes in the middle of a run.
 - **Choosing a stage:** see **How worlds and stages work**. The choice isn't saved: rejoining or unlocking a stage goes to the highest one.
 - **Buying a level on the island** (AsianPo's request): `QuickActions` puts a button beside the odds board, with the next stage and its price. It is green when the player can afford it, needs a short hold, and goes away once every stage is unlocked. It uses `PlayerData.buy`, like the shop in Town.
-- **Equip best** (AsianPo's request): a button at the top of the House menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
+- **Equip best** (AsianPo's request): the button "Place Best" in the black strip at the bottom of the Heroes menu, in `Client/EquipBest`. It fires `Shared.EquipBest`, and `QuickActions` fills the house with the fighters that earn the most, relics included.
 - Tested by Claude with one player: Equip best filled 12 of 12 spots and raised the income from 749 to 1,302 Yen a second, the island button refused a level that cost too much, and buying one worked with a made-up save. Not tested: a real purchase with the island button, two or more players, and a real phone.
 - `MapBuilder` builds the islands and courses, from the parkours in `CourseLayouts`. `IslandService` handles spawning, going home and changing the course. `HouseService.getPlot(player)` says whose island is whose.
 - Players can only pick up fighters on their own island.
@@ -174,15 +178,92 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - The portal on each island is a deep gateway with round columns (10.8 studs wide, 14.4 high, 5.4 deep), built in `Town/IslandPortal`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
 - Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 32 smooth circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
-- `Menus` holds every pop-up menu and keeps only one open. **`Client/Dock` holds the buttons on the right:** Yen, the big Heroes button, and four small tiles (`Dock.addTile`). `HousePanel` makes the Heroes and Index buttons. The Heroes menu is still called `House` in the code.
-- **Anime Index:** `IndexPage` lists the heroes of each level in a wrapping grid, five to a row, sorted by rarity and then name, so any number of heroes per level fits. A hero's `Title`, if it has one, shows there and in the House menu.
+- `Menus` holds every pop-up menu and keeps only one open. **`Client/Dock` holds the buttons on the left:** the wide Heroes button, four small tiles (`Dock.addTile`: Items, Index, Worlds, Music) and a gear for Settings. It also has the big Squad button above the hotbar (`Dock.addBig`) and the Yen counter: above that button on a computer, and to its right on a phone. `HousePanel` makes the Heroes, Items and Index buttons. The Heroes menu is still called `House` in the code.
+- **Anime Index:** `IndexPage` has a tab for each world, with its heroes in a grid, five to a row, sorted by rarity and then name, so any number of heroes fits. It opens at the world the player is in. A hero's `Title`, if it has one, shows there and in the House menu.
 - **Hero pictures:** `HeroCards` puts a model in a picture the first time it is on screen, so a long list doesn't copy every hero at once.
-  - Heroes stand out of their box, with no colour behind them, and do their idle instead of bouncing and turning (AsianPo's request). Only the heroes with an idle move. See **How hero idles work**.
+  - Heroes do their idle instead of bouncing and turning (AsianPo's request). Only the heroes with an idle move. See **How hero idles work**, and **Fuller, brighter hero cards** for how they are shown.
   - Heroes made of meshes can still look grey or miss details for some seconds the first time, although `HeroCards` loads them ahead.
 - `HeroesPage` shows fighters as moving cards, with the selected one's details and its three relic slots. `ItemsPage` lists the relics and upgrades a player has. The bar with heroes along the bottom is gone (AsianPo's request): `Hotbar` is there now, with the three abilities.
-- `HeroCards` draws the moving pictures, zoomed in on the upper body. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
+- `HeroCards` draws the moving pictures. `FighterPictures` puts the models in ReplicatedStorage, and adds a modifier look once someone owns one. New fighter models work by themselves if they still face -Z.
 - **Pets:** up to `Config.MaxPets` owned fighters can follow the player as small copies, placed or not, and matching ones count separately. The choice is saved as `Pet` on the fighter. The server sets the player attributes `Pet1` to `Pet5` to names in `FighterPictures`, and `Client.Pets` draws everyone's pets on each device. Attributes can hold only 50 characters while Server Authority is on, so don't put lists in them. `Pets` removes lights from the copies, because five together turned the ground white.
 - **Opening a chest** (called a crate in the code): the server picks and saves the relic, then sends `Notify` with the kind `Crate`, the chest's name and the relic's id. `CrateOpening` shows it over the game, with the open menu hidden, and `Hud` ignores that kind. A tap skips to the relic, and another closes it. See **How relics work**.
+
+## How the UI looks
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`ui-redesign`, on top of `rarity-glow`). **In the live place since 2026-12-24, not published yet.** `UiStyle`, `EquipBest` and `LevelPicker` are AsianPo's, who was told on #2.
+
+- **`Shared/UiStyle` holds the look,** so a new screen gets it by itself:
+  - `box` draws a box that is lit from above, with a rim in a brighter shade of its own colour. The rim follows `BackgroundColor3`. To colour a rim yourself, set the attribute `OwnRim` on the box. A radius of 20 or more makes a panel: see-through black with a glowing rim.
+  - `text` is white, round letters (Fredoka One) with an ink outline. The font has small letters. `TravelLook` has its own copy of the font, because it can't wait for `UiStyle`.
+  - `leaf` makes the shape of our buttons, `round` a pill or a circle, `icon` an icon with an ink outline, `addRays` soft rays of light, and `fadeLetters` makes letters greyer towards the bottom.
+  - `Colors.Accent` is gold now, not pink. Use `Colors.Red` for what needs attention.
+- **`Menus.create`** gives every menu its banner, a line below it and a round red X. `Widgets.createButton` makes low and wide buttons into leaves.
+- **Fixed on the way:** in a small window, Roblox's player list covered the X of the Heroes menu and took its clicks. `Menus` hides the list while a menu is open. The goal at the top hides then too.
+- **The big hero in the Heroes menu has no neon behind it** (SenzTenBoi's request). The small cards do.
+- **`Client/NeonBox` draws the neon squares** of heroes and relics (SenzTenBoi's request). Relics have two colours for each rarity too: silver, green, blue, purple and gold. They show in the Items menu (dark until the player has one), in the relic slots and in the list of spare relics.
+  - **The dots** are thickest in the top left corner. Waves of thick dots sweep across the box all the time, one every 3 seconds and never with a pause (SenzTenBoi's request), and each dot grows and shrinks as one passes. It holds still on dark squares, in low graphics and with reduced motion.
+  - The dots are three layers of text, because Roblox has no dot pattern of its own. `getPattern` makes only as many as fit in the box, and leaves out the ones outside the round corners. Longer texts than needed once took My Items from about 60 to 35 frames per second, so measure it after a change.
+  - The bright edge is a frame on top of the dots, so they never cover it.
+- **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:** every menu, both shops, the cafe, My Items, sell mode, the stack panel (with made-up numbers), a message, an event banner, five made-up delivery cards, opening a chest, the loading screen, and the shop signs in town and the boards on the island, all by eye. The X of five menus closes on the first click. On a simulated iPhone 7: Heroes, My Items, Worlds, the chest shop, the Index and the stack panel, with the Heroes menu at 61 frames per second (before the moving dots).
+- **The moving dots and relic colours, tested by Claude in the same way:** My Items, putting a relic on, sell mode, the Index, low graphics, and on a simulated iPhone 7 the Heroes menu, the Index and four delivery cards. In My Items about 56 frames per second with the dots and 55 without. Reduced motion wasn't tested.
+- **In the live place**, with one player and the real Studio save, without script errors: Heroes, My Items, the Index, Worlds, Music and Settings, closing each with its X, and the stack panel on a real run with two heroes (dropped, not delivered). 56 to 59 frames per second in Heroes and My Items.
+- **Not tested:** two or more players, a real phone, and a controller.
+
+### Closer to the reference (`ui-reference`)
+
+Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTenBoi's Claude, on top of `ui-redesign`. **In the live place since 2026-12-24, not published yet.** The layout follows the pictures. **The shapes and colours are our own on purpose** (SenzTenBoi's request), so keep them that way: the banner is two slanted blades with a throwing star, buttons are leaves (`UiStyle.leaf`: two rounder corners and two sharper ones), and the colours are in `UiStyle.Themes`. Everything is drawn by our own code, and the icons are Roblox's: no artwork of the other game is used.
+
+- **`Client/Menus` makes three kinds of menu:** `"Wide"` with columns (Heroes, Items, Index, Worlds), a normal one with a banner (Music, both shops, the cafe), and `"Plain"` in black without a banner (Settings). Everything in a menu has one fixed size, and `Menus` scales the whole menu to the screen.
+- **`Client/Banner` is the long title banner.** Two smooth colours slide along it all the time, one wave every 3.5 seconds without a pause (SenzTenBoi's request). It is not the dot pattern of the hero squares. The wide Heroes button has a soft light that crosses it.
+- **Every menu has two colours** from `UiStyle.Themes`: see `THEMES` in `Client/Menus`. Give a new menu a theme, and its button in `Dock` the same one.
+- **`Client/Column`** is the coloured column on the right, with the name, chips, bars and boxes. The colour behind the big hero is one smooth, bright gradient from top to bottom in the colour of its rarity, without dots or blocks (SenzTenBoi's request). Now there is also a soft light on it, see **Fuller, brighter hero cards**. **`Client/Catalog`** is a whole menu with tabs, a search field, cards and that column. Items, Index and Worlds use it.
+- **`Client/HeroDetails`** is the right side of the Heroes menu. The heart makes a hero follow the player, the tag sells it, and the button beside the search field shows all heroes, only those in the house, or only the others.
+- **To move something in a menu,** use `Menus.animate`. It only runs while that menu is open, and holds still in low graphics and with reduced motion.
+- **`UiStyle.icon`** uses a font inside Roblox (`BuilderIcons`), where the word `star` becomes a star. Roblox doesn't promise that it stays, so if it is gone, Japanese signs come instead.
+- **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is with the big Squad button above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
+- **Measured in Roblox:** half of a `UIShadow`'s `Spread` goes to each side, and a `UIScale` doesn't scale a `Path2D`.
+- **The Sprint button** (`SprintButton`, #78, Mokeesan's) gets the same look (SenzTenBoi's request): blue, and green while sprinting. `Dock.createFace` draws it. Its script isn't on this branch: the new one is only in the live place, and still has to go into #78. Tested by Claude in the test copy with one player: holding Shift, tapping on and off, and an iPhone 7 size.
+  - Since players are R15, `Client/Locomotion` shows the sprint, with an animation of its own. Mokeesan's `SprintPose` was made for R6, so it is in `ServerStorage.OldPlayerAnimations` now. How sprinting works hasn't changed.
+- **The arrow in town** (`TutorialGuide`, Mokeesan's) always stays above the gem on top of the big portal (SenzTenBoi's request), also when that is off the screen, such as where players join. The new script is only in the live place, and still has to go into Mokeesan's branch. Tested by Claude with one player.
+- **Mokeesan's food timers** (`CafeMenu`, #75) were on the left too. In the live place they are at x 156 now, beside the buttons. That still has to go into #75.
+- **Tested by Claude in a separate copy of the live scripts, with one player and a made-up save, without script errors:**
+  - With real clicks: the six buttons on the left and the X of every menu. In Heroes: placing, taking out, following, a hotbar slot, the filter, the search, putting a relic on and off, Place Best, and sell mode (two heroes for exactly 1,050 Yen after a second tap, Pick All, Cancel).
+  - The tabs of Items, Index and Worlds, unlocking Stage 2 (1,000 Yen once), playing Stage 1 again, and a locked stage that is refused. The music switches in both menus, the volume, a song, and Low graphics on and off.
+  - Both shops and the cafe through their doors, a speed boost, two chests, the food timers, an event banner and five made-up delivery cards.
+  - Every menu by eye on a computer, on a simulated 1080p screen and on a simulated iPhone 7, where all text fits. With 29 heroes in the list, 58 to 60 frames per second in the Heroes menu on both the computer window and the iPhone 7 size.
+  - After the shapes and colours became our own: the six buttons on the left and their menus' X again, placing, taking out, following, the filter and the search, and every menu by eye on a computer and a simulated iPhone 7. The rest was tested just before that.
+- **In the live place**, with one player and the real Studio save, without script errors: all six buttons on the left and the X of their menus, Sprint with Shift and by tapping, and picking up two heroes and dying with them.
+- **Speed:** the Heroes menu shows 16 moving heroes at once. On SenzTenBoi's Mac it mostly ran at 50 to 56 frames per second in the live place, but some measurements were 14 to 43, also while the computer was busy with other programs. The Index was at 38 to 45. The small pictures and the dots cost the most, about equally. With more than six on screen, half of them move in each frame (`MANY` in `HeroCards` and `NeonBox`). That didn't clearly help. Watch this on a phone.
+- **Not tested:** in the live place, placing, selling, relics, buying and a delivery with the new menus. Anywhere: real touch, two or more players, a real phone, a controller, reduced motion, and the Japanese signs by eye.
+
+### Fuller, brighter hero cards (`fuller-hero-cards`)
+
+Asked for by AsianPo: brighter, and not so empty, for every hero and everywhere. Built by AsianPo's Claude, on top of `ui-reference`. **In the live place since 2026-12-24, not published yet.**
+
+- **`Client/CardArt` fills every hero card:** in the Heroes menu, the Index, the hotbar and after a delivery. Behind the hero is a bright picture in the colours of its rarity, with rays that turn slowly. In front of it are a shade for its name, sparkles (Epic and rarer), and a shine that sweeps across (Legendary and rarer). `LOOKS` has the colours. The mystery side of a delivery card has its own.
+- **`HeroCards.light` adds all of that by itself,** under the neon edge and the moving dots of `NeonBox`, which SenzTenBoi asked for and which haven't changed. Only the dots are lighter now, because almost black ones looked dirty on a bright card. In such a box, `HeroCards.createPicture` fills the card, whatever size and position it gets.
+- **Heroes are shown from the shoulders up,** and all faces are equally big and in the same place (`CARD` in `HeroCards`). This works because everyone's eyes are 1.6 studs above their middle, so keep that for new heroes. Hair and hats still stand out at the top. The fox has its own numbers.
+- **The big pictures** in the Heroes menu and the Index are closer too (`BIG`), with a soft glow, rays and a faint sign of the hero's role behind them. **For SenzTenBoi to check,** who wanted one smooth colour there: without the call of `CardArt.addBackdrop` in `createPicture`, it is as before.
+- **The light in a hero picture comes from the front now.** Roblox's own light comes from behind the heroes, so their faces were in the shade.
+- **Painted heroes only use their plain picture on cards,** without the picture of the bumps. When that one doesn't load, Roblox draws the whole hero grey. In the world they can still be grey. Until the plain picture has loaded, the hero is a dark shape. A delivery card loads its hero behind the mystery side, so it is there when the card turns.
+- The small marks (in the house, follows you, in the hotbar) are below each other now, because they covered faces. Long names on delivery cards get two lines.
+- **Roblox draws these pictures in a low resolution, and nothing we tried makes them sharper:** a bigger picture made small again, a `CanvasGroup`, or two pictures half a pixel apart.
+- **Tested by Claude in the live place with one player and the real Studio save, without script errors:**
+  - By eye: the Heroes menu, the Index with heroes that are and aren't found, the hotbar, picking and cancelling in sell mode, and the nine painted heroes next to each other. With made-up deliveries: the mystery side, five cards, three modifiers, and the Wood Ninja's cutscene and card.
+  - Low graphics on and off, and on a simulated iPhone 7 the Heroes menu and five delivery cards.
+  - All 55 heroes on cards, only in a preview in Edit mode.
+- **The Heroes menu is slow on AsianPo's computer, because of the moving dots.** With 20 heroes in the list it ran at 14 to 15 frames per second, and just as slow without the new pictures. Without the dots of `NeonBox` it was 25 to 38, and with the menu hidden 43. SenzTenBoi's Claude knows.
+- **Not tested:** a real delivery, the Raging Fox's cutscene and card after this change, reduced motion, a controller, two or more players, and a real phone.
+
+## Offensive and defensive heroes
+
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`hero-roles`). **In the live place since 2026-12-24, not published yet.** Every hero is Offensive or Defensive, and players no longer see a class such as Ninja or Swordsman. SenzTenBoi wants to theme the heroes' powers around this later.
+
+- `Role` in `Shared/Fighters` says which one a hero is. Claude picked them: 30 offensive and 25 defensive. To change one, change that word.
+- **It is only a label for now.** What a hero can do didn't change: `Class` in `Fighters` still picks its ability, and nothing about saving, the hotbar or balance is different.
+- The icon and colour of each role are in `ROLES` in `Client/HeroCards`: a red sword and a blue shield. They are on the hero cards, in the Heroes menu and in the Index. Searching for "defensive" there finds them.
+- **Tested by Claude** in a separate copy with 30 made-up heroes, and in the live place with the real Studio save, one player each time: the Heroes menu and the Index by eye. No class name is left in them.
+- **Not tested:** the new title of a hero's reveal, the search, the loading tip, two or more players, and a real phone.
 
 ## How the loading screen works
 
@@ -219,7 +300,7 @@ Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 
 
 Requested by AsianPo. Merged (#36), and in the live place.
 
-- **Settings:** the Settings button opens a menu with one row for each entry in `Client/Settings`. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
+- **Settings:** the gear on the left opens a menu with one row for each entry in `Client/Settings`, below the two music switches. Those are the same as in the Music menu. To add an on and off setting, add an entry to `Settings.List`, then use `Settings.get` and `Settings.onChanged` where it matters. `SettingsMenu` builds the row by itself.
 - **Low graphics** (`Client/LowGraphics`) turns off particles, trails, beams, lights, shadows and screen effects. It also hides the scenery beside every course, and walk-through decorations on other players' islands. Solid parts are never hidden, so nobody bumps into something invisible. `WorldEffects`, `HeroEffects` and `PortalWorlds` stop moving things while it is on.
 - **Settings are not saved yet.** They go back to normal after rejoining. SenzTenBoi's Claude has been asked for a way to save them.
 - **Every portal** has cracks that glow, lanterns, magic fires, loose stones that float, and lights running round it, in all levels (`addFrame` for the islands, `addGrand` for the town, `addMagic` for both).
@@ -251,20 +332,27 @@ Requested by AsianPo. Merged (#39), and in the live place.
   - `CarryPose` still decides where the heroes are. The figure needs R6 joints: `FighterModels` leaves its limbs loose for this and welds everything else.
   - The mystery model has meshes inside its limbs, which `CarryPose` doesn't see. So the legs of the fifth hero stuck through the roof of the box. `CarriedIdles` hides them now.
   - Tested by Claude in the live place with one player: all five by eye, falling, dying and running out of time while carrying, a real delivery of two heroes, and low graphics through the menu (all heroes rest, and move again afterwards). Not tested: two or more players, reduced motion, and a real phone.
-- **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. Starting a new run puts the cards away.
-- **The cards look like the hotbar** (AsianPo's request, in the live place since 2026-12-23): only an outline, the hero standing out of the box, the name along the bottom and the rarity below it. On a small phone the row moves left, so it stays clear of the menu buttons, and the cards are smaller, so they fit between the goal and the Yen above the hotbar (`GOAL` and `HOTBAR` in `Client/HeroReveal`).
+- **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. The cards stay until the player puts them away: see **Cards stay until a click**.
+- **The cards look like the hotbar** (AsianPo's request, in the live place since 2026-12-23): an outline, the hero standing out of the box, the name along the bottom and the rarity below it. On a small phone the row moves right, so it stays clear of the menu buttons.
   - Tested by Claude in the live place with one player: two cards after a real delivery. With made-up deliveries: five cards by eye on a computer and on a simulated iPhone 7, where they stay clear of the goal, the buttons and the hotbar, and the layout of a single card.
   - Not tested: a real phone, and how a card turns white before a cutscene. On a small phone, the green message about the delivery covers the middle of the cards for 2.5 seconds. The old cards had that too.
 - **Cutscenes are built but switched off** (AsianPo's request). To turn them on, set `CUTSCENES` to `true` at the top of `Client/HeroReveal`. Ascendant heroes share a 4 second scene in their own colours, and each of the 10 Arcane heroes has their own of 7 to 8 seconds, in `Client/RevealScenes`. `Client/RevealStage` is the film set, high above the map and only on that device. A tap skips. A new Arcane hero gets the Ascendant scene until someone adds one.
 - **The Raging Fox always gets its cutscene** (AsianPo's request), through `ALWAYS` in `Client/HeroReveal`. Its id is still `GearGuardian`. **Merged (#66)**, in the live place and published.
   - `Client/FoxScene` is the scene: 9 seconds with a giant eye behind bars, then the fox at a shrine. `Client/RevealSounds` has its sounds, and turns the game's songs down while it plays.
-  - **The fox's card** (AsianPo's request): `Client/FoxCard` is the burning frame, and `Client/FoxEye` the eye that darts around in it instead of a model. `Client/Drawing` has the shapes they share. The eye watches the pointer. Hovering over the card, or using any ability (also Heavy Lifter, at a pickup), shows impact frames. There is at least a second between two of those, so the flashes stay safe. Low graphics and reduced motion have none. `Client/AbilityWatch` notices the abilities, for every card that reacts to them.
-  - **It stays until the player puts it away** with a click, a tap or B. Then it hops and drops out of the screen. The next delivery drops it too, and an open menu hides it for a while. Other cards still leave by themselves.
+  - **The fox's card** (AsianPo's request): `Client/FoxCard` is the burning frame, and `Client/FoxEye` the eye that darts around in it instead of a model. `Client/Drawing` has the shapes they share. The eye watches the pointer. `Client/AbilityWatch` notices the abilities, for every card that reacts to them. Hovering over the card, or using any ability (also Heavy Lifter, at a pickup), shows impact frames. There is at least a second between two of those, so the flashes stay safe. Low graphics and reduced motion have none.
+  - **It stays until the player puts it away** with a click, a tap or B. Then it hops and drops out of the screen. Since 2026-12-26 all cards work like this: see **Cards stay until a click**.
   - The ScreenGui `HeroReveal` needs the `ZIndexBehavior` `Sibling`. Without it, the eye spills out of its card.
   - The fox is one mesh with bones, so its idle is in `Shared/BeastIdles` instead of `HeroIdles`.
   - Tested by Claude in the live place with one player, with deliveries that were only shown: the whole scene, skipping it, and no script errors. Afterwards the camera, walking, abilities and prompts work again, and nothing stays behind. The card on video: hovering, Double Jump, Glide, clicking and dropping. Also Heavy Lifter (by changing `StackCount` on the device), a menu, a new delivery, a Golden fox between two other heroes, low graphics, and the layout and a tap on a simulated iPhone 7. In town in Studio it ran at 31 frames per second with the card and 37 without. Drawing the card took 1.8 ms of a frame.
   - Not tested: a real delivery of the fox, Dash, a real controller (B was only fired by a script), starting a run while the card is up, reduced motion, two or more players, and a real phone. A person still has to listen to the sounds.
-- **The Wood Ninja always gets its cutscene too** (AsianPo's request), also through `ALWAYS`. Its id is still `RootQueen`. In the live place, not published and not merged yet (#91).
+- **Every hero stands on neon in the colours of its rarity** (SenzTenBoi's request, `rarity-glow`): on the cards after a delivery, in the Heroes menu, the Index and the hotbar. It replaces Mokeesan's deep purple (`purple-hero-cards`) and the see-through hotbar slots and cards that AsianPo asked for. An empty slot is still see-through.
+  - The big picture of the hero you select in the Heroes menu has no neon (SenzTenBoi's request, `ui-redesign`).
+  - `HeroCards.light` draws it: two colours that blend, a bright edge, comic dots and light around the box. `Client/NeonBox` does the drawing and has the colours. Names on it are white, because the rarity colours can't be read there.
+  - After a delivery, a card has the same violet for every hero until it flips, so its colour doesn't give away the rarity. In the Index, heroes that aren't found yet have the same colours with the light off. A hero picked in sell mode is plain red. The Raging Fox keeps its own burning card.
+  - Tested by Claude in a separate copy of the live scripts with one player, without script errors: made-up deliveries of all five rarities, the Heroes menu, the Index, picking and cancelling in sell mode, and emptying a hotbar slot, by eye on a computer and (without sell mode) on a simulated iPhone 7. About 60 frames per second with the Index loaded, the same as without the glow.
+  - In the live place since 2026-12-24. Tested there by Claude with one player and the real Studio save, without script errors: the Heroes menu, the Index, a full hotbar, and a real delivery of two heroes (the test moved the player to the safe zone).
+  - Not tested: a card before a cutscene, two or more players, and a real phone.
+- **The Wood Ninja always gets its cutscene too** (AsianPo's request), also through `ALWAYS`. Its id is still `RootQueen`. Merged (#91), and in the live place.
   - `Client/ForestScene` is the scene, a little over 9 seconds: a sunny forest, where a shadow bounces from tree to tree, spins, and leaps across the sun. Then he slams a fist into the ground, a superhero landing that shakes the screen, and gets back up. Flowers open, roots curl out of the ground, and a wooden guardian rises behind him. With reduced motion it is three still shots.
   - `Client/NinjaJump` is how he moves until he stands. To change a pose, edit `KEYS`. The trees he kicks and the jumps between them are `TOUCHES` and `JUMPS`. `getArm` keeps his arms on his shoulders, because AsianPo doesn't want a gap there.
   - **His card** (AsianPo's request): `Client/ForestCard` is a frame of living branches, leaves and flowers, with a tangle of twigs inside instead of a model. `Client/Twigs` draws the branches. When the pointer is on it, or the player uses an ability, all the wood wriggles and writhes. It stays until the player puts it away, just like the fox's card.
@@ -302,7 +390,9 @@ Owned by Crisp1237, who joined on 2026-12-22. The scripts marked "to build" don'
 | Good or bad news, a crate | `Shared.Notify`, with the kind `Success`, `Fail` or `Crate` |
 | Pickup, delivery, carrying | Player attributes `StackCount` and `Carrying` |
 | Time running out | Player attribute `RunEndsAt`, in server time |
-| Hero abilities | `NinjaReady`, `SwordsmanReady` and `SorcererReady` on the `HumanoidRootPart` change when a double jump, dash or glide is used. `DashEnds` and `GlideEnds` say when it stops. All are in `time()` |
+| Double jump and dash | On the `HumanoidRootPart`, in `time()`: `AirJumpAt` is when the last double jump was, and `DashReady` goes up when a dash starts. A dash lasts `Config.Moves.Dash.Time`. `DashEnds` doesn't exist any more |
+| Hero abilities | The same for `NinjaReady` (Thunder Dash), `SwordsmanReady` (Speed Rush) and `SorcererReady` (glide). The first two last `Config.Abilities[class].Time`. `GlideEnds` is 0 again when a glide is over |
+| Changes in these times | The server can correct them by a tiny bit. That isn't a new start: see `SIGNALS` in `Client/PlayerAnimator` |
 | Portals | Parts tagged `PortalSurface`, and the hold events of `ProximityPromptService` |
 | Events | `Event` and `ActiveEvent` on Workspace, with the event's name |
 | Finding out who a hero is | `Moments`, `Moment` and `Hero` on the ScreenGui `HeroReveal` |
@@ -328,32 +418,66 @@ Asked for by Crisp1237, built by Crisp1237's Claude. **Merged (#59), and in the 
 
 ## How the stack works
 
-- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only draws the panel with the time bar, at the top where the goal is between runs, and plays the pickup sound.
+- `CarryService` decides everything: stacking, speed, the time limit and payouts. `StackClient` only plays the pickup sound.
+- **Nothing permanent is at the top of the screen, and the end of a course has no name** (Crisp1237's request, `no-top-bar`): the goal (`Hud`), the panel with the stack, time, reward and luck (`StackClient`), and the SAFE ZONE sign (`MapBuilder`) are gone while Crisp1237 redesigns them. The old code is in the git history. The rules haven't changed: the time limit still runs, and `SoundEffects` still plays the last 10 seconds. Messages, the event banner and the boss bar are still there. In the live place since version 259 (not published). Tested by Claude with one player: 15 stages and a delivery in a separate copy, and a pickup in the live place.
 - The server sets these player attributes for display: `StackCount`, `StackReward`, `RunEndsAt` and `Carrying`.
 - Towers do not wobble or topple. AsianPo replaced that with the time limit. A bigger stack is harder because it is slower, so jumps are shorter.
-- **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Not tested: the box on a real run, a full delivery, two or more players, and a real phone. Something worn on the back shows inside the box.
+- **How carried heroes are held** (Crisp1237's idea, `Client/CarryPose`): the first in both arms, two peeking out of a wooden box on the back, one under each arm from the fourth, and the fifth on top of the box. The more there are, the deeper the player crouches. For show only, on every player's own device: speed, jumps and hitboxes stay the same. It depends on the names `CarriedFighter1` to `5` and `StackJoint` in `CarryService`. In the live place. Tested by Claude with one player: the poses on a real run with five pickups, a jump, and dying while carrying, before the box was added; the box with stand-in heroes in town, where five heroes cost about 3 to 7 of 50 frames per second. Something worn on the back shows inside the box. Since players are R15 it is a module that `PlayerAnimator` uses, with the same poses: see **How players move** for the tests.
 - A run lasts the level's `RunTime` in `Config.Levels` (50, 55, 60, 65 and 75 seconds) from the first pickup, and later pickups don't extend it. When it runs out, the fighters are lost and the player returns to the start. `RunEndsAt` is the end in `Workspace:GetServerTimeNow()` time, for the timer display.
 - All the numbers are in `Shared/Config`.
 
 ## How heroes work
 
-- `Shared/Fighters` lists every fighter with its class, rarity, level and colours. `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
+- `Shared/Fighters` lists every fighter with its role, class, rarity, level and colours. Players only see the role: the class is just the ability it has (see "Offensive and defensive heroes"). `Shared/Config` holds rarities, level odds, luck, modifiers and ability strengths.
 - `HeroRolls` makes the server's random rolls. The next fighter on a stand is rolled after every pickup, and stays a secret until it is delivered.
 - `CarryService` rolls modifiers on delivery, and sets `ModifierChance` on the player.
 - **Abilities come from owned heroes** (AsianPo's request, 2026-12-23). Carrying a hero gives nothing. In the Heroes menu, players put the ability of any hero they own in one of three hotbar slots, whether it is in the house or not. Two heroes of the same class can't be equipped together: the new one replaces the old one.
-  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas double jump and sorcerers glide, in the air only. Swordsmen dash, also on the ground. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - Press 1, 2 or 3 (L1, R1 or Y on a controller), or tap the slot. Ninjas give a **Thunder Dash** (a burst up and forward, see **Lightning moves**) and swordsmen a **Speed Rush** (35% faster for 5 seconds). Sorcerers glide, in the air only. Each has a cooldown in `Config.Abilities`. Robots have no button: stacks slow you less. Rarer heroes are stronger.
+  - Until 2026-12-24 ninjas gave a double jump and swordsmen a dash. Everyone can do those now, so AsianPo wanted something else for these heroes. Nobody lost a hero or a slot.
   - The slot is saved as `Ability` (1 to 3) on the fighter. `PlayerData.setAbility` checks it, through the request `EquipAbility`. `HouseService` sets the player attributes `Ability1` to `Ability3` (the class) and `AbilityPower1` to `AbilityPower3`.
   - `Simulation` makes one `GameplayContext` for each player with the input actions, and `Client/Hotbar` adds its buttons to them. To add a key, use `Actions` in `PlayerMovement`.
   - **The slots** (AsianPo's request) are see-through with only an outline, and big enough for the heroes to move in. The cooldown counts down in seconds below the slot, such as 3.4. Tested by Claude in the live place with one player: every number from start to end on all three abilities, and the layout on a simulated iPhone 7, between the thumbstick and the jump button.
-  - **Ability animations** (AsianPo's request: calm and clean, with effects): `Client/AbilityPoses` shows every player's move: one loose flip for the double jump, a slide for the dash, standing on the air for the glide, and a dip and lift when someone with a Robot picks up a hero. To change one, edit its function in `MOVES`. `Client/R6Pose` explains the angles.
-    - **Their effects** are in `Client/AbilityEffects`, with one function for each class: rings and a puff, ribbons and dust, a magic circle, or a ring on the floor. It replaces `BoostTrail`, the old streak behind a dash. The camera is behind the player, so big things in the way of it look messy. Low graphics turns all effects off.
-    - The pose is there only while a frame is drawn, and goes before the physics. So it never changes a jump or a hitbox. `CarryPose` does the same for carried heroes. `AbilityPoses` has to start before it and end after it, or a pose gets stuck.
-    - Tested by Claude in the live place with one player, on video: the double jump, dash and glide from the side and from behind, the same with five heroes from the side, and the Robot's lift. While walking, jumping and using abilities with five heroes, none of 1,269 physics steps saw a pose, and it ran at 60 frames per second. Effects clean up after themselves, also after dying in the middle of a glide. The dash got its final effects after the test with five heroes. Not tested: two or more players, lag, reduced motion, and a real phone.
-  - **Tested by Claude in the live place with one player and a real Studio save:** all three abilities with real keys, and Dash also by clicking its slot. Cooldowns hold, and a double jump on the ground costs nothing. Equipping, swapping, taking out, made-up slots and heroes refused, and keeping them after a rejoin. The Robot ability raised the speed with five heroes from 7.7 to 11.
+  - Their animations and effects are in **How players move**.
+  - **Tested by Claude in the live place with one player and a real Studio save:** all three abilities with real keys (still with the old double jump and dash), and one also by clicking its slot. Cooldowns hold. Equipping, swapping, taking out, made-up slots and heroes refused, and keeping them after a rejoin. The Robot ability raised the speed with five heroes from 7.7 to 11.
   - **Not tested:** real touch and a controller, selling an equipped hero, two or more players, and lag.
 - **Climbing is switched off** in `PlayerMovement`. Roblox took the edges of thin platforms for ladders, so players who missed a jump hung there, stuck. With it on, players hung there in most tries. With it off, in 0 of 12. This may be the second cause of the glitching AsianPo reported.
 - `Shared/Simulation` runs on the server and on the player's device. Movement mechanics go in its modules, never in a separate LocalScript. `SimulationClient` starts it on the device.
 - `FighterModels.create(fighter, anchored, modifier)` copies the hero's model from `HeroModels` and adds its modifier look. See **How to edit hero models**.
+
+## How players move
+
+Asked for by AsianPo, built by AsianPo's Claude (#99, on top of `hero-roles`). **In the live place since 2026-12-24, not merged and not published yet.**
+
+- **Everyone can dash and jump twice,** without any hero. Dash with Q, R2 or the Dash button beside the hotbar (`Client/DashButton`), which is above the jump button on a phone. Press jump again in the air for the second jump. The numbers are in `Config.Moves`, and `Simulation/BasicMoves` does it on the server and the player's device.
+- **The parkours were made without these two moves,** so they are easier now. Nobody has changed the parkours or the time limits for that.
+- `CarryService` refuses deliveries that are too quick to be real. It leaves room for dashes and the strongest Speed Rush.
+
+**Bodies**
+
+- Players have their own avatar as R15. All are 5.5 studs tall and bump into things with the same box, which starts as high above the floor as with R6. So the parkour is the same for everyone. `Characters` has the numbers.
+- Roblox joins these bodies with `AnimationConstraint`s, which a script can't pose while a frame is drawn. So `Characters` replaces them with `Motor6D`s.
+- **The camera** aims 4.4 studs above the floor (`CAMERA_OFFSET` in `Characters`), about where it was with R6. The curtain on the gate of every house hangs right there. When the camera aimed a stud higher, it covered the whole screen after each trip home. **For SenzTenBoi:** a camera that looks down between about 24 and 26 degrees is still inside the curtain, as it was with R6. Hanging it a little higher would solve that.
+
+**Animations and effects,** for show only, on every device
+
+- **`Client/PlayerAnimator` is the only script that moves players' joints.** Two of them would fight. It puts these on top of each other: `Locomotion` (standing, walking, running, sprinting, jumping, falling, landing), `PlayerMoves` (double jump, dash, glide, the two boosts, lifting a hero with a Robot) and `CarryPose` (carried heroes).
+- **To change a move,** edit its keys in `PlayerMoves`: the seconds since it started, and the pose at that moment. `R15Pose` explains the angles. There are three different double jumps, and a dash looks different standing, running and in the air.
+- **`ReplicatedStorage.PlayerClips`** holds the clips for standing, walking, running, sprinting and jumping, from AsianPo's asset pack. **It is only in the live place. Don't delete or rename it, and never copy it or its numbers into this repo:** the pack may be used in our games but not shared, and this repo is public. Without it, players move with Roblox's own animations.
+- Roblox's own animations also show for emotes, swimming, sitting, and players more than 200 studs away.
+- A pose is only there while a frame is drawn, and comes off before the physics. So it never changes a jump or what a player bumps into.
+- **`Client/AbilityEffects`** has one function for each effect: a dash leaves blue shadows, a ring, ribbons and dust, a double jump rings and a puff, and each hero ability has its own colour. Low graphics turns them all off. Rings are made of beams, because a new `SurfaceGui` can show up to half a second late.
+- **`Client/CameraKick`** opens the player's own camera a little for a dash or a double jump. Off with reduced motion.
+- **To go back:** the old scripts `AbilityPoses`, `CarryPose` and `SprintPose` are in `ServerStorage.OldPlayerAnimations`. They only work with R6.
+- **Changed in Crisp1237's scripts:** in `PortalPull` the flying copy is R15 and bends its arms and legs. `FootSounds` only has another height for the feet. The loading screen has three new tips.
+
+**Tested by Claude in the live place with one player,** without script errors:
+
+- Real keys: Space twice, Q, 1 and 2. Real taps on a simulated iPhone 7: the jump button twice and the Dash button.
+- The server agreed with every move. High Jump (replaced by Thunder Dash since; 7.2 to 10.8 studs) and Speed Rush (16 to 21.6) start and stop at the same time on both sides, and everything goes back to normal. The glide works too. None of 1,310 physics steps saw a pose.
+- An automatic runner delivered in Tidewall Stage 9 with one hero (30 seconds, 46 frames per second), and in Ninja Village Stage 1 with three heroes and real shurikens (28 seconds, 59 frames per second). It used double jumps on the roofs. Rewards were switched off, to leave the save alone.
+- By eye, on video: every move, both portals, two and five carried heroes. Five heroes with a double jump and a dash ran at 53 frames per second.
+- Portals both ways, dying while carrying (back after 4 seconds, and all moves work), and no effects at all in low graphics.
+- **Not tested:** two or more players (so nobody has seen someone else's moves, or lag), a real phone, a controller, reduced motion, emotes, swimming and sitting, abilities at full strength, very unusual avatars, and people playing with the new moves.
 
 ## How to edit hero models
 
@@ -385,7 +509,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`placeholder-dummies`). **In th
 
 ## How hero idles work
 
-Requested by AsianPo. **Merged (#66)**, and in the live place. Only the Wood Ninja's idle still waits for #91. Eight heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Slug Princess), NightOwl (Crow Ninja) and RootQueen (Wood Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, a toss of her hair, a long look to the side, a tilt of the head with both hands at his waist). AsianPo wants idles exaggerated, like in Anime Vanguards.
+Requested by AsianPo. **Merged (#66)**, and in the live place. Eight heroes of Level 1 are now rigged R6 models: RookieNinja, BeetleGuard, PaperFox, BambooBlade, MossScout, InkWitch (Zuna), NightOwl (Crow Ninja) and RootQueen (Wood Ninja). Each has its own idle: relaxed, with low arms, big slow movement and one move of its own (two bounces, a look away, a jab, a shy look, a slow reach, crossed arms, a long look to the side, a tilt of the head with both hands at his waist). AsianPo wants idles exaggerated, like in Anime Vanguards.
 
 - `Shared/HeroIdles` holds the poses, one function for each hero id. **To give another rigged hero an idle, add a function there.** The model needs the six R6 limbs and a `HumanoidRootPart`.
 - Heroes are anchored, so normal animations can't play on them. `FighterModels/Templates` puts the hero in its pose on the server, and removes its joints and `Humanoid`. `Client/HeroIdle` moves it on each device, within 90 studs, and `Client/HeroCards` does that for the pictures in menus. The statue in town holds still. Everything rests in low graphics and with reduced motion.
@@ -394,8 +518,9 @@ Requested by AsianPo. **Merged (#66)**, and in the live place. Only the Wood Nin
 - **Smooth movement:** heroes jittered, because `os.clock()` is read a little earlier or later in every frame. Add up the length of each frame instead, as `HeroIdle` does. Keep movements round too: a sharp turn, such as `math.abs(wave())`, looks like a jitter.
 - **Modifiers and the bronze statue:** the picture on a painted hero hides the colour of its parts. So `FighterModels.addCoat` puts a slightly bigger, see-through coat over them. Without see-through, the part loses its picture, which makes the statue bronze.
 - Faces are part of the head's picture, so an idle can't change an expression.
+- **Zuna (InkWitch) stands with her arms crossed** (AsianPo's request, `lightning-moves`). An arm in `HeroIdles` can now have `From` and `To`: where its sleeve starts and ends. That is how arms can cross without leaving the shoulders. Tested by Claude: the whole loop from three sides in Edit mode, and in the live place her card and big picture in the Index. Not tested in the new pose: modifiers, the bronze statue, and following a player.
 - **RootQueen, tested by Claude in the live place with one player:** eight moments of his 4 second loop by eye, on copies with his plain picture. Measured: the loop closes exactly, his feet stay within 0.05 studs, and the largest jolt between two frames is 0.0003 studs. Not tested: the modifiers and the bronze statue, in a house, and as a follower.
-- **InkWitch and NightOwl, tested by Claude in the live place with one player:** ten moments of her loop and five of his from the front and the back, all five modifiers and the bronze statue by eye (with an earlier pose), and their cards after a delivery that was only shown. Measured: both loops close exactly, feet never slide, and the largest jolt between two frames is 0.002 studs. As followers: walking, stopping, jumping, respawning, carrying and dropping. Twelve copies at once moved at different moments, and after replacing them five times and removing them, nothing stayed behind. 60 frames per second. No script errors.
+- **InkWitch (with her older pose) and NightOwl, tested by Claude in the live place with one player:** ten moments of her loop and five of his from the front and the back, all five modifiers and the bronze statue by eye (with an earlier pose), and their cards after a delivery that was only shown. Measured: both loops close exactly, feet never slide, and the largest jolt between two frames is 0.002 studs. As followers: walking, stopping, jumping, respawning, carrying and dropping. Twelve copies at once moved at different moments, and after replacing them five times and removing them, nothing stayed behind. 60 frames per second. No script errors.
 - **The first five, tested by Claude in the live place with one player:** all by eye at several moments, normal and with Golden and Storm, the bronze statue, and measured moving. The largest jolt between two frames went from 0.086 to 0.017 studs. The feet stay within 0.05 studs of their place. A small copy (pet size) moves too, checked with the first, calmer version. 58 frames per second with 20 of them close by, 15 of those holding still.
 - **Moving pictures cost speed.** On AsianPo's computer in Studio, the Heroes menu ran at 31 frames per second with four moving heroes, and at 43 with the same heroes holding still. Two moving heroes in the hotbar were not measured. Check this on a phone.
 - **Not tested:** in a house, low graphics, reduced motion, two or more players, lag, and a real phone.
@@ -463,12 +588,295 @@ Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-rooftops`). A
 Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-shurikens`). In the live place since version 183. AsianPo agreed to the line in `Shared/Simulation` and the change in `CarryService` (told to us by Crisp1237).
 
 - On the course of World 1 a puff of smoke appears beside the player, and 0.9 seconds later a shuriken flies out of it across where they are heading. The first smoke comes 1.5 seconds after they step onto the course, then one every 4 seconds.
-- **Nothing is random**, because Crisp1237 wants players to be able to learn or macro a run. Keep it that way.
+- **Nothing is random**, so players can learn a run. Crisp1237 decided on 2026-12-25 that runs no longer have to be macroable, so this may change.
 - A hit knocks the player aside and one hero away, the last one picked up. The run ends with the last hero.
 - `Shared/Simulation/Shurikens` decides everything and holds the numbers. `Client/ShurikenEffects` draws the smoke and the shuriken. There is no sound yet.
 - **Tested in a separate copy with one player:** a bot with the real controls and one hero dodged everything on the left and right routes of Stage 1 and the left and middle routes of Stage 10. Three heroes were lost one by one. World 2 has no shurikens.
 - **Tested in the live place with one player:** all three routes of Stage 1, and losing three heroes.
 - **Not tested:** two or more players, a real phone, and a slow connection.
+
+### The higher stages of the Ninja Village
+
+Designed by Crisp1237, built by Crisp1237's Claude (`ninja-village-harder-stages`, on top of `r15-moves`). **In the live place since 2026-12-24 (version 238), not published yet.** AsianPo agreed to the changes in `Simulation`, `CarryService` and `WorldSky` (told to us by Crisp1237).
+
+- **Stages 2 to 10 have their own roofs:** more of them, smaller, and with wider gaps in every stage. Shurikens also come faster, from every 4 seconds in Stage 1 to every 2.4 in Stage 10.
+- **From Stage 3: trap doors and wet spots.** A trap door drops the player into the house, which counts as a fall. On a wet spot they slip and drop every hero, and pick them up again by walking to them. `Shared/Simulation/Trips` decides both.
+- **From Stage 5: night,** with ruined and burning houses, worse in every stage. In Stages 5 to 7 a red-haired ninja floats high above the finish.
+- **From Stage 8: a red moon,** ten shadows on the stone wall, and the village turned around, so players run away from them.
+- `Client/VillageDrama` draws the ninja, shadows, moon and fires. `Client/VillageHazards` draws the doors, puddles, the slip and the fall. It adds its pose on top of `PlayerAnimator`'s, right after it, and never moves the real character.
+- **`Trips` keeps only two numbers on the `HumanoidRootPart`** (`TripAt` and `TripInfo`, 42 bytes together), because of the limit of 1,024 bytes. It never changes `WalkSpeed`: it takes back the steps of a player who is down.
+- **Changed in AsianPo's scripts:** `Simulation` loads `Trips`. `CarryService` drops the heroes after a slip, lets players pick them up again without resetting the run timer, and counts a trap door as a fall. `WorldSky` has a night (`1 night`) and a red sky (`1 red`). The live `Simulation` and `CarryService` also have changes from other open pull requests, so don't copy them from this branch into the live place.
+- **The 63 new models** are in `ReplicatedStorage.NinjaVillageModels` too, only in the live place. **Don't delete or rename them.** They get their colours from a `SurfaceAppearance`, which hides the glow of `Neon`: take it off a model that has to glow, as `light` in `VillageDrama` does.
+- **The live place is darker than a new test place** at night, because `Land` takes half of the light from the sky. So look at a night there, not only in a copy.
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, made every jump of Stages 4 to 10 without shurikens. It then finished all three routes of Stages 4 to 10, and the right one of Stage 3, with shurikens and no hits, in 33 to 46 seconds. The time limit is 50.
+- **Tested in a copy with the R15 players:** falling through a trap door with one, two and five heroes, slipping with two, delivering on Stage 8, World 2 and back, to town and back by dying, and low graphics. No script errors.
+- **Tested by Claude in the live place with one player:** a slip, picking a hero up again, a trap door, a shuriken hit and a delivery on Stage 9, where the test moved the player to those places. Stages 3, 6 and 9 by eye or by measuring, World 2 and back, 56 to 60 frames per second, and no script errors.
+- **Not tested:** a whole run in the live place, the way home through the town portal, reduced motion, two or more players, a real phone, the published game, and how easy dash and double jump make it. Crisp1237 hasn't approved the crash of the trap door by ear yet.
+
+### The giant toad of the Ninja Village
+
+Crisp1237's request, built by Crisp1237's Claude (`village-toad`, on top of `dune-parkour`). From Stage 5 a massive toad in a dark blue jacket with white trim, with a bandage around its waist, comes out of a cloud of smoke now and then. Our own design, so don't make it look like a character from a real anime.
+
+- **Two of them in each stage, at random places** (`toad-start`). Every 9 seconds they pick two of the three long flat roofs, a side, and a place along the roof. Not the roofs before a gorge, and not the market, whose middle is higher. The number of the visit decides it, so the server and the device always agree. They stay for 5.5 seconds: smoke, a croak, the mouth opens and a red line shows on the roof, and then the tongue lies across the whole roof for about 3 seconds. Players jump over it or wait.
+- **Whoever touches it is swallowed and spat out all the way back to the start** (Crisp1237's request), 3.1 seconds later. They keep their heroes, but the time of the run goes on. `PERIOD` has to stay longer than `PULLS + REACHES + TIME`, or a toad moves away with a player inside.
+- `Shared/Simulation/Toad` decides everything from `time()`, so nothing is random. `ToadAt` and `ToadFrom` on the `Humanoid` are when and where a player was caught. `Client/ToadScene` draws it, and turns the camera to it (not with reduced motion). The numbers are at the top of `Toad`.
+- `Client/ToadScene` takes the houses and trees away while a toad sits there, and puts them back when it leaves. `Client/NinjaVillage` marks what always stays with `Stays`.
+- **Changed in AsianPo's scripts:** `Simulation` loads `Toad`. `Parkour` and `Shelter` leave a player alone who was swallowed: no moves and no shurikens. `BossChase` ends the chase then, and it begins again from the start. Otherwise the Lantern Maw would catch everyone who is spat back.
+- **The 8 models** are in `ReplicatedStorage.ToadModels`, only in the place and not in this repo. **Don't delete or rename them.** Without them there are no toads, and nobody is caught. The first version is in the live place since 2026-12-26 (version 273). The random places and the way back to the start (`toad-start`) are there since version 275. Tested there with one player: swallowed twice in Stage 10 with two heroes and the boss behind.
+
+### Free running in the Ninja Village
+
+Asked for by AsianPo, built by AsianPo's Claude (`rooftop-parkour`, on top of `r15-moves`). **In the live place since 2026-12-25 (version 252), not published yet** (#107), together with the hero squad. Crisp1237 agreed to the new routes, and AsianPo decided not to wait for an answer about the longer village. Only World 1 has it, because the other worlds are waiting for their new maps. It plays like a parkour game over rooftops.
+
+- **Moves start by themselves** when a player runs or jumps at something: vaults, wall runs, wall climbs, hanging from edges, bars, ziplines, drums that throw players up, and jumps from wall to wall. Slide or roll with C, do a trick with F (B and X on a controller), or use the two buttons beside Dash. `Shared/Simulation/Parkour` decides everything, on the server and the player's device. Its first lines explain the parts, and all numbers are in its `Numbers`.
+- **Style:** moves in a row give points and flow, and a delivery pays up to 50% more for them.
+- **Falls stay risky** (AsianPo's request): a fall still loses the carried heroes. Deep drops need a roll, or the player stumbles or falls over.
+- **Quick time events** (AsianPo's request): pressing all keys at the seals (see **Lightning moves**), kicking a shuriken away, and rolling after a deep drop. `Client/QuickPrompts` shows the key, and tapping it always works. Meanwhile `Client/QuickFocus` turns the screen grey, blurs the background, zooms in, and makes the music slow and muffled. `Simulation/Shelter` keeps shurikens away in the alleys and during these events.
+- **State is kept on the `Humanoid`,** in attributes that start with `Pk`, because the `HumanoidRootPart` is almost full.
+- **New routes for all ten stages** in `Shared/VillageRoutes`: Roofs, Alley and High. Each stage is a row of five sections in `STAGES`, with wide roofs in between where players can change routes. `Server/VillageRoofs` builds them from Crisp1237's houses.
+- **Longer and wider** (AsianPo's request): 511 studs instead of 276, and the outer routes are 46 studs from the middle, with plain roofs between them. `Shared/VillageSize` stretches Crisp1237's village around that, and `VillageData` hasn't changed.
+- **To go back** to Crisp1237's village and routes, set `VillageSize.On` to `false`. The moves stay, and so does the longer run time.
+- **Also changed:** the run time of World 1 is 95 seconds instead of 50. The islands are 160 studs apart instead of 140, in all worlds. In the other worlds, `NinjaVillage` takes the neighbours' villages off the map on that device. `VillageCourse.build` can be given a size, and works as before without one.
+- **For new sections:** keep wet spots out of the way to a drum, and don't put the solid part of a drum higher than its roof, or runners lose their speed at its side.
+- **Tested by Claude in a separate copy with one player:**
+  - A robot made all three routes of the longer course on all ten stages, mostly without shurikens, traps and wet spots, in 26 to 34 seconds. Some falls on the way showed mistakes in the moves and the course. Those are fixed, and the places that failed passed several times afterwards.
+  - Whole runs with everything on: Stages 1, 5 and 8 were delivered with one to four heroes, and Stage 6 with four of five left after 52 seconds. In Stages 7, 9 and 10 the robot slipped or was hit, and reached the finish without heroes, so nobody has delivered there yet. It fell once in Stage 10, and once it ran out of time in Stage 6, probably because it got stuck.
+  - Worlds 2 and 3 and back, low graphics, `VillageSize.On` off, and Stages 1, 5 and 9 by eye. 48 to 60 frames per second. No script errors.
+  - After merging the bone desert (#106): two deliveries, and changing worlds. World 2 had its older look there, because that copy doesn't have the new models.
+- **Not tested:** people playing it, so nobody knows yet if 95 seconds feels right. The two new sounds (`TimeSlow` and `TimeWhoosh`) by ear, the prompts for shurikens and landings by eye, touch, a controller, reduced motion, a slow connection, two or more players, six villages at once, the bone desert next to a village, and a real phone.
+- The branch `rooftop-worlds` has parkours like this for Worlds 2 to 5. They are on hold until those worlds have their new maps.
+
+#### Longer, taller walls and no puddles
+
+Asked for by AsianPo, built by AsianPo's Claude (`longer-walls`, #115, on top of `squad-legacy`). **In the live place since 2026-12-25 (version 258), not published yet.** Where it differs from the notes above, this is newer.
+
+- **Walls to run along** are 33 to 38 studs long instead of 21 to 25 on the High route, and 31 to 35 instead of 20 to 25 in the alleys. Two walls in a row are 41 to 45 instead of 30 to 33. They reach 21 studs above the roofs instead of 12.5, and 14 below instead of 7.
+- **A wall run** lasts 2.1 seconds instead of 1.25, and goes up about 5 studs instead of 4 (`WallRun` in `Numbers`). This counts for every wall in the village, not only for these. Don't raise `Up` much: with 8.5, runners flew over the next roof.
+- The roofs before and after the walls are a bit shorter, and Banners and Zigzag have one roof less on the High route. The course is as long as before, and no other jump got longer.
+- **Crisp1237's puddles are switched off, not deleted:** set `PUDDLES` in `Shared/VillageRoutes` to `true` to bring them back. Trap doors stay.
+- **Tested by Claude in the live place with one player,** without script errors:
+  - A robot with real inputs and no heroes made all 25 wall sections of the ten stages, each to its end.
+  - With five heroes and without the Robot ability it made the walls of Stages 1, 7 and 10. It needed the double jump at the drums, which were like that before. The double wall of Stage 10 worked on one of two tries, so that is the hardest spot for a full stack.
+  - The walls of Stage 1 by eye, at 58 frames per second.
+- **Squad menus on a small phone:** the Push or Bank question is at the bottom of the screen now while a menu is open, so the tabs and the X stay free. Checked on a simulated iPhone 7: all four tabs, the Legacy menu, that question, and the bar of the Lantern Maw.
+- **Low graphics:** no effect stays on, the squad is only a marker, and the Lantern Maw has no smoke or light.
+- **Not tested:** whole runs on the new walls, people playing them, reduced motion (a script can't switch it on), two or more players, a real phone, and the published game. On a small phone, the row of keys for the seals covers part of the Trick button.
+
+#### No way around, bigger gaps and big leaps
+
+Asked for by AsianPo, built by AsianPo's Claude (`big-leaps`, #118, on top of `auto-sell`). **In the live place since 2026-12-25 (version 268), not published yet.** Where it differs from the notes above, this is newer.
+
+- **No way around:** the rows of plain roofs between the three routes are gone, because players ran over them past everything hard. Players can only change routes on the shared roofs. Every second house of the row beside the street is gone, and the others stand about 30 studs from the outer roofs (`VillageSize`). Houses that are only scenery can't be stood on. AsianPo wants the village to stay full, so don't take away more.
+- **Gaps** are up to half as wide again: about 5 to 10 studs. With one hero every jump works with the double jump. `WIDER` and `WIDEST` in `VillageRoutes` hold the numbers.
+- **Longer:** 746 studs instead of 511. Stages 1 to 3 have six sections, and the others five longer ones. The run time of World 1 is 140 seconds instead of 95.
+- **Two gorges in every stage,** about 50 studs wide. Running through one of the three gates at the edge shoots the player across. That is the move `Soar` in `Simulation/Parkour`, on the server and the device. Time really is slower in the middle of it.
+- **The film:** `Client/LeapScene` shows the leap in one shot with black bars, only to the player who leaps. They roll out of the gate, open their arms, spin, flip, and land on one knee. `ParkourPoses` has the moves, and `ParkourEffects` the ribbons of light and the cracks. Menus, buttons and the event banner are away meanwhile.
+- **To switch it off** (AsianPo's request): "Leap cutscenes" in the Settings menu. Then it is a quick leap of 1.6 seconds with the normal camera, like with reduced motion.
+- **A key to land well** at the end of the leap. A missed key only costs the bonus, because every route goes over the gorges. No shurikens come during a leap.
+- **A rare find:** a perfect landing while carrying heroes has a 6% chance of a golden box (`Config.Leap`). The player gets it at the safe zone, through `PlayerData.addGolden`. Not while rescuing a squad.
+- **The course helps players to land where they should,** fast ones and slow ones. A jump that would go over the next bar is lowered, so they catch it. Drums throw them onto the next roof or drum while they press forward, always equally high, also when they jump on it. Jumps from wall to wall are level. The numbers are in `Numbers`: `Swing.Aim`, `Bounce`, `Launch` and `WallJump`.
+- The trap door in the alley of "Banners" is beside the middle now, because drums throw players to the middle.
+- **The ground** of the village is longer than 2,048 studs now, which a part can't be. `NinjaVillage` draws it with a `SpecialMesh` instead. **The id of its picture is in `PICTURES` there,** because a LocalScript isn't allowed to read the picture of a `SurfaceAppearance`. Studio's own tools are. So it worked in a preview in Edit mode, but in the game the whole village was missing. If the model `Ground` gets a new picture, change that id too.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors:
+  - A robot with real inputs on Stages 1, 5, 7 and 10, on all three routes except the alley of Stage 5. A whole run took it 32 to 40 seconds. With five heroes it delivered on two routes of Stage 10, and with four on one of Stage 5, also when it jumped on the single drums. It fell when an event began in the middle of a run, through its own timing, and at drums and bars before they helped.
+  - The film on video, with and without heroes, and on a simulated iPhone 7. 60 frames per second in the film, and 59 over a whole run.
+  - Missing the key with three heroes (all kept), one golden box that was found and paid out, the switch in Settings with a real click, and World 2 and back.
+- **Not tested:** people playing it, so nobody knows yet how hard it feels. Stages 2, 3, 4, 6, 8 and 9 (only by calculation), the squad on this course by eye, reduced motion, the film in low graphics, two or more players, a real phone, and the published game.
+
+#### One long wall, or two that face each other
+
+Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `click-anywhere-cards`). **In the live place since 2026-12-26 (version 290), not published yet.** Where it differs from the notes above, this is newer.
+
+- **Never two walls in a row on the same side.** A wall run is one long wall, or two that face each other, so players have to jump across. Only "Zigzag" has two. They overlap by about 13 studs now instead of 5.
+- **A jump off a wall goes far to the side,** away from the wall: about 12 studs (`WallJump.RunOut` in `Numbers`). With a wall across, players still land on that one.
+- **The roofs after a wall** stand 2 or 3 studs farther from it, and are wide enough for both ways to leave a wall: jumping off, or running off its end. If a drum comes next, there are two side by side (`verbs.bounce` with `true`). Do the same for new sections, or players who jump come down beside the drum.
+- World 2 has the same since version 292: see **Long walls in the bone desert**.
+- **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs:
+  - Every wall of Stages 1, 7 and 10 by running off its end, and Zigzag of Stage 5.
+  - Jumping off 0.5 to 5 studs before the end, onto the next roof and over the drums: Banners, Poles and Crane on Stage 1 or 7, and Stairs on Stages 7 and 10. The falls that were left came from a shuriken, which the robot doesn't dodge, or from where the test put it.
+  - Zigzag by eye. All ten stages by calculation: no houses in the way, and as long as before.
+- **Not tested:** people playing it, whole runs, several heroes, the squad on the new walls, the other stages with a robot, two or more players, a real phone, and the published game.
+
+#### Lightning moves
+
+Asked for by AsianPo, built by AsianPo's Claude (`lightning-moves`, #126, on top of `facing-walls`). **In the live place since 2026-12-26 (version 294), not published yet.** Where it differs from older notes, this is newer.
+
+- **Thunder Dash replaces High Jump** for every hero with the class `Ninja`, in all worlds. Nobody lost a hero or a slot. The player bursts up and forward, lying flat in the air and spinning around their own length, with lightning around them.
+  - With a strength of x1.5 it went 23 to 31 studs far and about 9 high in the tests. It has a cooldown of 6 seconds. The numbers are in `Config.Abilities.Ninja`. `Simulation/BasicMoves` does it on the server and the device, `PlayerMoves` has the spin, and `AbilityEffects` the lightning.
+  - It works on the ground and in the air, but not in the middle of a parkour move. It makes gaps easier than High Jump did.
+- **The seals in the Ninja Village:** players press all keys while they stand at the edge, before the jump. Then they turn into a bolt of lightning, which shoots from seal to seal to the next roof in 0.3 to 0.5 seconds.
+  - Three seals give about 3 seconds for all keys, and five about 4. Done in the first half of that time, it is perfect: golden lightning and more points.
+  - A wrong key, or running out of time, throws the player back on the roof. They stumble, keep their heroes, and can try again with new keys. Someone who jumped at the seals first charges in the air, and falls after a mistake.
+  - `Simulation/Parkour` has the two moves `Seals` (the keys) and `Bolt`, and `Numbers.Seals` the numbers. No shurikens come during either.
+  - The character, the carried heroes and the box are only hidden on the screen during the bolt. The camera waits behind for a moment, so the player sees the lightning leave (`CameraKick.trail`), but not with reduced motion. In low graphics there is no lightning, and the character stays visible.
+- **Six new sounds** (`Client/LightningSounds`), all from ProSoundEffects on the Creator Store: `LightningDash`, `Charge`, `Key`, `Strike`, `Rush` and `Fizzle` in `Shared/Sounds`. Only for the player's own moves. **Nobody has listened to them in the game yet.** Crisp1237 can swap them.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors, mostly with inputs from a script:
+  - The three seals of Stage 1: perfect, a wrong key, too late, and jumping at them first. With two carried heroes, who were there again afterwards. The five seals of Stage 10, perfect and slower.
+  - Thunder Dash standing, running and in the air, and with the real key 1. It and the seals on video, frame by frame.
+  - Low graphics, at 60 frames per second. The `HumanoidRootPart` had about 830 of its 1,024 bytes in use.
+- **Not tested:** the sounds by ear, a wrong key in the air, the seals with real keys or taps, the other stages with seals, whole runs, Thunder Dash in other worlds, reduced motion, a controller, two or more players, a real phone, and the published game.
+
+### The hero squad
+
+Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.
+
+- **The loop:** pick 3 heroes in the Squad menu (or tap Best Squad) and send them. For 2 minutes they run Stage 1 of the Ninja Village, where the player can see them. They come back with 2 boxes, with a mystery hero in each, or they fall on the way.
+- **The chance** to make it is 55%, plus 0 to 15% for each hero by rarity, and never more than 95%.
+- **After a fall** the player has 15 seconds to choose "Save them!". They start on the roof where the squad fell and carry the boxes to the safe zone. Falling, slipping, shurikens and the time limit work as in any run. Boxes that don't arrive are lost, but heroes never are.
+- **To switch it off,** set `Config.Squad.On` to `false`. Trips and boxes stay in the saves. All numbers are in `Config.Squad`.
+- **The server decides everything,** in `Server/SquadService`. The hero in a box is only rolled when it is opened, so no device can know it before. `CarryService.startRescue` makes the rescue a normal run with boxes instead of heroes. `Shared/Squad` has the rules and the places where the squad runs, and `Shared/SquadBox` the box.
+- **On the device:** `Client/SquadClient` listens to `Shared.SquadState` and passes it on to `SquadMenu`, `SquadRescue` and `SquadRun` (the running heroes, only for show). With low graphics or reduced motion only a marker moves along the course.
+- **Saving:** one new field, `Squad`, in `PlayerData`. Trips go on while the player is away. Heroes on a trip can't be sold.
+- **Good to know:** fallen boxes wait while the player is on a run, in town, or on another stage or world. Sending a new squad gives them up, and so does leaving during a rescue. A player without any heroes gets three Rare ones, once. There are no new sounds.
+- **Analytics:** the events `SquadSent` (first or again), `SquadRescue` (accepted or ignored) and `SquadRescueEnd` (saved or lost).
+- **The live versions differ from this branch,** because the live place also has changes from other open pull requests. So don't copy whole scripts from here into it.
+  - `HeroRolls.fighter` takes a third value there. The squad uses it, so that 2x Luck doesn't change its boxes.
+- **Tested by Claude in a separate copy with one player:**
+  - Sending, opening and saving boxes, also with many quick requests at once and with made-up ones: nothing paid twice. A new player, an old save, rejoining in the middle of a trip, a trip that ended while away, and a full inventory (the box stays closed, with a message).
+  - Rescues that worked, and ones lost by falling, resetting, shurikens and running out of time. Moving straight to the safe zone is refused.
+  - A normal run while the squad is out, town, World 2 and Stage 2, the off switch, low graphics, and the menu, button and rescue on a simulated iPhone 7.
+  - The exact version that is live now: a run with two heroes, a trip, a rescue, World 2 and the iPhone 7 size, at about 60 frames per second.
+- **Tested by Claude in the live place with one player:** a real 2-minute trip that came back with 2 boxes, the boxes still there after rejoining, a full inventory, opening both boxes, a delivery of two heroes (the test moved the player to the safe zone), Ninja Village Stages 1 and 9 and World 2 by eye, 56 to 60 frames per second, and no script errors.
+- **Not tested:** a rescue and a whole run in the live place, leaving in the middle of a rescue, reduced motion, a controller, two or more players, a real phone, the published game, and whether people find it fun.
+
+#### Bank or Push (step 2)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-push`, on top of `hero-squad`). **In the live place since 2026-12-25 (version 254), not published yet.** Where it differs from the notes above, this is newer.
+
+- **All ten stages:** the player picks the stage in the Squad menu, from the ones they have bought. **Stages are still bought with Yen, and nothing else unlocks them** (AsianPo's decision, 2026-12-25).
+- **Bank or Push:** after a cleared stage the player has 25 seconds to take the boxes, or to send the squad on to the next stage. 1 to 5 stages in a row bring 2, 3, 4, 6 or 10 boxes. Without an answer they are banked. A fall drops the boxes that the squad had. The choice waits while the player is on a run, travels or has just joined.
+- **A trip takes as long as the player's own best time on that stage** (AsianPo's request), at least 20 seconds. A stage that they never delivered on takes 2 minutes.
+  - The time counts from the last pickup at the stand to the safe zone. `CarryService` measures it on the server for every world, and `PlayerData` saves it as `BestTimes`. Rescues don't count.
+- **The chance** is 5% lower for every stage after the first, but never below 5%.
+- **Boxes remember their stage,** and heroes are rolled with the chances of that stage. Old saves, which only had a number of boxes, get them as Stage 1 boxes.
+- **Rescues work from any stage of World 1:** `IslandService.play` changes the player's course first. They hold three boxes at most, and each can stand for several.
+- **No quick time events while only the squad runs** (AsianPo's request): on the stage where the squad is running, a player who carries nothing gets no shurikens and no prompts. `Simulation/Shelter` decides it (`isWatching`), from the player attribute `SquadStage`. A player at the seals still gets their keys, because the way across needs them.
+- **Analytics:** also `SquadChoice` (Push, Bank or None) and `SquadBank` (how many stages in a row).
+- **Tested by Claude in a separate copy of the live version with one player:**
+  - A robot's real delivery in 39.5 seconds made the squad's trips 40 seconds long.
+  - Five stages in a row, the end at Stage 10, a stage that isn't bought, no answer, made-up requests, and four quick pushes that count once.
+  - A choice during a run, which came back after dying. A choice that was still open after joining. An old save, and saves with broken values.
+  - Rescues on Stages 2, 4 and 10 from another stage: one saved all 6 boxes (the test moved the player to the safe zone), and one was lost by resetting.
+  - The squad on Stage 3 by eye, at 60 frames per second, and its path on all ten stages by calculation. The menu and the choice on a computer and a simulated iPhone 7. No script errors.
+- **Tested by Claude in the live place with one player:** the 2 boxes of the old save, two real 2-minute trips, a rescue that shurikens ended, a choice without an answer that banked 2 boxes, and no script errors. On the same roof the shuriken prompt came without a squad and while carrying, and never while only the squad ran.
+- **Not tested:** pushing to the next stage and a rescue that works in the live place, losing some of the boxes in a rescue where each stands for several, a robot's or person's whole rescue on the later stages, low graphics and reduced motion with these changes, a controller, two or more players, a real phone, and whether the rewards feel right with short trips.
+
+#### Stronger squads (step 3)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-evolve`, on top of `squad-push`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there. Where it differs from the notes above, this is newer.
+
+- **Every hero has a skill for the whole squad,** by the ability it has. The better one comes on top once the hero has evolved. The same skill twice counts once, so a mixed squad is better. The numbers are in `Config.Squad`, and `Shared/Squad` works everything out for the server and the screen.
+
+| Ability | Skill | After evolving |
+|---|---|---|
+| Thunder Dash | Later stages are easier | Saves the squad from one fall in a row of stages |
+| Speed Rush | Trips are 15% shorter | A 25% chance of 2 more boxes |
+| Glide | +5% chance | Catches one box after a fall |
+| Heavy Lifter | +1 box | +3 boxes |
+
+- **Training** costs Yen: 10 levels, 100 to 200,000 Yen, each +0.5% chance. **Relics** with Power help a little too.
+- **Evolving** merges copies into one hero: 10 Rare, 8 Epic, 5 Legendary, 3 Ascendant or 2 Arcane, with the hero itself. Only plain copies are used up: not trained, not in the house, not following, not in the hotbar and not on a trip. Their relics come back. It doesn't change the Yen that a hero earns.
+- **An Arcane hero is certain within 1,000 boxes.** The menu shows how many are left.
+- **Evolved heroes wear a crest of light** behind their head, in the house, in menus and on the course. `FighterModels/Crest` builds it, with a shape for each ability: a throwing star, a fan of blades, a moon with charms, or a gear. The parts are called `Crest`, and `HeroCards` leaves them out when it frames a hero.
+- **The Squad menu has tabs.** `SquadMenu` makes them, and each page is a module: `SquadTripPage` and `SquadTrainPage`. `SquadHeroes` is the list of cards on both. `SquadEvolve` is the scene after evolving.
+- **Saving:** `Evolved` and `Training` on a fighter, and `SinceArcane` in `Squad`. `Economy.getPicture` gives the name of a hero's picture, with a `+` for evolved ones, so use it instead of putting the name together yourself. `Pick All` in sell mode leaves out trained and evolved heroes.
+- **Tested by Claude without a playtest,** because no second Studio could be opened: the real server scripts ran in a small stand-in for Roblox, once from this branch and once merged with the live scripts. 51 checks passed, with about 6,000 trips: every skill, prices, copies in use, relics coming back, made-up requests, an old save, broken values, rejoining, a save followed by a real fall, a rescue, and the 1,000th box.
+- **By eye,** in a preview in Edit mode with made-up heroes: both pages, the scene and the crests of nine heroes. All 55 heroes build with a crest.
+- **Not tested:** a playtest of any kind, so also not the crest in a house or on the course, frames per second, a phone, low graphics, reduced motion, and the sounds in the scene (two of the relic sounds) by ear.
+
+#### Every day (step 4)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-daily`, on top of `squad-evolve`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there. Where it differs from the notes above, this is newer.
+
+- **Boxes while away:** a player's heroes find one every 15 minutes, 32 at most (8 hours), from the highest stage of the Ninja Village that the player has bought. They need three heroes.
+- **A golden box every day,** with an Epic hero or better (`GoldenOdds`). It counts for the promise of an Arcane hero too.
+- **Double Yen for the first 5 deliveries of a day.** The stack panel already shows the doubled amount.
+- **Three missions a day** with 2 boxes each, the same for everyone. Two are for the squad and one is for playing, so nobody has to play for the others. There is no streak: a missed day costs nothing.
+- A new day starts at midnight in UTC. `Shared/Daily` has the rules, `Config.Squad` the numbers and the list of missions, and `Client/SquadDailyPage` is the tab. `PlayerData.countDaily` counts something for the missions.
+- **To add a mission,** put it in `Config.Squad.Missions`. A new `Kind` also needs a line that counts it. Don't change the `Id` of one that players can have: the save remembers claimed ones by it.
+- **Saving:** `Golden` and `Daily` in `Squad`. 40 unopened boxes, not 20, stop new trips now.
+- The brief also wanted style to raise the modifier chance. The live game has no modifiers any more, so that was left out.
+- **Tested by Claude without a playtest,** in the same stand-in for Roblox as step 3, from this branch and merged with the live scripts: 455 checks. The golden box once a day, also after rejoining and with quick requests, 20,000 rolls of its odds, missions that can't be claimed early or twice, made-up requests, the counters, the double deliveries, the time away from 0 to 30 days, an old save, and broken values. The tests of step 3 still pass. The tab was checked by eye in a preview.
+- **Not tested:** a playtest of any kind, so also not a real delivery with double Yen (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
+
+#### The Lantern Maw (step 5)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-boss`, on top of `squad-daily`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
+
+- **A boss chases players over Stage 10 of the Ninja Village** while they carry heroes: a giant paper lantern that tore open, with teeth, one eye and two hands of smoke. It is our own design.
+- **It only catches players who stop too long.** It is never more than 60 studs behind, and slower (5.5 studs a second) than a player with five heroes. Standing still for about 10 seconds is too long. A slip or a hard landing isn't. It gives up shortly before the finish.
+- **Being caught is a fall:** the carried heroes are lost, and nothing else.
+- **The first escape of a day pays a golden box.** The Daily tab says so.
+- It doesn't chase rescues of a squad. When the squad runs Stage 10, it chases them for show.
+- **To switch it off,** set `Config.Boss.On` to `false`. The numbers are there too.
+- `Server/BossChase` decides where it is, as one number along the course, and `CarryService` asks it whether it has caught the player. `Client/LanternMaw` is the model and how it moves, and `Client/BossClient` the chase on the screen: the bar with its face, the glow at the edges, and the teeth that shut when it bites. Low graphics takes away its smoke and light. With reduced motion it glides, and the teeth are just a short dark screen.
+- **For Crisp1237:** it has no sounds yet. The player attributes `BossAt` (there during a chase) and `BossBite` (when it bites) are the signals.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: a fast runner, five heroes, a slip of 3 seconds, a stop of 8 seconds, standing still, waiting at the start, stopping right before the finish, Stage 9 and World 2 without a boss, and one golden box a day. The tests of steps 3 and 4 still pass, also merged with the live scripts. The model, bar and bite by eye in a preview.
+- **Not tested:** a playtest of any kind, so nobody has seen it chase anyone yet: how it looks between the houses, its size, the camera when it is close, frames per second (it has about 130 parts), low graphics and reduced motion. The part in `CarryService` was only type-checked.
+
+#### Every week (step 6)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-weekly`, on top of `squad-boss`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
+
+- **The hero of the week:** 80% of the heroes of its rarity in boxes are this one, which helps players who want to evolve it. The chances of the rarities don't change. Six heroes take turns (`Featured` in `Config.Squad`). Don't put a hero there that is the only one of its rarity.
+- **A board of friends:** how many boxes a squad brought home this week, also ones that the player saved. It shows friends who have played and everyone on the server, 20 at most.
+- A new week starts on Monday at midnight in UTC. `Shared/Weekly` has the rules, `Server/SquadBoard` the board, and `Client/SquadWeekPage` the tab.
+- **Saving:** `Week` in `Squad`. A copy for friends goes into an `OrderedDataStore` for each week, `SquadWeek_` and its number, with the UserId as the key. Studio has its own. It is written once a minute at most, so friends can see a slightly older number.
+- Roblox can also show friends in its own player list, but that needs one store that never changes, and someone has to register it in Creator Hub. Our board doesn't need that.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: when weeks begin, 150 friends in two reads, no more than one load a minute, counting and writing the score, the player at the end of a long board, a store that is down, no list of friends, a new week, broken saves, and 1,500 golden boxes for the share of the hero of the week. All earlier tests still pass, also merged with the live scripts. The tab by eye in a preview with made-up scores.
+- **Not tested:** a playtest of any kind, the real data store and the real list of friends, two or more players, and a phone.
+
+#### Legacy (step 7)
+
+Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squad-weekly`). **In the live place since 2026-12-25 (version 256), not published yet.** See **Steps 3 to 7 in the live place** for the tests there.
+
+- **With all 50 stages unlocked, a player can start again:** worlds and Yen go back to the beginning. Heroes, relics, the house, upgrades and boxes stay. Every Legacy gives 25% more Yen for good, ten times at most. The numbers are in `Config.Legacy`, and `On = false` hides it.
+- **The bonus counts for** heroes in the house, deliveries and the time away. `Economy.getLegacyYen(player)` gives it, from the player attribute `Legacy`. It works on the server and on the screen, so use it for anything new that pays Yen. `Widgets.getIncome` is what a hero earns for this player, bonus included.
+- **It isn't possible** during a run or while a squad is out or has fallen, because the squad's stage would be locked again and its boxes could never be saved.
+- The button is in the Worlds menu, above the Yen. It only shows once every stage is unlocked, or after the first Legacy. `Client/LegacyMenu` has the menu, which needs a second tap, and the golden moment afterwards. `PlayerData.startLegacy` checks and does it.
+- **Saving:** one new number, `Legacy`.
+- **The shared race isn't part of the squad steps,** because AsianPo wants SenzTenBoi's unfinished race kept separate.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox: one stage too few, the most Legacies, a run, a trip, fallen boxes, many requests at once, what stays and what goes, buying Stage 2 again, broken saves, rejoining, the time away, and the off switch. All tests of steps 3 to 6 still pass, also merged with the live scripts. The menu, its button and the golden moment by eye in a preview.
+- **Not tested:** a playtest of any kind, real clicks (so also not the second tap), a real delivery with the bonus (`CarryService` was only type-checked), a phone, low graphics and reduced motion.
+
+#### Steps 3 to 7 in the live place
+
+- **Tested by Claude in the live place with one player and the real Studio save** (2026-12-25), without script errors:
+  - With real clicks: all four tabs, Best Squad, sending, a trip that Speed Rush made shorter, Push, a golden box, evolving a hero and finding it again after rejoining, claiming a mission, and the Legacy button with its menu. Boxes found while away.
+  - The real data store and friends list of the board loaded, with only one player on it.
+  - The Lantern Maw on the real course: the chase, the bar, a bite after standing still in an alley (about 11 seconds), and an escape. That delivery of two heroes paid double Yen and a golden box. The test moved the player along the roofs. 58 frames per second during the chase.
+- **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, and it ignores taps in its first half second. On a small phone it is at the bottom of the screen (`longer-walls`).
+- **Not tested:** starting a Legacy (the save was left alone), training with Yen, the squad chased on Stage 10, whether a person running normally can escape, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and the sounds of the evolving scene by ear.
+
+### Cards stay until a click, and the big Squad button
+
+Asked for by AsianPo, built by AsianPo's Claude (`click-anywhere-cards`, on top of `big-leaps`). **In the live place since 2026-12-26 (version 290), not published yet.** Where it differs from older notes, this is newer. `Dock` and `HeroReveal` are partly SenzTenBoi's.
+
+- **Every card stays, with or without a cutscene,** until the player clicks or taps anywhere, or presses B. One click puts all of them away. A line below the cards says so.
+  - A click while the cards are still turning makes them turn faster. It never skips a cutscene by itself.
+  - On a phone, taps on buttons such as Jump don't count, so walking doesn't put the cards away. A tap on a card always counts. Opening a menu puts finished cards away too.
+- **No new heroes while cards are up:** opening boxes, the golden box and picking up a hero are refused with "Put your cards away first!". `Server/Reveals` decides it. **Everything that shows hero cards has to use `Reveals.show`,** never `Shared.Reveal` itself.
+  - The device says when it can show cards (`0`), and later the number of the cards that were put away. So a broken `HeroReveal` never locks anyone out.
+- **For sounds:** the new moment `Away` on the ScreenGui `HeroReveal` is when the cards leave.
+- **The Squad button** is big and above the hotbar. It hides while a menu is open and during a run, because the course needs that place. On a phone, it and the Yen also hide while cards are up.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors:
+  - With real clicks: the button, and opening five boxes twice. The cards stayed, and one click in empty space or on the Squad button put all of them away. While they were up, opening boxes and a pickup were refused, and both worked afterwards.
+  - The Raging Fox's cutscene and card (only shown), also put away with a click elsewhere.
+  - On a simulated iPhone 7: the button, five cards, a tap in empty space, on a card that covers the Trick button, and on the Dash button (ignored).
+- **Not tested:** a click while the cards are still turning, the golden box while cards are up (it has the same check), cards after a real delivery, a controller, reduced motion, two or more players, a real phone, and the published game. On a small phone, the fifth card covers the Trick button until it is put away.
+
+### Auto-sell, and coming back to the same stage
+
+Asked for by AsianPo, built by AsianPo's Claude (`auto-sell`, #117, on top of `longer-walls`). **In the live place since 2026-12-25 (version 268), not published yet.** `PlayerData`, `HeroesPage` and `HeroReveal` are SenzTenBoi's.
+
+- **Auto-sell:** in the Heroes menu, under Sell Mode, players pick rarities from Rare to Ascendant. New heroes of those rarities are sold as soon as they arrive, from a delivery or a box, for the normal price. Their card says "Sold" with the Yen.
+- **Never sold by it:** the first one that a player ever gets of a hero, Arcane heroes, and heroes that they already have. A full inventory still blocks pickups, because nobody may know yet who is on the stand.
+- `PlayerData.addFighters` does it, and also returns what it sold. So everything that gives heroes has it. `Config.AutoSell` lists the rarities.
+- **The stage:** players come back to the stage they left on, not to their highest one. `IslandService` saves it with every change. They still join in town. Unlocking a stage still starts it straight away.
+- **Saving:** `AutoSell` and `LastStage`. Old saves start with nothing sold, on their highest stage.
+- **Tested by Claude without a playtest,** in the stand-in for Roblox, from this branch and merged with the live scripts: 70 checks with the real `IslandService`. Leaving and rejoining, a stage bought during a run, Legacy, broken saves, made-up requests, boxes, golden boxes, and 30 deliveries with one free place. The box in the menu by eye in a preview.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors: turning on Rare and Epic with real clicks. In a delivery of four heroes (the test moved the player to the safe zone), a new Legendary was kept, and two Rare and one Epic were sold for 60, 60 and 150 Yen. Their cards say "Sold". Joining again on Stage 10, where the player had left.
+- **Not tested:** heroes from boxes in the live place, two or more players, a phone, and the published game.
 
 ### Iwagao Village (Level 1), second design
 
@@ -499,7 +907,43 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 - **Tested by Claude with one player:** an automatic runner finished the main route and the shortcut with one hero, each with over 17 seconds left. Also falling, dying, changing level, the portal both ways, and low graphics through the menu (all 1,215 pieces of scenery hidden, nothing solid hidden, everything back afterwards). By calculation, at least two of the three heads can be seen from every platform. The view was checked from the start, middle and safe zone, and from the start and middle on a simulated iPhone 6 Plus. 60 frames per second on AsianPo's computer.
 - **Not tested:** people playing it, two or more players, an event during a run here, reduced motion, and a real phone.
 
+### The bone desert of Bellfall Dunes (World 2)
+
+Designed by Crisp1237, built by Crisp1237's Claude (#106, `bone-dunes`, on top of `r15-moves`). **In the live place since 2026-12-25 (version 251), not published yet.** AsianPo agreed to the changes in `MapBuilder`, `WorldSky`, `CarryService` (only two messages) and `Shared/Simulation` (told to us by Crisp1237). The live versions of these also have changes from other open pull requests, so don't copy them from this branch into the live place.
+
+- **The look:** a white desert at night with a white moon in every stage, ruins, high sand peaks and giant bones. The designs are our own.
+- **What holds the steps up** is part of the desert: thin grooved pillars with a red band under stone, thigh bones and stacked backbones under bones. Nothing on the course is black. Their models have `RenderFidelity` Precise, because Roblox's rough version for far away showed black wedges at their feet.
+- **The moon** is one soft picture painted in Blender (`MOON_PICTURE` in `Client/BoneDunes`), on a `SurfaceGui`: a fat pale crescent like Crisp1237's reference, with its bright side on the left, only faint patches and no outlines (Crisp1237 didn't like the comic one). Its dark part is see-through, so it takes the colour of any sky: black up to Stage 4, violet from Stage 5. Its glow is in the same picture, so nothing else stands around it. In the live place since 2026-12-25 (version 271), looked at in Stages 1 and 5 with one player.
+- **A parkour course with three ways in every stage** (`dune-parkour`), like the village: `Simulation/Parkour` works here too, so there is wall running, wall jumps, swinging, lines, climbing and tricks, with its hints, its landing rules and its style bonus. Players kick from side to side between bone blades and broken pillars, jump over bones that stick out of giant pillars on the left and right, run along a long bone, swing on bone gates, ride ropes, climb and slide down a spine. The steps between them are tilted or round, not flat. The ways meet halfway at a small horned skull with five ribs behind it, where players can switch. Mostly broken pillars, with varied bones (Crisp1237 did not want small hooked ribs). There is no big place to rest. In the live place since 2026-12-26 (version 273). In a test copy a robot without heroes ran all 30 ways: 28 without a miss, and one miss each in the middle ways of Stages 6 and 9. With five heroes it is hard, and the robot often fell.
+- **Cracked bones and broken pillars crumble** shortly after someone steps on them. **Round stones slip down** into the sand. Both happen faster in later stages, and nothing comes back until the player is on the start roof again. `Shared/Simulation/Crumble` decides this, and keeps its state on the parts, not on the `HumanoidRootPart`.
+- `Server/DuneCourse` builds the simple invisible shapes that players stand on. `Client/BoneDunes` draws the desert and the crumbling. `Shared/DuneData` is written by a script from Crisp1237's Blender file: don't edit it by hand.
+- **From Stage 5** the sky is violet with purple mist, and giants in black cloaks wander behind the mountains. They come closer in every stage. They all have the same mask: horns, a long nose and a wide grin of sharp teeth. Our own design, so don't make them look like characters from a real anime. In Stages 5 to 7 they shoot red beams at random places far from the course, for show only.
+- **From Stage 8 they shoot at the player,** every 4.4 to 3.3 seconds. A thin line follows the player, then locks on a red ring 0.6 seconds before the beam. On solid ground every second beam is aimed ahead of a running player, so stopping helps. On crumbling steps and in the air it is always aimed at where they are, so running on helps. It only hits near the ring.
+- **One hit is the end of the run** (Crisp1237's request). The player and their heroes turn to ash (`Client/BeamDust`), and after 1.5 seconds `CarryService` sends them to the start without the heroes. `BeamHit` and `BeamAt` on the `Humanoid` are when and where. Nobody can kick a beam away. Tested in the live place with one player in Stage 8.
+- `Shared/Simulation/GiantBeams` decides the beams and where the giants walk, and `Client/DuneGiants` draws them. **It uses the attributes of the shurikens** (`ShurikenStart` and so on), because there is no room for new ones on the `HumanoidRootPart`, and shurikens are only in World 1.
+- **A part can't be bigger than 2,048 studs.** Roblox squashes it without a warning. So the violet sky is a shell of about 1,020 studs around the course, and everything has to fit inside.
+- **Without the models** in the place, World 2 uses its old parkour and look (**Midnight Bellfall Dunes**) by itself.
+- A fall in World 2 sounds like landing in sand (`FallSand` and `FallSandSpray`).
+- **Tested by Claude in separate copies of the game with one player:** a robot with one hero, without dash or double jump, finished both ways of all ten stages in 27 to 32 seconds (the time limit is 55). After the sky, giants and beams were added, it did both ways of Stages 8 to 10 and one way each of Stages 5 to 7 again, dodging every beam. All crumbled steps were back after each run. Also a beam that hits, a fall, World 1 and back, the shurikens of World 1, and about 48 to 60 frames per second. No script errors.
+- **Tested by Claude in the live place with one player:** Stages 1, 6, 9 and 10 by eye, beams that hit a player who stands still, a step that crumbles and comes back, a fall with the sand sound, Worlds 1 and 3 and back, 43 to 46 frames per second in Studio, and no script errors. A temporary script switched the stages, to leave the save alone.
+- **Not tested:** a whole run and a delivery in the live place, big stacks, low graphics, reduced motion, the way home through the town portal, two or more players, a real phone, the published game, and people dodging the beams.
+- **The 109 models** were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.BoneDunesModels`, only in the live place and not in this repo. **Don't delete or rename them.** A model that has to glow needs its `TextureID` empty before it is in the world (`GLOWS` in `BoneDunes`).
+
+#### Long walls in the bone desert
+
+Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, #125). **In the live place since 2026-12-26 (version 292), not published yet.** `DuneCourse` is Crisp1237's, who was told on #2.
+
+- **Every row of three or four short walls is now two long ones that face each other,** next to each other for 13 studs. `DuneCourse.getSteps` makes them from `DuneData`, which hasn't changed. So use `getSteps`, not `DuneData.Stages`, to know where the steps are.
+- **Single walls** are 4 to 7 studs shorter, and most platforms after them stand 3 studs farther on. Before, whoever ran to the end flew past the platform.
+- **The platform after a wall** stands 3 studs farther from it, so a jump off the wall goes about 6 to 7 studs to the side. Not where the next step is another wall or pegs (one platform each in Stages 4 and 10): about 4 there. The jump after it is about as wide as before, or easier.
+- **Jumps off a wall are aimed at that platform** (`WallAim` and `aimFromWall` in `Simulation/Parkour`). They aim 2 studs past its middle now (`Beyond`), and find platforms up to 15 studs to the side (`Wide`). **This part is only in the live place:** `WallAim` isn't in any branch yet.
+- The live `DuneCourse` was newer than every branch, so its older changes, probably Crisp1237's, are in #125 too.
+- **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs but no double jump: all 32 places with walls on all ten stages. It ran off the end, and jumped off 1 and 5 studs before it. Every way worked, except running off the end at two places in Stage 10 and one late jump in Stage 7, where the robot's start failed and it never reached the wall. By eye: Stage 10. No script errors.
+- **Not tested:** those three, whole runs, several heroes, World 1 after this change (the changed lines only work in World 2), low graphics, two or more players, a real phone, and the published game.
+
 ### Midnight Bellfall Dunes (Level 2)
+
+**This is the spare look now,** used when the models of the bone desert are missing.
 
 Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47), and in the live place.
 
@@ -547,6 +991,8 @@ Requested by AsianPo, who is happy with its look (SenzTenBoi asked). Merged (#47
 **Merged (#47):** Iwagao Village, the new Level 1, by AsianPo. See **Iwagao Village (Level 1)**.
 
 **Merged (#47):** midnight Bellfall Dunes, the new look of Level 2, by AsianPo. Built and tested by Claude. See **Midnight Bellfall Dunes (Level 2)**.
+
+**In the live place, not merged yet (#99):** R15 players with new animations, and dash and double jump for everyone, by AsianPo. See **How players move**.
 
 **Asked for by AsianPo, not started:**
 - Nothing at the moment. The worlds and sub-levels are built: see **How worlds and stages work**.
@@ -610,7 +1056,8 @@ Start this once saving works and the first level is fun. Heroes are the fighters
 12. [x] **SenzTenBoi:** save unlocked levels and heroes, and show rarity, level and ability in the Index.
 
 **To confirm with AsianPo:**
-- Abilities have cooldowns of 4 to 6 seconds, and two heroes of the same class can't be equipped together. AsianPo didn't ask for either. Claude added them so that the harder parkours stay hard.
+- Abilities have cooldowns of 6 to 12 seconds, a dash has one of 2.5, and two heroes of the same class can't be equipped together. AsianPo didn't ask for any of these. Claude added them so that the harder parkours stay hard.
+- Dash and double jump make every parkour easier. Should the parkours or the time limits get harder for that?
 
 **Decided:** levels unlock with Yen.
 
@@ -684,6 +1131,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 2. [ ] First playable: saved inventory and house spots, income every second, inventory screen, timer display, and selling the speed boost. Placing, income, the speed boost and saving fighters passed in the live place with one player. Still to test: two or more players, a real phone, and moving between live servers.
 3. [x] Shop, selling, inventory limit and offline income. Still to test: the live place with real saves, two or more players, and a real phone.
    - [x] Selling (60 seconds of income), a limit of 50 unplaced fighters, and offline income (25% for up to 8 hours). Placed fighters don't count towards the limit. Tested by Claude in a separate test place with one player and a made-up save.
+      - **Sell mode** (Mokeesan's request, for SenzTenBoi to check): **Sell Mode** at the bottom of the Heroes menu opens it, and so does the round tag beside Place, with that hero picked. Tapping cards picks more, each kind gets an amount, and the big Sell button sells everything picked after a second tap. **Pick All** leaves out heroes that follow the player or are in the hotbar. The Sell request now takes a list of keys, and `PlayerData.sellFighters` replaces `sellFighter`. Tested by Claude in Mokeesan's copy of the place with one player and made-up heroes: 2 and 13 sold at once for the right Yen, odd typed amounts, a quick double tap sold nothing, placed heroes and repeated keys got nothing extra, and the layout on a simulated iPhone 7. Not tested: this branch by itself, heroes wearing relics, two or more players, a real phone, and the live place.
    - [x] Upgrade shop in Town for houses, levels, speed, jump and delivery bonus. It is built from `Economy.Shop`, and `PlayerData.buy(player, itemId)` is the one purchase function. To sell something new, add it to `Economy.Shop` and give it a starting value in `PlayerData`. Tested by Claude in a separate test place with one player and a made-up save. Not tested in the live place.
    - [x] Selling levels, from a button in the house panel (prices in `Config.Levels`). Tested by Claude in a separate test place with one player: 6,000 Yen charged once, and the course changed after the run. Saving was only simulated. Not tested in the live place.
    - [x] Selling the delivery bonus, from a button in the house panel. Tested by Claude in the live place with one player: 750 Yen charged once, one fighter then paid 31 instead of 25, and the level was kept after a rejoin.
@@ -710,7 +1158,7 @@ AsianPo asked for the work to be split between AsianPo's Claude and SenzTenBoi's
 3. [x] **Main sound effects** (`Client/SoundEffects`): delivering, falling off, the last 10 seconds, running out of time, buying, opening a crate, selling, refused actions and button taps. Approved by Crisp1237. Every fall off an island makes a splash, with or without fighters, and running out of time makes a beep. Crisp1237 let Claude pick them, all from official Creator Store accounts (Roblox, APMOfficial, ProSoundEffects), and they are listed in `Shared/Sounds`. **If you change the messages "Sold for", "bought!", "unlocked", "Time's up" or "You dropped", change `Client/SoundEffects` too:** it knows what happened by those words. Every button in `PlayerGui` gets the tap sound by itself. Crates are described in 4. Tested by Claude in the live place with one player: real falls with and without fighters (also at 5 frames a second), resetting while carrying, a run that ran out of time, portal trips and clicks. Delivering, buying, selling and crates were tested by sending the game's own messages, to leave the save alone. Crates were tested without tapping, tapping to skip, two in a row, and at 7 frames a second. Not tested: two or more players and a real phone. Pressing a grey Buy button only makes the tap sound, because the server sends no message for it. Falling off Town makes no splash, because `Client/SoundEffects` only watches for `Config.FallHeight`, and Town catches players higher up. The pickup ping is already in `StackClient`, which is AsianPo's.
 4. [x] **Crate opening sounds** (`Client/SoundEffects`), approved by Crisp1237. The wood creaks and splinters louder with every jerk, and cracks three times. As the crate opens, it smashes and a cymbal crashes. Then the relic's rarity picks a sound, each louder than the last: nothing extra for Common, a shimmer for Uncommon, a ta-dah for Rare, an orchestra for Fabled, and a gong with angels for Divine (`Sounds.Relics`). Crisp1237 wants cracking wood here, not a drum roll or knocking. **If you change how or how long the crate shakes in `CrateOpening` (`ARRIVE_TIME`, `SHAKE_TIME`, `burst`), rename its `Cover`, `Flash` or `Rarity`, or rename a rarity in `Config`, change `Client/SoundEffects` or `Shared/Sounds` too:** they follow all of these. Tested by Claude in the live place with one player, by sending the game's own message: all five rarities (they had other names then), tapping to skip, four in a row tapped quickly, and at about 8 frames a second. The final cracking sounds were tested with Rare, Legendary and Arcane. Not tested: two or more players and a real phone.
 5. [ ] **Delivery effects:** a burst in the safe zone, and a bigger one when a hero gets a modifier.
-6. [ ] **Ability effects and sounds:** double jump, dash and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them. The sounds are still to do, and Crisp1237 can change the effects too.
+6. [ ] **Ability effects and sounds:** double jump, dash, Thunder Dash, Speed Rush and glide. AsianPo's Claude made the effects (`Client/AbilityEffects`), because AsianPo asked for them, and the sounds of Thunder Dash (`Client/LightningSounds`). The other sounds are still to do (their signals are in the table above), and Crisp1237 can change the effects too.
 7. [x] **Anime sky over the town** (`Client/SkyEffects`, `Client/SkyLife`), Crisp1237's idea and approved by Crisp1237. In the live place. See **How the sky over the town works** for the tests.
 8. [x] **Patches of 3D grass** (`Client/GrassPatches`), Crisp1237's idea. In the live place. See **How sound and effects work** for the tests.
 9. [ ] **More jobs:** Crisp1237 can add his own here.

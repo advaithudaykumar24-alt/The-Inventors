@@ -40,6 +40,56 @@ Sounds.List = {
 		Volume = 0.14,
 		Creator = "DistroKid",
 	},
+	-- For Client/QuickFocus, which changes their speed while they play.
+	TimeSlow = {
+		Title = "Space Ship Pass By Fast Deep Humming Whir 11",
+		Asset = "rbxassetid://9119418093",
+		Volume = 0.45,
+		Creator = "ProSoundEffects",
+	},
+	TimeWhoosh = {
+		Title = "Slow Whoosh Beefy Airy Pass By 4",
+		Asset = "rbxassetid://9119227910",
+		Volume = 0.5,
+		Creator = "ProSoundEffects",
+	},
+	-- For Client/LightningSounds: a Thunder Dash, and the quick time event at the seals.
+	LightningDash = {
+		Title = "Lightning Flashes Quick Electrical Bursts 11 (SFX)",
+		Asset = "rbxassetid://9116276051",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	LightningCharge = {
+		Title = "Lightning Flashes Quick Electrical Bursts 57 (SFX)",
+		Asset = "rbxassetid://9116279763",
+		Volume = 0.22,
+		Creator = "ProSoundEffects",
+	},
+	LightningKey = {
+		Title = "Electric Zaps 12 (SFX)",
+		Asset = "rbxassetid://9114277757",
+		Volume = 0.9,
+		Creator = "ProSoundEffects",
+	},
+	LightningStrike = {
+		Title = "Lightning Flashes Quick Electrical Bursts 10 (SFX)",
+		Asset = "rbxassetid://9116275766",
+		Volume = 0.65,
+		Creator = "ProSoundEffects",
+	},
+	LightningRush = {
+		Title = "Lightning Flashes Quick Electrical Bursts 55 (SFX)",
+		Asset = "rbxassetid://9116279561",
+		Volume = 0.55,
+		Creator = "ProSoundEffects",
+	},
+	LightningFizzle = {
+		Title = "Electric Zaps 8 (SFX)",
+		Asset = "rbxassetid://9114277623",
+		Volume = 0.8,
+		Creator = "ProSoundEffects",
+	},
 	-- For Client/PortalSounds.
 	PortalShimmer = {
 		Title = "Portal Shimmer",
@@ -96,6 +146,32 @@ Sounds.List = {
 		Asset = "rbxassetid://9113538757",
 		Volume = 1.8,
 		Creator = "ProSoundEffects",
+	},
+	-- Falling in Level 2: into deep sand.
+	FallSand = {
+		Title = "Sand Impacts 3 (SFX)",
+		Asset = "rbxassetid://9118767941",
+		Volume = 1.6,
+		Creator = "ProSoundEffects",
+	},
+	FallSandSpray = {
+		Title = "Sand Impacts 4 (SFX)",
+		Asset = "rbxassetid://9118768256",
+		Volume = 1.2,
+		Creator = "ProSoundEffects",
+	},
+	-- The giants of World 2: the light in their mouth grows, and then the beam, with FallThud under it.
+	GiantCharge = {
+		Title = "Spaceship Blast High Pitch Energy Charge Up 1 (SFX)",
+		Asset = "rbxassetid://9125973882",
+		Volume = 0.45,
+		Creator = "ProSoundEffects",
+	},
+	GiantBeam = {
+		Title = "Laser Zap",
+		Asset = "rbxassetid://115842676995967",
+		Volume = 1,
+		Creator = "DailySoundsFX",
 	},
 	HurryTick = {
 		Title = "Roblox_UI_Bright_Click",
@@ -216,6 +292,25 @@ Sounds.List = {
 		Title = "Foliage Movement 3 (SFX)",
 		Asset = "rbxassetid://9114518245",
 		Volume = 0.18,
+		Creator = "ProSoundEffects",
+	},
+	-- The giant toad of World 1, for Client/ToadScene. Only the first croak of the recording is played.
+	ToadCroak = {
+		Title = "Kenyan Frogs Cu Deep Throaty Croaking Insect (SFX)",
+		Asset = "rbxassetid://9125615458",
+		Volume = 1.2,
+		Creator = "ProSoundEffects",
+	},
+	ToadGulp = {
+		Title = "Swallow Gulping SFX",
+		Asset = "rbxassetid://133988388434763",
+		Volume = 1.2,
+		Creator = "Baby_Starscream79",
+	},
+	ToadSpit = {
+		Title = "Spit Landing On Ground 1 (SFX)",
+		Asset = "rbxassetid://9119472875",
+		Volume = 1.3,
 		Creator = "ProSoundEffects",
 	},
 	WaterStep1 = {

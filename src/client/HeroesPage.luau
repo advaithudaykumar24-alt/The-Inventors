@@ -1,6 +1,7 @@
 --!strict
--- The Heroes tab: fighters in the house and in the inventory as moving cards, and the
--- selected one's details, with its relics and the hotbar slot its ability is in. It only sends requests.
+-- The Heroes menu: every hero the player owns as a card, with the ones in the house first, and the
+-- chosen one on the right (HeroDetails). In sell mode a tap picks heroes instead, and the right side
+-- has the amounts and one button that sells them all. It only sends requests.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,168 +10,125 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local Squad = require(Shared:WaitForChild("Squad"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Column = require(script.Parent:WaitForChild("Column"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
+local HeroDetails = require(script.Parent:WaitForChild("HeroDetails"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
+local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number? }
+export type OwnedFighter = HeroDetails.OwnedFighter
 
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
-local CARD = UDim2.fromOffset(76, 86)
-local DETAILS_WIDTH = 276
+local WIDTH = Menus.Wide.X
+local DETAILS = 471 -- where the right side starts
+local GAP = 7.25 -- between two cards
+local PILL = Vector2.new(83.5, Menus.Pill)
+local PILL_GAP = 5
+local NOTE_TIME = 3.5 -- seconds
 local SELL_CONFIRM_TIME = 3 -- seconds to tap Sell again
+local SELL_GUARD = 0.4 -- seconds before that tap counts, so a double tap doesn't sell anything
+local MAIN_GUARD = 0.3 -- the same for the big button, when it turns into another one
+local AUTO_HEIGHT = 80 -- the box with the auto-sell buttons in sell mode
+
+-- Which heroes to show. The button beside the search field goes from one to the next.
+local VIEWS = { { Name = "All", Hint = "Search..." }, { Name = "House", Hint = "Search your house..." }, { Name = "Rest", Hint = "Search outside your house..." } }
 
 local HeroesPage = {}
-
-local function getAbility(fighter: OwnedFighter): any
-	local design = Fighters[fighter.Id]
-	return if design then (Config.Abilities :: any)[design.Class] else nil
-end
-
-local function createSection(list: Instance, name: string, order: number): (TextLabel, Frame)
-	local heading = Widgets.createLabel(list, `{name}Heading`, UDim2.new(1, -8, 0, 28), UDim2.new())
-	heading.LayoutOrder = order
-	heading.TextXAlignment = Enum.TextXAlignment.Left
-
-	local grid = Instance.new("Frame")
-	grid.Name = name
-	grid.LayoutOrder = order + 1
-	grid.Size = UDim2.new(1, -8, 0, 0)
-	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.BackgroundTransparency = 1
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = CARD
-	layout.CellPadding = UDim2.fromOffset(14, HeroCards.Above + 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = grid
-	-- Room for the heroes, which are bigger than their cards.
-	local room = Instance.new("UIPadding")
-	room.PaddingTop = UDim.new(0, HeroCards.Above - 8)
-	room.PaddingLeft = UDim.new(0, 8)
-	room.Parent = grid
-	grid.Parent = list
-	return heading, grid
-end
-
--- A small red box with a white cross, on the corner of a slot that a tap will empty.
-local function addCross(slot: GuiObject)
-	local badge = Instance.new("Frame")
-	badge.Name = "TakeOff"
-	badge.AnchorPoint = Vector2.new(0.5, 0.5)
-	badge.Size = UDim2.fromOffset(20, 20)
-	badge.Position = UDim2.new(1, -1, 0, 3)
-	badge.ZIndex = 3 -- above the relic
-	UiStyle.box(badge, Colors.Red, 7, 2.5)
-	for _, angle in { 45, -45 } do
-		local bar = Instance.new("Frame")
-		bar.Name = "Bar"
-		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.fromScale(0.5, 0.5)
-		bar.Size = UDim2.fromOffset(12, 3)
-		bar.Rotation = angle
-		bar.BackgroundColor3 = Colors.White
-		bar.BorderSizePixel = 0
-		bar.ZIndex = 4
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(1, 0)
-		round.Parent = bar
-		bar.Parent = badge
-	end
-	badge.Parent = slot
-end
 
 export type Page = {
 	update: ({ OwnedFighter }, { [string]: number }) -> (),
 	select: (key: string) -> (),
 }
 
-function HeroesPage.create(page: Frame, request: RemoteEvent): Page
-	local list = Widgets.createList(page, "List", UDim2.new(1, -DETAILS_WIDTH - 8, 1, 0), UDim2.new(), false)
-	local houseHeading, houseGrid = createSection(list, "House", 1)
-	local waitingHeading, waitingGrid = createSection(list, "Inventory", 3)
+function HeroesPage.create(content: Frame, request: RemoteEvent): Page
+	-- Above the cards: searching, which heroes to show, and how many fit in the house.
+	local search = Widgets.createSearch(content, "Search", UDim2.fromOffset(281, 28), UDim2.fromOffset(18, 61.5), VIEWS[1].Hint, UiStyle.Themes.Sakura)
+	local viewButton = Widgets.createRound(content, "View", 29.5, UDim2.fromOffset(304.75, 60.75), "three-sliders-horizontal", "選", Colors.Grey)
+	local plate, spotsText = Widgets.createPlate(content, "Spots", UDim2.fromOffset(108, 29), UDim2.fromOffset(344, 61), 14)
+	UiStyle.icon(plate, "house", "家", 16, Colors.Soft).Position = UDim2.fromOffset(12, 6)
+	spotsText.Position, spotsText.Size = UDim2.fromOffset(30, 4), UDim2.fromOffset(46, 21)
+	local biggerButton = Widgets.createRound(content, "Bigger", 29.5, UDim2.fromOffset(422.75, 60.75), "plus-large", "+", Colors.Grey)
 
-	local details = Instance.new("Frame")
-	details.Name = "Details"
-	details.Size = UDim2.new(0, DETAILS_WIDTH, 1, -8)
-	details.Position = UDim2.new(1, -DETAILS_WIDTH - 2, 0, 4)
-	UiStyle.box(details, Colors.Dark, 16, 3)
-	details.Parent = page
+	local list = Widgets.createList(content, "List", UDim2.new(0, 454.5, 1, -(100 + Menus.Strip + Menus.Edge)), UDim2.fromOffset(10, 100), false)
+	local room = list:FindFirstChildOfClass("UIPadding")
+	if room then -- for the hair and arms that stand out of the cards
+		room.PaddingLeft, room.PaddingTop, room.PaddingBottom = UDim.new(0, 19), UDim.new(0, 15.5), UDim.new(0, 12)
+	end
+	local grid = Widgets.createGrid(list, "Heroes", HeroCards.Size, GAP)
+	local nothing = Widgets.createLabel(content, "Nothing", UDim2.fromOffset(300, 60), UDim2.fromOffset(87, 190))
+	local note, noteText = Widgets.createPlate(content, "Note", UDim2.fromOffset(330, 28), UDim2.new(0, 72, 1, -(Menus.Strip + Menus.Edge + 38)), 13)
+	note.Visible = false
+	note.ZIndex = 6
+
+	-- The black strip: what to do with all heroes on the left, and with the chosen one on the right.
+	local strip = Menus.addStrip(content, "Strip", Menus.Strip, 0, WIDTH, true, true)
+	local top = (Menus.Strip - PILL.Y) / 2
+	local function addButtons(name: string): Frame
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.Position = UDim2.fromOffset(14, top)
+		frame.Size = UDim2.fromOffset(PILL.X * 2 + PILL_GAP, PILL.Y)
+		frame.BackgroundTransparency = 1
+		frame.Parent = strip
+		return frame
+	end
+	local function addPill(parent: Frame, name: string, place: number, text: string, color: Color3): TextButton
+		local button = Widgets.createButton(parent, name, UDim2.fromOffset(PILL.X, PILL.Y), UDim2.fromOffset((place - 1) * (PILL.X + PILL_GAP), 0), color, 13)
+		button.Text = text
+		return button
+	end
+	local actions = addButtons("Actions") -- Client/EquipBest puts its button here too
+	local sellMode = addPill(actions, "SellMode", 1, "Sell Mode", Colors.Accent)
+	local sellActions = addButtons("SellActions")
+	local cancel = addPill(sellActions, "Cancel", 1, "Cancel", Colors.Red)
+	local pickAll = addPill(sellActions, "PickAll", 2, "Pick All", Colors.Blue)
+	-- Numbers, on plates of the same height.
+	local function addFact(name: string, place: number, icon: string, sign: string, color: Color3): TextLabel
+		local fact, label = Widgets.createPlate(strip, name, UDim2.fromOffset(PILL.X, 29.5), UDim2.fromOffset(14 + (place - 1) * (PILL.X + PILL_GAP), (Menus.Strip - 29.5) / 2), 13)
+		fact.BackgroundColor3 = Color3.fromRGB(26, 24, 28)
+		UiStyle.icon(fact, icon, sign, 15, color).Position = UDim2.fromOffset(9, 7)
+		label.Position, label.Size = UDim2.fromOffset(26, 4), UDim2.new(1, -34, 1, -8)
+		return label
+	end
+	local countText = addFact("Inventory", 3, "backpack", "袋", Colors.Soft)
+	local incomeText = addFact("Income", 4, "house", "家", Colors.Yellow)
+	incomeText.TextColor3 = Colors.Yellow
+	local yenText = addFact("Yen", 5, "wallet", "円", Colors.Yellow)
+	Menus.showYen(yenText)
+	local right = DETAILS + Column.Side - Menus.Edge
+	local sellButton = Widgets.createRound(strip, "Sell", PILL.Y, UDim2.fromOffset(right, top), "tag", "売", Colors.Accent)
+	local main = Widgets.createButton(strip, "Main", UDim2.fromOffset(100, PILL.Y), UDim2.new(), Colors.Green, 15)
+	local mainJob, mainSince = "", 0 -- what a tap on it does, and since when
+	local function showMain(job: string, text: string, color: Color3, hasSell: boolean)
+		if job ~= mainJob then
+			mainJob, mainSince = job, os.clock()
+		end
+		local left = right + (if hasSell then PILL.Y + 6 else 0)
+		local width = WIDTH - Menus.Edge * 2 - Column.Side - left
+		main.Size = UDim2.fromOffset(width, PILL.Y)
+		main.Position = UDim2.fromOffset(left + width / 2, top + PILL.Y / 2)
+		main.Text = text
+		main.BackgroundColor3 = color
+		main.Visible = true
+		sellButton.Visible = hasSell
+	end
+
+	local column = Column.create(content, DETAILS, WIDTH - Menus.Edge - DETAILS, Menus.Strip)
 
 	local fighters: { OwnedFighter } = {}
 	local spare: { [string]: number } = {}
+	local view = 1 -- a place in VIEWS
 	local selected: string? = nil -- a key that is gone means nothing is selected
 	local choosing = false -- picking a relic for the selected fighter
-	local sellKey, sellUntil = "", 0
-	local shownPicture = "" -- what the big picture shows, so it isn't rebuilt every time
+	local selling = false -- sell mode
+	local picks: { [string]: number } = {} -- how many to sell of each kind (Widgets.getKind)
+	local sureAt, sureTotal = -math.huge, 0 -- the first tap on Sell, and the Yen it was for
 	local show: () -> ()
-
-	-- Everything about one fighter
-	local info = Instance.new("Frame")
-	info.Name = "Info"
-	info.Size = UDim2.fromScale(1, 1)
-	info.BackgroundTransparency = 1
-	info.Parent = details
-	-- The picture on the left, with the words beside it.
-	local stage = Instance.new("Frame")
-	stage.Name = "Stage"
-	stage.Position = UDim2.fromOffset(2, 4)
-	stage.Size = UDim2.new(0, 116, 1, -118)
-	stage.BackgroundTransparency = 1
-	stage.Parent = info
-	local function addLine(lineName: string, y: number, height: number): TextLabel
-		local line = Widgets.createText(info, lineName, UDim2.new(1, -128, 0, height), UDim2.fromOffset(120, y), height)
-		line.TextXAlignment = Enum.TextXAlignment.Left
-		return line
-	end
-	local name = addLine("FighterName", 7, 23)
-	local heroTitle = addLine("HeroTitle", 31, 14)
-	heroTitle.TextColor3 = Colors.Soft
-	local stats = addLine("Stats", 48, 17)
-	local abilityName = addLine("AbilityName", 70, 18)
-	abilityName.TextColor3 = Colors.Yellow
-	local abilityHint = addLine("AbilityHint", 89, 14)
-	abilityHint.TextColor3 = Colors.Soft
-
-	-- Relics on the left, and the hotbar on the right.
-	local function addRow(rowName: string, title: string, x: number): Frame
-		Widgets.createText(info, `{rowName}Title`, UDim2.new(0.5, -12, 0, 15), UDim2.new(x, 6, 1, -112), 15).Text = title
-		local row = Instance.new("Frame")
-		row.Name = rowName
-		row.Size = UDim2.new(0.5, -10, 0, 42)
-		row.Position = UDim2.new(x, 5, 1, -95)
-		row.BackgroundTransparency = 1
-		row.Parent = info
-		return row
-	end
-	local slotRow = addRow("Relics", "Relics", 0)
-	local abilityRow = addRow("Abilities", "Ability slot", 0.5)
-	local move = Widgets.createButton(info, "Move", UDim2.new(), UDim2.new(0, 7, 1, -46), Colors.Green)
-	local sell = Widgets.createButton(info, "Sell", UDim2.new(1 / 3, -8, 0, 39), UDim2.new(1 / 3, 4, 1, -46), Colors.Orange)
-	local follow = Widgets.createButton(info, "Follow", UDim2.new(1 / 3, -8, 0, 39), UDim2.new(2 / 3, 1, 1, -46), Colors.Green)
-
-	-- Tapping a slot puts this hero's ability in it, and tapping its own slot takes it out.
-	local abilityButtons: { TextButton } = {}
-	for slot = 1, Config.AbilitySlots do
-		local size = UDim2.new(1 / Config.AbilitySlots, -5, 1, 0)
-		local button = Widgets.createButton(abilityRow, `Ability{slot}`, size, UDim2.new((slot - 1) / Config.AbilitySlots, 2, 0, 0), Colors.Panel)
-		abilityButtons[slot] = button
-	end
-
-	local empty = Widgets.createLabel(details, "Empty", UDim2.new(1, -16, 0, 80), UDim2.new(0, 8, 0.5, -40))
-
-	-- Spare relics to put in a slot
-	local chooser = Instance.new("Frame")
-	chooser.Name = "Chooser"
-	chooser.Size = UDim2.fromScale(1, 1)
-	chooser.BackgroundTransparency = 1
-	chooser.Parent = details
-	local back = Widgets.createButton(chooser, "Back", UDim2.new(1, -16, 0, 38), UDim2.fromOffset(8, 8), Colors.Blue)
-	back.Text = "Back"
-	local relicList = Widgets.createList(chooser, "Relics", UDim2.new(1, -8, 1, -54), UDim2.fromOffset(4, 50), false)
-	local noRelics = Widgets.createLabel(chooser, "NoRelics", UDim2.new(1, -16, 0, 90), UDim2.fromOffset(8, 70))
-	noRelics.Text = "No spare relics. Open chests in Town!"
 
 	local function getSelected(): OwnedFighter?
 		for _, fighter in fighters do
@@ -181,62 +139,91 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		return nil
 	end
 
-	local function showSlots(fighter: OwnedFighter)
-		for _, child in slotRow:GetChildren() do
-			child:Destroy()
-		end
-		local worn = fighter.Relics or {}
-		for index = 1, Config.RelicsPerFighter do
-			local relic = if worn[index] then Economy.getRelic(worn[index]) else nil
-			local size = UDim2.new(1 / Config.RelicsPerFighter, -6, 1, 0)
-			local position = UDim2.new((index - 1) / Config.RelicsPerFighter, 3, 0, 0)
-			local slot = Widgets.createButton(slotRow, `Slot{index}`, size, position, if relic then Colors.Blue else Colors.Panel)
-			if relic then
-				slot.Text = ""
-				Widgets.createIcon(slot, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
-				local stars = Widgets.createText(slot, "Stars", UDim2.new(1, 6, 0, 13), UDim2.new(0, -3, 1, -9), 13)
-				stars.Text = string.rep("★", relic.Star)
-				stars.TextColor3 = relic.Rarity.Color
-				stars.ZIndex = 3 -- above the relic
-				addCross(slot)
-			else
-				slot.Text = "+"
-				local big = slot:FindFirstChildOfClass("UITextSizeConstraint")
-				if big then
-					big.MaxTextSize = 28
-				end
+	local notes = 0
+	local function say(text: string)
+		notes += 1
+		local mine = notes
+		noteText.Text = text
+		note.Visible = true
+		UiStyle.pop(note)
+		task.delay(NOTE_TIME, function()
+			if notes == mine then
+				note.Visible = false
 			end
-			slot.Activated:Connect(function()
-				if relic then
-					request:FireServer("RemoveRelic", fighter.Key, relic.Id)
-				else
-					choosing = true
-					show()
-				end
-			end)
-		end
+		end)
 	end
 
-	local function showAbility(fighter: OwnedFighter)
-		local ability = getAbility(fighter)
-		local power = Economy.getAbilityPower(fighter)
-		local most = if power >= Config.MaxAbilityPower then " max" else ""
-		abilityName.Text = if ability then `{ability.Name} x{math.floor(power * 100 + 0.5) / 100}{most}` else ""
-		abilityHint.Text = if ability then ability.Hint else ""
-		for slot, button in abilityButtons do
-			local mine = fighter.Ability == slot
-			-- Slots that another hero is in show the sign of that ability.
-			local text = tostring(slot)
-			for _, other in fighters do
-				if other.Ability == slot then
-					local used = getAbility(other)
-					text ..= if used then ` {used.Sign}` else ""
-				end
+	local info, showHero = HeroDetails.create(column, {
+		follow = function()
+			local fighter = getSelected()
+			if fighter then
+				request:FireServer("Follow", fighter.Key, not fighter.Pet)
 			end
-			button.Text = text
-			button.BackgroundColor3 = if mine then Colors.Accent else Colors.Panel
+		end,
+		tapRelic = function(relic: Economy.Relic?)
+			local fighter = getSelected()
+			if fighter and relic then
+				request:FireServer("RemoveRelic", fighter.Key, relic.Id)
+			elseif fighter then
+				choosing = true
+				show()
+			end
+		end,
+		tapSlot = function(slot: number)
+			local fighter = getSelected()
+			if fighter then
+				request:FireServer("EquipAbility", fighter.Key, if fighter.Ability == slot then false else slot)
+			end
+		end,
+	})
+
+	-- Spare relics to put in a slot, and what is picked in sell mode. Both take the place of the hero.
+	local function addList(name: string): (ScrollingFrame, TextLabel)
+		local rows = Widgets.createList(column.Frame, name, UDim2.new(1, -8, 1, -52), UDim2.fromOffset(4, 48), false)
+		local empty = Widgets.createLabel(column.Frame, `{name}Empty`, UDim2.new(1, -40, 0, 70), UDim2.new(0, 20, 0.45, -35))
+		return rows, empty
+	end
+	local relicList, noRelics = addList("Relics")
+	noRelics.Text = "No spare relics. Open chests in Town!"
+	local pickList, noPicks = addList("Picks")
+	pickList.Size -= UDim2.fromOffset(0, AUTO_HEIGHT + 6)
+
+	-- Below what is picked in sell mode: rarities whose new heroes are sold as soon as they arrive.
+	local side = 8
+	local autoWidth = WIDTH - Menus.Edge - DETAILS - side * 2
+	local autoBox = Column.addBox(column.Frame, "AutoSell", UDim2.fromOffset(autoWidth, AUTO_HEIGHT), UDim2.new(0, side, 1, -(AUTO_HEIGHT + side)), Colors.Accent)
+	local autoTitle = Widgets.createText(autoBox, "Title", UDim2.new(1, -20, 0, 16), UDim2.fromOffset(10, 7), 14)
+	autoTitle.TextXAlignment = Enum.TextXAlignment.Left
+	autoTitle.Text = "Auto-sell new heroes"
+	local autoHint = Widgets.createText(autoBox, "Hint", UDim2.new(1, -20, 0, 13), UDim2.fromOffset(10, 24), 11)
+	autoHint.TextXAlignment = Enum.TextXAlignment.Left
+	autoHint.TextColor3 = Colors.Soft
+	autoHint.Text = "You always keep the first of each hero"
+	local autoButtons: { [string]: TextButton } = {}
+	local autoStep = (autoWidth - 12) / #Config.AutoSell
+	local function isAutoSold(rarity: string): boolean
+		local list = player:GetAttribute("AutoSell")
+		return type(list) == "string" and table.find(string.split(list, ","), rarity) ~= nil
+	end
+	local function showAutoSell()
+		for rarity, button in autoButtons do
+			local isOn = isAutoSold(rarity)
+			button.BackgroundColor3 = if isOn then NeonBox.getColor(rarity, false) else Colors.Grey
+			button.TextTransparency = if isOn then 0 else 0.35
 		end
 	end
+	for index, rarity in Config.AutoSell do
+		local button = Widgets.createButton(autoBox, rarity, UDim2.fromOffset(autoStep - 4, 28), UDim2.fromOffset(8 + (index - 1) * autoStep, 43), Colors.Grey, 12)
+		button.Text = rarity
+		button.Activated:Connect(function()
+			request:FireServer("AutoSell", rarity, not isAutoSold(rarity))
+		end)
+		autoButtons[rarity] = button
+	end
+	player:GetAttributeChangedSignal("AutoSell"):Connect(showAutoSell)
+	showAutoSell()
+	local tapHint = Widgets.createLabel(column.Frame, "TapHint", UDim2.new(1, -40, 0, 70), UDim2.new(0, 20, 0.45, -35))
+	tapHint.Text = "Tap a hero!"
 
 	local function showChooser(fighter: OwnedFighter)
 		for _, child in relicList:GetChildren() do
@@ -248,12 +235,19 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		for index, relic in Economy.Relics do
 			local count = spare[relic.Id]
 			if count then
-				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 52), UDim2.new(), Colors.Green)
+				local row = Widgets.createButton(relicList, relic.Id, UDim2.new(1, -8, 0, 50), UDim2.new(), Colors.Dark)
+				Widgets.makeCard(row)
 				row.LayoutOrder = -index -- best first
-				row.Text = ""
-				Widgets.createIcon(row, relic.Name, UDim2.fromOffset(42, 42), UDim2.fromOffset(-2, 1))
-				local text = Widgets.createText(row, "RelicName", UDim2.new(1, -42, 1, 0), UDim2.fromOffset(42, 0), 16)
-				text.Text = `{relic.Title} x{count}\n{Widgets.describeRelic(relic, fighter.Id)}`
+				local square = Widgets.createSquare(row, 40, UDim2.fromOffset(6, 5))
+				NeonBox.relic(square, relic.Rarity.Name)
+				Widgets.createIcon(square, relic.Name, UDim2.new(1, 4, 1, 4), UDim2.fromOffset(-2, -2))
+				local title = Widgets.createText(row, "RelicName", UDim2.new(1, -62, 0, 17), UDim2.fromOffset(54, 6), 14)
+				title.TextXAlignment = Enum.TextXAlignment.Left
+				title.Text = `{relic.Title} x{count}`
+				local about = Widgets.createText(row, "About", UDim2.new(1, -62, 0, 16), UDim2.fromOffset(54, 26), 12)
+				about.TextXAlignment = Enum.TextXAlignment.Left
+				about.TextColor3 = Colors.Yellow
+				about.Text = Widgets.describeRelic(relic, fighter.Id)
 				row.Activated:Connect(function()
 					request:FireServer("EquipRelic", fighter.Key, relic.Id)
 					choosing = false
@@ -263,11 +257,144 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		end
 	end
 
-	local function showSell(fighter: OwnedFighter)
-		local sure = sellKey == fighter.Key and os.clock() < sellUntil
-		sell.Visible = fighter.Spot == nil -- take it out first, so nobody sells one by accident
-		sell.Text = if sure then "Sell? Tap!" else `Sell ¥{Widgets.shortNumber(Economy.getSellPrice(fighter))}`
-		sell.BackgroundColor3 = if sure then Colors.Red else Colors.Orange
+	type Waiting = { Fighter: OwnedFighter, Count: number }
+	-- The fighters in the inventory by kind. Those in the house have to be taken out first, so nobody
+	-- sells one by accident.
+	local function getWaiting(): { [string]: Waiting }
+		local kinds: { [string]: Waiting } = {}
+		for _, fighter in fighters do
+			if not fighter.Spot then
+				local kind = Widgets.getKind(fighter)
+				local entry = kinds[kind]
+				if entry then
+					entry.Count += 1
+				else
+					kinds[kind] = { Fighter = fighter, Count = 1 }
+				end
+			end
+		end
+		return kinds
+	end
+
+	local function setPick(kind: string, amount: number)
+		local entry = getWaiting()[kind]
+		local new = math.clamp(amount, 0, if entry then entry.Count else 0)
+		picks[kind] = if new > 0 then new else nil
+		sureAt = -math.huge
+		show()
+	end
+
+	local function setSelling(on: boolean)
+		selling = on
+		choosing = false
+		sureAt = -math.huge
+		table.clear(picks)
+		show()
+	end
+
+	-- Everything that nobody is using: not following the player, not in the hotbar, and not trained or evolved.
+	local function getUnused(): { [string]: number }
+		local unused = {}
+		for kind, entry in getWaiting() do
+			if Squad.isSpare(entry.Fighter :: any) then
+				unused[kind] = entry.Count
+			end
+		end
+		return unused
+	end
+	local function hasAllUnused(): boolean
+		for kind, count in getUnused() do
+			if picks[kind] ~= count then
+				return false
+			end
+		end
+		return next(picks) ~= nil
+	end
+
+	-- Rows are kept while their kind is picked, so a tap is never lost during an update.
+	type Row = { Frame: Frame, Amount: TextBox, Price: TextLabel, Plus: TextButton }
+	local rows: { [string]: Row } = {}
+	local rowsMade = 0
+	local function createRow(kind: string, fighter: OwnedFighter): Row
+		rowsMade += 1
+		local frame = Widgets.createRow(pickList, "Pick", -rowsMade) -- the newest on top
+		local heroName = Widgets.createText(frame, "FighterName", UDim2.new(1, -122, 0, 17), UDim2.fromOffset(9, 8), 14)
+		heroName.TextXAlignment = Enum.TextXAlignment.Left
+		heroName.Text = Widgets.describe(fighter)
+		heroName.TextColor3 = Widgets.getColor(fighter)
+		local price = Widgets.createText(frame, "Price", UDim2.new(1, -122, 0, 15), UDim2.fromOffset(9, 27), 12)
+		price.TextXAlignment = Enum.TextXAlignment.Left
+		price.TextColor3 = Colors.Yellow
+
+		local minus = Widgets.createRound(frame, "Minus", 30, UDim2.new(1, -106, 0, 10), "minus", "-", Colors.Grey)
+		local plus = Widgets.createRound(frame, "Plus", 30, UDim2.new(1, -38, 0, 10), "plus-large", "+", Colors.Grey)
+		local amount = Widgets.createSearch(frame, "Amount", UDim2.fromOffset(34, 26), UDim2.new(1, -74, 0, 12), "", UiStyle.Themes.Sakura)
+		amount.TextXAlignment = Enum.TextXAlignment.Center
+		amount.TextSize = 15
+		amount.ClearTextOnFocus = true
+		local padding = amount:FindFirstChildOfClass("UIPadding")
+		if padding then
+			padding:Destroy()
+		end
+
+		minus.Activated:Connect(function()
+			setPick(kind, (picks[kind] or 0) - 1)
+		end)
+		plus.Activated:Connect(function()
+			setPick(kind, (picks[kind] or 0) + 1)
+		end)
+		amount.FocusLost:Connect(function()
+			local typed = tonumber(amount.Text)
+			-- Nonsense changes nothing. Written so that "nan" counts as nonsense too.
+			setPick(kind, if typed and typed >= 0 then math.floor(math.min(typed, Config.InventoryLimit * 10)) else picks[kind] or 0)
+		end)
+		return { Frame = frame, Amount = amount, Price = price, Plus = plus }
+	end
+
+	local function getTotal(): (number, number)
+		local count, total = 0, 0
+		local waiting = getWaiting()
+		for kind, amount in picks do
+			count += amount
+			total += amount * Economy.getSellPrice(waiting[kind].Fighter)
+		end
+		return count, total
+	end
+
+	local function showSelling()
+		local waiting = getWaiting()
+		for kind, row in rows do
+			if not picks[kind] then
+				rows[kind] = nil
+				row.Frame:Destroy()
+			end
+		end
+		for kind, amount in picks do
+			local entry = waiting[kind]
+			local row = rows[kind]
+			if not row then
+				row = createRow(kind, entry.Fighter)
+				rows[kind] = row
+			end
+			if not row.Amount:IsFocused() then
+				row.Amount.Text = tostring(amount)
+			end
+			row.Price.Text = `¥{Widgets.shortNumber(amount * Economy.getSellPrice(entry.Fighter))}   You have {entry.Count}`
+			row.Plus.BackgroundColor3 = if amount < entry.Count then Colors.Green else Colors.Grey
+		end
+
+		local count, total = getTotal()
+		noPicks.Visible = count == 0
+		noPicks.Text = if next(waiting) then "Tap the heroes you want to sell!" else "Take a hero out of your house to sell it."
+		pickAll.Text = if hasAllUnused() then "Clear" else "Pick All"
+		local sure = os.clock() - sureAt < SELL_CONFIRM_TIME and total == sureTotal
+		if count == 0 then
+			showMain("Sell", "Sell", Colors.Grey, false)
+		elseif sure then
+			showMain("Sell", `Sure? Tap to sell {count}!`, Colors.Red, false)
+		else
+			showMain("Sell", `Sell {count} for ¥{Widgets.shortNumber(total)}`, Colors.Accent, false)
+		end
 	end
 
 	local function getSpotCount(): number
@@ -285,55 +412,72 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 
 	local function showDetails()
 		local fighter = getSelected()
-		empty.Visible = fighter == nil
-		empty.Text = if #fighters == 0 then "Deliver fighters to collect them!" else "Tap a hero!"
-		info.Visible = fighter ~= nil and not choosing
-		chooser.Visible = fighter ~= nil and choosing
-		if not fighter then
+		local isHero = fighter ~= nil and not selling
+		info.Visible = isHero and not choosing
+		relicList.Visible, noRelics.Visible = isHero and choosing, false
+		pickList.Visible, noPicks.Visible = selling, false
+		autoBox.Visible = selling
+		tapHint.Visible = not isHero and not selling
+		main.Visible, sellButton.Visible = false, false
+		if selling then
+			column.setColor(Colors.Red)
+			column.Name.Text = "Sell heroes"
+			column.Kind.Text = "Heroes in your house can't be sold"
+			column.Kind.TextColor3 = Colors.Soft
+			showSelling()
 			return
-		end
-		if choosing then
-			showChooser(fighter)
+		elseif not fighter then
+			column.setColor(nil)
+			column.Name.Text, column.Kind.Text = "", ""
 			return
 		end
 
-		local picture = `{fighter.Id}/{fighter.Modifier or ""}`
-		if picture ~= shownPicture then
-			shownPicture = picture
-			stage:ClearAllChildren()
-			HeroCards.createPicture(stage, fighter.Id, fighter.Modifier, UDim2.fromOffset(200, 200), UDim2.new(0, -28, 1, -198))
-		end
 		local rarity = Economy.getRarity(fighter.Id)
-		name.Text = Widgets.describe(fighter)
-		name.TextColor3 = Widgets.getColor(fighter)
-		heroTitle.Text = Widgets.getTitle(fighter.Id) or fighter.Modifier or ""
-		stats.Text = `{if rarity then rarity.Name else ""}  +¥{Widgets.shortNumber(Economy.getIncome(fighter))}/s`
-		showSlots(fighter)
-		showAbility(fighter)
-		follow.Text = if fighter.Pet then "Stop" else "Follow"
-		follow.BackgroundColor3 = if fighter.Pet then Colors.Orange else Colors.Green
+		local rarityName = if rarity then rarity.Name else "Rare"
+		column.setColor(NeonBox.getColor(rarityName, false), if choosing then nil else Column.Vibrant)
+		column.Kind.TextColor3 = Widgets.getColor(fighter)
+		if choosing then
+			column.Name.Text = "Choose a relic"
+			column.Kind.Text = `for {Widgets.describe(fighter)}`
+			showChooser(fighter)
+			showMain("Back", "Back", Colors.Grey, false)
+			return
+		end
+		column.Name.Text = Widgets.getFullName(fighter.Id)
+		column.Kind.Text = rarityName
+		showHero(fighter, fighters)
+		if fighter.Spot then
+			showMain("Move", "Take out", Colors.Blue, false)
+		elseif countPlaced() >= getSpotCount() then
+			showMain("Move", "House full", Colors.Grey, true)
+		else
+			showMain("Move", "Place", Colors.Green, true)
+		end
+	end
 
-		local full = countPlaced() >= getSpotCount()
-		move.Size = if fighter.Spot then UDim2.new(2 / 3, -11, 0, 39) else UDim2.new(1 / 3, -8, 0, 39)
-		move.Text = if fighter.Spot then "Take out" elseif full then "House full" else "Place"
-		move.BackgroundColor3 = if fighter.Spot then Colors.Blue elseif full then Colors.Grey else Colors.Green
-		showSell(fighter)
+	-- Whether the search and the view let this one through.
+	local function isWanted(fighter: OwnedFighter): boolean
+		if (selling or VIEWS[view].Name == "Rest") and fighter.Spot then
+			return false
+		elseif not selling and VIEWS[view].Name == "House" and not fighter.Spot then
+			return false
+		end
+		local rarity, design = Economy.getRarity(fighter.Id), Fighters[fighter.Id]
+		local text = `{Widgets.getFullName(fighter.Id)} {if rarity then rarity.Name else ""} {if design then design.Role else ""} {fighter.Modifier or ""}`
+		return string.find(string.lower(text), string.lower(search.Text), 1, true) ~= nil
 	end
 
 	-- Cards are kept while they still match, so a tap is never lost during an update.
 	local cards: { [string]: { Card: HeroCards.Card, Key: string } } = {}
-	-- One card for all the empty spots, so the inventory stays close.
-	local emptyCard = Instance.new("Frame")
-	emptyCard.Name = "EmptySpots"
-	emptyCard.LayoutOrder = 1000
-	UiStyle.box(emptyCard, Colors.Dark, 14, 3)
-	emptyCard.Parent = houseGrid
-	local emptyLabel = Widgets.createText(emptyCard, "Label", UDim2.new(1, -8, 0, 40), UDim2.new(0, 4, 0.5, -20), 15)
-	emptyLabel.TextWrapped = true
 
 	function show()
 		if not getSelected() then
 			choosing = false
+		end
+		-- The inventory may have changed.
+		local kinds = getWaiting()
+		for kind, amount in picks do
+			picks[kind] = if kinds[kind] then math.min(amount, kinds[kind].Count) else nil
 		end
 		-- Only the first time. After a sale nothing is selected, so another quick tap can't
 		-- take a different fighter out of the house.
@@ -355,7 +499,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			local id = if fighter.Spot then `Placed/{fighter.Key}/{Widgets.getKind(fighter)}` else Widgets.getKind(fighter)
 			if fighter.Spot then
 				placed += 1
-				income += Economy.getIncome(fighter)
+				income += Widgets.getIncome(fighter)
 			else
 				waiting += 1
 			end
@@ -370,16 +514,21 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 
 		for id, shown in cards do
 			if not wanted[id] then
-				shown.Card.Button:Destroy()
+				shown.Card.Cell:Destroy()
 				cards[id] = nil
 			end
 		end
+		local shownCards = 0
 		for id, entry in wanted do
 			local fighter = entry.Fighter
 			local shown = cards[id]
 			if not shown then
-				local created = { Card = HeroCards.create(if fighter.Spot then houseGrid else waitingGrid, fighter.Id, fighter, CARD), Key = fighter.Key }
+				local created = { Card = HeroCards.create(grid, fighter.Id, fighter, fighter.Spot ~= nil), Key = fighter.Key }
 				created.Card.Button.Activated:Connect(function()
+					if selling then
+						setPick(id, if picks[id] then 0 else 1) -- the id of a card in the inventory is its kind
+						return
+					end
 					selected = created.Key
 					choosing = false
 					show()
@@ -390,75 +539,105 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 			if not entry.Selected then
 				shown.Key = fighter.Key
 			end
-			shown.Card.Button.LayoutOrder = if fighter.Spot then fighter.Spot else -math.min(math.round(Economy.getIncome(fighter) * 100), 1e9)
+			local isPicked = selling and picks[id] ~= nil
+			shown.Card.Cell.Visible = isWanted(fighter)
+			shownCards += if shown.Card.Cell.Visible then 1 else 0
+			-- The house first, then the best ones.
+			shown.Card.Cell.LayoutOrder = if fighter.Spot then fighter.Spot else 2e9 - math.min(math.round(Economy.getIncome(fighter) * 100), 1.9e9)
 			shown.Card.setCount(entry.Count)
-			shown.Card.setSelected(entry.Selected)
+			shown.Card.setPicked(isPicked)
+			shown.Card.setSelected(if selling then isPicked else entry.Selected)
 		end
+		nothing.Visible = shownCards == 0
+		nothing.Text = if #fighters == 0 then "Deliver fighters to collect them!" else "No heroes found"
 
-		local spots = getSpotCount()
-		emptyCard.Visible = placed < spots
-		emptyLabel.Text = if spots - placed == 1 then "1 empty spot" else `{spots - placed} empty spots`
-
-		houseHeading.Text = `House {placed}/{spots}   +¥{Widgets.shortNumber(income)}/s`
-		local pets = 0
-		for _, fighter in fighters do
-			pets += if fighter.Pet then 1 else 0
-		end
-		waitingHeading.Text = `Inventory {waiting}/{Config.InventoryLimit}   Pets {pets}/{Config.MaxPets}`
+		actions.Visible, sellActions.Visible = not selling, selling
+		viewButton.BackgroundColor3 = if view > 1 and not selling then Colors.Accent else Colors.Grey
+		search.PlaceholderText = if selling then VIEWS[1].Hint else VIEWS[view].Hint
+		spotsText.Text = `{placed}/{getSpotCount()}`
+		countText.Text = `{waiting}/{Config.InventoryLimit}`
+		incomeText.Text = `¥{Widgets.shortNumber(income)}/s`
 		showDetails()
 	end
 
-	back.Activated:Connect(function()
-		choosing = false
+	search:GetPropertyChangedSignal("Text"):Connect(function()
 		show()
 	end)
-	for slot, button in abilityButtons do
-		button.Activated:Connect(function()
-			local fighter = getSelected()
-			if fighter then
-				request:FireServer("EquipAbility", fighter.Key, if fighter.Ability == slot then false else slot)
-			end
-		end)
-	end
-	follow.Activated:Connect(function()
+	viewButton.Activated:Connect(function()
+		view = view % #VIEWS + 1
+		if selling then
+			view = 1
+		end
+		show()
+	end)
+	biggerButton.Activated:Connect(function()
+		local size = player:GetAttribute("HouseSize")
+		local isBiggest = type(size) == "number" and size >= #Config.Houses
+		say(if isBiggest then "You already have the biggest house!" else "Buy a bigger house at the Upgrades shop in Town!")
+	end)
+	sellMode.Activated:Connect(function()
+		setSelling(true) -- also without a hero to sell, because auto-sell is there
+	end)
+	sellButton.Activated:Connect(function()
 		local fighter = getSelected()
-		if fighter then
-			request:FireServer("Follow", fighter.Key, not fighter.Pet)
+		if fighter and not fighter.Spot then
+			setSelling(true)
+			setPick(Widgets.getKind(fighter), 1)
 		end
 	end)
-	move.Activated:Connect(function()
-		local fighter = getSelected()
-		if fighter then
-			request:FireServer(if fighter.Spot then "Remove" else "Place", fighter.Key)
-		end
+	cancel.Activated:Connect(function()
+		setSelling(false)
 	end)
-	sell.Activated:Connect(function()
-		local fighter = getSelected()
-		if not fighter or fighter.Spot then
+	pickAll.Activated:Connect(function()
+		picks = if hasAllUnused() then {} else getUnused()
+		sureAt = -math.huge
+		show()
+	end)
+
+	local function sellPicks()
+		local count, total = getTotal()
+		if count == 0 then
 			return
 		end
 		-- Selling can't be undone, so the first tap only asks.
-		if sellKey == fighter.Key and os.clock() < sellUntil then
-			sellUntil = 0
-			-- Stay on a matching fighter, to sell several quickly.
-			for _, other in fighters do
-				if other.Key ~= fighter.Key and not other.Spot and Widgets.getKind(other) == Widgets.getKind(fighter) then
-					selected = other.Key
-					sellKey, sellUntil = other.Key, os.clock() + SELL_CONFIRM_TIME
-					break
+		local waited = os.clock() - sureAt
+		if waited >= SELL_CONFIRM_TIME or total ~= sureTotal then
+			sureAt, sureTotal = os.clock(), total
+			show()
+			task.delay(SELL_CONFIRM_TIME + 0.1, show)
+		elseif waited > SELL_GUARD then
+			local left = table.clone(picks)
+			local keys = {}
+			for _, fighter in fighters do
+				local kind = Widgets.getKind(fighter)
+				if not fighter.Spot and (left[kind] or 0) > 0 then
+					left[kind] -= 1
+					table.insert(keys, fighter.Key)
 				end
 			end
-			request:FireServer("Sell", fighter.Key)
-		else
-			sellKey, sellUntil = fighter.Key, os.clock() + SELL_CONFIRM_TIME
+			request:FireServer("Sell", keys)
+			table.clear(picks)
+			sureAt = -math.huge
+			show()
 		end
-		showDetails()
-		task.delay(SELL_CONFIRM_TIME + 0.1, function()
-			local now = getSelected()
-			if now then
-				showSell(now)
-			end
-		end)
+	end
+	main.Activated:Connect(function()
+		local fighter = getSelected()
+		if os.clock() - mainSince < MAIN_GUARD then
+			return
+		elseif selling then
+			sellPicks()
+		elseif choosing then
+			choosing = false
+			show()
+		elseif fighter then
+			request:FireServer(if fighter.Spot then "Remove" else "Place", fighter.Key)
+		end
+	end)
+	Menus.onChanged(function(menu)
+		if selling and menu ~= "House" then
+			setSelling(false)
+		end
 	end)
 	player:GetAttributeChangedSignal("HouseSize"):Connect(show)
 	show()
@@ -471,6 +650,7 @@ function HeroesPage.create(page: Frame, request: RemoteEvent): Page
 		end,
 		select = function(key: string)
 			selected = key
+			selling = false
 			choosing = false
 			show()
 		end,

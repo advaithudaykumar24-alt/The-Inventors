@@ -16,7 +16,7 @@ local inventoryEvent = ReplicatedStorage.Shared:WaitForChild("Inventory") :: Rem
 
 type House = {
 	Plot: MapBuilder.Plot?,
-	Models: { [number]: { Key: string, Model: Model } },
+	Models: { [number]: { Key: string, Look: string, Model: Model } },
 	Income: number,
 	Unpaid: number, -- the part of a Yen left over from the last payment
 }
@@ -58,15 +58,16 @@ local function refresh(player: Player)
 		MapBuilder.setHouse(house.Plot, houseSize)
 	end
 
+	local yen = Economy.getLegacyYen(player) -- every hero earns more with a Legacy
 	local owned = PlayerData.getFighters(player)
 	local placed: { [number]: PlayerData.OwnedFighter } = {}
 	local placedCount, waitingCount, income = 0, 0, 0
 	local pets: { string } = {}
 	local abilities: { [number]: PlayerData.OwnedFighter } = {}
 	for _, fighter in owned do
-		FighterPictures.add(fighter.Id, fighter.Modifier)
+		FighterPictures.add(fighter :: Economy.Owned)
 		if fighter.Pet then
-			table.insert(pets, FighterPictures.getName(fighter.Id, fighter.Modifier))
+			table.insert(pets, Economy.getPicture(fighter :: Economy.Owned))
 		end
 		if fighter.Ability then
 			abilities[fighter.Ability] = fighter
@@ -74,7 +75,7 @@ local function refresh(player: Player)
 		if fighter.Spot then
 			placed[fighter.Spot] = fighter
 			placedCount += 1
-			income += Economy.getIncome(fighter)
+			income += Economy.getIncome(fighter) * yen
 		else
 			waitingCount += 1
 		end
@@ -83,7 +84,7 @@ local function refresh(player: Player)
 
 	for spot, shown in house.Models do
 		local fighter = placed[spot]
-		if not fighter or fighter.Key ~= shown.Key then
+		if not fighter or fighter.Key ~= shown.Key or Economy.getPicture(fighter :: Economy.Owned) ~= shown.Look then
 			shown.Model:Destroy()
 			house.Models[spot] = nil
 		end
@@ -94,10 +95,10 @@ local function refresh(player: Player)
 			local part = plot.Spots[spot]
 			local design = Fighters[fighter.Id]
 			if part and design and not house.Models[spot] then
-				local model = FighterModels.create(design, true, fighter.Modifier)
+				local model = FighterModels.create(design, true, fighter.Modifier, fighter.Evolved)
 				model:PivotTo(part.CFrame * CFrame.new(0, part.Size.Y / 2 + FEET_TO_BODY, 0))
 				model.Parent = part
-				house.Models[spot] = { Key = fighter.Key, Model = model }
+				house.Models[spot] = { Key = fighter.Key, Look = Economy.getPicture(fighter :: Economy.Owned), Model = model }
 			end
 		end
 	end

@@ -22,6 +22,7 @@ return {
 	MaxPets = 5, -- small copies of owned fighters that follow the player
 	InventoryLimit = 50, -- fighters waiting in the inventory. Ones placed in the house don't count.
 	SellSeconds = 60, -- a sold fighter pays this many seconds of its income
+	AutoSell = { "Rare", "Epic", "Legendary", "Ascendant" }, -- rarities that players can let sell by themselves. Not Arcane.
 
 	OfflineShare = 0.25, -- share of normal income earned while away
 	OfflineHours = 8, -- the most time away that pays
@@ -38,7 +39,7 @@ return {
 	-- odds (see Economy.Stages), and the last world gets closer to BestOdds.
 	BestOdds = { 32, 34, 21.3, 10, 2.7 },
 	Levels = {
-		{ World = "Ninja Village", RunTime = 50, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
+		{ World = "Ninja Village", RunTime = 140, Income = 1, Odds = { 70, 22, 6.5, 1.4, 0.1 }, Prices = { 0, 1000, 1400, 1900, 2600, 3500, 4900, 6700, 9000, 12000 } },
 		{ World = "Bellfall Dunes", RunTime = 55, Income = 3, Odds = { 63, 25, 9, 2.6, 0.4 }, Prices = { 17000, 19000, 22000, 27000, 33000, 40000, 48000, 58000, 68000, 80000 } },
 		{ World = "Shardmoon", RunTime = 60, Income = 9, Odds = { 56, 28, 11.5, 3.8, 0.7 }, Prices = { 105000, 130000, 160000, 200000, 250000, 310000, 380000, 470000, 580000, 710000 } },
 		{ World = "Oddwick", RunTime = 65, Income = 27, Odds = { 48, 30, 14.7, 6, 1.3 }, Prices = { 810000, 1000000, 1200000, 1500000, 1900000, 2300000, 2800000, 3400000, 4200000, 5200000 } },
@@ -57,13 +58,20 @@ return {
 		{ Name = "Arcane", Income = 40, Color = Color3.fromRGB(110, 255, 225) },
 	},
 
-	-- One per fighter class. Only heroes the player owns give them: each of the AbilitySlots
+	-- What every player can do, without any hero. Simulation/BasicMoves uses these.
+	Moves = {
+		DoubleJump = { Strength = 0.85 }, -- share of a normal jump, once in the air
+		Dash = { Speed = 38, Time = 0.2, Cooldown = 2.5 }, -- studs per second, and seconds
+	},
+
+	-- One for each Class in Fighters. Only heroes the player owns give them: each of the AbilitySlots
 	-- holds one owned hero, and two heroes of the same class can't be equipped together.
 	-- Cooldown and Time are in seconds. The robot's works by itself and has no cooldown.
 	AbilitySlots = 3,
 	Abilities = {
-		Ninja = { Name = "Double Jump", Sign = "跳", Hint = "Jump again in the air", Strength = 0.85, Time = 0, Cooldown = 4 }, -- share of a normal jump
-		Swordsman = { Name = "Dash", Sign = "斬", Hint = "Burst forward", Strength = 38, Time = 0.2, Cooldown = 5 }, -- studs per second
+		-- Speed forward and Rise upwards, in studs per second, for as long as Time. Strength: how much more for each point of power above 1.
+		Ninja = { Name = "Thunder Dash", Sign = "雷", Hint = "Burst up and forward in a spin", Strength = 0.25, Speed = 46, Rise = 24, Time = 0.3, Cooldown = 6 },
+		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster
 		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
 		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed
 	},
@@ -76,6 +84,105 @@ return {
 		{ UpTo = 0.65, Chance = 0.12 },
 		{ UpTo = 0.8, Chance = 0.08 },
 		{ UpTo = 1, Chance = 0.05 },
+	},
+
+	-- The hero squad: heroes run a stage for the player. Shared/Squad has more about it.
+	Squad = {
+		On = true, -- false turns the whole feature off. Trips and boxes stay in the saves
+		Size = 3, -- heroes
+		Level = 1, -- the world they run. Only this one works, because they need the routes in VillageRoutes
+		-- A trip takes as long as the player's own best time on that stage, but at least LeastTime. On a stage
+		-- without a best time it takes TripTime.
+		TripTime = 120, -- seconds
+		LeastTime = 20,
+		RestTime = 12, -- seconds on each of the five wide roofs at most. On short trips they rest less
+		-- The boxes for 1 to 5 stages in a row, with one hero in each. After every stage the player can take them
+		-- (Bank), or send the squad on to the next stage (Push). A fall drops the ones they had.
+		Rows = { 2, 3, 4, 6, 10 },
+		PushTime = 25, -- seconds to choose. Without an answer they are banked
+		MostBoxes = 40, -- with this many unopened, no new trip starts
+		OpenAtOnce = 5, -- boxes. More cards don't fit on a phone
+		-- The chance to clear a stage: Chance, and what each hero adds, less StageChance for every stage after the
+		-- first. Always between LeastChance and BestChance.
+		Chance = 0.55,
+		RarityChance = { Rare = 0, Epic = 0.04, Legendary = 0.08, Ascendant = 0.12, Arcane = 0.15 },
+		RelicChance = 0.035, -- for relics with a Power of 1 together
+		EvolvedChance = 0.04,
+		-- Every level of training adds TrainingChance. The prices are in Yen, one for each level.
+		TrainingChance = 0.005,
+		TrainingPrices = { 100, 250, 600, 1500, 3500, 8000, 18000, 40000, 90000, 200000 },
+		StageChance = 0.05,
+		LeastChance = 0.05,
+		BestChance = 0.95,
+		-- How many of the same hero it takes to evolve one, with that one itself.
+		Copies = { Rare = 10, Epic = 8, Legendary = 5, Ascendant = 3, Arcane = 2 },
+		-- What each Class in Fighters does for the whole squad. The second one comes on top once the hero has
+		-- evolved. Two heroes with the same skill count once, so a mixed squad is better.
+		Skills = {
+			Ninja = { "Later stages are easier", "Saves the squad from one fall" },
+			Swordsman = { "Trips are 15% shorter", "Sometimes brings boxes from a free trip" },
+			Sorcerer = { "+5% chance", "Catches one box after a fall" },
+			Robot = { "+1 box", "+3 boxes" },
+		},
+		Gaps = 0.01, -- Ninja: how much less StageChance is
+		Shorter = 0.15, -- Swordsman: the share of a trip's time that they save
+		FreeTrip = 0.25, -- and the chance of the boxes of one more stage when they come home
+		GlideChance = 0.05, -- Sorcerer
+		MoreBoxes = { 1, 3 }, -- Robot, before and after evolving
+		Promise = 1000, -- the most boxes until an Arcane hero
+		-- Boxes that the heroes find while the player is away: one every FindTime seconds, FindMost at most. Players
+		-- need enough heroes for a squad.
+		FindTime = 900,
+		FindMost = 32, -- 8 hours
+		-- Every day: a golden box with better odds (the rarities in the order of Config.Rarities), double Yen for the
+		-- first deliveries, and three missions. Shared/Daily picks two from Squad and one from Play. SquadService
+		-- counts each Kind.
+		GoldenOdds = { 0, 70, 24, 5.5, 0.5 },
+		DoubleDeliveries = 5,
+		MissionBoxes = 2,
+		Missions = {
+			Squad = {
+				{ Id = "Send3", Text = "Send your squad 3 times", Kind = "Sent", Goal = 3, Icon = "person-running", Sign = "走" },
+				{ Id = "Open6", Text = "Open 6 boxes", Kind = "Opened", Goal = 6, Icon = "gift-box", Sign = "箱" },
+				{ Id = "Clear4", Text = "Clear 4 stages with your squad", Kind = "Cleared", Goal = 4, Icon = "crown", Sign = "勝" },
+				{ Id = "Train2", Text = "Train heroes 2 times", Kind = "Trained", Goal = 2, Icon = "lightning-bolt", Sign = "力" },
+				{ Id = "Bank5", Text = "Bring home 5 boxes", Kind = "Banked", Goal = 5, Icon = "house", Sign = "家" },
+			},
+			Play = {
+				{ Id = "Deliver3", Text = "Deliver 3 heroes yourself", Kind = "Heroes", Goal = 3, Icon = "star", Sign = "星" },
+				{ Id = "Pair1", Text = "Deliver 2 heroes in one run", Kind = "Pairs", Goal = 1, Icon = "backpack", Sign = "双" },
+				{ Id = "Runs2", Text = "Make 2 deliveries", Kind = "Runs", Goal = 2, Icon = "star", Sign = "星" },
+			},
+		},
+		-- The heroes of the week, in turn. FeaturedShare of the heroes of the same rarity in boxes are this one.
+		-- So a hero that is the only one of its rarity makes no sense here.
+		Featured = { "BambooBlade", "InkWitch", "GearGuardian", "BeetleGuard", "NightOwl", "RootQueen" },
+		FeaturedShare = 0.8,
+		OfferTime = 15, -- seconds to choose "Save them!"
+		LeastRescueTime = 25, -- seconds. Usually it is the run time of the world, for the part that is left
+		BoxSlow = 0.12, -- like Slow in Fighters, for each box in a rescue
+		MostCarried = 3, -- boxes in a rescue. With more, each one stands for several
+		Gift = { "RookieNinja", "MossScout", "PaperFox" }, -- once, for players without any heroes
+	},
+
+	-- The Lantern Maw: a giant paper lantern that chases players over the last stage of the Ninja Village while
+	-- they carry heroes. Server/BossChase decides where it is, and Client/BossClient draws it.
+	Boss = {
+		On = true, -- false turns it off
+		Level = 1,
+		Stage = 10,
+		Behind = 60, -- studs. It is never farther behind the player than this
+		Speed = 5.5, -- studs per second, slower than five heroes. So it only catches players who stop too long
+		Reach = 6, -- how close it has to come
+		StopBefore = 24, -- studs before the end platform, where it gives up
+	},
+
+	-- Legacy: with every stage of every world unlocked, players can start the worlds and their Yen again. They keep
+	-- everything else, and earn more for good.
+	Legacy = {
+		On = true, -- false hides it. Players keep what they have
+		Yen = 0.25, -- more Yen for each Legacy, from everything that heroes and deliveries earn
+		Most = 10,
 	},
 
 	-- One event at a time, the same for everyone on the server. EventService runs them.
@@ -108,6 +215,10 @@ return {
 		{ Spots = 16, Price = 200000 },
 		{ Spots = 20, Price = 1500000 },
 	},
+
+	-- The big leaps of the Ninja Village. A perfect landing with heroes can turn up a golden box. It counts once it is
+	-- at the end of the course.
+	Leap = { BoxChance = 0.06 },
 
 	-- Permanent. Bonus is the total at that level: 0.05 means 5% faster than BaseWalkSpeed.
 	SpeedBoosts = {

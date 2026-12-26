@@ -13,6 +13,10 @@ export type Arm = {
 	Shoulder: number?, -- studs the shoulder is drawn in
 	Raise: number?, -- studs the shoulder goes up, for a breath
 	Roll: number?, -- turns the fist around its own arm
+	-- For arms that lie across the chest, instead of all the others: the middle of the arm goes from one place
+	-- towards the other. Both are seen from the middle of the body.
+	From: Vector3?,
+	To: Vector3?,
 }
 
 export type Pose = {
@@ -40,6 +44,7 @@ local FLOOR = -3 -- from the middle of the body to the ground
 -- It is a little below the top of the body, so the shoulders look dropped.
 local ARM_SIDE = 1.3
 local ARM_HEIGHT = 0.28
+local SLEEVE = 0.37 -- studs from the middle of an arm of the rig in to the sleeve that shows
 
 local function wave(now: number, seconds: number, shift: number?): number
 	return math.sin((now / seconds + (shift or 0)) * 2 * math.pi)
@@ -161,25 +166,27 @@ local IDLES: { [string]: (now: number) -> Pose } = {
 		}
 	end,
 
-	-- The Slug Princess owns the room: feet apart, chin up, arms away from her hips, and her weight
-	-- swinging from hip to hip. A loop of 4 seconds. On her left she tosses her head and hair.
+	-- The Slug Princess isn't impressed: arms crossed, feet apart, chin up, and her weight rolling from hip to
+	-- hip. Deep breaths lift her arms. On her left she tosses her head and hair. A loop of 4 seconds.
 	InkWitch = function(now)
 		local breath, late = wave(now, 2), wave(now, 2, -0.12)
 		-- From 1 on her right hip to -1 on her left. She stays there for a moment, instead of rocking.
 		local shift = math.sin(wave(now, 4, 0.25) * math.pi / 2)
 		local lateShift = math.sin(wave(now, 4, 0.16) * math.pi / 2)
 		local toss = sometimes(now - 1.1, 4, 2)
+		local rise = late * 0.05
 		return {
 			Lift = 0.3,
 			Side = shift * 0.21,
 			Up = -0.21 + breath * 0.065,
-			Lean = 3 + breath * 3.5,
+			Lean = 4 + breath * 3.5,
 			Sway = shift * -7,
-			Twist = lateShift * 11 + toss * 9,
-			Head = Vector3.new(-1 - late * 4 + toss * 4, lateShift * -6 + toss * 16, shift * 7 - toss * 13),
+			Twist = lateShift * 9 + toss * 9,
+			Head = Vector3.new(1 - late * 4 + toss * 4, lateShift * -6 + toss * 16, shift * 7 - toss * 13),
 			HeadBack = 0.08,
-			Right = { Forward = -4 + lateShift * 18 + late * 4, Out = 19 + late * 6 + shift * 4, Raise = breath * 0.06 },
-			Left = { Forward = -4 - lateShift * 18 + late * 4, Out = 19 + late * 6 - shift * 4, Raise = breath * 0.06 },
+			-- The left arm lies over the right one. They rise with her chest, and never leave her shoulders.
+			Right = { From = Vector3.new(1, 0.33 + rise, -0.2), To = Vector3.new(-0.7, -0.12 + rise * 1.8, -0.8 - rise * 0.4) },
+			Left = { From = Vector3.new(-1, 0.28 + rise, -0.25), To = Vector3.new(0.7, 0.06 + rise * 1.8, -1.2 - rise * 0.4) },
 			RightFoot = Vector2.new(0.74, -0.12),
 			LeftFoot = Vector2.new(-0.74, -0.17),
 		}
@@ -256,6 +263,11 @@ end
 
 -- side is 1 for the right arm and -1 for the left one.
 local function placeArm(torso: CFrame, arm: Arm, side: number): CFrame
+	if arm.From and arm.To then
+		local way = (arm.To - arm.From).Unit
+		local swing = CFrame.fromOrientation(math.acos(-way.Y), math.atan2(-way.X, -way.Z), 0)
+		return torso * CFrame.new(arm.From) * swing * CFrame.new(side * SLEEVE, -0.97, 0)
+	end
 	local shoulder = CFrame.new(side * (ARM_SIDE - (arm.Shoulder or 0)), ARM_HEIGHT + (arm.Raise or 0), 0)
 	local swing = turn(arm.Forward or 0, side * (arm.In or 0), side * (arm.Out or 0))
 	return torso * shoulder * swing * CFrame.new(side * (1.5 - ARM_SIDE), -0.5, 0) * turn(0, side * (arm.Roll or 0), 0)

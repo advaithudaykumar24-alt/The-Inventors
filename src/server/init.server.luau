@@ -14,6 +14,7 @@ local MapBuilder = require(script.MapBuilder)
 local PlayerData = require(script.PlayerData)
 local QuickActions = require(script.QuickActions)
 local Requests = require(script.Requests)
+local SquadService = require(script.SquadService)
 local Town = require(script.Town)
 
 Models.prepare() -- everything below is built with them
@@ -25,6 +26,7 @@ local townSpawn = Town.start(map)
 IslandService.start(townSpawn) -- also spawns everyone, so town has to be there
 CarryService.start(map)
 QuickActions.start(map)
+SquadService.start()
 Requests.start()
 EventService.start()
 Simulation.Start()

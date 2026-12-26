@@ -11,8 +11,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Squad = require(ReplicatedStorage.Shared.Squad)
+local Weekly = require(ReplicatedStorage.Shared.Weekly)
 local SaveStore = require(script.Parent.SaveStore)
 
 export type NewFighter = {
@@ -28,6 +31,8 @@ export type OwnedFighter = {
 	Relics: { string }?, -- ids from Economy.Relics
 	Pet: boolean?, -- a small copy follows the player
 	Ability: number?, -- the hotbar slot its ability is in, or nil
+	Evolved: boolean?, -- other copies have merged into it
+	Training: number?, -- levels of training for the hero squad, or nil without any
 }
 
 export type Music = {
@@ -47,6 +52,31 @@ export type Upgrades = {
 	Progress: number, -- both in one number: the place in Economy.Stages
 }
 
+-- One stage of a trip of the hero squad.
+export type SquadTrip = {
+	Heroes: { string }, -- keys of fighters
+	At: number, -- when it began, in os.time()
+	Stage: number,
+	Row: number, -- how many stages in a row, with this one
+	Time: number, -- seconds that it takes
+	Fall: number?, -- the section where they fall
+	Cleared: boolean?, -- they made it, and wait for the player to choose: Bank or Push
+	Slip: number?, -- the section where a skill saves them from a fall, until they are past it
+	HasSlipped: boolean?, -- that only works once for all stages in a row
+}
+-- The hero squad in a save. SquadService changes it, and Shared/Squad explains it.
+export type SquadSave = {
+	Boxes: { [string]: number }, -- unopened ones by stage: { ["3"] = 4 }. Who is inside is rolled when one is opened
+	Trip: SquadTrip?,
+	Fallen: { Boxes: number, Stage: number, Section: number }?, -- what the last trip dropped, until the player saves it or lets it go
+	Sent: number, -- how many trips there were
+	SinceArcane: number, -- boxes opened since the last Arcane hero
+	Golden: number, -- golden boxes, without the one of today
+	Daily: Daily.Progress,
+	Week: Weekly.Progress,
+	HadGift: boolean?, -- the first heroes, for players without any
+}
+
 type Visit = {
 	Id: string,
 	Player: Player,
@@ -54,6 +84,7 @@ type Visit = {
 	Pending: number,
 	CanSave: boolean,
 	Closed: boolean, -- the player has left
+	Away: number, -- seconds since they last played, until the squad has used it
 }
 
 local AUTOSAVE_TIME = 60
@@ -68,6 +99,8 @@ local ABILITY_SLOTS: { number } = {}
 for slot = 1, Config.AbilitySlots do
 	table.insert(ABILITY_SLOTS, slot)
 end
+
+local MOST_SOLD = 500 -- fighters in one request. More than an inventory holds.
 
 local PlayerData = {}
 
@@ -96,6 +129,17 @@ local function readMusic(value: any): Music?
 	return { Choice = choice, Volume = math.clamp(math.round(volume), 0, 100), Lobby = lobby, Run = run }
 end
 
+-- The rarities that sell by themselves, for the player's screen: "Rare,Epic"
+local function listAutoSell(data: SaveStore.Data): string
+	local list: { string } = {}
+	for _, rarity in Config.AutoSell do
+		if data.AutoSell[rarity] then
+			table.insert(list, rarity)
+		end
+	end
+	return table.concat(list, ",")
+end
+
 local function show(visit: Visit)
 	local data = visit.Data
 	if not data then
@@ -110,6 +154,8 @@ local function show(visit: Visit)
 		player:SetAttribute("MusicLobby", music.Lobby)
 		player:SetAttribute("MusicRun", music.Run)
 	end
+	player:SetAttribute("AutoSell", listAutoSell(data))
+	player:SetAttribute("Legacy", data.Legacy)
 	player:SetAttribute("Yen", data.Yen)
 	for _, item in Economy.Shop do
 		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
@@ -132,6 +178,66 @@ local function wholeNumber(value: any, minimum: number): number
 		return minimum
 	end
 	return math.max(math.floor(value), minimum)
+end
+
+-- Repairs the squad in a save. With the feature off nothing is touched, so it is all still there afterwards.
+local function prepareSquad(data: SaveStore.Data)
+	if not Squad.isOn() then
+		return
+	end
+	local saved: { [string]: any } = if type(data.Squad) == "table" then data.Squad :: any else {}
+	-- Saves from before there were more stages only have a number, all from the first one.
+	local boxes: { [string]: number } = {}
+	if type(saved.Boxes) == "table" then
+		for stage, count in saved.Boxes do
+			if Squad.isStage(tonumber(stage)) and wholeNumber(count, 0) > 0 then
+				boxes[tostring(tonumber(stage))] = wholeNumber(count, 0)
+			end
+		end
+	elseif wholeNumber(saved.Boxes, 0) > 0 then
+		boxes["1"] = wholeNumber(saved.Boxes, 0)
+	end
+	saved.Boxes = boxes
+	saved.Sent = wholeNumber(saved.Sent, 0)
+	saved.SinceArcane = wholeNumber(saved.SinceArcane, 0)
+	saved.Golden = wholeNumber(saved.Golden, 0)
+	local week = saved.Week
+	saved.Week = if type(week) == "table" and type(week.Week) == "number"
+		then { Week = week.Week, Score = wholeNumber(week.Score, 0) }
+		else { Week = -1, Score = 0 } -- renewed as soon as someone asks for it
+	local day = saved.Daily
+	if type(day) ~= "table" or type(day.Counts) ~= "table" or type(day.Claimed) ~= "table" then
+		saved.Daily = Daily.new(-1) -- renewed as soon as someone asks for it
+	else
+		day.Day = if type(day.Day) == "number" then day.Day else -1
+		day.Deliveries = wholeNumber(day.Deliveries, 0)
+		for kind, count in day.Counts do
+			day.Counts[kind] = wholeNumber(count, 0)
+		end
+	end
+	local trip = saved.Trip
+	if type(trip) ~= "table" or type(trip.Heroes) ~= "table" or type(trip.At) ~= "number" then
+		saved.Trip = nil
+	else
+		trip.At = math.min(trip.At, os.time()) -- a server with a wrong clock can't make a trip last for days
+		trip.Stage = if Squad.isStage(trip.Stage) then trip.Stage else 1
+		trip.Row = math.clamp(wholeNumber(trip.Row, 1), 1, #Config.Squad.Rows)
+		trip.Time = Squad.repairTime(trip.Time)
+		if trip.Fall ~= nil and not Squad.isSection(trip.Stage, trip.Fall) then
+			trip.Fall = 1 -- the course has changed since
+		end
+		trip.Slip = if Squad.isSection(trip.Stage, trip.Slip) then trip.Slip else nil
+	end
+	local fallen = saved.Fallen
+	if type(fallen) ~= "table" or wholeNumber(fallen.Boxes, 0) < 1 then
+		saved.Fallen = nil
+	else
+		fallen.Stage = if Squad.isStage(fallen.Stage) then fallen.Stage else 1
+		if not Squad.isSection(fallen.Stage, fallen.Section) then
+			fallen.Section = 1
+		end
+	end
+	data.Squad = saved
 end
 
 -- Fills in anything missing. Fields it doesn't know about are kept, so an older
@@ -173,6 +279,9 @@ local function prepare(data: SaveStore.Data)
 		if Fighters[fighter.Id] then
 			data.Index[fighter.Id] = true -- also fills it in for saves from before the Index
 		end
+		fighter.Evolved = if fighter.Evolved == true then true else nil
+		local training = math.min(wholeNumber(fighter.Training, 0), Squad.MostTraining)
+		fighter.Training = if training > 0 then training else nil
 		local worn: { string } = {}
 		for _, id in if type(fighter.Relics) == "table" then fighter.Relics else {} do
 			if Economy.getRelic(id) and #worn < Config.RelicsPerFighter then
@@ -199,6 +308,26 @@ local function prepare(data: SaveStore.Data)
 	data.HighestLevel = wholeNumber(data.HighestLevel, 1)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
+	data.Legacy = math.min(wholeNumber(data.Legacy, 0), Config.Legacy.Most)
+	-- The stage they were playing, by its place in Economy.Stages. Empty in saves from before this existed.
+	data.LastStage = if type(data.LastStage) == "number" then wholeNumber(data.LastStage, 1) else nil
+	-- Rarities whose new heroes are sold straight away: { Rare = true }
+	local autoSell: { [string]: boolean } = {}
+	for _, rarity in Config.AutoSell do
+		if type(data.AutoSell) == "table" and data.AutoSell[rarity] == true then
+			autoSell[rarity] = true
+		end
+	end
+	data.AutoSell = autoSell
+	-- Their fastest delivery on each stage, in seconds, by its place in Economy.Stages: { ["1"] = 41.7 }
+	local times: { [string]: number } = {}
+	for progress, seconds in if type(data.BestTimes) == "table" then data.BestTimes :: any else {} do
+		if type(progress) == "string" and type(seconds) == "number" and seconds > 0 then
+			times[progress] = seconds
+		end
+	end
+	data.BestTimes = times
+	prepareSquad(data)
 end
 
 -- Pays for the time since the last save, and returns the Yen and the seconds away.
@@ -215,6 +344,7 @@ local function payOffline(data: SaveStore.Data): (number, number)
 			income += Economy.getIncome(fighter)
 		end
 	end
+	income *= 1 + Config.Legacy.Yen * data.Legacy
 	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
 	local earned = math.floor(income * away * Config.OfflineShare)
 	data.Yen += earned
@@ -271,6 +401,7 @@ local function open(visit: Visit)
 		local earned, away = payOffline(data)
 		data.Yen += visit.Pending
 		visit.Pending = 0
+		visit.Away = if type(data.LastSeen) == "number" then math.max(os.time() - data.LastSeen, 0) else 0
 		visit.Data = data
 		if visit.Closed then
 			finalSave(visit) -- they left while it was loading
@@ -316,6 +447,7 @@ local function onPlayerAdded(player: Player)
 		Pending = 0,
 		CanSave = false,
 		Closed = false,
+		Away = 0,
 	}
 	visits[player] = visit
 
@@ -388,25 +520,78 @@ end
 
 -- Adds a whole delivery, or nothing if any part of it is wrong or won't fit.
 -- Never waits, so calling it straight after addYen saves both together.
-function PlayerData.addFighters(player: Player, fighters: { NewFighter }): boolean
-	local data = getData(player)
-	if not data or #fighters == 0 or not PlayerData.canHold(player, #fighters) then
-		return false
+-- Heroes of a rarity that the player auto-sells are sold here instead, except the first one they ever get of
+-- a hero. The list has the Yen paid for each of those, by its place in fighters.
+function PlayerData.addFighters(player: Player, fighters: { NewFighter }): (boolean, { [number]: number })
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local sold: { [number]: number } = {}
+	if not visit or not data or #fighters == 0 or not PlayerData.canHold(player, #fighters) then
+		return false, sold
 	end
 	for _, fighter in fighters do
 		if not Fighters[fighter.Id] or (fighter.Modifier ~= nil and type(fighter.Modifier) ~= "string") then
 			warn(`Rejected a delivery with an unknown fighter: {fighter.Id}`)
-			return false
+			return false, sold
 		end
 	end
 
-	for _, fighter in fighters do
-		data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
-		data.NextFighter += 1
-		data.Index[fighter.Id] = true
+	for place, fighter in fighters do
+		if data.Index[fighter.Id] and data.AutoSell[Fighters[fighter.Id].Rarity] then
+			sold[place] = Economy.getSellPrice({ Id = fighter.Id, Modifier = fighter.Modifier })
+			data.Yen += sold[place]
+		else
+			data.Fighters[tostring(data.NextFighter)] = { Id = fighter.Id, Modifier = fighter.Modifier }
+			data.NextFighter += 1
+			data.Index[fighter.Id] = true
+		end
+	end
+	if next(sold) then
+		show(visit)
 	end
 	announceChange(player)
+	return true, sold
+end
+
+-- Turns auto-sell on or off for new heroes of a rarity. It never touches heroes that the player already has.
+function PlayerData.setAutoSell(player: Player, rarity: string, on: boolean): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data or not table.find(Config.AutoSell, rarity) then
+		return false
+	end
+	data.AutoSell[rarity] = if on then true else nil
+	show(visit)
 	return true
+end
+
+-- The stage that the player was playing last, by its place in Economy.Stages, or nothing if it isn't known.
+function PlayerData.getLastStage(player: Player): number?
+	local data = getData(player)
+	return if data then data.LastStage else nil
+end
+
+-- IslandService calls this when a course changes. It is saved with everything else.
+function PlayerData.setLastStage(player: Player, progress: number)
+	local data = getData(player)
+	if data then
+		data.LastStage = progress
+	end
+end
+
+-- The player's fastest delivery on a stage, by its place in Economy.Stages.
+function PlayerData.getBestTime(player: Player, progress: number): number?
+	local data = getData(player)
+	return if data then data.BestTimes[tostring(progress)] else nil
+end
+
+-- Keeps the time of a delivery if it is the fastest one. addFighters comes right after it and tells everyone.
+function PlayerData.addTime(player: Player, progress: number, seconds: number)
+	local data = getData(player)
+	local best = PlayerData.getBestTime(player, progress)
+	if data and seconds > 0 and (not best or seconds < best) then
+		data.BestTimes[tostring(progress)] = math.floor(seconds * 100) / 100
+	end
 end
 
 -- Everything the player owns, oldest first. These are copies.
@@ -415,7 +600,17 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 	local owned: { OwnedFighter } = {}
 	if data then
 		for key, fighter in data.Fighters do
-			table.insert(owned, { Key = key, Id = fighter.Id, Modifier = Economy.getModifier(fighter.Modifier), Spot = fighter.Spot, Relics = if fighter.Relics then table.clone(fighter.Relics) else nil, Pet = fighter.Pet, Ability = fighter.Ability })
+			table.insert(owned, {
+				Key = key,
+				Id = fighter.Id,
+				Modifier = Economy.getModifier(fighter.Modifier),
+				Spot = fighter.Spot,
+				Relics = if fighter.Relics then table.clone(fighter.Relics) else nil,
+				Pet = fighter.Pet,
+				Ability = fighter.Ability,
+				Evolved = fighter.Evolved,
+				Training = fighter.Training,
+			})
 		end
 		table.sort(owned, function(a, b)
 			return (tonumber(a.Key) or 0) < (tonumber(b.Key) or 0)
@@ -506,12 +701,153 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 	return true
 end
 
+-- The player's squad, or nothing while the save is loading. This is the save itself, not a copy: only SquadService
+-- changes it.
+function PlayerData.getSquad(player: Player): SquadSave?
+	local data = getData(player)
+	return if data then data.Squad else nil
+end
+
+-- How many seconds the player was away before this visit. Only once: the next time it is 0.
+function PlayerData.takeAway(player: Player): number
+	local visit = visits[player]
+	local away = if visit and visit.Data then visit.Away else 0
+	if visit then
+		visit.Away = 0
+	end
+	return away
+end
+
+-- What the player has done today, or nothing without a squad. It starts again every day.
+function PlayerData.getDaily(player: Player): Daily.Progress?
+	local squad = PlayerData.getSquad(player)
+	if not squad or not Squad.isOn() then
+		return nil
+	end
+	local today = Daily.getDay(os.time())
+	if squad.Daily.Day ~= today then
+		squad.Daily = Daily.new(today)
+	end
+	return squad.Daily
+end
+
+-- The player's count for the board of this week, or nothing without a squad. It starts again every week.
+function PlayerData.getWeek(player: Player): Weekly.Progress?
+	local squad = PlayerData.getSquad(player)
+	if not squad or not Squad.isOn() then
+		return nil
+	end
+	local week = Weekly.getWeek(os.time())
+	if squad.Week.Week ~= week then
+		squad.Week = { Week = week, Score = 0 }
+	end
+	return squad.Week
+end
+
+-- Counts something for today's missions.
+function PlayerData.countDaily(player: Player, kind: string, count: number)
+	local progress = PlayerData.getDaily(player)
+	if progress then
+		progress.Counts[kind] = (progress.Counts[kind] or 0) + count
+	end
+end
+
+-- Whether the next delivery pays double, as the first ones of a day do.
+function PlayerData.isDouble(player: Player): boolean
+	local progress = PlayerData.getDaily(player)
+	return progress ~= nil and Daily.isDouble(progress)
+end
+
+-- Call it once for every delivery, after its Yen has been worked out.
+function PlayerData.countDelivery(player: Player, heroes: number)
+	local progress = PlayerData.getDaily(player)
+	if progress then
+		progress.Deliveries += 1
+		PlayerData.countDaily(player, "Runs", 1)
+		PlayerData.countDaily(player, "Heroes", heroes)
+		if heroes >= 2 then
+			PlayerData.countDaily(player, "Pairs", 1)
+		end
+	end
+end
+
+-- They got away from the Lantern Maw. The first time every day it pays a golden box. Returns whether it did.
+function PlayerData.countBoss(player: Player): boolean
+	local progress, squad = PlayerData.getDaily(player), PlayerData.getSquad(player)
+	if not progress or not squad or progress.Boss then
+		return false
+	end
+	progress.Boss = true
+	squad.Golden += 1
+	return true
+end
+
+-- Golden boxes that they found on a course. The Squad menu opens them.
+function PlayerData.addGolden(player: Player, count: number): boolean
+	local squad = PlayerData.getSquad(player)
+	if not squad then
+		return false
+	end
+	squad.Golden += count
+	return true
+end
+
+-- Whether this fighter is on a trip. Then it can't be sold.
+local function isAway(data: SaveStore.Data, key: string): boolean
+	local squad: SquadSave? = data.Squad
+	local trip = if squad and Squad.isOn() then squad.Trip else nil
+	return trip ~= nil and table.find(trip.Heroes, key) ~= nil
+end
+
 -- Moves a fighter's relics back to the player's spare ones.
 local function returnRelics(data: SaveStore.Data, fighter: { [string]: any })
 	for _, name in fighter.Relics or {} do
 		data.Relics[name] = (data.Relics[name] or 0) + 1
 	end
 	fighter.Relics = nil
+end
+
+-- Buys the next level of training for a hero.
+function PlayerData.trainFighter(player: Player, key: string): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local chosen = data and data.Fighters[key]
+	local price = if chosen and Fighters[chosen.Id] and Squad.isOn() then Squad.getTrainingPrice(chosen) else nil
+	if not visit or not data or not price or data.Yen < price then
+		return false
+	end
+	data.Yen -= price
+	chosen.Training = (chosen.Training or 0) + 1
+	show(visit)
+	announceChange(player)
+	return true
+end
+
+-- Merges copies into a hero, and says whether it worked. Only plain ones that nobody uses are taken, and their
+-- relics go back to the player. All of it happens together, or nothing does.
+function PlayerData.evolveFighter(player: Player, key: string): boolean
+	local data = getData(player)
+	local chosen = data and data.Fighters[key]
+	if not data or not chosen or chosen.Evolved or not Fighters[chosen.Id] or not Squad.isOn() then
+		return false
+	end
+	local needed = Squad.getCopies(chosen.Id) - 1
+	local copies: { string } = {}
+	for other, fighter in data.Fighters do
+		if #copies < needed and other ~= key and fighter.Id == chosen.Id and Squad.isSpare(fighter) and not isAway(data, other) then
+			table.insert(copies, other)
+		end
+	end
+	if #copies < needed then
+		return false
+	end
+	for _, other in copies do
+		returnRelics(data, data.Fighters[other])
+		data.Fighters[other] = nil
+	end
+	chosen.Evolved = true
+	announceChange(player)
+	return true
 end
 
 -- Every fighter the player has ever owned, by id. This is a copy.
@@ -580,22 +916,31 @@ function PlayerData.removeRelic(player: Player, key: string, relicId: string): b
 	return true
 end
 
--- Sells a fighter from the inventory and returns the Yen paid, or nil if it can't be sold.
--- Placed fighters must be taken out first, so nobody sells one by accident.
-function PlayerData.sellFighter(player: Player, key: string): number?
+-- Sells fighters from the inventory together, and returns the Yen paid and how many were sold. Skips
+-- any that can't be sold. Placed fighters must be taken out first, so nobody sells one by accident.
+function PlayerData.sellFighters(player: Player, keys: { unknown }): (number, number)
 	local visit = visits[player]
 	local data = visit and visit.Data
-	local chosen = data and data.Fighters[key]
-	if not visit or not data or not chosen or chosen.Spot or not Fighters[chosen.Id] then
-		return nil
+	if not visit or not data then
+		return 0, 0
 	end
-	local price = Economy.getSellPrice(chosen)
-	returnRelics(data, chosen)
-	data.Fighters[key] = nil
-	data.Yen += price
-	show(visit)
-	announceChange(player)
-	return price
+	local paid, count = 0, 0
+	for index = 1, math.min(#keys, MOST_SOLD) do
+		local key = keys[index]
+		local chosen = if type(key) == "string" then data.Fighters[key] else nil
+		if chosen and not chosen.Spot and Fighters[chosen.Id] and not isAway(data, key :: string) then
+			paid += Economy.getSellPrice(chosen)
+			count += 1
+			returnRelics(data, chosen)
+			data.Fighters[key :: string] = nil -- so the same key can't pay twice
+		end
+	end
+	if count > 0 then
+		data.Yen += paid
+		show(visit)
+		announceChange(player)
+	end
+	return paid, count
 end
 
 -- Buys the next level of something in Economy.Shop. The price is taken and the level given
@@ -622,6 +967,31 @@ function PlayerData.buy(player: Player, itemId: string): boolean
 	show(visit)
 	announceChange(player)
 	return true
+end
+
+-- Starts the worlds and the Yen again, for more Yen for good. Only with every stage unlocked, and never during a
+-- run or while a squad is out, because its stage would be locked. Heroes, relics, the house, upgrades and boxes
+-- stay. Returns how many Legacies the player has now, or nothing if it wasn't possible.
+function PlayerData.startLegacy(player: Player): number?
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local numbers = Config.Legacy
+	if not visit or not data or not numbers.On or data.Legacy >= numbers.Most or player:GetAttribute("Carrying") then
+		return nil
+	end
+	local squad = PlayerData.getSquad(player)
+	if squad and Squad.isOn() and (squad.Trip or squad.Fallen) then
+		return nil
+	end
+	if getOwnedLevel(data, "Level") < #Economy.Stages then
+		return nil
+	end
+	data.Legacy += 1
+	data.Yen = 0
+	data.HighestLevel, data.HighestStage = 1, 1
+	show(visit)
+	announceChange(player)
+	return data.Legacy
 end
 
 -- Remembers the player's music settings. Requests checks that the song exists.

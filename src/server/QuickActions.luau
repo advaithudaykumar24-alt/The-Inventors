@@ -197,7 +197,7 @@ local function equipBest(player: Player)
 	if moved == 0 then
 		notify:FireClient(player, "Success", "Your best heroes are already in the house!")
 	else
-		notify:FireClient(player, "Success", `Best heroes placed! +¥{withCommas(math.floor(after - before))}/s`)
+		notify:FireClient(player, "Success", `Best heroes placed! +¥{withCommas(math.floor((after - before) * Economy.getLegacyYen(player)))}/s`)
 	end
 end
 

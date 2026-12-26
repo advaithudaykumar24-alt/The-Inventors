@@ -16,11 +16,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
+local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
 
 local group = {}
 
 group.FIRST = 1.5 -- seconds from stepping onto the course to the first smoke
-group.PERIOD = 4 -- seconds from one smoke to the next, always the same
+-- Seconds from one smoke to the next, by stage. During a run it is always the same. Keep them above
+-- WARNING + REACH / SPEED, because only one flies at a time.
+group.PERIODS = { 4, 3.7, 3.4, 3.2, 3, 2.85, 2.7, 2.6, 2.5, 2.4 }
 group.WARNING = 0.9 -- seconds from the smoke to the throw
 group.SPEED = 40 -- studs per second
 group.REACH = 45 -- studs that it flies
@@ -28,7 +31,7 @@ group.REACH = 45 -- studs that it flies
 local WORLD = 1
 local SIDE = 15 -- studs from the player to the smoke, so it is on the screen
 local EDGE = 50 -- the smoke is never farther than this from the middle of the course: houses stand there
-local COURSE = 262 -- no new ones after this many studs, close to the safe zone
+local COURSE = VillageSize.Finish.Along - 14 -- no new ones after this many studs, close to the safe zone
 local CHEST = 3 -- studs above the roof
 local RISE = 4 -- how much higher or lower than the player the next roof can be, in studs
 local PUSH_TIME, PUSH_SPEED = 0.2, 26
@@ -42,7 +45,7 @@ local function getNumber(item: Instance, name: string): number
 end
 
 -- The middle of the player's own course, while they play World 1.
-local function getMiddle(player: Player): number?
+function group.getMiddle(player: Player): number?
 	if player:GetAttribute("PlayLevel") ~= WORLD then
 		return nil
 	end
@@ -56,9 +59,14 @@ local function getMiddle(player: Player): number?
 	return if type(middle) == "number" then middle else nil
 end
 
+function group.getPeriod(player: Player): number
+	local stage = player:GetAttribute("PlayStage")
+	return if type(stage) == "number" then group.PERIODS[stage] or group.PERIODS[1] else group.PERIODS[1]
+end
+
 -- When the smoke of this one appears.
-function group.getTime(start: number, count: number): number
-	return start + group.FIRST + (count - 1) * group.PERIOD
+function group.getTime(start: number, count: number, period: number): number
+	return start + group.FIRST + (count - 1) * period
 end
 
 -- Decides where the next one flies, from where the player is and how fast they go.
@@ -87,11 +95,14 @@ local function aim(root: BasePart, middle: number, count: number)
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
+	if player:GetAttribute("PlayLevel") == 2 then
+		return -- GiantBeams uses the same attributes there
+	end
 	local now = time()
 	local start = getNumber(root, "ShurikenStart")
-	local middle = getMiddle(player)
+	local middle = group.getMiddle(player)
 	local along = VillageData.Start.Z - root.Position.Z
-	if not middle or along <= 0 or along > VillageData.Finish.Along then
+	if not middle or along <= 0 or along > VillageSize.Finish.Along then
 		if start ~= 0 then
 			root:SetAttribute("ShurikenStart", 0)
 			root:SetAttribute("ShurikenCount", 0)
@@ -109,7 +120,8 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		root:SetAttribute("ShurikenHeight", root.Position.Y)
 	end
 
-	local count = math.floor((now - start - group.FIRST) / group.PERIOD) + 1
+	local period = group.getPeriod(player)
+	local count = math.floor((now - start - group.FIRST) / period) + 1
 	if count >= 1 and count ~= getNumber(root, "ShurikenCount") then
 		root:SetAttribute("ShurikenCount", count)
 		aim(root, middle, count)
@@ -117,7 +129,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 
 	local way = getNumber(root, "ShurikenWay")
 	local from = root:GetAttribute("ShurikenFrom")
-	local flown = (now - group.getTime(start, count) - group.WARNING) * group.SPEED
+	local flown = (now - group.getTime(start, count, period) - group.WARNING) * group.SPEED
 	if count >= 1 and way ~= 0 and typeof(from) == "Vector3" and flown > 0 and flown < group.REACH and getNumber(root, "ShurikenHit") ~= count then
 		-- Everywhere it was during this step, so it can't skip a player.
 		local step = deltaTime * group.SPEED

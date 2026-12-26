@@ -14,7 +14,14 @@ local RunService = game:GetService("RunService")
 local GROUPS: { any } = {
 	require(script.CourseMotion),
 	require(script.PlayerMovement),
+	require(script.Parkour), -- before BasicMoves, so a wall jump isn't a double jump as well
+	require(script.BasicMoves),
 	require(script.Shurikens),
+	require(script.Shelter), -- right after Shurikens
+	require(script.Trips),
+	require(script.Toad),
+	require(script.Crumble),
+	require(script.GiantBeams),
 }
 
 local CONTEXT = "GameplayContext"

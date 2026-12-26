@@ -185,10 +185,10 @@ RunService.RenderStepped:Connect(function()
 	local from = root and root:GetAttribute("ShurikenFrom")
 	local now = time()
 
-	if type(start) == "number" and start > 0 and type(count) == "number" and count > 0 and type(way) == "number" and way ~= 0 and typeof(from) == "Vector3" then
+	if Shurikens.getMiddle(player) and type(start) == "number" and start > 0 and type(count) == "number" and count > 0 and type(way) == "number" and way ~= 0 and typeof(from) == "Vector3" then
 		local current = throw
 		if not current or current.Start ~= start or current.Count ~= count then
-			throw = { Start = start, Count = count, At = Shurikens.getTime(start, count), From = from, Way = way, IsHit = false }
+			throw = { Start = start, Count = count, At = Shurikens.getTime(start, count, Shurikens.getPeriod(player)), From = from, Way = way, IsHit = false }
 			puff(from, 1, Shurikens.WARNING)
 		end
 	end

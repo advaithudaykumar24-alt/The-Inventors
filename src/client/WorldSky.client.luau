@@ -1,6 +1,6 @@
 --!strict
--- The sky and light of each world: a clear day over Iwagao Village, midnight with an aurora over
--- Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a golden, stormy
+-- The sky and light of each world: a clear day over Iwagao Village, a white desert under a
+-- crescent moon in Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a golden, stormy
 -- evening over Tidewall, and a warm afternoon in Town. Players only get the one of the level on
 -- their own island, and the normal one comes back on levels without a look. It also hides the
 -- landmarks of other players' courses, because the islands are close together and the landmarks
@@ -51,15 +51,39 @@ local LOOKS: { [number | string]: Look } = {
 		Grade = { Saturation = 0.07, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 241) },
 		Clouds = { Cover = 0.62, Density = 0.5 },
 	},
+	-- Ninja Village from Stage 5: a dark, smoky night.
+	["1 night"] = {
+		Lighting = { ClockTime = 0, GeographicLatitude = 46, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(30, 38, 74), OutdoorAmbient = Color3.fromRGB(205, 210, 255), Ambient = Color3.fromRGB(150, 150, 205) },
+		Atmosphere = { Color = Color3.fromRGB(58, 60, 104), Decay = Color3.fromRGB(120, 62, 50), Density = 0.27, Haze = 1.3 },
+		Grade = { Saturation = 0.04, Contrast = 0.1, TintColor = Color3.fromRGB(236, 238, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 3000 },
+		Clouds = { Cover = 0.55, Density = 0.3, Color = Color3.fromRGB(70, 66, 100) },
+	},
+	-- And from Stage 8: the red moon.
+	["1 red"] = {
+		Lighting = { ClockTime = 0, GeographicLatitude = 46, Brightness = 2.8, ColorShift_Top = Color3.fromRGB(110, 26, 26), OutdoorAmbient = Color3.fromRGB(255, 190, 215), Ambient = Color3.fromRGB(190, 130, 150) },
+		Atmosphere = { Color = Color3.fromRGB(92, 26, 40), Decay = Color3.fromRGB(150, 30, 30), Density = 0.27, Haze = 1.5 },
+		Grade = { Saturation = 0.06, Contrast = 0.12, TintColor = Color3.fromRGB(255, 226, 222) },
+		Sky = { MoonAngularSize = 0, StarCount = 1200 },
+		Clouds = { Cover = 0.6, Density = 0.35, Color = Color3.fromRGB(92, 40, 52) },
+	},
+	-- The bone desert: white sand under a black sky, with the crescent moon of Client/BoneDunes.
 	[2] = {
-		Sea = Color3.fromRGB(30, 118, 134),
-		Lighting = { ClockTime = 0, Brightness = 2.2, ColorShift_Top = Color3.fromRGB(70, 30, 50), OutdoorAmbient = Color3.fromRGB(110, 83, 114), Ambient = Color3.fromRGB(77, 58, 83) },
-		Atmosphere = { Color = Color3.fromRGB(112, 74, 176), Decay = Color3.fromRGB(70, 46, 140), Density = 0.22, Offset = 0.05, Haze = 1.3 },
-		Grade = { Saturation = 0.1, Contrast = 0.09, TintColor = Color3.fromRGB(238, 234, 255) },
-		-- No moon, because Shardmoon has one.
-		Sky = { MoonAngularSize = 0, StarCount = 5000 },
-		Clouds = { Cover = 0.42, Density = 0.12, Color = Color3.fromRGB(150, 130, 190) },
-		HasAurora = true,
+		Sea = Color3.fromRGB(150, 156, 176),
+		Lighting = { ClockTime = 0, GeographicLatitude = 40, Brightness = 2.6, ColorShift_Top = Color3.fromRGB(40, 46, 66), OutdoorAmbient = Color3.fromRGB(236, 238, 250), Ambient = Color3.fromRGB(176, 178, 196) },
+		Atmosphere = { Color = Color3.fromRGB(74, 78, 96), Decay = Color3.fromRGB(40, 42, 56), Density = 0.24, Offset = 0, Haze = 1 },
+		Grade = { Saturation = -0.12, Contrast = 0.12, TintColor = Color3.fromRGB(244, 247, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 2600 },
+		Clouds = { Cover = 0.45, Density = 0.14, Color = Color3.fromRGB(96, 98, 112) },
+	},
+	-- And from Stage 5, when the giants come: a violet sky. Client/BoneDunes draws its sky and mist.
+	["2 violet"] = {
+		Sea = Color3.fromRGB(122, 104, 160),
+		Lighting = { ClockTime = 0, GeographicLatitude = 40, Brightness = 2.6, ColorShift_Top = Color3.fromRGB(70, 40, 84), OutdoorAmbient = Color3.fromRGB(226, 208, 250), Ambient = Color3.fromRGB(172, 154, 204) },
+		Atmosphere = { Color = Color3.fromRGB(104, 84, 146), Decay = Color3.fromRGB(110, 76, 140), Density = 0.22, Offset = 0, Haze = 1 },
+		Grade = { Saturation = 0.06, Contrast = 0.12, TintColor = Color3.fromRGB(248, 238, 255) },
+		Sky = { MoonAngularSize = 0, StarCount = 900 },
+		Clouds = { Cover = 0, Density = 0 },
 	},
 	[3] = {
 		Sea = Color3.fromRGB(40, 112, 138),
@@ -239,6 +263,12 @@ local function updateSky()
 		wanted = "Town"
 	elseif type(level) == "number" and LOOKS[level] then
 		wanted = level
+		local stage = player:GetAttribute("PlayStage")
+		if level == 1 and type(stage) == "number" and stage >= 5 then
+			wanted = if stage >= 8 then "1 red" else "1 night"
+		elseif level == 2 and type(stage) == "number" and stage >= 5 then
+			wanted = "2 violet"
+		end
 	end
 	if wanted == current then
 		return

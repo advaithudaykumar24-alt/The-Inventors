@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local PlayerData = require(script.Parent.PlayerData)
+local SquadService = require(script.Parent.SquadService)
 
 local requestEvent = ReplicatedStorage.Shared:WaitForChild("Request") :: RemoteEvent
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
@@ -37,10 +38,26 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			notify:FireClient(player, "Fail", "Your inventory is full. Sell a fighter first.")
 		end
 	end,
-	Sell = function(player, key)
-		local price = if type(key) == "string" then PlayerData.sellFighter(player, key) else nil
-		if price then
-			notify:FireClient(player, "Success", `Sold for ¥{price}!`)
+	-- keys is a list, so several fighters are sold together.
+	Sell = function(player, keys)
+		if type(keys) ~= "table" then
+			return
+		end
+		local price, count = PlayerData.sellFighters(player, keys :: any)
+		if count > 0 then
+			-- Client/SoundEffects knows a sale by "Sold for".
+			notify:FireClient(player, "Success", if count == 1 then `Sold for ¥{price}!` else `Sold for ¥{price}! ({count} heroes)`)
+		else
+			local squad = PlayerData.getSquad(player)
+			if squad and squad.Trip then
+				notify:FireClient(player, "Fail", "Heroes on a trip can't be sold.")
+			end
+		end
+	end,
+	-- New heroes of this rarity are sold when they arrive, or not any more.
+	AutoSell = function(player, rarity, on)
+		if type(rarity) == "string" and type(on) == "boolean" then
+			PlayerData.setAutoSell(player, rarity, on)
 		end
 	end,
 	OpenCrate = function(player, crateName)
@@ -70,6 +87,34 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			PlayerData.setAbility(player, key, if type(slot) == "number" then slot else nil)
 		end
 	end,
+	-- The hero squad. SquadService checks everything.
+	SendSquad = function(player, keys, stage)
+		SquadService.send(player, keys, stage)
+	end,
+	PushSquad = function(player, wantsPush)
+		SquadService.choose(player, wantsPush)
+	end,
+	OpenBoxes = function(player)
+		SquadService.open(player)
+	end,
+	SaveBoxes = function(player, wants)
+		SquadService.rescue(player, wants)
+	end,
+	WeekBoard = function(player)
+		SquadService.refreshBoard(player)
+	end,
+	OpenGolden = function(player)
+		SquadService.openGolden(player)
+	end,
+	ClaimMission = function(player, id)
+		SquadService.claim(player, id)
+	end,
+	TrainHero = function(player, key)
+		SquadService.train(player, key)
+	end,
+	EvolveHero = function(player, key)
+		SquadService.evolve(player, key)
+	end,
 	-- { Choice, Volume, Lobby, Run }, from Client/MusicSave.
 	Music = function(player, settings)
 		if type(settings) == "table" then
@@ -77,6 +122,14 @@ local handlers: { [string]: (Player, unknown, unknown) -> () } = {
 			if choice == "Shuffle" or table.find(Sounds.Lobby, choice) then
 				PlayerData.setMusic(player, settings)
 			end
+		end
+	end,
+	Legacy = function(player)
+		local count = PlayerData.startLegacy(player)
+		if count then
+			notify:FireClient(player, "Success", `Legacy {count}! +{math.round(Config.Legacy.Yen * count * 100)}% Yen for good.`)
+		else
+			notify:FireClient(player, "Fail", "Finish your run and bring your squad home first.")
 		end
 	end,
 	Buy = function(player, itemId)

@@ -18,8 +18,8 @@ local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
 
 local CHOOSE_COOLDOWN = 1.5 -- seconds. Building a course is a lot of work.
 
--- The stage each player picked, until they leave or unlock a new one. Without one, they play
--- their highest.
+-- The stage each player picked, until they unlock a new one. Without one, they play their highest.
+-- PlayerData saves the stage they are on, so they come back to it after rejoining.
 local chosen: { [Player]: number } = {}
 local highestSeen: { [Player]: number } = {}
 local lastChoice: { [Player]: number } = {}
@@ -51,15 +51,20 @@ local function updateStage(player: Player)
 	if not plot or player:GetAttribute("Carrying") then
 		return
 	end
+	local isLoaded = PlayerData.isLoaded(player) -- until then, everything looks like a new player
 	local highest = math.min(PlayerData.getUpgrades(player).Progress, #Economy.Stages)
-	if highest ~= highestSeen[player] then
+	if isLoaded and highest ~= highestSeen[player] then
+		-- The first time it is the stage they left on. After that, a newly unlocked stage starts straight away.
+		chosen[player] = if highestSeen[player] then nil else PlayerData.getLastStage(player)
 		highestSeen[player] = highest
-		chosen[player] = nil -- a newly unlocked stage starts straight away
 	end
 	local before = Economy.getProgress(plot.Level, plot.Stage)
 	local progress = math.min(chosen[player] or highest, highest)
 	local stage = Economy.Stages[progress]
 	MapBuilder.setCourse(plot, stage.Level, stage.Stage)
+	if isLoaded then
+		PlayerData.setLastStage(player, progress)
+	end
 	-- For the Worlds menu. PlayLevel is the number of the world.
 	player:SetAttribute("PlayStage", stage.Stage)
 	player:SetAttribute("PlayLevel", stage.Level)
@@ -71,6 +76,19 @@ local function updateStage(player: Player)
 			IslandService.sendHome(player)
 		end
 	end
+end
+
+-- For SquadService: changes the player's course to a stage that they have unlocked, like the Worlds menu does, and
+-- says whether it is there now. Never during a run.
+function IslandService.play(player: Player, level: number, stage: number): boolean
+	local plot = HouseService.getPlot(player)
+	local progress = Economy.getProgress(level, stage)
+	if not plot or player:GetAttribute("Carrying") or progress > PlayerData.getUpgrades(player).Progress then
+		return false
+	end
+	chosen[player] = progress
+	updateStage(player)
+	return plot.Level == level and plot.Stage == stage
 end
 
 -- The player asks for a stage, by its place in Economy.Stages. It has to be one they have
