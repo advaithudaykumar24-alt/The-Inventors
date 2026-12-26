@@ -216,6 +216,7 @@ local function finishTrip(player: Player, saved: PlayerData.SquadSave, isAway: b
 	end
 	if not fall then
 		PlayerData.countDaily(player, "Cleared", 1)
+		PlayerData.addHeroXP(player, Config.HeroLevels.XP.Squad, trip.Heroes)
 	end
 	if fall then
 		local heroes = getHeroes(player, trip.Heroes)
@@ -489,7 +490,6 @@ function SquadService.claim(player: Player, id: unknown)
 	end
 	today.Claimed[mission.Id] = true
 	addBoxes(saved, getHighest(player), Numbers.MissionBoxes)
-	PlayerData.countDaily(player, "Mission", 1) -- for XP
 	log(player, "SquadMission", 1, `Mission - {mission.Id}`)
 	send(player, { Kind = "Mission", Boxes = Numbers.MissionBoxes })
 end
@@ -536,11 +536,11 @@ function SquadService.open(player: Player)
 	send(player)
 end
 
--- Yen for the next level of training. key is one of the player's fighters.
+-- Yen for the next level of a hero, also without a squad. key is one of the player's fighters.
 function SquadService.train(player: Player, key: unknown)
-	if isRunning and type(key) == "string" and PlayerData.trainFighter(player, key) then
+	if type(key) == "string" and PlayerData.raiseFighter(player, key) and isRunning then
 		PlayerData.countDaily(player, "Trained", 1)
-		log(player, "SquadTrain", getHeroes(player, { key })[1].Training or 0, "Train")
+		log(player, "SquadTrain", getHeroes(player, { key })[1].Level or 1, "Train")
 		send(player)
 	end
 end

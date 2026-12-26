@@ -15,7 +15,7 @@ local HeroStats = require(script.Parent:WaitForChild("HeroStats"))
 local NeonBox = require(script.Parent:WaitForChild("NeonBox"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
-export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Training: number?, Stats: Economy.Stats? }
+export type OwnedFighter = { Key: string, Id: string, Modifier: string?, Spot: number?, Relics: { string }?, Pet: boolean?, Ability: number?, Evolved: boolean?, Level: number?, XP: number?, Stats: Economy.Stats? }
 
 export type Actions = {
 	follow: () -> (),
@@ -109,7 +109,7 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 	relics.BackgroundTransparency = 1
 	relics.ZIndex = 3
 	relics.Parent = info
-	-- Below them, its two stats.
+	-- Below them, its two stats and its level.
 	local showStats = HeroStats.create(info, UDim2.new(1, -SIDE, 0, 52 + RELIC + 8))
 
 	-- Its ability, and how close that is to the strongest.

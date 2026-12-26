@@ -15,7 +15,6 @@ local Tutorial = {}
 
 Tutorial.Done = "Done" -- in a save: finished, or skipped
 Tutorial.Finished = "Finished" -- on the player's screen, for a moment after the last step
-Tutorial.XP = 15 -- for each step
 Tutorial.Tries = 3 -- runs. After this many falls the tutorial goes on without a delivery, so nobody gets stuck
 
 Tutorial.Steps = {
@@ -25,6 +24,7 @@ Tutorial.Steps = {
 	{ Id = "Place", Text = "Place your heroes in your house", Hint = "They earn Yen every second", Yen = 50 },
 	{ Id = "Ability", Text = "Put an ability in your hotbar", Hint = "Every hero has one", Yen = 50 },
 	{ Id = "Reroll", Text = "Reroll a hero's stats", Hint = "Better grades mean more Yen and Power", Yen = 100 },
+	{ Id = "Level", Text = "Level up a hero", Hint = "Levels give more Yen and Power too", Yen = 100 },
 	{ Id = "Squad", Text = "Send out your squad", Hint = "They run for you and bring back boxes", Yen = 100 },
 } :: { Step }
 

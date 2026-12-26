@@ -10,6 +10,8 @@ local Music = require(script.Parent:WaitForChild("Music"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
+local request = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Request") :: RemoteEvent
+
 local SIDE = 17 -- pixels on both sides of the rows
 
 local open = Dock.addCorner("Settings", "gear", "設", UiStyle.Themes.Violet)
@@ -32,8 +34,8 @@ local function addHeading(order: number, text: string): TextLabel
 	return heading
 end
 
--- tap is what the switch does. Returns a function that shows whether it is on.
-local function addRow(heading: TextLabel, order: number, name: string, about: string, tap: () -> ()): (on: boolean) -> ()
+-- A row with its words, and room for something on the right.
+local function addPlain(heading: TextLabel, order: number, name: string, about: string): Frame
 	local row = Widgets.createRow(list, name, order)
 	row.Size = UDim2.new(1, -8, 0, 44.5)
 	local title = Widgets.createText(row, "SettingName", UDim2.new(1, -78, 0, 14), UDim2.fromOffset(SIDE, 9), 13)
@@ -43,11 +45,17 @@ local function addRow(heading: TextLabel, order: number, name: string, about: st
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextColor3 = Widgets.Hint
 	text.Text = about
+	table.insert(rows, { Frame = row, Heading = heading, Text = string.lower(`{heading.Text} {name} {about}`) })
+	return row
+end
+
+-- tap is what the switch does. Returns a function that shows whether it is on.
+local function addRow(heading: TextLabel, order: number, name: string, about: string, tap: () -> ()): (on: boolean) -> ()
+	local row = addPlain(heading, order, name, about)
 	local switch, setSwitch = Widgets.createSwitch(row, "Switch", UDim2.new(1, -54, 0.5, -10.5))
 	switch.Activated:Connect(function()
 		tap()
 	end)
-	table.insert(rows, { Frame = row, Heading = heading, Text = string.lower(`{heading.Text} {name} {about}`) })
 	return setSwitch
 end
 
@@ -63,6 +71,14 @@ for index, kind in { "Lobby", "Run" } do
 	Music.onChanged(update)
 	update()
 end
+
+-- The server ignores this while the tutorial is running.
+local replay = Widgets.createButton(addPlain(general, 90, "Tutorial", "Shows you the first steps again"), "Play", UDim2.fromOffset(52, 28), UDim2.new(1, -62, 0.5, -14), UiStyle.Colors.Blue, 13)
+replay.Text = "Play"
+replay.Activated:Connect(function()
+	request:FireServer("Tutorial", "Replay")
+	Menus.open(nil)
+end)
 
 local graphics = addHeading(100, "Graphics")
 for index, setting in Settings.List do

@@ -643,7 +643,7 @@ local function checkPlayer(player: Player)
 		if PlayerData.addYen(player, reward) then
 			PlayerData.addTime(player, Economy.getProgress(plot.Level, plot.Stage), os.clock() - delivery.PickedAt)
 			-- These two are before addFighters, which updates the screen.
-			PlayerData.countDelivery(player, count)
+			local raised = PlayerData.countDelivery(player, count)
 			local hasWon = hasEscaped and PlayerData.countBoss(player)
 			local golden = delivery.Golden or 0
 			local hasFound = golden > 0 and PlayerData.addGolden(player, golden)
@@ -664,6 +664,9 @@ local function checkPlayer(player: Player)
 			end
 			if isDouble then
 				text ..= " Double Yen!"
+			end
+			if raised > 0 then
+				text ..= if raised == 1 then " A hero leveled up!" else ` {raised} heroes leveled up!`
 			end
 			if hasWon then
 				text ..= " You escaped the Lantern Maw: +1 golden box!"

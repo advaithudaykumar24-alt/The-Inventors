@@ -10,6 +10,7 @@ local Config = require(script.Parent.Config)
 local Daily = require(script.Parent.Daily)
 local Economy = require(script.Parent.Economy)
 local Fighters = require(script.Parent.Fighters)
+local Levels = require(script.Parent.Levels)
 local VillageRoutes = require(script.Parent.VillageRoutes)
 local Weekly = require(script.Parent.Weekly)
 
@@ -50,7 +51,7 @@ function Squad.isOn(): boolean
 end
 
 ----------------------------------------------------------------------
--- How strong heroes are: rarity, training, relics, evolving, and a skill for the whole squad
+-- How strong heroes are: rarity, level, relics, evolving, and a skill for the whole squad
 ----------------------------------------------------------------------
 export type Hero = Economy.Owned
 export type OwnedHero = Hero & { Key: string, Spot: number? }
@@ -88,8 +89,6 @@ export type News = {
 	Caught: number?,
 }
 
-Squad.MostTraining = #Numbers.TrainingPrices
-
 -- What one hero adds to the chance, from 0 to 1.
 function Squad.getShare(hero: Hero): number
 	local fighter = Fighters[hero.Id]
@@ -97,14 +96,9 @@ function Squad.getShare(hero: Hero): number
 		return 0
 	end
 	return ((Numbers.RarityChance :: { [string]: number })[fighter.Rarity] or 0)
-		+ (hero.Training or 0) * Numbers.TrainingChance
+		+ Levels.getChance(Levels.get(hero))
 		+ Economy.getRelicPower(hero) * Numbers.RelicChance
 		+ (if hero.Evolved then Numbers.EvolvedChance else 0)
-end
-
--- What the next level of training costs, or nothing if there is no next one.
-function Squad.getTrainingPrice(hero: Hero): number?
-	return Numbers.TrainingPrices[(hero.Training or 0) + 1]
 end
 
 -- How many of this hero it takes to evolve one, with that one itself.
@@ -113,10 +107,10 @@ function Squad.getCopies(id: string): number
 	return if fighter then (Numbers.Copies :: { [string]: number })[fighter.Rarity] or math.huge else math.huge
 end
 
--- Whether this fighter may merge into another one: a plain one that nobody is using. Whoever calls this also has
--- to check that it isn't on a trip.
+-- Whether this fighter may merge into another one: a plain one that nobody is using. Its level
+-- doesn't matter, because the other one gets its XP. Whoever calls this also has to check that it isn't on a trip.
 function Squad.isSpare(fighter: Hero & { Spot: number? }): boolean
-	return not (fighter.Evolved or fighter.Training or Economy.hasStats(fighter :: any) or fighter.Spot or fighter.Pet or fighter.Ability or Economy.getModifier(fighter.Modifier))
+	return not (fighter.Evolved or Economy.hasStats(fighter :: any) or fighter.Spot or fighter.Pet or fighter.Ability or Economy.getModifier(fighter.Modifier))
 end
 
 -- 0 if none of these heroes has the skill of this class, 1 if one does, and 2 if that one has evolved.

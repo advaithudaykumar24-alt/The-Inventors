@@ -121,9 +121,6 @@ return {
 		RarityChance = { Rare = 0, Epic = 0.04, Legendary = 0.08, Ascendant = 0.12, Arcane = 0.15 },
 		RelicChance = 0.035, -- for relics with a Power of 1 together
 		EvolvedChance = 0.04,
-		-- Every level of training adds TrainingChance. The prices are in Yen, one for each level.
-		TrainingChance = 0.005,
-		TrainingPrices = { 100, 250, 600, 1500, 3500, 8000, 18000, 40000, 90000, 200000 },
 		StageChance = 0.05,
 		LeastChance = 0.05,
 		BestChance = 0.95,
@@ -159,7 +156,7 @@ return {
 				{ Id = "Send3", Text = "Send your squad 3 times", Kind = "Sent", Goal = 3, Icon = "person-running", Sign = "走" },
 				{ Id = "Open6", Text = "Open 6 boxes", Kind = "Opened", Goal = 6, Icon = "gift-box", Sign = "箱" },
 				{ Id = "Clear4", Text = "Clear 4 stages with your squad", Kind = "Cleared", Goal = 4, Icon = "crown", Sign = "勝" },
-				{ Id = "Train2", Text = "Train heroes 2 times", Kind = "Trained", Goal = 2, Icon = "lightning-bolt", Sign = "力" },
+				{ Id = "Train2", Text = "Buy 2 levels for your heroes", Kind = "Trained", Goal = 2, Icon = "lightning-bolt", Sign = "力" },
 				{ Id = "Bank5", Text = "Bring home 5 boxes", Kind = "Banked", Goal = 5, Icon = "house", Sign = "家" },
 			},
 			Play = {
@@ -207,17 +204,20 @@ return {
 		},
 	},
 
-	-- The level of a player. Shared/Levels has the rules. The first one takes First XP, and each one after it More
-	-- than the one before.
-	PlayerLevels = {
-		Most = 100,
-		First = 100,
-		More = 40,
-		Yen = 0.01, -- more Yen for each level, from everything that heroes and deliveries earn
-		GoldenEvery = 5, -- levels until the next golden box
-		-- For a run, and for each hero in it. The other names are kinds that PlayerData.countDaily counts.
-		XP = { Run = 20, Hero = 20, Cleared = 15, Opened = 5, Mission = 40 },
-		NewHero = { Rare = 25, Epic = 50, Legendary = 100, Ascendant = 200, Arcane = 500 }, -- the first one of each
+	-- The level of a hero. Shared/Levels has the rules. The first one takes First XP, and each one after it More than
+	-- the one before. Yen, Power and Chance are what every level after the first adds: to what the hero earns, to its
+	-- ability (MaxAbilityPower is still the limit) and to the chance of a squad.
+	HeroLevels = {
+		Most = 50,
+		First = 20,
+		More = 10,
+		Yen = 0.02,
+		Power = 0.005,
+		Chance = 0.001,
+		Price = 1.5, -- Yen for each XP that is missing, for a Rare hero of the first world. Others cost as many times more as they earn
+		-- Run and Hero are for a delivery, for every hero that is in use: in the house, in the hotbar or following the
+		-- player. Hero counts for each hero that was carried. Squad is for each hero of a squad that clears a stage.
+		XP = { Run = 20, Hero = 10, Squad = 40 },
 	},
 
 	-- Legacy: with every stage of every world unlocked, players can start the worlds and their Yen again. They keep
