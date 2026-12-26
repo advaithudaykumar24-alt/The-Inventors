@@ -1,6 +1,6 @@
 --!strict
 -- The sky and light of each world: a clear day over Iwagao Village, a white desert under a
--- crescent moon in Bellfall Dunes, a starry violet dusk on Shardmoon, a foggy night in Oddwick, a golden, stormy
+-- crescent moon in Bellfall Dunes, a green day over the dome houses of Shardmoon, a foggy night in Oddwick, a golden, stormy
 -- evening over Tidewall, and a warm afternoon in Town. Players only get the one of the level on
 -- their own island, and the normal one comes back on levels without a look. It also hides the
 -- landmarks of other players' courses, because the islands are close together and the landmarks
@@ -85,13 +85,14 @@ local LOOKS: { [number | string]: Look } = {
 		Sky = { MoonAngularSize = 0, StarCount = 900 },
 		Clouds = { Cover = 0, Density = 0 },
 	},
+	-- The dome village: a bright day under a green sky. Client/DomeGrove draws the sky with its planets and clouds.
 	[3] = {
-		Sea = Color3.fromRGB(40, 112, 138),
-		Lighting = { ClockTime = 0.6, Brightness = 2.4, ColorShift_Top = Color3.fromRGB(40, 24, 70), OutdoorAmbient = Color3.fromRGB(107, 94, 134), Ambient = Color3.fromRGB(74, 64, 93) },
-		Atmosphere = { Color = Color3.fromRGB(168, 122, 214), Decay = Color3.fromRGB(96, 66, 176), Density = 0.26, Offset = 0.05, Haze = 1.6 },
-		Grade = { Saturation = 0.08, Contrast = 0.09, TintColor = Color3.fromRGB(246, 238, 255) },
-		Sky = { MoonAngularSize = 0, StarCount = 5000 },
-		Clouds = { Cover = 0.38, Density = 0.1, Color = Color3.fromRGB(190, 150, 220) },
+		Sea = Color3.fromRGB(70, 196, 122),
+		Lighting = { ClockTime = 14, GeographicLatitude = 34, Brightness = 2.6, ColorShift_Top = Color3.fromRGB(40, 44, 16), OutdoorAmbient = Color3.fromRGB(142, 156, 136), Ambient = Color3.fromRGB(110, 122, 106) },
+		Atmosphere = { Color = Color3.fromRGB(186, 226, 150), Decay = Color3.fromRGB(150, 204, 120), Density = 0.2, Offset = 0, Haze = 0.8 },
+		Grade = { Saturation = 0.1, Contrast = 0.1, TintColor = Color3.fromRGB(252, 255, 244) },
+		Sky = { MoonAngularSize = 0, SunAngularSize = 0, StarCount = 0 },
+		Clouds = { Cover = 0, Density = 0, Color = Color3.fromRGB(255, 240, 200) },
 	},
 	[4] = {
 		Sea = Color3.fromRGB(34, 96, 116),
