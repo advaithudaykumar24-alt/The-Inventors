@@ -35,6 +35,9 @@ local BOX_SCALE = 0.72
 local FALL_TIME, CHEER_TIME = 2.2, 3 -- seconds
 local GRAVITY = 70
 local LONGEST_FRAME = 1 / 20
+local REST_TIME = 0.32 -- seconds to stop, and to set off
+local AIR_SPEED = 13 -- how fast they get into a jump, and out of it
+local GIVE_PULL, GIVE_CALM, GIVE_MOST = 260, 17, 0.55 -- the spring in their legs, and how far they give way at most
 
 type Runner = {
 	Model: Model,
@@ -46,9 +49,20 @@ type Runner = {
 	Stride: number,
 	Box: Model?,
 	Rest: number, -- from 0, running, to 1, standing still
+	Air: number, -- the same for a jump
+	Give: number, -- how far the legs give way after it, in studs, and how fast that changes
+	GiveSpeed: number,
+	Bank: number, -- how far it leans into a turn
+	Height: number?, -- of its feet in the last frame, and how fast they rose
+	Rise: number,
 }
 
 local SquadRun = {}
+local mix = math.lerp
+
+local function smooth(part: number): number
+	return part * part * (3 - 2 * part)
+end
 
 local folder = Instance.new("Folder")
 folder.Name = "SquadRun"
@@ -59,6 +73,7 @@ local wanted: { string } = {} -- the names of their pictures (Economy.getPicture
 local startedAt: number? = nil
 local stage, whole = 1, Numbers.TripTime -- of the last trip, and how many seconds it takes
 local boxCount = 0 -- how many of them carry one
+local now = 0
 local ending: { Kind: string, Section: number, Since: number }? = nil
 
 local function hide(model: Model)
@@ -135,53 +150,99 @@ local function build()
 			Stride = index * 0.3,
 			Box = box,
 			Rest = 0,
+			Air = 0,
+			Give = 0,
+			GiveSpeed = 0,
+			Bank = 0,
+			Height = nil,
+			Rise = 0,
 		})
 	end
 end
 
--- The limbs of a hero that runs, or jumps, with or without a box in its arms.
-local function getRun(runner: Runner, isInAir: boolean): HeroIdles.Places
-	local phase = runner.Stride * 2 * math.pi
-	local swing = if isInAir then 0.75 else math.sin(phase) * 0.95
-	local bob = runner.Lift + (if isInAir then 0 else math.abs(math.cos(phase)) * 0.22 - 0.12)
-	local torso = CFrame.new(0, bob, 0) * CFrame.Angles(math.rad(-13), math.sin(phase) * 0.1, 0)
-	local function arm(side: number, forward: number): CFrame
-		return torso * CFrame.new(side * 1.45, 0.5, 0) * CFrame.Angles(forward, 0, 0) * CFrame.new(0, -0.5, 0)
+-- The limbs of a hero that runs, or jumps, with or without a box in its arms. The hips lead, the arms come a little
+-- later and the head last. In a jump they stretch into a long stride. falls is for how wildly they swing their arms.
+local function getRun(runner: Runner, falls: number): HeroIdles.Places
+	local phase, air = runner.Stride * 2 * math.pi, runner.Air
+	local rise = math.clamp(runner.Rise / 30, -1, 1)
+	local wild = math.sin(now * 15) * falls
+	local step, late, last = math.sin(phase), math.sin(phase - 0.45), math.sin(phase - 0.8)
+	local bob = runner.Lift - runner.Give + mix(0.1 - 0.4 * step * step, 0.05, air)
+	local lean = math.rad(mix(-19, -14 + 16 * rise, air)) - runner.Give * 0.35
+	local torso = CFrame.new(0, bob, 0) * CFrame.Angles(lean, mix(step * 0.24, 0.2, air), runner.Bank + mix(late * 0.05, 0, air))
+	local function arm(side: number, forward: number, out: number): CFrame
+		return torso * CFrame.new(side * 1.45, 0.5, 0) * CFrame.Angles(0, 0, side * out) * CFrame.Angles(forward, 0, 0) * CFrame.new(0, -0.5, 0)
 	end
 	local function leg(side: number, forward: number): CFrame
-		return CFrame.new(side * 0.5, bob - 1, 0) * CFrame.Angles(forward, 0, 0) * CFrame.new(0, -1, 0)
+		return CFrame.new(side * 0.5, bob - 1, 0) * CFrame.Angles(forward, 0, runner.Bank * 0.5) * CFrame.new(0, -1, 0)
 	end
+	-- One leg far ahead, and the arms thrown up and back like wings. They close again on the way down.
+	local stride = mix(0.7, 1.15, (rise + 1) / 2)
+	local spread = math.acos(1 - math.max(runner.Give, 0) / 2) -- straight legs have to go apart to get lower
 	local carries = runner.Box ~= nil
+	local held = math.rad(80) + 0.05 * late
 	return {
 		Torso = torso,
-		Head = torso * CFrame.new(0, 1, 0) * CFrame.Angles(math.rad(11), 0, 0) * CFrame.new(0, 0.5, 0),
-		["Right Arm"] = arm(1, if carries then math.rad(80) else -swing),
-		["Left Arm"] = arm(-1, if carries then math.rad(80) else swing),
-		["Right Leg"] = leg(1, swing),
-		["Left Leg"] = leg(-1, -swing),
+		Head = torso * CFrame.new(0, 1, 0) * CFrame.Angles(-lean * 0.8, mix(-last * 0.2, -0.16, air), -runner.Bank * 0.6) * CFrame.new(0, 0.5, 0),
+		["Right Arm"] = arm(1, if carries then held else mix(-late * 1.25, -0.9 + 0.5 * rise + wild, air), if carries then 0 else mix(0.12, 0.75, air)),
+		["Left Arm"] = arm(-1, if carries then held else mix(late * 1.25, 1.5 + 0.6 * rise - wild, air), if carries then 0 else mix(0.12, 0.5, air)),
+		["Right Leg"] = leg(1, mix(step * 1.05 + spread, stride + 0.5 * wild, air)),
+		["Left Leg"] = leg(-1, mix(-step * 1.05 - spread, -stride * 0.85 - 0.5 * wild, air)),
 	}
 end
 
-local now = 0
+-- Both arms up, waving, after they made it.
+local function addCheer(limbs: HeroIdles.Places, index: number)
+	local torso = limbs.Torso
+	for _, side in { 1, -1 } do
+		local wave = math.sin(now * 9 + index + side * 0.6) * 0.3
+		limbs[if side == 1 then "Right Arm" else "Left Arm"] = torso * CFrame.new(side * 1.45, 0.5, 0)
+			* CFrame.Angles(0, 0, side * (0.35 + wave)) * CFrame.Angles(math.rad(172), 0, 0) * CFrame.new(0, -0.5, 0)
+	end
+end
+
 local parts: { BasePart }, places: { CFrame } = {}, {}
 
--- Puts one hero somewhere. feet is where it stands, and still says whether it is resting there.
-local function draw(runner: Runner, feet: Vector3, facing: CFrame, isInAir: boolean, isStill: boolean, spin: CFrame, deltaTime: number)
+-- Puts one hero somewhere. feet is where it stands, and still says whether it is resting there. falls and cheers go
+-- from 0 to 1.
+local function draw(runner: Runner, feet: Vector3, facing: CFrame, isInAir: boolean, isStill: boolean, spin: CFrame, deltaTime: number, falls: number, cheers: number)
 	local last = runner.Last
 	local moved = if last then ((feet - last) * Vector3.new(1, 0, 1)).Magnitude else 0
 	runner.Last = feet
 	runner.Stride += math.min(moved, 4) / STEP
-	runner.Facing = runner.Facing:Lerp(facing, 1 - math.exp(-9 * deltaTime))
-	runner.Rest = math.clamp(runner.Rest + (if isStill then 1 else -1) * deltaTime / 0.2, 0, 1)
+	local frame = math.clamp(deltaTime, 1e-3, LONGEST_FRAME)
+	local turned = runner.Facing.LookVector:Cross(facing.LookVector).Y
+	runner.Facing = runner.Facing:Lerp(facing, 1 - math.exp(-9 * frame))
+	runner.Bank += (math.clamp(turned, -1, 1) * 0.45 * (1 - runner.Rest) - runner.Bank) * (1 - math.exp(-8 * frame))
+	runner.Rest = math.clamp(runner.Rest + (if isStill then 1 else -1) * frame / REST_TIME, 0, 1)
+	local rest = smooth(runner.Rest)
 
-	local hop = if runner.Idle or isInAir then 0 else (1 - runner.Rest) * math.abs(math.sin(runner.Stride * 2 * math.pi)) * 0.7
+	-- The legs give way when they come down, and spring back.
+	local wasRising = runner.Rise
+	local height = runner.Height or feet.Y
+	runner.Height = feet.Y
+	runner.Rise += ((feet.Y - height) / frame - runner.Rise) * (1 - math.exp(-20 * frame))
+	if wasRising < -6 and not isInAir and runner.Air > 0.5 then
+		runner.GiveSpeed = math.min(-wasRising * 0.3, 8)
+		runner.Rise = 0
+	end
+	runner.GiveSpeed += (-runner.Give * GIVE_PULL - runner.GiveSpeed * GIVE_CALM) * frame
+	runner.Give = math.clamp(runner.Give + runner.GiveSpeed * frame, -0.15, GIVE_MOST)
+	runner.Air += ((if isInAir then 1 else 0) - runner.Air) * (1 - math.exp(-AIR_SPEED * frame))
+
+	local hop = if runner.Idle then 0 else (1 - rest) * (1 - runner.Air) * (1 - math.cos(runner.Stride * 4 * math.pi)) * 0.35
 	local body = CFrame.new(feet + Vector3.new(0, FEET + hop, 0)) * runner.Facing * spin
 	local model = runner.Model
 	local root = model.PrimaryPart :: BasePart
 	if runner.Idle then
-		local limbs = getRun(runner, isInAir)
-		if runner.Rest > 0 then
-			limbs = HeroIdles.mix(limbs, HeroIdles.getPlaces(runner.Idle, now), runner.Rest)
+		local limbs = getRun(runner, falls)
+		if rest > 0 then
+			limbs = HeroIdles.mix(limbs, HeroIdles.getPlaces(runner.Idle, now), rest)
+		end
+		if cheers > 0 then
+			local calm = table.clone(limbs)
+			addCheer(limbs, runner.Lift * 5)
+			limbs = HeroIdles.mix(calm, limbs, cheers)
 		end
 		model:PivotTo(body)
 		HeroIdles.addLimbs(model, root, runner.Pieces, limbs, parts, places)
@@ -191,9 +252,9 @@ local function draw(runner: Runner, feet: Vector3, facing: CFrame, isInAir: bool
 	local box = runner.Box
 	if box then
 		-- In the arms, and beside the hero while it rests.
-		local held = body * CFrame.new(0, 0.35, -1.75)
+		local held = body * CFrame.new(0, 0.35 - runner.Give, -1.75)
 		local ground = CFrame.new(feet) * runner.Facing * CFrame.new(1.9, 0.78, -0.6)
-		box:PivotTo(held:Lerp(ground, runner.Rest))
+		box:PivotTo(held:Lerp(ground, rest))
 	end
 end
 
@@ -289,6 +350,7 @@ local function update(deltaTime: number)
 		-- They stand beside each other while they rest, and run behind each other.
 		local own = math.clamp(moment - (index - 1) * BEHIND, 0, whole)
 		local place, leg = Squad.getPlace(plan, own)
+		local cheers = 0
 		local isStill = leg.Kind == "Rest" or own >= whole
 		local side = BESIDE[(index - 1) % #BESIDE + 1]
 		local edge = 0.6 -- seconds to walk to and from that place
@@ -296,7 +358,7 @@ local function update(deltaTime: number)
 		if own >= whole then
 			spread = 1
 		elseif isStill then
-			spread = math.clamp(math.min(own - leg.Starts, leg.Ends - own) / edge, 0, 1)
+			spread = smooth(math.clamp(math.min(own - leg.Starts, leg.Ends - own) / edge, 0, 1))
 			isStill = spread >= 1
 		end
 		local feet = toWorld(middle, place + Vector3.new(side * spread, 0, 0))
@@ -308,16 +370,18 @@ local function update(deltaTime: number)
 			feet = toWorld(middle, plan.Falls[last.Section].At + Vector3.new(side * math.min(fallen * 1.5, 1), 0, fallen * 7 - (index - 1) * 1.5))
 				- Vector3.new(0, GRAVITY / 2 * fallen * fallen, 0)
 			spin = CFrame.Angles(-fallen * (3 + index), 0, fallen * side * 0.4)
-			draw(runner, feet, runner.Facing, true, false, spin, deltaTime)
+			draw(runner, feet, runner.Facing, true, false, spin, deltaTime, math.min(fallen * 4, 1), 0)
 			local box = runner.Box
 			if box then
 				box:PivotTo(CFrame.new(feet + Vector3.new(side * 0.4, 4 + fallen * 5, -2 - fallen * 3)) * CFrame.Angles(fallen * 5, fallen * 3, 0))
 			end
 			continue
 		elseif last then
-			feet += Vector3.new(0, math.abs(math.sin(after * 6 + index)) * 1.6, 0)
+			local share = (after * 1.9 + index * 0.32) % 1 -- of one jump
+			cheers = smooth(math.clamp(after / 0.3, 0, 1))
+			feet += Vector3.new(0, 4 * share * (1 - share) * 1.9 * cheers, 0)
 		end
-		draw(runner, feet, facing, leg.Kind == "Leap" and not isStill, isStill, spin, deltaTime)
+		draw(runner, feet, facing, leg.Kind == "Leap" and not isStill, isStill, spin, deltaTime, 0, cheers)
 	end
 	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end

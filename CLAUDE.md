@@ -796,6 +796,22 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-abilities`, #130). **In t
   - Double jump, dash, Speed Rush, slide, a trick and Thunder Dash on video. The stance into running, jumping, landing and dashing, and picking up a hero. In the stance both feet stay within 0.05 studs of the floor, at 59 frames per second.
 - **Not tested:** the other parkour moves by eye (only by calculation), the stance with other avatars, on slopes and on moving platforms, several players, low graphics, reduced motion, a real phone, and the published game.
 
+##### Smooth from one move to the next
+
+Asked for by AsianPo, built by AsianPo's Claude (`smooth-moves`, on top of `forest-backflip`). **In the live place since 2026-12-26 (version 321), not published yet.** For show only: speeds, jumps and what players bump into haven't changed.
+
+- **`Client/PoseGlide`** is the last step before a pose is put on a player. A move used to cut into the next one within 0.04 to 0.1 seconds, which looked like a snap. Now each joint goes on the way it was going and eases into the new pose, with a little follow-through. Calm movement stays exactly as it was drawn, without delay. `LIMIT`, `PULL` and `CALM` at the top say how soft it is.
+  - New moves get this by themselves. It comes before the feet are put on the ground, and before `CarryPose`.
+- **Heroes who leave a player's arms,** after a delivery or a fall: the arms come down in 0.36 seconds instead of in one frame (`letGo` in `CarryPose`).
+- **The squad** runs with a lean, a twist and arms that come later. It jumps in long strides, gives way when it lands, leans into turns, and cheers with both arms up at the end (`SquadRun`).
+- **Followers** hop in round curves, and lean and sway while they run. `Pets` is SenzTenBoi's, who was told on #2. Its live version has lines for the Yen above their heads that aren't in this branch, and so does `CarryPose` for bigger stacks. So don't copy either from here.
+- **Measured by calculation,** 58 moves and changes between them at 60 frames per second: joints that jump 30 degrees or more in one frame went from 149 to 13, and hard jolts from 1,373 to 71. Hits are as fast as before. Hands stay within 0.01 studs of bars and ropes once they hold them. The eight hero idles were already smooth, so they haven't changed.
+- **Tested by Claude in the live place with one player,** with real keys, on video and without script errors:
+  - Stance, dash, running, double jump, a trick, slide and Heavenly Stomp: no jumps and no frozen frame in 664 frames, at 60 frames per second.
+  - With two heroes: the whole cutscene of Deep Forest Emergence, running, a double jump, and losing them in a fall. 56 frames per second.
+  - Two followers, and a real squad of three on Stage 10 for about 9 seconds.
+- **Not tested:** the squad's landing, cheer and fall by eye, the other parkour moves and abilities by eye (only by calculation), a real delivery, several players, low graphics, reduced motion, a real phone, and the published game.
+
 ### The hero squad
 
 Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.

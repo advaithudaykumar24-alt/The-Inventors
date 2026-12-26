@@ -65,6 +65,7 @@ local ARMS_FRONT: Arm = { Upper = Vector3.new(24, 9, 10), Twist = 0, Elbow = 68,
 local ARMS_SIDE: Arm = { Upper = Vector3.new(6, 52, 0), Twist = 62, Elbow = 62, Hand = 14 }
 
 local SPEED = 11 -- how fast heroes and arms get to their places
+local LET_GO_TIME = 0.36 -- seconds for the arms to come down when the heroes are gone
 local STIFF, DAMPING = 130, 13 -- the crouch bounces a little when more weight lands on it
 
 type Carrier = {
@@ -75,6 +76,8 @@ type Carrier = {
 	Held: number, -- from 0, the arms as they were, to 1
 	Side: number, -- from 0, the arms in front, to 1, one hero under each
 	Places: { [Model]: CFrame }, -- seen from the chest
+	Loose: number, -- from 0 to 1 while the arms let go, after the last hero is gone
+	HeldThen: number, -- how much they held when that began
 }
 
 local CarryPose = {}
@@ -144,7 +147,7 @@ local function getPlace(index: number, count: number): CFrame
 	-- In the box they face backwards, and take turns to lean out and look around.
 	local side = if count < 3 then 0 elseif index == 2 then -1 else 1
 	local time = os.clock() * PEEK_SPEED + index * 2.2
-	local out = math.clamp(0.5 + 0.9 * math.sin(time), 0, 1)
+	local out = R15Pose.smooth(math.clamp(0.5 + 0.9 * math.sin(time), 0, 1))
 	local lean = math.rad(math.lerp(PEEK_IN, PEEK_OUT, out))
 	local look = math.rad(LOOK) * math.sin(time * 0.7) * out
 	return BOX
@@ -205,20 +208,47 @@ local function stoop(carrier: Carrier, pose: R15Pose.Pose, moves: number, hands:
 	end
 end
 
+-- After the last hero is gone, such as in the safe zone, the arms come down and the body straightens up.
+local function letGo(character: Model, carrier: Carrier, pose: R15Pose.Pose, deltaTime: number, moves: number, hands: number)
+	if carrier.Loose == 0 then
+		carrier.HeldThen = carrier.Held
+		if carrier.Box then
+			carrier.Box:Destroy()
+			carrier.Box, carrier.Grown = nil, 0
+		end
+		table.clear(carrier.Places)
+	end
+	carrier.Loose = math.min(carrier.Loose + deltaTime / LET_GO_TIME, 1)
+	if carrier.Loose >= 1 then
+		CarryPose.drop(character)
+		return
+	end
+	local left = 1 - R15Pose.smooth(carrier.Loose)
+	carrier.Held = carrier.HeldThen * left
+	local crouch = carrier.Crouch
+	carrier.Crouch *= left
+	stoop(carrier, pose, moves, hands)
+	carrier.Crouch = crouch
+end
+
 -- For a player who carries heroes: bends the pose, and puts the heroes and the box in place. Moves says how much
 -- of a parkour move shows, from 0 to 1, and hands how many hands it needs.
 function CarryPose.apply(character: Model, root: BasePart, person: R15Pose.Body, pose: R15Pose.Pose, deltaTime: number, moves: number?, hands: number?)
 	local heroes = getHeroes(character)
 	local count = #heroes
+	local carrier = carriers[character]
 	if count == 0 then
-		CarryPose.drop(character)
+		if carrier then
+			letGo(character, carrier, pose, deltaTime, moves or 0, hands or 0)
+		end
 		return
 	end
-	local carrier = carriers[character]
 	if not carrier then
-		carrier = { Box = nil, Grown = 0, Crouch = Vector3.zero, CrouchSpeed = Vector3.zero, Held = 0, Side = 0, Places = {} }
+		carrier = { Box = nil, Grown = 0, Crouch = Vector3.zero, CrouchSpeed = Vector3.zero, Held = 0, Side = 0, Places = {}, Loose = 0, HeldThen = 0 }
 		carriers[character] = carrier
 	end
+
+	carrier.Loose = 0
 
 	-- Move everything a little closer to where it should be.
 	local step = math.min(deltaTime, 1 / 30)

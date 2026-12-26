@@ -259,10 +259,14 @@ function R15Pose.getSole(body: Body, pose: Pose): number
 	return math.min(R15Pose.getBottom(places.RightFoot, body.Foot), R15Pose.getBottom(places.LeftFoot, body.Foot))
 end
 
--- Moves a pose up or down until the lower foot stands on the ground.
+-- How far a pose has to go up, or down, until the lower foot stands on the ground.
+function R15Pose.getLift(body: Body, pose: Pose): number
+	return (-body.Ground - R15Pose.getSole(body, pose)) / body.Scale
+end
+
+-- Moves it there.
 function R15Pose.plant(body: Body, pose: Pose, share: number)
-	local away = -body.Ground - R15Pose.getSole(body, pose)
-	pose.LowerTorso = CFrame.new(0, away * share / body.Scale, 0) * pose.LowerTorso
+	pose.LowerTorso = CFrame.new(0, R15Pose.getLift(body, pose) * share, 0) * pose.LowerTorso
 end
 
 return R15Pose
