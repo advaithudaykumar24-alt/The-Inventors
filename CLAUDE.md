@@ -297,7 +297,7 @@ Requested by Mokeesan and built by Mokeesan's Claude. **In the live place since 
 
 ## How the signs and the PVP portal look
 
-Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`). **In the live place since 2026-12-26, not published yet.** The PVP portal in town only says "coming soon": there is no race behind it.
+Asked for by SenzTenBoi, built by SenzTenBoi's Claude (`pvp-portal`, #127). **In the live place since 2026-12-26 (version 295), not published yet.** The PVP portal in town only says "coming soon": there is no race behind it.
 
 - **`Shared/SignLook` is the look of every sign in the world.** Town signs go through `Town/addSign`, which calls `SignLook.write(part, text)`. Menus keep their own letters, in `UiStyle`.
 - **Signs are 3D models:** a thick frame with brass and a line of light, a panel, raised letters, and a round seal with one Japanese character. The idea comes from the signs of other anime games. The shapes and pictures are our own.
