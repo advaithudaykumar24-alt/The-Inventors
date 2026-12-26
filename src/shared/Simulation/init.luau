@@ -16,7 +16,37 @@ local GROUPS: { any } = {
 	require(script.PlayerMovement),
 }
 
+local CONTEXT = "GameplayContext"
+
 local Simulation = {}
+
+-- One set of input actions for each player, made by the server, with what the groups need.
+-- Client/Hotbar adds its buttons to them.
+local function addInput(player: Player)
+	if player:FindFirstChild(CONTEXT) then
+		return
+	end
+	local context = Instance.new("InputContext")
+	context.Name = CONTEXT
+	for _, group in GROUPS do
+		for _, wanted in group.Actions or {} do
+			local action = Instance.new("InputAction")
+			action.Name = wanted.Name
+			action.Type = Enum.InputActionType.Bool
+			for _, key in wanted.Keys do
+				local binding = Instance.new("InputBinding")
+				binding.Name = key.Name
+				binding.KeyCode = key
+				binding.Parent = action
+			end
+			local touch = Instance.new("InputBinding")
+			touch.Name = "Button"
+			touch.Parent = action
+			action.Parent = context
+		end
+	end
+	context.Parent = player
+end
 
 local function simulate(deltaTime: number)
 	for _, group in GROUPS do
@@ -43,6 +73,12 @@ function Simulation.Start()
 	for _, group in GROUPS do
 		if group.Start then
 			group.Start()
+		end
+	end
+	if RunService:IsServer() then
+		Players.PlayerAdded:Connect(addInput)
+		for _, player in Players:GetPlayers() do
+			addInput(player)
 		end
 	end
 	RunService:BindToSimulation(simulate)

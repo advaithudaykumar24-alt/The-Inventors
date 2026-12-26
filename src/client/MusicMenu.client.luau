@@ -2,7 +2,6 @@
 -- Starts the music, and the Music button with its menu: the volume, on and off buttons for lobby
 -- and run music, and choosing a lobby song. MusicSave remembers them all.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,19 +11,15 @@ local Music = require(script.Parent:WaitForChild("Music"))
 
 Music.start()
 
+local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local Colors = UiStyle.Colors
 local VOLUME_STEP = 10 -- percent for each press
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "MusicButton"
-gui.ResetOnSpawn = false
--- Above the Levels button and beside the Yen counter.
-local open = Widgets.createButton(gui, "Music", UDim2.fromOffset(110, 36), UDim2.new(1, -240, 0.45, -58), Colors.Green)
-open.Text = "Music"
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local open = Dock.addTile("Music", 3, "音", Colors.Green)
+local openSign = open:WaitForChild("Sign") :: TextLabel
 
 local content = Menus.create("Music", "Music", Vector2.new(460, 430))
 
@@ -85,7 +80,7 @@ end
 local function updateControls()
 	local lobbyOn, runOn, volume = Music.isOn("Lobby"), Music.isOn("Run"), Music.getVolume()
 	local isOn = lobbyOn or runOn
-	open.BackgroundColor3 = if isOn then Colors.Green else Colors.Grey
+	openSign.TextColor3 = if isOn then Colors.Green else Colors.Grey
 	lobbySwitch.Text = if lobbyOn then "Lobby music: on" else "Lobby music: off"
 	lobbySwitch.BackgroundColor3 = if lobbyOn then Colors.Green else Colors.Grey
 	runSwitch.Text = if runOn then "Run music: on" else "Run music: off"

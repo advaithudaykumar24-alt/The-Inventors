@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local Dock = require(script.Parent:WaitForChild("Dock"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
@@ -15,12 +16,7 @@ local chooseEvent = Shared:WaitForChild("ChooseLevel") :: RemoteEvent
 local player = Players.LocalPlayer
 local Colors = UiStyle.Colors
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "LevelButton"
-gui.ResetOnSpawn = false
--- Beside the House button. Under the Index button it would cover jump on a small phone.
-local open = Widgets.createButton(gui, "Levels", UDim2.fromOffset(110, 44), UDim2.new(1, -240, 0.45, -10), Colors.Orange)
-gui.Parent = player:WaitForChild("PlayerGui")
+local open = Dock.addTile("Levels", 2, "界", Colors.Orange)
 
 local content = Menus.create("Levels", "Choose a level", Vector2.new(460, 370))
 local list = Widgets.createList(content, "List", UDim2.fromScale(1, 1), UDim2.new(), false)
@@ -56,7 +52,6 @@ for level, info in Config.Levels do
 end
 
 local function update()
-	open.Text = `Levels\nLevel {getNumber("PlayLevel")}`
 	for _, refresh in updates do
 		refresh()
 	end

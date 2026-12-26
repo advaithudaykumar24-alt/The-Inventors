@@ -1,5 +1,5 @@
 --!strict
--- For show only: a streak behind anyone who is sped up by a shortcut pad.
+-- For show only: a streak behind anyone who uses the Dash ability.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -36,7 +36,7 @@ RunService.RenderStepped:Connect(function()
 	local low = Settings.get("LowGraphics")
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local ends = root and root:GetAttribute("BoostEnds")
+		local ends = root and root:GetAttribute("DashEnds")
 		if root and root:IsA("BasePart") and type(ends) == "number" then
 			local trail = trails[root] or addTrail(root)
 			trails[root] = trail

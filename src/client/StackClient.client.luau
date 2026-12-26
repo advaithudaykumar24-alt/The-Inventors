@@ -17,7 +17,7 @@ local Colors = UiStyle.Colors
 local player = Players.LocalPlayer
 
 ----------------------------------------------------------------------
--- Stack panel: bottom centre, between the thumbstick and the jump button
+-- Stack panel: top centre, where the goal is between runs
 ----------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
 gui.Name = "StackHud"
@@ -25,28 +25,37 @@ gui.ResetOnSpawn = false
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
-panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -18)
-panel.Size = UDim2.fromOffset(270, 132)
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.Position = UDim2.new(0.5, 0, 0, 8)
+panel.Size = UDim2.fromOffset(300, 78)
 panel.Visible = false
-UiStyle.box(panel, Colors.Purple, 20)
+UiStyle.box(panel, Colors.Panel, 20, 3)
 panel.Parent = gui
 
-local label = Instance.new("TextLabel")
-label.Name = "Stack"
-label.Position = UDim2.fromOffset(8, 6)
-label.Size = UDim2.new(1, -16, 0, 30)
-label.BackgroundTransparency = 1
-label.TextSize = 24
-UiStyle.text(label)
-label.Parent = panel
+local function addText(name: string, size: UDim2, position: UDim2, textSize: number, align: Enum.TextXAlignment): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = size
+	label.Position = position
+	label.BackgroundTransparency = 1
+	label.TextSize = textSize
+	label.TextXAlignment = align
+	UiStyle.text(label, 2)
+	label.Parent = panel
+	return label
+end
+
+local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+local stack = addText("Stack", UDim2.new(0.5, -14, 0, 22), UDim2.fromOffset(12, 5), 21, LEFT)
+local reward = addText("Reward", UDim2.new(0.5, -14, 0, 22), UDim2.new(0.5, 2, 0, 5), 21, RIGHT)
+reward.TextColor3 = Colors.Yellow
 
 -- Drains from full to empty over the run.
 local track = Instance.new("Frame")
 track.Name = "TimeTrack"
-track.Position = UDim2.new(0, 12, 0, 42)
-track.Size = UDim2.new(1, -24, 0, 28)
-UiStyle.box(track, Colors.Dark, 14, 3)
+track.Position = UDim2.new(0, 11, 0, 31)
+track.Size = UDim2.new(1, -22, 0, 20)
+UiStyle.box(track, Colors.Dark, 8, 3)
 track.Parent = panel
 
 local fill = Instance.new("Frame")
@@ -56,72 +65,54 @@ fill.BorderSizePixel = 0
 fill.Parent = track
 
 local fillCorner = Instance.new("UICorner")
-fillCorner.CornerRadius = UDim.new(0, 14)
+fillCorner.CornerRadius = UDim.new(0, 8)
 fillCorner.Parent = fill
 
-local seconds = Instance.new("TextLabel")
-seconds.Name = "Seconds"
-seconds.Size = UDim2.fromScale(1, 1)
-seconds.BackgroundTransparency = 1
-seconds.TextSize = 24
+local seconds = addText("Seconds", UDim2.fromScale(1, 1), UDim2.new(), 21, CENTER)
 seconds.ZIndex = 2
-UiStyle.text(seconds)
 seconds.Parent = track
 
-local luck = Instance.new("TextLabel")
-luck.Name = "Luck"
-luck.Position = UDim2.fromOffset(8, 76)
-luck.Size = UDim2.new(1, -16, 0, 24)
-luck.BackgroundTransparency = 1
-luck.TextSize = 19
-UiStyle.text(luck, 2)
-luck.TextColor3 = Colors.Yellow
-luck.Parent = panel
-
-local ability = Instance.new("TextLabel")
-ability.Name = "Ability"
-ability.Position = UDim2.fromOffset(8, 101)
-ability.Size = UDim2.new(1, -16, 0, 22)
-ability.BackgroundTransparency = 1
-ability.TextScaled = true
-UiStyle.text(ability, 2)
-ability.Parent = panel
+local hint = addText("Hint", UDim2.new(0.6, -14, 0, 18), UDim2.fromOffset(12, 55), 15, LEFT)
+hint.TextColor3 = Colors.Soft
+hint.Text = "Reach the green safe zone!"
+local luck = addText("Luck", UDim2.new(0.4, -14, 0, 18), UDim2.new(0.6, 2, 0, 55), 15, RIGHT)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local HURRY_SECONDS = 10
+
+-- The course can't change during a run, so this is the level the run is on.
+local function getRunTime(): number
+	local level = player:GetAttribute("PlayLevel")
+	local number: number = if type(level) == "number" then level else 1
+	return Config.Levels[number].RunTime
+end
 
 RunService.PreRender:Connect(function()
 	local endsAt = player:GetAttribute("RunEndsAt")
 	if type(endsAt) ~= "number" then
 		return
 	end
-	local left = math.clamp(endsAt - Workspace:GetServerTimeNow(), 0, Config.RunTime)
-	local share = left / Config.RunTime
+	local runTime = getRunTime()
+	local left = math.clamp(endsAt - Workspace:GetServerTimeNow(), 0, runTime)
+	local share = left / runTime
 
 	fill.Size = UDim2.fromScale(share, 1)
 	fill.BackgroundColor3 = if share > 0.5
 		then Colors.Yellow:Lerp(Colors.Green, share * 2 - 1)
 		else Colors.Red:Lerp(Colors.Yellow, share * 2)
-	seconds.Text = string.format("%.1fs", left)
-	-- The panel wiggles and flashes gently when time is short.
-	local hurry = left <= HURRY_SECONDS
-	local flash = if hurry then 0.5 + 0.5 * math.sin(left * math.pi * 2) else 0
-	panel.BackgroundColor3 = Colors.Purple:Lerp(Colors.Red, flash)
-	panel.Rotation = if hurry then math.sin(left * math.pi * 4) * 2 else 0
+	seconds.Text = string.format("%.1f", left)
+	-- The panel flashes gently when time is short.
+	local flash = if left <= HURRY_SECONDS then 0.5 + 0.5 * math.sin(left * math.pi * 2) else 0
+	panel.BackgroundColor3 = Colors.Panel:Lerp(Colors.Red, flash * 0.8)
 end)
 
 local function updatePanel()
 	local count = player:GetAttribute("StackCount") or 0
-	local reward = player:GetAttribute("StackReward") or 0
-
 	panel.Visible = count > 0
-	label.Text = `Stack {count}/{Config.MaxStack}  •  ¥{reward}`
-	-- The ability is the only clue about who is being carried.
-	local character = player.Character
-	local power = character and Config.Abilities[character:GetAttribute("Ability") or ""]
-	ability.Text = if power then `{power.Name}: {power.Hint}` else ""
-	luck.Text = `Modifier luck: {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
+	stack.Text = `Stack {count}/{Config.MaxStack}`
+	reward.Text = `¥{player:GetAttribute("StackReward") or 0}`
+	luck.Text = `Luck {math.round((player:GetAttribute("ModifierChance") or 0) * 100)}%`
 end
 
 ----------------------------------------------------------------------
