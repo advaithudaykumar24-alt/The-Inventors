@@ -8,6 +8,7 @@
 
 local ForestScene = require(script.Parent:WaitForChild("ForestScene"))
 local FoxScene = require(script.Parent:WaitForChild("FoxScene"))
+local AncientCard = require(script.Parent:WaitForChild("AncientCard"))
 local RevealStage = require(script.Parent:WaitForChild("RevealStage"))
 
 type Stage = any -- a RevealStage
@@ -750,6 +751,8 @@ local function createAscendant(id: string): Scene
 		end,
 	}
 end
+
+scenes.MoonlitMaster.Dress = AncientCard.dress -- his card is a cold eye in violet fire
 
 local RevealScenes = {}
 
