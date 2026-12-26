@@ -45,8 +45,11 @@ return {
 	},
 	-- The seconds of the cutscene before the ability begins. Its time only starts to count after that. Client/PowerScene
 	-- films it. Players who turned cutscenes off skip it.
-	Scenes = { NineTailsRampage = 2.1, DeepForest = 2.2, PerfectSusanoo = 4.1 },
-	Bursts = { NineTailsRampage = 0.6, DeepForest = 0.62, PerfectSusanoo = 0.75 }, -- into it, when the power breaks out
+	Scenes = { NineTailsRampage = 2.1, DeepForest = 4.1, PerfectSusanoo = 4.1 },
+	Bursts = { NineTailsRampage = 0.6, PerfectSusanoo = 0.75 }, -- into it, when the power breaks out
 	Slash = 2.7, -- and when the guardian strikes
+	-- The backflip before the fist hits the ground, with and without the cutscene: when the feet leave the ground and come
+	-- down again, how high it goes, and the fist. For show, but the roots wait for the fist.
+	Flips = { Scene = { Leaves = 1, Lands = 2, High = 2.7, Fist = 2.6 }, Plain = { Leaves = 0.36, Lands = 1.08, High = 2.2, Fist = 1.46 } },
 	Bounced = 4, -- seconds that a spinning bar stays away
 }

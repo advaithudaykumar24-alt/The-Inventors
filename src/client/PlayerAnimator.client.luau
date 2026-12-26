@@ -5,6 +5,7 @@
 --   2. PlayerMoves: a double jump, a dash, a glide and the other abilities
 --   3. ParkourPoses: vaults, wall runs, slides, tricks and the rest of the parkour
 --   4. CarryPose: the crouch of someone who carries heroes, and where the heroes and their box are
+-- PoseGlide makes the changes between all of these smooth, before the feet are put on the ground.
 -- AbilityEffects and ParkourEffects add light and dust to the moves, and CameraKick moves the player's own
 -- camera.
 --
@@ -30,6 +31,7 @@ local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local ParkourEffects = require(script.Parent:WaitForChild("ParkourEffects"))
 local ParkourPoses = require(script.Parent:WaitForChild("ParkourPoses"))
 local PlayerMoves = require(script.Parent:WaitForChild("PlayerMoves"))
+local PoseGlide = require(script.Parent:WaitForChild("PoseGlide"))
 local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 require(script.Parent:WaitForChild("PowerMoves")) -- these two add the ten hero abilities to PlayerMoves and AbilityEffects
@@ -61,6 +63,7 @@ type Someone = {
 	Walker: Locomotion.Walker,
 	Moves: { PlayerMoves.Playing },
 	Parkour: ParkourPoses.Showing,
+	Glide: PoseGlide.Glide,
 	Flows: boolean, -- has a lot of flow
 	Seen: { [string]: number }, -- the signals
 	Powers: { [string]: number }, -- when they used each of the hero abilities last
@@ -117,6 +120,7 @@ local function meet(owner: Player, character: Model): Someone?
 		Walker = Locomotion.create(),
 		Moves = {},
 		Parkour = ParkourPoses.create(),
+		Glide = PoseGlide.create(),
 		Flows = false,
 		Seen = seen,
 		Powers = powers,
@@ -340,6 +344,7 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 	if someone.Own == 0 and #moves == 0 and not CarryPose.isCarrying(someone.Character) then
 		CarryPose.drop(someone.Character)
 		body.Shown = nil
+		PoseGlide.reset(someone.Glide)
 		return
 	end
 
@@ -381,10 +386,12 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 		ParkourEffects.steerCamera(someone.Humanoid)
 	end
 	stands = R15Pose.mix(stands, if shown.Stands then 1 else 0, shown.Share)
-	if stands > 0 then
-		R15Pose.plant(body, pose, stands)
-	end
-	CarryPose.apply(someone.Character, root, body, pose, deltaTime, shown.Share, shown.Hands)
+	PoseGlide.apply(someone.Glide, pose, deltaTime)
+	local lift = if stands > 0 then R15Pose.getLift(body, pose) * stands else 0
+	lift = PoseGlide.move(someone.Glide, "Lift", Vector3.new(0, lift, 0), deltaTime).Y
+	pose.LowerTorso = CFrame.new(0, lift, 0) * pose.LowerTorso
+	local punches, hands = PlayerMoves.getHands(moves)
+	CarryPose.apply(someone.Character, root, body, pose, deltaTime, math.max(shown.Share, punches), if punches > 0 then hands else shown.Hands)
 	R15Pose.put(body, pose)
 	posed[someone] = true
 end

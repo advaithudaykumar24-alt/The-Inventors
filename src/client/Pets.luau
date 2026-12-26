@@ -12,7 +12,11 @@ local SCALE = 0.4
 local BODY_HEIGHT = 3 * SCALE -- from a pet's feet to the middle of its body
 local FOLLOW_SPEED = 7
 local TURN_SPEED = 9
-local HOP_HEIGHT = 0.7
+local HOP_HEIGHT = 0.85
+local HOP_SPEED = 18 -- radians a second. A hop is a whole turn
+local PACE_SPEED = 12 -- how fast the hops grow when it sets off, and fade when it stops
+local LEAN, NOD, SWAY = math.rad(9), math.rad(11), math.rad(7)
+local LONGEST_FRAME = 1 / 20
 local CATCH_UP = 45 -- studs behind before it jumps straight to its place, as after a portal
 local DRAW_DISTANCE = 180
 
@@ -29,7 +33,8 @@ type Pet = {
 	Model: Model,
 	Position: Vector3?, -- nil until it is first drawn
 	Facing: CFrame,
-	Phase: number, -- so they don't all hop together
+	Phase: number, -- of its hops. They don't all start at the same one, so they don't hop together
+	Pace: number, -- how fast it goes, from 0 to 1
 }
 
 local Pets = {}
@@ -92,7 +97,8 @@ local function rebuild(player: Player)
 			Model = model,
 			Position = if old then old.Position else nil,
 			Facing = if old then old.Facing else CFrame.identity,
-			Phase = index * 1.3,
+			Phase = if old then old.Phase else index * 1.3,
+			Pace = if old then old.Pace else 0,
 		}
 		table.insert(pets, pet)
 	end
@@ -139,8 +145,14 @@ local function draw(deltaTime: number)
 			local wanted = if speed > 2 then CFrame.lookAt(Vector3.zero, step) else facing
 			pet.Facing = pet.Facing:Lerp(wanted, 1 - math.exp(-TURN_SPEED * deltaTime))
 			pet.Position = moved
-			local hop = math.abs(math.sin(os.clock() * 9 + pet.Phase)) * HOP_HEIGHT * math.clamp(speed / 12, 0, 1)
-			pet.Model:PivotTo(CFrame.new(moved + Vector3.new(0, BODY_HEIGHT + hop, 0)) * pet.Facing)
+			-- Round hops: it leans into its run, looks up on the way up and down on the way down, and sways from side to
+			-- side. Adding up the frames is smoother than os.clock(), which is read a little earlier or later in each.
+			local frame = math.min(deltaTime, LONGEST_FRAME)
+			pet.Pace += (math.clamp(speed / 12, 0, 1) - pet.Pace) * (1 - math.exp(-PACE_SPEED * frame))
+			pet.Phase = (pet.Phase + HOP_SPEED * frame) % (4 * math.pi)
+			local hop = (1 - math.cos(pet.Phase)) / 2 * HOP_HEIGHT * pet.Pace
+			local lean = CFrame.Angles((math.sin(pet.Phase) * NOD - LEAN) * pet.Pace, 0, math.sin(pet.Phase / 2) * SWAY * pet.Pace)
+			pet.Model:PivotTo(CFrame.new(moved + Vector3.new(0, BODY_HEIGHT + hop, 0)) * pet.Facing * lean)
 			if pet.Model.Parent ~= folder then
 				pet.Model.Parent = folder
 			end

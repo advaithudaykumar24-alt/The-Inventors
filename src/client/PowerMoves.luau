@@ -2,6 +2,9 @@
 -- For show only: the poses of the ten hero abilities of Shared/Simulation/Powers. It adds them to PlayerMoves,
 -- which explains how a move works. PlayerAnimator starts them. PowerEffects adds the light, smoke and giants.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Numbers = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Powers"):WaitForChild("Numbers"))
 local PlayerMoves = require(script.Parent:WaitForChild("PlayerMoves"))
 local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
 local PowerGuardian = require(script.Parent:WaitForChild("PowerGuardian"))
@@ -9,6 +12,7 @@ local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
 local smooth = R15Pose.smooth
+local mix = math.lerp
 
 type Pose = R15Pose.Pose
 
@@ -106,14 +110,6 @@ local SIGN: Pose = {
 	LeftUpperArm = limb(-1, 58, -2, 30), LeftLowerArm = bend(96), LeftHand = bend(24),
 	RightUpperLeg = limb(1, 14, 7), RightLowerLeg = knee(26), RightFoot = bend(12),
 	LeftUpperLeg = limb(-1, 14, 7), LeftLowerLeg = knee(26), LeftFoot = bend(12),
-}
--- On one knee with both palms on the ground.
-local PALMS: Pose = {
-	LowerTorso = body(38, 0, 0, 0, -1.05, 0.2), UpperTorso = body(36), Head = body(-40),
-	RightUpperLeg = limb(1, 122, 10), RightLowerLeg = knee(112), RightFoot = bend(16),
-	LeftUpperLeg = limb(-1, 28, 12), LeftLowerLeg = knee(112), LeftFoot = bend(-34),
-	RightUpperArm = limb(1, 116, 14), RightLowerArm = bend(4), RightHand = bend(70),
-	LeftUpperArm = limb(-1, 116, 14), LeftLowerArm = bend(4), LeftHand = bend(70),
 }
 -- Curled up, and then thrown open: the cloak breaks out.
 local CURL: Pose = {
@@ -335,6 +331,87 @@ local OPENED = with(DIP, { -- both arms on their way round, from the uppercut to
 	RightUpperArm = limb(1, -30, 98), RightLowerArm = bend(18), LeftUpperArm = limb(-1, -36, 84), LeftLowerArm = bend(24),
 })
 
+-- A real backflip: the arms go up, swing down and back with a deep squat, and pull the body up. The knees come to the
+-- chest, the body opens, and the legs take the landing. Then the fist goes into the ground with everything behind it.
+local ARMS_UP: Pose = {
+	LowerTorso = body(-4, 0, 0, 0, 0.02), UpperTorso = body(-14), Head = body(-10),
+	RightUpperLeg = limb(1, 2, 6), RightLowerLeg = knee(8), RightFoot = bend(2),
+	LeftUpperLeg = limb(-1, 2, 6), LeftLowerLeg = knee(8), LeftFoot = bend(2),
+	RightUpperArm = limb(1, 158, 12), RightLowerArm = bend(16), RightHand = bend(-8),
+	LeftUpperArm = limb(-1, 158, 12), LeftLowerArm = bend(16), LeftHand = bend(-8),
+}
+local LOAD: Pose = {
+	LowerTorso = body(36, 0, 0, 0, -0.85, 0.3), UpperTorso = body(24), Head = body(-36),
+	RightUpperLeg = limb(1, 98, 9), RightLowerLeg = knee(98), RightFoot = bend(36),
+	LeftUpperLeg = limb(-1, 98, 9), LeftLowerLeg = knee(98), LeftFoot = bend(36),
+	RightUpperArm = limb(1, -58, 16), RightLowerArm = bend(8), RightHand = bend(-24),
+	LeftUpperArm = limb(-1, -58, 16), LeftLowerArm = bend(8), LeftHand = bend(-24),
+}
+local EXTEND: Pose = { -- on the toes, as long as the body gets
+	LowerTorso = body(-10, 0, 0, 0, 0.22), UpperTorso = body(-18), Head = body(-6),
+	RightUpperLeg = limb(1, -12, 4), RightLowerLeg = knee(5), RightFoot = bend(-40),
+	LeftUpperLeg = limb(-1, -12, 4), LeftLowerLeg = knee(5), LeftFoot = bend(-40),
+	RightUpperArm = limb(1, 172, 7), RightLowerArm = bend(6), RightHand = bend(-10),
+	LeftUpperArm = limb(-1, 172, 7), LeftLowerArm = bend(6), LeftHand = bend(-10),
+}
+local KNEES_UP: Pose = {
+	LowerTorso = body(6), UpperTorso = body(8), Head = body(-16),
+	RightUpperLeg = limb(1, 74, 6), RightLowerLeg = knee(66), RightFoot = bend(-36),
+	LeftUpperLeg = limb(-1, 74, 6), LeftLowerLeg = knee(66), LeftFoot = bend(-36),
+	RightUpperArm = limb(1, 126, 12), RightLowerArm = bend(22), RightHand = bend(0),
+	LeftUpperArm = limb(-1, 126, 12), LeftLowerArm = bend(22), LeftHand = bend(0),
+}
+local TUCKED: Pose = { -- the hands hold the shins
+	LowerTorso = body(18), UpperTorso = body(36), Head = body(4),
+	RightUpperLeg = limb(1, 126, 13), RightLowerLeg = knee(136), RightFoot = bend(-30),
+	LeftUpperLeg = limb(-1, 126, 13), LeftLowerLeg = knee(136), LeftFoot = bend(-30),
+	RightUpperArm = limb(1, 62, 16), RightLowerArm = bend(48), RightHand = bend(18),
+	LeftUpperArm = limb(-1, 62, 16), LeftLowerArm = bend(48), LeftHand = bend(18),
+}
+local REACH_DOWN: Pose = { -- opens, looks for the ground, and reaches for it
+	LowerTorso = body(6), UpperTorso = body(14), Head = body(18),
+	RightUpperLeg = limb(1, 58, 9), RightLowerLeg = knee(40), RightFoot = bend(4),
+	LeftUpperLeg = limb(-1, 54, 9), LeftLowerLeg = knee(36), LeftFoot = bend(4),
+	RightUpperArm = limb(1, 48, 58), RightLowerArm = bend(24), RightHand = bend(-14),
+	LeftUpperArm = limb(-1, 48, 58), LeftLowerArm = bend(24), LeftHand = bend(-14),
+}
+local TOUCH: Pose = {
+	LowerTorso = body(16, 0, 0, 0, -0.2), UpperTorso = body(16), Head = body(-4),
+	RightUpperLeg = limb(1, 50, 12), RightLowerLeg = knee(50), RightFoot = bend(16),
+	LeftUpperLeg = limb(-1, 50, 12), LeftLowerLeg = knee(50), LeftFoot = bend(16),
+	RightUpperArm = limb(1, 66, 46), RightLowerArm = bend(20), RightHand = bend(-20),
+	LeftUpperArm = limb(-1, 66, 46), LeftLowerArm = bend(20), LeftHand = bend(-20),
+}
+local ABSORB: Pose = { -- the knees give, and the right side already winds up
+	LowerTorso = body(32, -14, 0, 0, -1, 0.1), UpperTorso = body(26, -18), Head = body(-34, 28),
+	RightUpperLeg = limb(1, 92, 17), RightLowerLeg = knee(108), RightFoot = bend(44),
+	LeftUpperLeg = limb(-1, 108, 17), LeftLowerLeg = knee(104), LeftFoot = bend(28),
+	RightUpperArm = limb(1, -34, 40), RightLowerArm = bend(56), RightHand = bend(0),
+	LeftUpperArm = limb(-1, 84, 12, 12), LeftLowerArm = bend(26), LeftHand = bend(-24),
+}
+local COCKED: Pose = { -- comes up over the ground, with the fist far behind the head
+	LowerTorso = body(4, -30, -4, 0, -0.35), UpperTorso = body(-12, -40, -8), Head = body(6, 58),
+	RightUpperLeg = limb(1, -2, 14), RightLowerLeg = knee(44), RightFoot = bend(24),
+	LeftUpperLeg = limb(-1, 58, 14), LeftLowerLeg = knee(56), LeftFoot = bend(2),
+	RightUpperArm = limb(1, 138, 42), RightLowerArm = bend(96), RightHand = bend(0),
+	LeftUpperArm = limb(-1, 92, 6, 16), LeftLowerArm = bend(10), LeftHand = bend(-30),
+}
+local FIST_DOWN: Pose = { -- on one knee, the whole body behind the fist
+	LowerTorso = body(36, 16, 0, 0, -1.05), UpperTorso = body(38, 26, 8), Head = body(-18, -34),
+	RightUpperLeg = limb(1, 26, 14), RightLowerLeg = knee(85), RightFoot = bend(-4),
+	LeftUpperLeg = limb(-1, 126, 20), LeftLowerLeg = knee(104), LeftFoot = bend(14),
+	RightUpperArm = limb(1, 96, 2), RightLowerArm = bend(3), RightHand = bend(0),
+	LeftUpperArm = limb(-1, -48, 58), LeftLowerArm = bend(30), LeftHand = bend(0),
+}
+local FIST_DEEP = with(FIST_DOWN, { -- and the shock goes through the shoulders
+	UpperTorso = body(46, 32, 11), Head = body(10, -30),
+	RightUpperArm = limb(1, 88, 6), RightLowerArm = bend(38), LeftUpperArm = limb(-1, -72, 56),
+})
+local FIST_LOOK = with(FIST_DOWN, { -- looks up at the forest, the fist still in the crater
+	UpperTorso = body(35, 20, 6), Head = body(-58, -24),
+	RightUpperArm = limb(1, 90, 4), RightLowerArm = bend(6), LeftUpperArm = limb(-1, -40, 60), LeftLowerArm = bend(44),
+})
+
 type Key = PoseFlow.Key
 -- PoseFlow runs a curve through these. The same pose twice doesn't stop: there the body coils deeper, or follows through.
 local RUSH: { Key } = { { At = 0, Pose = SPRINTER }, { At = 0.26, Pose = SPRINTER }, { At = 0.42, Pose = SKID }, { At = 0.56, Pose = SKID }, { At = 0.92, Pose = LOOSE } }
@@ -344,18 +421,65 @@ local EYES: { Key } = { { At = 0, Pose = CROSSED }, { At = 0.16, Pose = CROSSED 
 local WIRE: { Key } = { { At = 0, Pose = WHIP }, { At = 0.06, Pose = WHIP }, { At = 0.18, Pose = DRAGGED }, { At = 0.46, Pose = DRAGGED_ON }, { At = 0.8, Pose = DRAGGED }, { At = 1.2, Pose = DRAGGED_ON } }
 local STOMP: { Key } = { { At = 0, Pose = STEP }, { At = 0.09, Pose = HEEL_UP }, { At = 0.2, Pose = HEEL_UP }, { At = 0.28, Pose = HEEL_DOWN }, { At = 0.62, Pose = HEEL_DIVE }, { At = 1.05, Pose = HEEL_DOWN }, { At = 1.6, Pose = HEEL_DIVE } }
 local LAUNCH: { Key } = { { At = 0, Pose = HEEL_DOWN }, { At = 0.08, Pose = HEEL_DOWN }, { At = 0.2, Pose = DRILL }, { At = 0.54, Pose = DRILL }, { At = 0.76, Pose = STAR }, { At = 0.94, Pose = STAR }, { At = 1.3, Pose = FLOATS_UP }, { At = 1.7, Pose = FLOATS_UP } }
-local EMERGE: { Key } = { { At = 0, Pose = RAISED }, { At = 0.18, Pose = RAISED }, { At = 0.29, Pose = PALMS }, { At = 0.56, Pose = PALMS }, { At = 0.84, Pose = LIFT }, { At = 1.15, Pose = LIFT_HIGH }, { At = 1.6, Pose = LOOSE } }
 local BREAK_OUT: { Key } = { { At = 0, Pose = CURL }, { At = 0.16, Pose = CURL }, { At = 0.27, Pose = GREAT_ROAR }, { At = 0.5, Pose = ROAR_LEFT }, { At = 0.76, Pose = ROAR_RIGHT }, { At = 1.05, Pose = SPRINTER } }
 local APPEAR: { Key } = { { At = 0, Pose = HERO }, { At = 0.22, Pose = HERO }, { At = 0.55, Pose = ON_GUARD }, { At = 1, Pose = LOOSE } }
+-- A sign, curled up around it, and then burst apart into crows.
+local VANISH: { Key } = { { At = 0, Pose = SIGN }, { At = 0.14, Pose = CURL }, { At = 0.32, Pose = STAR }, { At = 0.7, Pose = CURL } }
 -- For the cutscenes. Their moments are in the Numbers of Simulation/Powers.
 local FOX_SCENE: { Key } = {
 	{ At = 0, Pose = LOOSE }, { At = 0.2, Pose = CURL }, { At = 0.54, Pose = CURL }, { At = 0.65, Pose = GREAT_ROAR }, { At = 0.92, Pose = ROAR_LEFT }, { At = 1.22, Pose = ROAR_RIGHT },
 	{ At = 1.46, Pose = ROAR }, { At = 1.72, Pose = BEAST }, { At = 2.02, Pose = BEAST_LOW }, { At = 2.4, Pose = SPRINTER },
 }
-local FOREST_SCENE: { Key } = {
-	{ At = 0, Pose = SIGN }, { At = 0.16, Pose = SIGN_ON }, { At = 0.31, Pose = SIGN }, { At = 0.45, Pose = RAISED }, { At = 0.54, Pose = RAISED }, { At = 0.63, Pose = PALMS }, { At = 1, Pose = PALMS },
-	{ At = 1.32, Pose = LIFT }, { At = 1.8, Pose = LIFT_HIGH }, { At = 2.6, Pose = LOOSE },
-}
+-- The flip and the fist of Deep Forest Emergence. begins is what comes before it, and ends what comes after.
+type Flip = { Leaves: number, Lands: number, High: number, Fist: number }
+local function getForest(flip: Flip, begins: { Key }, ends: { Key }): { Key }
+	local leaves, air, fist = flip.Leaves, flip.Lands - flip.Leaves, flip.Fist
+	local keys = table.clone(begins)
+	for _, key in {
+		{ At = leaves - 0.22 * air, Pose = LOAD }, { At = leaves - 0.12 * air, Pose = LOAD }, { At = leaves + 0.02 * air, Pose = EXTEND },
+		{ At = leaves + 0.2 * air, Pose = KNEES_UP }, { At = leaves + 0.38 * air, Pose = TUCKED }, { At = leaves + 0.64 * air, Pose = TUCKED },
+		{ At = leaves + 0.85 * air, Pose = REACH_DOWN }, { At = flip.Lands, Pose = TOUCH }, { At = mix(flip.Lands, fist, 0.36), Pose = ABSORB },
+		{ At = mix(flip.Lands, fist, 0.66), Pose = COCKED }, { At = fist - 0.02, Pose = FIST_DOWN }, { At = fist + 0.12, Pose = FIST_DEEP }, { At = fist + 0.5, Pose = FIST_LOOK },
+	} :: { Key } do
+		table.insert(keys, key)
+	end
+	for _, key in ends do
+		table.insert(keys, { At = fist + key.At, Pose = key.Pose })
+	end
+	return keys
+end
+local FOREST_SCENE = getForest(Numbers.Flips.Scene, { { At = 0, Pose = SIGN }, { At = 0.2, Pose = SIGN_ON }, { At = 0.48, Pose = ARMS_UP } }, { { At = 1, Pose = LIFT }, { At = 1.35, Pose = LIFT_HIGH }, { At = 2, Pose = LOOSE } })
+local EMERGE = getForest(Numbers.Flips.Plain, { { At = 0, Pose = with(ARMS_UP, { RightUpperArm = limb(1, 78, 16), LeftUpperArm = limb(-1, 78, 16) }) } }, { { At = 0.8, Pose = ON_GUARD }, { At = 1.2, Pose = LOOSE } })
+
+-- How far round a backflip is, from 0 to 1 of the time in the air. A long body turns slowly, and a tucked one fast.
+local ROUND_AT: { number } = { 0 }
+do
+	local STEPS, sum = 48, 0
+	for step = 1, STEPS do
+		local u = (step - 0.5) / STEPS
+		sum += 0.42 + 0.58 * smooth((u - 0.06) / 0.3) * (1 - smooth((u - 0.66) / 0.26))
+		ROUND_AT[step + 1] = sum
+	end
+	for index, value in ROUND_AT do
+		ROUND_AT[index] = value / sum
+	end
+end
+local FROM, TO = math.rad(9), math.rad(344) -- leans back as it leaves, and lands with the chest still forward
+local function getFlip(flip: Flip, now: number): (CFrame, number)
+	local air = (now - flip.Leaves) / (flip.Lands - flip.Leaves)
+	local u = math.clamp(air, 0, 1)
+	local at = u * (#ROUND_AT - 1)
+	local index = math.min(math.floor(at) + 1, #ROUND_AT - 1)
+	local turn = mix(FROM, TO, mix(ROUND_AT[index], ROUND_AT[index + 1], at - index + 1))
+	if air < 0 then
+		turn = FROM * smooth((now - flip.Leaves + 0.16) / 0.16)
+	elseif air > 1 then
+		turn = mix(TO, 2 * math.pi, smooth((now - flip.Lands) / 0.26))
+	end
+	-- It drifts back a little, and the punch brings him forward again.
+	local back = 1.1 * smooth(air) * (1 - smooth((now - mix(flip.Lands, flip.Fist, 0.5)) / (0.5 * (flip.Fist - flip.Lands))))
+	return CFrame.new(0, flip.High * 4 * u * (1 - u), back) * CFrame.Angles(turn, 0, 0), smooth((now - flip.Leaves + 0.04) / 0.08) * (1 - smooth((now - flip.Lands + 0.04) / 0.08))
+end
 local GUARDIAN_SCENE: { Key } = {
 	{ At = 0, Pose = BOWED }, { At = 0.56, Pose = BOWED }, { At = 0.84, Pose = RISEN }, { At = 1.3, Pose = twist(RISEN, 22, -8) }, { At = 1.8, Pose = ON_GUARD }, { At = 2.56, Pose = COMMAND },
 	{ At = 2.7, Pose = COMMAND }, { At = 2.9, Pose = STRIKE }, { At = 3.3, Pose = STRIKE_ON }, { At = 4.1, Pose = ON_GUARD }, { At = 5, Pose = FIST_BACK },
@@ -374,11 +498,12 @@ end
 local ROUND = PowerGuardian.Beat * #PowerGuardian.Chain
 
 -- spin: how they turn as a whole at a moment.
-local function add(name: string, time: number, fadeIn: number, fadeOut: number, keys: { Key }, spin: ((number) -> CFrame)?)
+local function add(name: string, time: number, fadeIn: number, fadeOut: number, keys: { Key }, spin: ((number) -> CFrame)?, hands: number?)
 	PlayerMoves.add(name, {
 		Time = time,
 		FadeIn = fadeIn,
 		FadeOut = fadeOut,
+		Hands = hands,
 		Look = function(now)
 			local pose = PoseFlow.get(keys, now)
 			PoseFlow.liven(pose, now, 0.7)
@@ -392,7 +517,7 @@ add("RescueRush", 0.92, 0.06, 0.36, RUSH)
 -- A whole turn into the punch.
 add("ChakraPunch", 1, 0.06, 0.4, PUNCH, function(now)
 	return CFrame.Angles(0, FULL * smooth(now / 0.19), 0)
-end)
+end, 1)
 -- Three turns around their own length, and then wide open.
 add("CloneBoost", 1.25, 0.06, 0.4, BOOST, function(now)
 	return CFrame.Angles(0, -3 * FULL * smooth((now - 0.08) / 0.5), 0)
@@ -409,11 +534,26 @@ end)
 add("StompLaunch", 1.7, 0.04, 0.45, LAUNCH, function(now)
 	return CFrame.Angles(0, -4 * FULL * smooth((now - 0.1) / 0.62), 0)
 end)
-add("DeepForest", 1.55, 0.08, 0.42, EMERGE)
+for name, flip in { DeepForest = Numbers.Flips.Plain, DeepForestScene = Numbers.Flips.Scene } :: { [string]: Flip } do
+	local isScene = name == "DeepForestScene"
+	local keys = if isScene then FOREST_SCENE else EMERGE
+	PlayerMoves.add(name, {
+		Time = flip.Fist + (if isScene then 2 else 1.1),
+		FadeIn = if isScene then 0.12 else 0.08,
+		FadeOut = 0.45,
+		Hands = 1, -- the fist
+		Look = function(now)
+			local spin, floats = getFlip(flip, now)
+			local pose = PoseFlow.get(keys, now)
+			PoseFlow.liven(pose, now, 0.4)
+			return { Pose = pose, Spin = spin, Floats = floats }
+		end,
+	})
+end
 add("NineTailsRampage", 1.05, 0.08, 0.3, BREAK_OUT)
+add("CrowSubstitution", 0.75, 0.05, 0.12, VANISH)
 add("CrowsBack", 0.95, 0.01, 0.4, APPEAR)
 add("NineTailsRampageScene", 2.4, 0.12, 0.28, FOX_SCENE)
-add("DeepForestScene", 2.6, 0.12, 0.45, FOREST_SCENE)
 add("PerfectSusanooScene", 4.7, 0.14, 0.5, GUARDIAN_SCENE)
 -- In the heart of the guardian: they fight in the air, and it does the same.
 PlayerMoves.add("PerfectSusanoo", {

@@ -243,8 +243,8 @@ USES.DeepForest = function(me: Me, ability: any): boolean
 		return false
 	end
 	local path = Places.getPath(me.Player, me.Root.Position, Probe.getParams(me.Root))
-	local wait = if me.Scene > 0 then Numbers.Bursts.DeepForest else 0
-	if not path or not Roots.grow(me.Player, path, me.Now + wait, me.Scene - wait + ability.Time * me.More) then
+	local wait = (if me.Scene > 0 then Numbers.Flips.Scene else Numbers.Flips.Plain).Fist
+	if not path or not Roots.grow(me.Player, path, me.Now + wait, math.max(me.Scene, wait) - wait + ability.Time * me.More) then
 		return false
 	end
 	if me.Scene > 0 then

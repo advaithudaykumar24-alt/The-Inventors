@@ -722,7 +722,7 @@ Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-ab
 - `Shared/Simulation/Powers` moves the player, on the server and the device. `PowerState` keeps what happens, in attributes that start with `Pw` on the `Humanoid`. `Places` finds ledges and safe places, and `Roots` makes the path.
 - **Hazards that they clear:** spinning bars, toads, the Lantern Maw, and the beams of World 2.
 - **On the device:** `PowerMoves` has the poses, `PowerEffects` the effects, `PowerRoots` the path, `PowerFocus` what Byakugan Focus shows, `PowerSounds` the sounds, and `PowerScreen` the impact frames. Low graphics turns the effects off, so the guardian can't be seen then either.
-- **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
+- **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to a little over 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
   - **The run timer and the Lantern Maw stand still meanwhile,** and the scene doesn't count for the best time.
   - A new screen on the game's HUD has to go in the list `HUD` there, or it shows on top of the scene.
 - **The guardian** (`Client/PowerGuardian`) hits with its whole body, in a chain without a stop: right claw, left claw, one claw from below, and both fists from above. The end of each hit is the start of the next. The stances are in `CLAW`, `RISE` and `SLAM`, and the order and times in `CHAIN`. The player inside does the same.
@@ -736,6 +736,20 @@ Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-ab
   - Flying straight ahead for 331 studs with two heroes, over the high roofs.
   - Both switches in Settings with real clicks, and a delivery with the abilities in the slots (the test moved the player to the safe zone).
 - **Not tested:** the sounds by ear, equipping them in the Heroes menu after the last changes, the last change to the fox's first pose by eye, whole runs, other worlds, reduced motion, a controller, touch, two or more players, a real phone, and the published game.
+
+##### The backflip of Deep Forest Emergence
+
+Asked for by AsianPo, built by AsianPo's Claude (`forest-backflip`). **In the live place since 2026-12-26 (version 317), not published yet.** Where it differs from the notes above, this is newer.
+
+- **The Wood Ninja's ability is a real backflip now, and then a punch into the ground.** He swings his arms, jumps off, tucks, opens, lands in a deep squat, winds up and punches. The forest breaks out when the fist hits.
+- **The moments** are in `Flips` in `Simulation/Powers/Numbers`: when he leaves the ground and lands, how high he goes, and the fist. `PowerMoves`, `PowerEffects` and the path of roots follow them. The film (`PowerScene`) and the sounds (`PowerSounds`) have their own times, so change those too.
+- **The cutscene takes 4.1 seconds** instead of 2.2, with a second in the air. The run timer still stands still meanwhile. Without the cutscene the punch comes after 1.46 seconds, so the roots also start that much later.
+- **For show only:** the player's real character stays on the ground. `Floats` in a move of `PlayerMoves` says when no foot has to stand on the ground.
+- **Someone who carries heroes punches with the right arm** and holds the hero in the left one, also with Chakra Punch. `Hands` in a move says how many hands it needs, and `PlayerAnimator` passes it on to `CarryPose`. That script still has one line of someone else in the live place, so don't copy it from here.
+- **Measured by calculation:** the feet stay on the ground, the fist goes about 0.2 studs into it, and no frame stands still.
+- **Tested by Claude in the live place with one player,** with real keys, on video and without script errors: the cutscene with one carried hero, and the short version without heroes. After that, only the light pillar of the short version was moved, so it no longer hides the punch. That wasn't looked at again.
+- **Fixed after AsianPo reported that this cutscene didn't work:** `PowerMoves` had no move for Crow Substitution. So after using it once, `PlayerAnimator` gave an error in every frame until the player respawned, and no move showed any more. The crow has a move now, and `PlayerMoves.start` only warns when a move is missing. **Every ability in `Config.Abilities` needs a move with its id, and `Scene` behind it for its cutscene.** Tested by Claude in the live place with real keys and AsianPo's own slots: the crow, then the whole cutscene, then Heavenly Stomp, without script errors.
+- **Not tested:** the sounds by ear, several carried heroes, Chakra Punch with a hero from the front, two or more players, low graphics, reduced motion, a real phone, and the published game.
 
 #### Going home ends every move
 
@@ -781,6 +795,22 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-abilities`, #130). **In t
   - All ten abilities with real keys, on video. The guardian's whole chain, and a full flight of 10 seconds over the trap doors of Stage 10 with one hero, who was still there at the end of it.
   - Double jump, dash, Speed Rush, slide, a trick and Thunder Dash on video. The stance into running, jumping, landing and dashing, and picking up a hero. In the stance both feet stay within 0.05 studs of the floor, at 59 frames per second.
 - **Not tested:** the other parkour moves by eye (only by calculation), the stance with other avatars, on slopes and on moving platforms, several players, low graphics, reduced motion, a real phone, and the published game.
+
+##### Smooth from one move to the next
+
+Asked for by AsianPo, built by AsianPo's Claude (`smooth-moves`, on top of `forest-backflip`). **In the live place since 2026-12-26 (version 321), not published yet.** For show only: speeds, jumps and what players bump into haven't changed.
+
+- **`Client/PoseGlide`** is the last step before a pose is put on a player. A move used to cut into the next one within 0.04 to 0.1 seconds, which looked like a snap. Now each joint goes on the way it was going and eases into the new pose, with a little follow-through. Calm movement stays exactly as it was drawn, without delay. `LIMIT`, `PULL` and `CALM` at the top say how soft it is.
+  - New moves get this by themselves. It comes before the feet are put on the ground, and before `CarryPose`.
+- **Heroes who leave a player's arms,** after a delivery or a fall: the arms come down in 0.36 seconds instead of in one frame (`letGo` in `CarryPose`).
+- **The squad** runs with a lean, a twist and arms that come later. It jumps in long strides, gives way when it lands, leans into turns, and cheers with both arms up at the end (`SquadRun`).
+- **Followers** hop in round curves, and lean and sway while they run. `Pets` is SenzTenBoi's, who was told on #2. Its live version has lines for the Yen above their heads that aren't in this branch, and so does `CarryPose` for bigger stacks. So don't copy either from here.
+- **Measured by calculation,** 58 moves and changes between them at 60 frames per second: joints that jump 30 degrees or more in one frame went from 149 to 13, and hard jolts from 1,373 to 71. Hits are as fast as before. Hands stay within 0.01 studs of bars and ropes once they hold them. The eight hero idles were already smooth, so they haven't changed.
+- **Tested by Claude in the live place with one player,** with real keys, on video and without script errors:
+  - Stance, dash, running, double jump, a trick, slide and Heavenly Stomp: no jumps and no frozen frame in 664 frames, at 60 frames per second.
+  - With two heroes: the whole cutscene of Deep Forest Emergence, running, a double jump, and losing them in a fall. 56 frames per second.
+  - Two followers, and a real squad of three on Stage 10 for about 9 seconds.
+- **Not tested:** the squad's landing, cheer and fall by eye, the other parkour moves and abilities by eye (only by calculation), a real delivery, several players, low graphics, reduced motion, a real phone, and the published game.
 
 ### The hero squad
 
