@@ -15,6 +15,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
 local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
+local AncientCard = require(script.Parent:WaitForChild("AncientCard"))
 local FoxCard = require(script.Parent:WaitForChild("FoxCard"))
 local ForestCard = require(script.Parent:WaitForChild("ForestCard"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
@@ -34,7 +35,7 @@ local GAMEPAD_KEYS = { "L1", "R1", "Y" }
 
 -- Heroes with a living picture instead of a model, the same one as on their card after a delivery. It reacts to the
 -- pointer, and to their ability.
-local LIVING: { [string]: typeof(FoxCard.dress) } = { GearGuardian = FoxCard.dress, RootQueen = ForestCard.dress :: any }
+local LIVING: { [string]: typeof(FoxCard.dress) } = { GearGuardian = FoxCard.dress, RootQueen = ForestCard.dress :: any, MoonlitMaster = AncientCard.dress :: any }
 
 type Slot = {
 	Button: TextButton,

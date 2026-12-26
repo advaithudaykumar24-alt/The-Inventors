@@ -878,6 +878,19 @@ Asked for by AsianPo, built by AsianPo's Claude (`normal-idle-living-hotbar`, on
   - The hotbar by eye, hovering over both pictures, and both abilities. 54 to 59 frames per second.
 - **Not tested:** a full sprint and slow walking by eye (only by calculation), the new steps with several heroes, other avatars, slopes, two or more players, low graphics and reduced motion with the new pictures, five slots, a real phone, and the published game.
 
+##### The Ancient Ninja's living card
+
+Asked for by AsianPo, built by AsianPo's Claude (`ancient-ninja-card`, on top of `stats-levels-tutorial`). **In the live place since 2026-12-26 (version 331), not published yet.**
+
+- **`Client/AncientEye`** is the eye inside: pale violet from corner to corner, a small black pupil, and four thin rings around it at equal distances. It has a thick black eyelid, and long, thick black hair hangs over it (AsianPo's request). It is drawn from frames and not from a picture, so it is sharp at every size. Keep the middle free of hair, or the rings can't be seen.
+- **`Client/AncientCard`** is the frame: violet spirit fire, ripples, stones that circle the card, and a light that runs around the edge. When the pointer is on it, or his ability is used, there are impact frames, a shock ring and lightning.
+- It shows on his card after a delivery and in the hotbar, like those of the Raging Fox and the Wood Ninja. SenzTenBoi's cutscene for him (`AncientScene`, only in the live place) hasn't changed, and still comes first.
+- Only the card was made. The face of his 3D model is as it was.
+- **In this branch,** `RevealScenes` still has his first scene. The live one is newer, so don't copy it from here.
+- **Tested by Claude in the live place with one player,** without script errors: a delivery that was only shown, with the cutscene and then the card beside a normal one. Hovering on a big test card, on video. Perfect Susanoo with the real key on the course: the picture in the hotbar reacts once the cutscene is over. A simulated iPhone 7, and low graphics through the menu, where it holds still. 43 frames per second in town.
+- **Good to know:** Perfect Susanoo and Deep Forest Emergence only work on a course. In town and at the stand, nothing happens and nothing tells the player why.
+- **Not tested:** a real delivery of him, clicking his card away, reduced motion, a controller, two or more players, a real phone, and the published game.
+
 ### The hero squad
 
 Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.
