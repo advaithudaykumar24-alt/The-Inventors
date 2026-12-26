@@ -484,7 +484,7 @@ local function addOddsBoard(parent: Instance, x: number): TextLabel
 	label.BackgroundTransparency = 1
 	label.TextSize = 44
 	label.RichText = true
-	SignLook.paint(label, true) -- every rarity has its own colour
+	SignLook.paint(label, board.Color, true) -- every rarity has its own colour
 	label.Parent = gui
 	gui.Parent = board
 	SignLook.frame(board, "Odds", board.CFrame * CFrame.Angles(0, math.pi, 0))

@@ -150,6 +150,7 @@ return function(parent: Instance, place: CFrame)
 	local title = core(V(9.4, 2.3, 0.05), C(0, BOARD + 0.74, BOARD_FRONT))
 	local status = core(V(9.4, 1.05, 0.05), C(0, BOARD - 1.46, BOARD_FRONT))
 	title.Name, status.Name = "Title", "Status"
+	title.Color, status.Color = LACQUER, LACQUER -- the letters go by this
 	title.CanCollide, status.CanCollide = false, false
 	addSign(title, "PVP")
 	addSign(status, "COMING SOON")

@@ -77,7 +77,7 @@ local function buildStand(plot: MapBuilder.Plot): Stand
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.RichText = true
-	SignLook.paint(label, true) -- the price is yellow
+	SignLook.paint(label, board.Color, true) -- the price is yellow
 	label.Parent = gui
 	gui.Parent = board
 	SignLook.frame(board, "Unlock", board.CFrame * CFrame.Angles(0, math.pi, 0))
