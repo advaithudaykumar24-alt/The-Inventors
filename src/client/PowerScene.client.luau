@@ -203,7 +203,7 @@ local function setHud(isShown: boolean)
 	end
 end
 
-type Now = { Id: string, Film: Film, Long: number, Facing: CFrame, Start: CFrame, View: number, HasTitle: boolean, Params: RaycastParams }
+type Now = { Id: string, Film: Film, Long: number, Facing: CFrame, Start: CFrame, View: number, HasTitle: boolean, Params: RaycastParams, Place: Vector3? }
 local filming: Now? = nil
 local seen = 0 -- when the last film began
 
@@ -218,6 +218,9 @@ local function stop(isDone: boolean)
 		camera.CameraType = Enum.CameraType.Custom
 		FilmTurn.release()
 		camera.FieldOfView = now.View
+		if not isDone and now.Place then
+			camera.CFrame = now.Start + now.Place -- or it goes on looking up from under the floor
+		end
 		if isDone then
 			CameraKick.play(now.Id, 0)
 		end
@@ -339,6 +342,7 @@ local function step(deltaTime: number)
 				local age = time() - at
 				setHud(false)
 				FilmTurn.hold()
+				filming.Place = root.Position
 				film(filming, root.Position, age)
 				if not filming.HasTitle and age >= filming.Film.Title then
 					filming.HasTitle = true

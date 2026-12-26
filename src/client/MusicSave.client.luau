@@ -1,11 +1,12 @@
 --!strict
 -- Remembers the player's music settings between visits. The server keeps them in the save and
--- shows them as attributes. This applies them after joining, and sends every change.
+-- shows them as attributes of the player's folder Display. This applies them after joining, and sends every change.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Display = require(Shared:WaitForChild("Display"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Music = require(script.Parent:WaitForChild("Music"))
 
@@ -19,13 +20,14 @@ local MAX_TRIES = 5
 local firstChoice, firstVolume = Music.getChoice(), Music.getVolume()
 Music.setOn("Lobby", false)
 Music.setOn("Run", false)
-while player:GetAttribute("Yen") == nil do
-	player:GetAttributeChangedSignal("Yen"):Wait()
+local display = Display.of(player) :: Folder
+while display:GetAttribute("Loaded") == nil do
+	display:GetAttributeChangedSignal("Loaded"):Wait()
 end
 
 -- Anything the player changed while waiting wins. Returns whether they changed something.
 local function applySave(): boolean
-	local choice, volume = player:GetAttribute("MusicChoice"), player:GetAttribute("MusicVolume")
+	local choice, volume = display:GetAttribute("MusicChoice"), display:GetAttribute("MusicVolume")
 	local lobbyOn, runOn = Music.isOn("Lobby"), Music.isOn("Run")
 	local changed = lobbyOn or runOn or Music.getVolume() ~= firstVolume or Music.getChoice() ~= firstChoice
 	if type(volume) == "number" and Music.getVolume() == firstVolume then
@@ -35,16 +37,16 @@ local function applySave(): boolean
 	if type(choice) == "string" and Music.getChoice() == firstChoice and table.find(Sounds.Lobby, choice) then
 		Music.choose(choice)
 	end
-	Music.setOn("Lobby", lobbyOn or player:GetAttribute("MusicLobby") ~= false)
-	Music.setOn("Run", runOn or player:GetAttribute("MusicRun") ~= false)
+	Music.setOn("Lobby", lobbyOn or display:GetAttribute("MusicLobby") ~= false)
+	Music.setOn("Run", runOn or display:GetAttribute("MusicRun") ~= false)
 	return changed
 end
 
 local function isSaved(): boolean
-	return player:GetAttribute("MusicChoice") == Music.getChoice()
-		and player:GetAttribute("MusicVolume") == Music.getVolume()
-		and player:GetAttribute("MusicLobby") == Music.isOn("Lobby")
-		and player:GetAttribute("MusicRun") == Music.isOn("Run")
+	return display:GetAttribute("MusicChoice") == Music.getChoice()
+		and display:GetAttribute("MusicVolume") == Music.getVolume()
+		and display:GetAttribute("MusicLobby") == Music.isOn("Lobby")
+		and display:GetAttribute("MusicRun") == Music.isOn("Run")
 end
 
 -- Sends until the server has it, because a request too soon after another one is ignored.

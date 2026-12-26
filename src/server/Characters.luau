@@ -58,8 +58,8 @@ local function isR15(player: Player): boolean
 end
 
 -- Roblox joins these bodies with AnimationConstraints, which scripts can't pose while a frame is drawn.
--- The older Motor6D can, so every joint becomes one. Client/PlayerAnimator moves them. Without the
--- BallSocketConstraints, players who die fall apart, as they always did in this game.
+-- The older Motor6D can, so every joint becomes one. Client/PlayerAnimator moves them. Players who
+-- die don't fall apart: Client/Faint lets them fall over.
 local function useMotors(character: Model, humanoid: Humanoid)
 	humanoid.RequiresNeck = false -- or they would die while it is being replaced
 	for _, item in character:GetDescendants() do

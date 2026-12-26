@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Display = require(ReplicatedStorage.Shared.Display)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
@@ -52,6 +53,7 @@ type Delivery = {
 }
 
 local CHECK_INTERVAL = 0.1
+local WARN_INTERVAL = 10 -- seconds between two warnings about the same player
 local DASH_ROOM = 6 -- studs per second that dashes can add, on average
 local TOP_SPEED = 40 -- of ziplines and swings, however many heroes someone carries
 local TRIP_TIME = 1.1 -- seconds after a trip before heroes can be picked up again
@@ -161,16 +163,24 @@ local function getLuck(delivery: Delivery): number
 	return math.min(HeroRolls.modifierChance(1 - left / delivery.RunTime) * EventService.getLuck(), 1)
 end
 
--- Attributes are display copies for the client. The delivery table is the truth.
+-- Attributes are display copies for the client. The delivery table is the truth. An attribute that doesn't fit any more
+-- is an error, and that must never stop a run or a fall in the middle.
+local function show(player: Player, name: string, value: any)
+	local isOk, problem = pcall(player.SetAttribute, player, name, value)
+	if not isOk then
+		warn(`Could not show {name} of {player.UserId}: {problem}`)
+	end
+end
+
 local function showStack(player: Player, delivery: Delivery?)
-	player:SetAttribute("StackCount", if delivery then #delivery.Stack else 0)
-	player:SetAttribute("StackReward", if delivery then getReward(player, delivery) else 0)
-	player:SetAttribute("ModifierChance", if delivery then getLuck(delivery) else nil)
-	player:SetAttribute("RunEndsAt", if delivery then delivery.EndsAt else nil)
-	player:SetAttribute("Carrying", if delivery then true else nil) -- never who it is
+	show(player, "Carrying", if delivery then true else nil) -- never who it is
+	show(player, "StackCount", if delivery then #delivery.Stack else 0)
+	show(player, "RunEndsAt", if delivery then delivery.EndsAt else nil)
+	show(player, "StackReward", if delivery then getReward(player, delivery) else 0)
+	show(player, "ModifierChance", if delivery then getLuck(delivery) else nil)
 	local isRescue = delivery ~= nil and delivery.Rescue ~= nil
-	player:SetAttribute("StyleFrom", if delivery and not isRescue then delivery.Points else nil) -- for Client/ParkourHud
-	player:SetAttribute("RescueTime", if delivery and isRescue then delivery.RunTime else nil) -- for StackClient
+	Display.set(player, "StyleFrom", if delivery and not isRescue then delivery.Points else nil) -- for Client/ParkourHud
+	Display.set(player, "RescueTime", if delivery and isRescue then delivery.RunTime else nil) -- for StackClient
 end
 
 local function stopCarrying(player: Player): Delivery?
@@ -574,7 +584,7 @@ local function checkPlayer(player: Player)
 		delivery.LastScene = sceneAt
 		delivery.EndsAt += scene
 		delivery.PickedAt += scene
-		player:SetAttribute("RunEndsAt", delivery.EndsAt)
+		show(player, "RunEndsAt", delivery.EndsAt)
 	end
 
 	-- Not for the boxes of a squad: a rescue starts in the middle of the course.
@@ -690,6 +700,25 @@ local function checkPlayer(player: Player)
 	end
 end
 
+-- One mistake for one player must never stop this for everybody: then nobody would be sent home any more. Whatever goes
+-- wrong, a fall still ends the run and leads home.
+local warnedAt: { [Player]: number } = {}
+local function checkSafely(player: Player)
+	local isOk, problem = xpcall(checkPlayer, debug.traceback, player)
+	if isOk then
+		return
+	end
+	if os.clock() - (warnedAt[player] or -WARN_INTERVAL) >= WARN_INTERVAL then
+		warnedAt[player] = os.clock()
+		warn(`Checking {player.UserId} went wrong: {problem}`)
+	end
+	local _, _, root = getLivingCharacter(player)
+	if root and (root.Position.Y < Config.FallHeight or MapBuilder.isBesideCourse(root.Position)) then
+		pcall(fail, player)
+		pcall(IslandService.sendHome, player)
+	end
+end
+
 local function updateMovement(player: Player)
 	local _, humanoid = getLivingCharacter(player)
 	if humanoid then
@@ -748,12 +777,13 @@ function CarryService.start(map: MapBuilder.Map)
 	Players.PlayerRemoving:Connect(function(player)
 		stopCarrying(player)
 		lastPickup[player] = nil
+		warnedAt[player] = nil
 	end)
 
 	task.spawn(function()
 		while true do
 			for _, player in Players:GetPlayers() do
-				checkPlayer(player)
+				checkSafely(player)
 			end
 			task.wait(CHECK_INTERVAL)
 		end

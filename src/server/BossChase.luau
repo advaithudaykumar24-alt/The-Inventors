@@ -1,13 +1,14 @@
 --!strict
 -- The Lantern Maw, the boss of the last stage of the Ninja Village. It follows a player who carries heroes, and
 -- CarryService asks here whether it has caught them. It is only a number: how many studs along the course it is.
--- Client/BossClient draws it from these attributes of the player:
+-- Client/BossClient draws it from these attributes of the player's folder Display:
 -- BossAt (where it is, nothing without a chase) and BossBite (when it caught them, in server time).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Display = require(ReplicatedStorage.Shared.Display)
 local PowerState = require(ReplicatedStorage.Shared.Simulation.PowerState)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
 local Toad = require(ReplicatedStorage.Shared.Simulation.Toad)
@@ -30,7 +31,7 @@ local chases: { [Player]: Chase } = {}
 function BossChase.clear(player: Player)
 	if chases[player] then
 		chases[player] = nil
-		player:SetAttribute("BossAt", nil)
+		Display.set(player, "BossAt", nil)
 	end
 end
 
@@ -76,12 +77,12 @@ function BossChase.step(player: Player, root: BasePart, level: number, stage: nu
 	end
 	if along - chase.At < Numbers.Reach then
 		BossChase.clear(player)
-		player:SetAttribute("BossBite", Workspace:GetServerTimeNow())
+		Display.set(player, "BossBite", Workspace:GetServerTimeNow())
 		return true
 	end
 	if now - chase.ShownAt >= SHOW_TIME then
 		chase.ShownAt = now
-		player:SetAttribute("BossAt", math.round(chase.At * 10) / 10)
+		Display.set(player, "BossAt", math.round(chase.At * 10) / 10)
 	end
 	return false
 end

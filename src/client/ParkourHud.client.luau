@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Display = require(Shared:WaitForChild("Display"))
 local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
@@ -40,6 +41,7 @@ local RANKS: { Look } = {
 local FLOW_LOW, FLOW_HIGH, FLOW_BURST = Color3.fromHex("54beff"), Color3.fromHex("ffbe38"), Color3.fromHex("ff5c74")
 
 local player = Players.LocalPlayer
+local display = Display.of(player) :: Folder
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ParkourHud"
@@ -295,7 +297,7 @@ RunService.PreRender:Connect(function(deltaTime)
 		local state = Parkour.look(humanoid)
 		showCombo(state, now)
 		showFlow(state.Flow, time(), deltaTime)
-		local from = player:GetAttribute("StyleFrom")
+		local from = display:GetAttribute("StyleFrom")
 		if isRun and type(from) == "number" then
 			local rank = Parkour.getRank(state.Score + state.Combo.Z - from)
 			if rank ~= shownRank then
@@ -308,7 +310,7 @@ RunService.PreRender:Connect(function(deltaTime)
 			activeUntil = math.max(activeUntil, now + 0.6)
 		end
 	end
-	local hasStyle = isRun and not player:GetAttribute("RescueTime") -- the squad's boxes don't pay
+	local hasStyle = isRun and not display:GetAttribute("RescueTime") -- the squad's boxes don't pay
 	letter.Visible, word.Visible, bonus.Visible = hasStyle, hasStyle, hasStyle
 	for index = #lines, 1, -1 do
 		local line = lines[index]

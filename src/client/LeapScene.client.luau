@@ -132,7 +132,8 @@ local function stop()
 		FilmTurn.release()
 		if film then
 			camera.FieldOfView = film.View
-			if film.HasLanded then
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if film.HasLanded or (humanoid and humanoid.Health <= 0) then
 				camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, film.Look)
 			end
 		end

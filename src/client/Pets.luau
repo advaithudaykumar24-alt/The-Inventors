@@ -1,12 +1,14 @@
 --!strict
 -- Small copies of fighters that follow each player. The server says who follows in the
--- player's Pet1 to Pet5 attributes, and every device draws them for itself, so they move
+-- attributes Pet1 to Pet5 of the player's folder Display, and every device draws them for itself, so they move
 -- smoothly and cost the server nothing. They can't touch, push or block anything.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
 
 local SCALE = 0.4
 local BODY_HEIGHT = 3 * SCALE -- from a pet's feet to the middle of its body
@@ -59,10 +61,14 @@ local function rebuild(player: Player)
 	if latest[player] ~= mine then
 		return
 	end
+	local display = player:FindFirstChild("Display")
+	if not display then
+		return -- they left
+	end
 	local models: { Model } = {}
 	local pictures = ReplicatedStorage:WaitForChild("FighterPictures")
 	for index = 1, #PLACES do
-		local name = player:GetAttribute(`Pet{index}`)
+		local name = display:GetAttribute(`Pet{index}`)
 		if type(name) == "string" then
 			-- The model of a new modifier can arrive just after the attribute.
 			local source = pictures:WaitForChild(name, 10)
@@ -161,8 +167,12 @@ local function draw(deltaTime: number)
 end
 
 local function onPlayerAdded(player: Player)
+	local display = Display.of(player)
+	if not display then
+		return
+	end
 	for index = 1, #PLACES do
-		player:GetAttributeChangedSignal(`Pet{index}`):Connect(function()
+		display:GetAttributeChangedSignal(`Pet{index}`):Connect(function()
 			rebuild(player)
 		end)
 	end

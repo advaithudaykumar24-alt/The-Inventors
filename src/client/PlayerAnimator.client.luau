@@ -5,6 +5,7 @@
 --   2. PlayerMoves: a double jump, a dash, a glide and the other abilities
 --   3. ParkourPoses: vaults, wall runs, slides, tricks and the rest of the parkour
 --   4. CarryPose: the crouch of someone who carries heroes, and where the heroes and their box are
+-- Someone who died goes down with Faint instead, until they are back.
 -- PoseGlide makes the changes between all of these smooth, before the feet are put on the ground.
 -- AbilityEffects and ParkourEffects add light and dust to the moves, and CameraKick moves the player's own
 -- camera.
@@ -27,6 +28,7 @@ local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour"
 local AbilityEffects = require(script.Parent:WaitForChild("AbilityEffects"))
 local CameraKick = require(script.Parent:WaitForChild("CameraKick"))
 local CarryPose = require(script.Parent:WaitForChild("CarryPose"))
+local Faint = require(script.Parent:WaitForChild("Faint"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local ParkourEffects = require(script.Parent:WaitForChild("ParkourEffects"))
 local ParkourPoses = require(script.Parent:WaitForChild("ParkourPoses"))
@@ -75,6 +77,8 @@ type Someone = {
 	Air: number, -- seconds since they stood on something
 	Rush: number, -- how much of a Speed Rush shows, from 0 to 1
 	RushUntil: number, -- in os.clock()
+	Fallen: number, -- seconds since they died
+	Facing: Vector3, -- where they looked then
 }
 
 local people: { [Model]: Someone } = {}
@@ -132,6 +136,8 @@ local function meet(owner: Player, character: Model): Someone?
 		Air = 0,
 		Rush = 0,
 		RushUntil = 0,
+		Fallen = 0,
+		Facing = Vector3.zAxis,
 	}
 end
 
@@ -396,6 +402,26 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 	posed[someone] = true
 end
 
+-- They died or reset. Their real character stays up, and the body on it falls over.
+local function faint(someone: Someone, deltaTime: number)
+	local root, body = someone.Root, someone.Body
+	if someone.Fallen == 0 then
+		local ahead = root.CFrame.LookVector * flat
+		someone.Facing = if ahead.Magnitude > 0.1 then ahead.Unit else Vector3.zAxis
+		someone.RushUntil = 0
+		PlayerMoves.clear(someone.Moves)
+	end
+	someone.Fallen += deltaTime
+	local still: Locomotion.Senses = { Velocity = Vector3.zero, Facing = root.CFrame, InAir = false, Rise = 0, Rush = 0 }
+	local pose = if hasClips then Locomotion.step(someone.Walker, still, deltaTime) else R15Pose.read(body)
+	Faint.apply(pose, someone.Fallen)
+	PoseGlide.apply(someone.Glide, pose, deltaTime)
+	Faint.lay(someone.Character, root, body, pose, Faint.getHome(root, body, someone.Facing))
+	CarryPose.apply(someone.Character, root, body, pose, deltaTime, 1, 2)
+	R15Pose.put(body, pose)
+	posed[someone] = true
+end
+
 local function putBack()
 	for someone in posed do
 		R15Pose.putBack(someone.Body)
@@ -416,10 +442,14 @@ RunService:BindToRenderStep("PlayerAnimator", Enum.RenderPriority.Character.Valu
 			continue
 		end
 		local someone = people[character] or meet(owner, character)
-		if not someone or someone.Humanoid.Health <= 0 or not someone.Root:IsDescendantOf(character) then
+		if not someone or not someone.Root:IsDescendantOf(character) then
 			continue
 		end
 		people[character], here[character] = someone, true
+		if someone.Humanoid.Health <= 0 then
+			faint(someone, deltaTime)
+			continue
+		end
 		local isNear = camera ~= nil and (camera.CFrame.Position - someone.Root.Position).Magnitude <= DRAW_DISTANCE
 		animate(owner, someone, deltaTime, isNear, isNear and not isCalm)
 	end

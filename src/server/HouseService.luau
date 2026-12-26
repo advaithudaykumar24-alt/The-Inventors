@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Display = require(ReplicatedStorage.Shared.Display)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local FighterModels = require(script.Parent.FighterModels)
@@ -108,7 +109,7 @@ local function refresh(player: Player)
 	-- Every player's device draws these. One attribute each, because Roblox allows only 50
 	-- characters in an attribute while Server Authority is on.
 	for index = 1, Config.MaxPets do
-		player:SetAttribute(`Pet{index}`, pets[index])
+		Display.set(player, `Pet{index}`, pets[index])
 	end
 	-- Simulation/PlayerMovement and CarryService use these too.
 	for slot = 1, Config.AbilitySlots do

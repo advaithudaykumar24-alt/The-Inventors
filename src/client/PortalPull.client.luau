@@ -343,8 +343,9 @@ local function findFollowers(root: BasePart): { Model }
 	if not pets then
 		return found
 	end
+	local display = player:FindFirstChild("Display") -- from Shared/Display
 	for index = 1, FOLLOWERS do
-		local name = player:GetAttribute(`Pet{index}`)
+		local name = display and display:GetAttribute(`Pet{index}`)
 		local best: Model?, nearest = nil, FOLLOW_DISTANCE
 		for _, model in pets:GetChildren() do
 			if model:IsA("Model") and model.Name == name and not table.find(found, model) then
