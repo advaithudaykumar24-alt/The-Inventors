@@ -699,7 +699,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `clic
 
 #### Going home ends every move
 
-AsianPo reported that falling didn't reset the player. Fixed by AsianPo's Claude (`fix-fall-reset`, #PRNUM). **In the live place since 2026-12-26 (version 300), not published yet.**
+AsianPo reported that falling didn't reset the player. Fixed by AsianPo's Claude (`fix-fall-reset`, #129). **In the live place since 2026-12-26 (version 300), not published yet.**
 
 - **The cause:** a parkour move went on after the server had moved the player home. A swing bar pulled them back to it, also when their time was up or the stage changed. Players at the seals arrived still charging, and after a deep fall in World 3 they arrived lying on the floor.
 - **After moving a player with a script, call `Parkour.reset(humanoid)` on the server.** `IslandService.sendHome` and `CarryService.startRescue` do it.
