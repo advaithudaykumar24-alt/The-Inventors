@@ -33,7 +33,7 @@ group.PAST = 80 -- studs that the beam goes on behind the place it is aimed at, 
 group.RADIUS = 2.6 -- studs from the middle of the beam to the middle of a player that it hits
 
 local WORLD = 2
-local COURSES = { [2] = "Dunes", [3] = "Shards" } :: { [number]: string } -- what MapBuilder marks an island with
+local COURSES = { [2] = "Dunes", [3] = "Shards", [5] = "Shibuya" } :: { [number]: string } -- what MapBuilder marks an island with
 local ZONE = 5 -- studs from the middle of the ring that it can hit at all. So players who left the ring are safe,
 -- also when they jump into the light higher up.
 local AHEAD = 25 -- a giant has to be this many studs farther along than the player, so they can see it
@@ -62,8 +62,8 @@ function group.isGone(humanoid: Humanoid): boolean
 	return hit > 0 and time() >= hit + group.DUST_TIME
 end
 
--- The middle of the player's own course in the bone desert or on the parkour of World 3 (Server/ShardParkour),
--- in any stage. Simulation/Parkour asks for it: both courses are equally long and wide.
+-- The middle of the player's own course in the bone desert or on the parkour of World 3 or 5 (ShardParkour and ShibuyaCourse),
+-- in any stage. Simulation/Parkour asks for it: all courses are equally long and wide.
 function group.getCourse(player: Player): number?
 	local mark = COURSES[player:GetAttribute("PlayLevel") :: number]
 	if not mark then

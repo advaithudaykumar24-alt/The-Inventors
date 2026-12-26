@@ -18,6 +18,7 @@ local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
 local ShardParkour = require(script.Parent.ShardParkour)
+local ShibuyaCourse = require(script.Parent.ShibuyaCourse)
 local DuneCourse = require(script.Parent.DuneCourse)
 local VillageCourse = require(script.Parent.VillageCourse)
 local VillageRoofs = require(script.Parent.VillageRoofs)
@@ -223,7 +224,7 @@ local function rememberLand(folder: Instance, ground: BasePart, items: { Instanc
 	}
 end
 
--- special is VillageCourse or DuneCourse, or nil for a world with floating islands.
+-- special is VillageCourse, DuneCourse or ShibuyaCourse, or nil for a world with floating islands.
 local function setFloating(folder: Instance, x: number, special: any)
 	local island = floating[folder]
 	local isFloating = special == nil
@@ -256,7 +257,7 @@ end
 -- The worlds with a course of their own, made of models: World 1 has rooftops, and World 2 has bones.
 -- Without its models a world has the old parkour.
 local function getSpecial(level: number): any
-	for _, special in { VillageCourse, DuneCourse } :: { any } do
+	for _, special in { VillageCourse, DuneCourse, ShibuyaCourse } :: { any } do
 		if special.World == level and special.isReady() then
 			return special
 		end
@@ -292,6 +293,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	parent:SetAttribute("Shards", isShards)
 	parent:SetAttribute("Village", special == VillageCourse)
 	parent:SetAttribute("Dunes", special == DuneCourse)
+	parent:SetAttribute("Shibuya", special == ShibuyaCourse)
 	setFloating(parent, x, special)
 	for index, step in if special or isShards then {} else course.Steps do
 		edge -= step.Gap
