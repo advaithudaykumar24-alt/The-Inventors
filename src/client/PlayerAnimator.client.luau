@@ -384,7 +384,8 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 	if stands > 0 then
 		R15Pose.plant(body, pose, stands)
 	end
-	CarryPose.apply(someone.Character, root, body, pose, deltaTime, shown.Share, shown.Hands)
+	local punches, hands = PlayerMoves.getHands(moves)
+	CarryPose.apply(someone.Character, root, body, pose, deltaTime, math.max(shown.Share, punches), if punches > 0 then hands else shown.Hands)
 	R15Pose.put(body, pose)
 	posed[someone] = true
 end

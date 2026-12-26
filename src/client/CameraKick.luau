@@ -34,7 +34,8 @@ local KICKS: { [string]: Kick } = {
 	StompLaunch = { View = 26, Back = 2.4, Down = 1.6, Lean = 0, Shake = 1, In = 0.05, Out = 1 },
 	CrowSubstitution = { View = 12, Back = 1.6, Lean = 0, Shake = 0.2, In = 0.08, Out = 0.7 },
 	NineTailsRampage = { View = 24, Back = 2, Lean = 0, Shake = 0.6, In = 0.12, Out = 1.1 },
-	DeepForest = { View = 14, Back = 1.6, Down = 0.8, Lean = 0, Shake = 0.6, In = 0.2, Out = 0.9 },
+	DeepForest = { View = 7, Back = 1.4, Lean = 0, In = 0.4, Out = 0.7 }, -- the backflip,
+	ForestFist = { View = 16, Back = 1.6, Down = 1, Lean = 0, Shake = 0.8, In = 0.05, Out = 0.9 }, -- and the fist
 	PerfectSusanoo = { View = 26, Back = 2.6, Lean = 0, Shake = 0.7, In = 0.12, Out = 1.3 },
 	GuardianWind = { View = -9, Back = 1.4, Lean = -3, In = 0.62, Out = 0.42 }, -- it pulls back,
 	GuardianHit = { View = 15, Back = -1.6, Down = 0.8, Lean = 5, Shake = 1.1, In = 0.05, Out = 0.75 }, -- and hits

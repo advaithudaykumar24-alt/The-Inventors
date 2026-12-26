@@ -722,7 +722,7 @@ Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-ab
 - `Shared/Simulation/Powers` moves the player, on the server and the device. `PowerState` keeps what happens, in attributes that start with `Pw` on the `Humanoid`. `Places` finds ledges and safe places, and `Roots` makes the path.
 - **Hazards that they clear:** spinning bars, toads, the Lantern Maw, and the beams of World 2.
 - **On the device:** `PowerMoves` has the poses, `PowerEffects` the effects, `PowerRoots` the path, `PowerFocus` what Byakugan Focus shows, `PowerSounds` the sounds, and `PowerScreen` the impact frames. Low graphics turns the effects off, so the guardian can't be seen then either.
-- **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
+- **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to a little over 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
   - **The run timer and the Lantern Maw stand still meanwhile,** and the scene doesn't count for the best time.
   - A new screen on the game's HUD has to go in the list `HUD` there, or it shows on top of the scene.
 - **The guardian** (`Client/PowerGuardian`) hits with its whole body, in a chain without a stop: right claw, left claw, one claw from below, and both fists from above. The end of each hit is the start of the next. The stances are in `CLAW`, `RISE` and `SLAM`, and the order and times in `CHAIN`. The player inside does the same.
@@ -736,6 +736,19 @@ Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-ab
   - Flying straight ahead for 331 studs with two heroes, over the high roofs.
   - Both switches in Settings with real clicks, and a delivery with the abilities in the slots (the test moved the player to the safe zone).
 - **Not tested:** the sounds by ear, equipping them in the Heroes menu after the last changes, the last change to the fox's first pose by eye, whole runs, other worlds, reduced motion, a controller, touch, two or more players, a real phone, and the published game.
+
+##### The backflip of Deep Forest Emergence
+
+Asked for by AsianPo, built by AsianPo's Claude (`forest-backflip`). **In the live place since 2026-12-26 (version 317), not published yet.** Where it differs from the notes above, this is newer.
+
+- **The Wood Ninja's ability is a real backflip now, and then a punch into the ground.** He swings his arms, jumps off, tucks, opens, lands in a deep squat, winds up and punches. The forest breaks out when the fist hits.
+- **The moments** are in `Flips` in `Simulation/Powers/Numbers`: when he leaves the ground and lands, how high he goes, and the fist. `PowerMoves`, `PowerEffects` and the path of roots follow them. The film (`PowerScene`) and the sounds (`PowerSounds`) have their own times, so change those too.
+- **The cutscene takes 4.1 seconds** instead of 2.2, with a second in the air. The run timer still stands still meanwhile. Without the cutscene the punch comes after 1.46 seconds, so the roots also start that much later.
+- **For show only:** the player's real character stays on the ground. `Floats` in a move of `PlayerMoves` says when no foot has to stand on the ground.
+- **Someone who carries heroes punches with the right arm** and holds the hero in the left one, also with Chakra Punch. `Hands` in a move says how many hands it needs, and `PlayerAnimator` passes it on to `CarryPose`. That script still has one line of someone else in the live place, so don't copy it from here.
+- **Measured by calculation:** the feet stay on the ground, the fist goes about 0.2 studs into it, and no frame stands still.
+- **Tested by Claude in the live place with one player,** with real keys, on video and without script errors: the cutscene with one carried hero, and the short version without heroes. After that, only the light pillar of the short version was moved, so it no longer hides the punch. That wasn't looked at again.
+- **Not tested:** the sounds by ear, several carried heroes, Chakra Punch with a hero from the front, two or more players, low graphics, reduced motion, a real phone, and the published game.
 
 #### Going home ends every move
 

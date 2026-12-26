@@ -234,13 +234,15 @@ local HEAVE: Pose = { UpperTorso = body(-12), Head = body(-10) }
 ----------------------------------------------------------------------
 -- Moves
 ----------------------------------------------------------------------
--- What a move looks like at some moment: a pose, a turn of the whole body, and how far the hips sink.
-type Look = { Pose: Pose, Spin: CFrame?, Sink: number? }
+-- What a move looks like at some moment: a pose, a turn of the whole body, and how far the hips sink. Floats is 1 while
+-- no foot has to be on the ground: then Spin also says how high they are.
+type Look = { Pose: Pose, Spin: CFrame?, Sink: number?, Floats: number? }
 export type Move = {
 	Time: number, -- seconds, with the fades
 	FadeIn: number,
 	FadeOut: number,
 	Turns: boolean?, -- all the way round
+	Hands: number?, -- how many hands it needs of someone who carries heroes: 1 is the right one
 	Look: (now: number) -> Look,
 }
 
@@ -436,6 +438,25 @@ function PlayerMoves.clear(moves: { Playing })
 	table.clear(moves)
 end
 
+-- How much of a move shows, from 0 to 1.
+local function getShare(playing: Playing): number
+	local move = MOVES[playing.Name]
+	local fadesAt = math.min(move.Time - move.FadeOut, playing.Stopped or math.huge)
+	return smooth(playing.Now / move.FadeIn) * (1 - smooth((playing.Now - fadesAt) / move.FadeOut))
+end
+
+-- For CarryPose: how much a move that needs hands shows, and how many it needs.
+function PlayerMoves.getHands(moves: { Playing }): (number, number)
+	local most, hands = 0, 0
+	for _, playing in moves do
+		local needs = MOVES[playing.Name].Hands
+		if needs then
+			most, hands = math.max(most, getShare(playing)), math.max(hands, needs)
+		end
+	end
+	return most, hands
+end
+
 -- Adds the moves that are going on to a pose, and removes the ones that are over. Planted says how much the
 -- pose needs a foot on the ground, from 0 to 1. Returns the same for the pose with the moves.
 function PlayerMoves.apply(moves: { Playing }, pose: Pose, deltaTime: number, inAir: boolean, planted: number): number
@@ -455,8 +476,7 @@ function PlayerMoves.apply(moves: { Playing }, pose: Pose, deltaTime: number, in
 	for _, playing in moves do
 		local move = MOVES[playing.Name]
 		local look = move.Look(playing.Now)
-		local fadesAt = math.min(move.Time - move.FadeOut, playing.Stopped or math.huge)
-		local share = smooth(playing.Now / move.FadeIn) * (1 - smooth((playing.Now - fadesAt) / move.FadeOut))
+		local share = getShare(playing)
 		R15Pose.blend(pose, if playing.Side > 0 then look.Pose else R15Pose.mirror(look.Pose), share)
 		if look.Sink and not inAir then
 			R15Pose.crouch(pose, look.Sink * share)
@@ -464,7 +484,7 @@ function PlayerMoves.apply(moves: { Playing }, pose: Pose, deltaTime: number, in
 		if move.Turns then
 			grounded = if playing.Now < FLIP_TIME then 0 else mix(grounded, 0, share) -- the feet can be on top
 		else
-			grounded = mix(grounded, 1, share)
+			grounded = mix(grounded, 1 - (look.Floats or 0), share)
 		end
 		local spin = look.Spin or CFrame.identity
 		if playing.Side < 0 then

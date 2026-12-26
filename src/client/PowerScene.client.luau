@@ -53,20 +53,30 @@ local FILMS: { [string]: Film } = {
 		},
 	},
 	DeepForest = {
-		Color = Color3.fromRGB(196, 255, 190), Dark = 0.08, Title = 0.7, Back = 1.75,
+		Color = Color3.fromRGB(196, 255, 190), Dark = 0.08, Title = 2.66, Back = 3.55,
 		Shots = {
 			{
 				At = 0,
 				From = { Angle = -30, Far = 7.4, High = 1.4, Aim = 0.6, View = 52, Lean = 8, Gap = 0.95, Tilt = -90 }, -- the bars stand on the left and right
 				To = { Angle = -10, Far = 5.6, High = 1.1, Aim = 0.8, View = 44, Lean = 3, Gap = 0.6, Tilt = -84 },
 			},
-			{
-				At = 0.62, Shake = 0.7,
-				From = { Angle = 66, Far = 12, High = 3, Aim = -1.5, View = 64, Lean = -8, Gap = 0.6, Tilt = 12 },
-				To = { Angle = 58, Far = 16, High = 5, Aim = 0, View = 74, Lean = -4, Gap = 0.76, Tilt = 6 },
+			{ -- the whole backflip from the side, low and calm, so every part of it can be seen
+				At = 0.45,
+				From = { Angle = 84, Far = 10.8, High = -0.9, Aim = 1.5, View = 58, Lean = 0, Gap = 0.96, Tilt = 4 },
+				To = { Angle = 70, Far = 9.8, High = -1.2, Aim = 2, View = 60, Lean = -3, Gap = 0.9, Tilt = 0 },
+			},
+			{ -- the whole body winds up, and the fist comes down into the picture
+				At = 2.12,
+				From = { Angle = 56, Far = 11.4, High = -0.6, Aim = 0, View = 58, Lean = 5, Gap = 0.82, Tilt = -8 },
+				To = { Angle = 48, Far = 10, High = -0.9, Aim = -0.7, View = 54, Lean = 8, Gap = 0.7, Tilt = -12 },
+			},
+			{ -- the forest breaks out around the fist
+				At = 2.7, Shake = 0.9,
+				From = { Angle = 40, Far = 13, High = 5.5, Aim = -1.5, View = 60, Lean = -6, Gap = 0.66, Tilt = 12 },
+				To = { Angle = 34, Far = 18, High = 9, Aim = 0, View = 74, Lean = -3, Gap = 0.8, Tilt = 6 },
 			},
 			{
-				At = 1, Shake = 0.25,
+				At = 3.12, Shake = 0.25,
 				From = { Angle = 156, Far = 15, High = 5, Aim = 4, Ahead = 24, View = 76, Lean = 5, Gap = 0.66, Tilt = -7 },
 				To = { Angle = 172, Far = 22, High = 13, Aim = 4, Ahead = 36, View = 84, Lean = 0, Gap = 0.82, Tilt = 0 },
 			},
