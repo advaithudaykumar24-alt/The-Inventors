@@ -61,6 +61,10 @@ local AWAY, LEAST_HALF = 3, 6.2 -- how much farther from its wall the platform a
 local SOONER, FARTHER = 7, 3
 local CLIMB = 4.5 -- with this much between their heights, two of them are a climb and no gap
 
+-- What getSteps and getGrown need to know of a course. Server/ShardParkour (World 3) has its own.
+export type Kit = { Data: any, Grow: { [string]: { number } }, Walls: { [string]: number }, Short: string }
+local KIT: Kit = { Data = DuneData, Grow = GROW, Walls = WALLS, Short = "RunPillar" } -- Short becomes a RunLong when it gets longer
+
 local DuneCourse = {}
 
 DuneCourse.World = 2
@@ -149,9 +153,9 @@ end
 
 -- The ground that a step takes up, from above: its smallest and its biggest X and Z.
 type Area = { number }
-local function getArea(step: any, grown: Vector3): Area
+local function getArea(step: any, grown: Vector3, data: any): Area
 	local area = { math.huge, math.huge, -math.huge, -math.huge }
-	for _, solid in DuneData.Solids[step.Model] do
+	for _, solid in data.Solids[step.Model] do
 		local size, at = fit(solid, getFrame(step), step.Scale, grown)
 		local x, z = at.XVector * size.X / 2, at.ZVector * size.Z / 2
 		local wide = if solid[1] == "Block" then math.abs(x.X) + math.abs(z.X) else size.X / 2
@@ -167,50 +171,52 @@ local function getGap(a: Area, b: Area): number
 	return if x > 0 and z > 0 then math.sqrt(x * x + z * z) else math.max(x, z)
 end
 
-local function getLong(model: string): number
-	return DuneData.Solids[model][1][2].Z
+local function getLong(model: string, data: any): number
+	return data.Solids[model][1][2].Z
 end
 
 -- The steps of a stage. DuneData has rows of three or four short walls, left and right in turn. They looked like loose
 -- pieces, so each row becomes two long walls that face each other: players run along one, and jump across to the
 -- other. The platform after a wall stands farther from it, so a jump off the wall goes well to the side.
 -- Long is how many times longer a wall is than its model.
-function DuneCourse.getSteps(stage: number): { any }
-	local all: { any }, steps: { any } = DuneData.Stages[stage], {}
+function DuneCourse.getSteps(stage: number, other: Kit?): { any }
+	local kit = other or KIT
+	local data, walls = kit.Data, kit.Walls
+	local all: { any }, steps: { any } = data.Stages[stage], {}
 	local index = 1
 	while index <= #all do
 		local first = all[index]
-		if not WALLS[first.Model] then
+		if not walls[first.Model] then
 			table.insert(steps, first)
 			index += 1
 			continue
 		end
 		local last = index
-		while all[last + 1] and WALLS[all[last + 1].Model] do
+		while all[last + 1] and walls[all[last + 1].Model] do
 			last += 1
 		end
 		local after, behind = all[last + 1], all[last + 2]
 		-- Not if it leads straight to the next wall or to pegs, because they need their distance.
-		local canMove = after ~= nil and not (behind and (WALLS[behind.Model] or string.find(behind.Model, "^Peg")))
+		local canMove = after ~= nil and not (behind and (walls[behind.Model] or string.find(behind.Model, "^Peg")))
 		local farther = if canMove and not (behind and behind.Up - after.Up > CLIMB) then FARTHER else 0
 		local wall = first
 		if last > index then
 			farther = 0
-			local from = first.Along - getLong(first.Model) / 2
-			local to = all[last].Along + getLong(all[last].Model) / 2
+			local from = first.Along - getLong(first.Model, data) / 2
+			local to = all[last].Along + getLong(all[last].Model, data) / 2
 			local long = (to - from + FACING) / 2
 			for number = 0, 1 do
 				wall = table.clone(all[index + number])
-				wall.Model = if wall.Model == "RunPillar" then "RunLong" else wall.Model -- it has more pillars, for its length
+				wall.Model = if wall.Model == kit.Short then "RunLong" else wall.Model -- it has more pillars, for its length
 				wall.Along = if number == 0 then from + long / 2 else to - long / 2
 				wall.Up = if number == 0 then first.Up else all[last].Up
-				wall.Long = long / getLong(wall.Model)
+				wall.Long = long / getLong(wall.Model, data)
 				table.insert(steps, wall)
 			end
 		else
 			wall = table.clone(first)
 			wall.Along -= (SOONER - farther) / 2
-			wall.Long = 1 - (SOONER - farther) / getLong(wall.Model)
+			wall.Long = 1 - (SOONER - farther) / getLong(wall.Model, data)
 			table.insert(steps, wall)
 		end
 		index = last + 1
@@ -218,7 +224,7 @@ function DuneCourse.getSteps(stage: number): { any }
 			after = table.clone(after)
 			after.Along += farther
 			after.X -= AWAY * math.cos(wall.Turn) -- a wall that isn't turned has players on its left
-			after.Scale = math.max(after.Scale, LEAST_HALF * 2 / DuneData.Solids[after.Model][1][2].X)
+			after.Scale = math.max(after.Scale, LEAST_HALF * 2 / data.Solids[after.Model][1][2].X)
 			table.insert(steps, after)
 			index += 1
 		end
@@ -227,29 +233,31 @@ function DuneCourse.getSteps(stage: number): { any }
 end
 
 -- How much wider and longer each step of a stage gets. All of them grow as far as the gaps between them allow.
-function DuneCourse.getGrown(stage: number): { Vector3 }
-	local steps = DuneCourse.getSteps(stage)
+function DuneCourse.getGrown(stage: number, own: Kit?): { Vector3 }
+	local kit = own or KIT
+	local walls = kit.Walls
+	local steps = DuneCourse.getSteps(stage, kit)
 	local more = if stage >= LATE then LATE_GROW else 1
 	local shares: { number }, before: { Area } = {}, {}
 	for index, step in steps do
-		shares[index], before[index] = 1, getArea(step, V(1, 1, step.Long or 1))
+		shares[index], before[index] = 1, getArea(step, V(1, 1, step.Long or 1), kit.Data)
 	end
 	local function get(index: number): Vector3
-		local grow = GROW[steps[index].Model]
+		local grow = kit.Grow[steps[index].Model]
 		if not grow then
-			return V(1, WALLS[steps[index].Model] or 1, steps[index].Long or 1)
+			return V(1, walls[steps[index].Model] or 1, steps[index].Long or 1)
 		end
 		local isRound = grow[1] == grow[2]
 		local wide = grow[1] * more - 1
 		local long = if grow[2] == 1 then 0 else grow[2] * more - 1
 		return V(1 + wide * (if isRound then shares[index] else 1), 1, 1 + long * shares[index])
 	end
-	local finish = DuneData.Finish
+	local finish = kit.Data.Finish
 	local ends: { Area } = { { -WALL_X, 0, WALL_X, 100 }, { -WALL_X, -finish.Along - 100, WALL_X, -finish.Along } }
 	for _ = 1, 20 do
 		local now: { Area }, tooClose: { [number]: boolean } = {}, {}
 		for index, step in steps do
-			now[index] = getArea(step, get(index))
+			now[index] = getArea(step, get(index), kit.Data)
 		end
 		for index, step in steps do
 			for _, area in ends do
@@ -258,7 +266,7 @@ function DuneCourse.getGrown(stage: number): { Vector3 }
 				end
 			end
 			for other = index + 1, #steps do
-				local least = if WALLS[step.Model] or WALLS[steps[other].Model] then LEAST_WALL_GAP else LEAST_GAP
+				local least = if walls[step.Model] or walls[steps[other].Model] then LEAST_WALL_GAP else LEAST_GAP
 				local was = getGap(before[index], before[other])
 				local isBeside = least == LEAST_WALL_GAP and was < 1 -- players run along the wall onto it
 				if not isBeside and math.abs(step.Up - steps[other].Up) < CLIMB and getGap(now[index], now[other]) < math.min(was, least) - 0.01 then
@@ -292,6 +300,8 @@ local function line(parent: Instance, name: string, tag: string, size: Vector3, 
 	part.Parent = parent
 	return part
 end
+
+DuneCourse.fit, DuneCourse.getFrame = fit, getFrame -- also for Server/ShardParkour
 
 -- start is the middle of the front edge of the start. Returns how far away the finish begins, and how
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
