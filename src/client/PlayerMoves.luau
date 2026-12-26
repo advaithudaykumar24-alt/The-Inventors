@@ -419,7 +419,12 @@ function PlayerMoves.start(moves: { Playing }, name: string, side: number?, turn
 		playing.Stopped = playing.Stopped or playing.Now
 	end
 	local playing: Playing = { Name = name, Now = 0, Side = side or 1, Turn = turn or 0, Stopped = nil, Over = false }
-	table.insert(moves, playing)
+	if MOVES[name] then
+		table.insert(moves, playing)
+	else -- without this, every move of every player would stop
+		playing.Over = true
+		warn(`PlayerMoves has no move called {name}`)
+	end
 	return playing
 end
 

@@ -423,6 +423,8 @@ local STOMP: { Key } = { { At = 0, Pose = STEP }, { At = 0.09, Pose = HEEL_UP },
 local LAUNCH: { Key } = { { At = 0, Pose = HEEL_DOWN }, { At = 0.08, Pose = HEEL_DOWN }, { At = 0.2, Pose = DRILL }, { At = 0.54, Pose = DRILL }, { At = 0.76, Pose = STAR }, { At = 0.94, Pose = STAR }, { At = 1.3, Pose = FLOATS_UP }, { At = 1.7, Pose = FLOATS_UP } }
 local BREAK_OUT: { Key } = { { At = 0, Pose = CURL }, { At = 0.16, Pose = CURL }, { At = 0.27, Pose = GREAT_ROAR }, { At = 0.5, Pose = ROAR_LEFT }, { At = 0.76, Pose = ROAR_RIGHT }, { At = 1.05, Pose = SPRINTER } }
 local APPEAR: { Key } = { { At = 0, Pose = HERO }, { At = 0.22, Pose = HERO }, { At = 0.55, Pose = ON_GUARD }, { At = 1, Pose = LOOSE } }
+-- A sign, curled up around it, and then burst apart into crows.
+local VANISH: { Key } = { { At = 0, Pose = SIGN }, { At = 0.14, Pose = CURL }, { At = 0.32, Pose = STAR }, { At = 0.7, Pose = CURL } }
 -- For the cutscenes. Their moments are in the Numbers of Simulation/Powers.
 local FOX_SCENE: { Key } = {
 	{ At = 0, Pose = LOOSE }, { At = 0.2, Pose = CURL }, { At = 0.54, Pose = CURL }, { At = 0.65, Pose = GREAT_ROAR }, { At = 0.92, Pose = ROAR_LEFT }, { At = 1.22, Pose = ROAR_RIGHT },
@@ -549,6 +551,7 @@ for name, flip in { DeepForest = Numbers.Flips.Plain, DeepForestScene = Numbers.
 	})
 end
 add("NineTailsRampage", 1.05, 0.08, 0.3, BREAK_OUT)
+add("CrowSubstitution", 0.75, 0.05, 0.12, VANISH)
 add("CrowsBack", 0.95, 0.01, 0.4, APPEAR)
 add("NineTailsRampageScene", 2.4, 0.12, 0.28, FOX_SCENE)
 add("PerfectSusanooScene", 4.7, 0.14, 0.5, GUARDIAN_SCENE)
