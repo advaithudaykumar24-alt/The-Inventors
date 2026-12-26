@@ -21,6 +21,7 @@ local PowerState = require(script.Parent.PowerState)
 
 local group = {}
 
+group.ON = false -- AsianPo wants no shurikens for now. With true they are back, and so should their tip be in ReplicatedFirst
 group.FIRST = 1.5 -- seconds from stepping onto the course to the first smoke
 -- Seconds from one smoke to the next, by stage. During a run it is always the same. Keep them above
 -- WARNING + REACH / SPEED, because only one flies at a time.
@@ -103,7 +104,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local start = getNumber(root, "ShurikenStart")
 	local middle = group.getMiddle(player)
 	local along = VillageData.Start.Z - root.Position.Z
-	if not middle or along <= 0 or along > VillageSize.Finish.Along then
+	if not group.ON or not middle or along <= 0 or along > VillageSize.Finish.Along then
 		if start ~= 0 then
 			root:SetAttribute("ShurikenStart", 0)
 			root:SetAttribute("ShurikenCount", 0)

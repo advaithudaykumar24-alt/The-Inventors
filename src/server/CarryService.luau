@@ -43,6 +43,7 @@ type Delivery = {
 	Golden: number?, -- golden boxes that they found in this run
 	RunTime: number, -- seconds this run lasts, from its level
 	TrippedAt: number?, -- or landed badly, in os.clock()
+	LastScene: number?, -- when the last cutscene of an ability began, in time()
 	EndsAt: number, -- when the run times out, in server time
 	PickedAt: number, -- their last pickup at the stand, in os.clock(). Their best time counts from here
 	-- Only for a rescue: the player carries the boxes that their squad dropped, not heroes. Called once at the
@@ -147,7 +148,7 @@ local function getCarrySpeed(player: Player, delivery: Delivery): number
 	end
 	for slot = 1, Config.AbilitySlots do
 		if player:GetAttribute(`Ability{slot}`) == "Robot" then
-			local power = player:GetAttribute(`AbilityPower{slot}`)
+			local power = player:GetAttribute(`Pow{slot}`)
 			slow *= 1 - Config.Abilities.Robot.Strength * (if type(power) == "number" then power else 1)
 		end
 	end
@@ -567,6 +568,15 @@ local function checkPlayer(player: Player)
 		return
 	end
 
+	-- The clock stands still during the cutscene of an ability.
+	local scene, sceneAt = PowerState.getScene(humanoid), PowerState.getNumber(humanoid, "PwAt")
+	if scene > 0 and sceneAt > (delivery.LastScene or 0) + 0.1 then
+		delivery.LastScene = sceneAt
+		delivery.EndsAt += scene
+		delivery.PickedAt += scene
+		player:SetAttribute("RunEndsAt", delivery.EndsAt)
+	end
+
 	-- Not for the boxes of a squad: a rescue starts in the middle of the course.
 	if not delivery.Rescue and BossChase.step(player, root, plot.Level, plot.Stage) then
 		local what = describe(delivery)
@@ -701,7 +711,7 @@ local function onPlayerAdded(player: Player)
 	local boosts = { "SpeedLevel", "JumpLevel" }
 	for slot = 1, Config.AbilitySlots do
 		table.insert(boosts, `Ability{slot}`)
-		table.insert(boosts, `AbilityPower{slot}`)
+		table.insert(boosts, `Pow{slot}`)
 	end
 	for _, boost in boosts do
 		player:GetAttributeChangedSignal(boost):Connect(function()

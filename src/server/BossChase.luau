@@ -60,7 +60,8 @@ function BossChase.step(player: Player, root: BasePart, level: number, stage: nu
 		chase = { At = along - Numbers.Behind, Clock = now, ShownAt = 0, Blast = 0 }
 		chases[player] = chase
 	end
-	local passed = math.min(now - chase.Clock, LONGEST_STEP)
+	local isScene = humanoid ~= nil and PowerState.getScene(humanoid) > 0 -- the clock of the run stands still then too
+	local passed = if isScene then 0 else math.min(now - chase.Clock, LONGEST_STEP)
 	chase.Clock = now
 	chase.At = math.min(math.max(chase.At + Numbers.Speed * passed, along - Numbers.Behind), VillageSize.Finish.Along - Numbers.StopBefore)
 	if humanoid then

@@ -4,11 +4,13 @@
 -- turn and zoom. Off with reduced motion.
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local STEP = "CameraKick"
 local HOLD_SPEED = 7 -- how fast the camera gets to what hold asks for
+local PULL_SPEED = 3.2 -- and to what pull asks for
 -- A quick time event: how many degrees the view gets narrower each second, at most, and how fast it goes back.
 local FOCUS_SPEED, FOCUS_MOST, FOCUS_BACK = 7, 20, 9
 
@@ -34,6 +36,8 @@ local KICKS: { [string]: Kick } = {
 	NineTailsRampage = { View = 24, Back = 2, Lean = 0, Shake = 0.6, In = 0.12, Out = 1.1 },
 	DeepForest = { View = 14, Back = 1.6, Down = 0.8, Lean = 0, Shake = 0.6, In = 0.2, Out = 0.9 },
 	PerfectSusanoo = { View = 26, Back = 2.6, Lean = 0, Shake = 0.7, In = 0.12, Out = 1.3 },
+	GuardianWind = { View = -9, Back = 1.4, Lean = -3, In = 0.9, Out = 0.3 }, -- it pulls back,
+	GuardianHit = { View = 15, Back = -1.6, Down = 0.8, Lean = 5, Shake = 1.1, In = 0.05, Out = 0.75 }, -- and hits
 	-- Parkour
 	Vault = { View = 3, Back = 0.2, Down = 0.3, Lean = 1.6, In = 0.08, Out = 0.26 },
 	WallJump = { View = 6, Back = 0.5, Lean = 3, In = 0.06, Out = 0.32 },
@@ -53,6 +57,7 @@ local kicked = NOTHING -- what the camera has on top now because of a kick
 local before = NOTHING -- and what it had when this kick started
 local current: { Kick: Kick, Side: number, Now: number }? = nil
 local held, wanted = Vector2.zero, Vector2.zero -- the view and lean that stay
+local pulled, wantedPull = Vector2.zero, Vector2.zero -- how far back and up it stays, in studs
 local isFocused, focused = false, 0
 local shownView = 0
 local written: number? = nil -- the view that was set here last
@@ -84,6 +89,7 @@ function CameraKick.stop()
 	end
 	kicked, current, written, shownView = NOTHING, nil, nil, 0
 	held, wanted = Vector2.zero, Vector2.zero
+	pulled, wantedPull = Vector2.zero, Vector2.zero
 	isFocused, focused = false, 0
 	trail = nil
 end
@@ -122,8 +128,9 @@ local function step(deltaTime: number)
 		end
 	end
 	held += (wanted - held) * (1 - math.exp(-deltaTime * HOLD_SPEED))
+	pulled += (wantedPull - pulled) * (1 - math.exp(-deltaTime * PULL_SPEED))
 	focused = if isFocused then math.min(focused + FOCUS_SPEED * deltaTime, FOCUS_MOST) else focused * math.exp(-deltaTime * FOCUS_BACK)
-	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 and not isFocused and focused < 0.05 and not trail then
+	if not current and wanted == Vector2.zero and held.Magnitude < 0.02 and wantedPull == Vector2.zero and pulled.Magnitude < 0.05 and not isFocused and focused < 0.05 and not trail then
 		CameraKick.stop()
 		return
 	end
@@ -137,6 +144,16 @@ local function step(deltaTime: number)
 		else
 			camera.CFrame += (trail.From - trail.Root.Position) * share
 		end
+	end
+	if pulled.Magnitude > 0.05 then
+		-- Not into a wall.
+		local back = camera.CFrame:VectorToWorldSpace(Vector3.new(0, pulled.Y, pulled.X))
+		local character = Players.LocalPlayer.Character
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = if character then { character } else {}
+		params.RespectCanCollide = true
+		local hit = Workspace:Raycast(camera.CFrame.Position, back * 1.1, params)
+		camera.CFrame += if hit then back.Unit * math.max(hit.Distance - 1, 0) else back
 	end
 	camera.CFrame *= CFrame.new(shake.X, shake.Y - kicked.Down, kicked.Back) * CFrame.Angles(0, 0, math.rad(kicked.Lean + held.Y))
 end
@@ -170,6 +187,14 @@ end
 function CameraKick.hold(view: number, lean: number)
 	wanted = if GuiService.ReducedMotionEnabled then Vector2.zero else Vector2.new(view, lean)
 	if wanted ~= Vector2.zero then
+		bind()
+	end
+end
+
+-- Stays this many studs farther back and up, until this is called again. For someone in a giant.
+function CameraKick.pull(back: number, up: number)
+	wantedPull = if GuiService.ReducedMotionEnabled then Vector2.zero else Vector2.new(back, up)
+	if wantedPull ~= Vector2.zero then
 		bind()
 	end
 end

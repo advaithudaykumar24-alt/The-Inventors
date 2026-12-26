@@ -38,14 +38,14 @@ return {
 		Speed = 48, Up = 32,
 		Quick = 5, -- how fast the speed changes
 		High = 48, -- above where it began
+		Sees = 16, -- studs ahead: it rises over a wall that is this close
 		Reach = 34, Sweep = 0.3, -- the arms clear the way ahead, this often
 		Cancel = 0.7, -- pressing it again after this ends it
 	},
 	-- The seconds of the cutscene before the ability begins. Its time only starts to count after that. Client/PowerScene
 	-- films it. Players who turned cutscenes off skip it.
-	-- NOT FINISHED: empty until Client/PowerScene exists. Planned: NineTailsRampage 2.1, DeepForest 2.2, PerfectSusanoo 2.9.
-	Scenes = {},
+	Scenes = { NineTailsRampage = 2.1, DeepForest = 2.2, PerfectSusanoo = 4.1 },
 	Bursts = { NineTailsRampage = 0.6, DeepForest = 0.62, PerfectSusanoo = 0.75 }, -- into it, when the power breaks out
-	Slash = 1.9, -- and when the guardian strikes
+	Slash = 2.7, -- and when the guardian strikes
 	Bounced = 4, -- seconds that a spinning bar stays away
 }

@@ -125,11 +125,11 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 		local class = player:GetAttribute(`Ability{slot}`)
 		local ability = if type(class) == "string" then (Config.Abilities :: any)[class] else nil
 		if ability then
-			powers[class] = getNumber(player, `AbilityPower{slot}`, 1)
+			powers[class] = getNumber(player, `Pow{slot}`, 1)
 		end
 		if ability and ability.Power then
 			if pressed then -- an ability of its own: Simulation/Powers does everything
-				Powers.use(player, humanoid, root, class, getNumber(player, `AbilityPower{slot}`, 1), inAir)
+				Powers.use(player, humanoid, root, class, getNumber(player, `Pow{slot}`, 1), inAir)
 			end
 			continue
 		end

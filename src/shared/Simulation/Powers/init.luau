@@ -396,7 +396,15 @@ GOES[DO.Fly] = function(player: Player, humanoid: Humanoid, root: BasePart, age:
 	local start = humanoid:GetAttribute("PwA") :: Vector3
 	local now = humanoid:GetAttribute("PwB") :: Vector3
 	local up = (if isHeld(player, "CharacterContext", "JumpAction") then 1 else 0) - (if isHeld(player, "GameplayContext", "RollAction") then 1 else 0)
-	local lift = if age < 0.45 then 14 else up * numbers.Up -- they rise as it grows around them
+	-- They rise as it grows around them, and by themselves over a wall that is in the way.
+	local lift = if age < 0.45 then 14 else up * numbers.Up
+	if up == 0 and humanoid.MoveDirection.Magnitude > 0.1 then
+		local ahead = (humanoid.MoveDirection * OVER).Unit * numbers.Sees
+		local params = Probe.getParams(root)
+		if Workspace:Raycast(root.Position - UP * Places.Feet, ahead, params) or Workspace:Raycast(root.Position + UP * 2, ahead, params) then
+			lift = numbers.Up
+		end
+	end
 	local wanted = humanoid.MoveDirection * OVER * numbers.Speed + UP * lift
 	now = now:Lerp(wanted, 1 - math.exp(-deltaTime * numbers.Quick))
 	if root.Position.Y > start.Y + numbers.High and now.Y > 0 then
