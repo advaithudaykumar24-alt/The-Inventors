@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Display = require(Shared:WaitForChild("Display"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Squad = require(Shared:WaitForChild("Squad"))
 local Dock = require(script.Parent:WaitForChild("Dock"))
@@ -228,8 +229,9 @@ function SquadRescue.start(request: RemoteEvent)
 	end)
 
 	-- The rescue starts somewhere else on the course, so the camera turns towards the safe zone.
-	player:GetAttributeChangedSignal("RescueTime"):Connect(function()
-		if not player:GetAttribute("RescueTime") then
+	local display = Display.of(player) :: Folder
+	display:GetAttributeChangedSignal("RescueTime"):Connect(function()
+		if not display:GetAttribute("RescueTime") then
 			return
 		end
 		task.wait() -- the character is there in the next frame

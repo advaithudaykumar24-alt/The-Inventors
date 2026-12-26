@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Display = require(Shared:WaitForChild("Display"))
 local Shurikens = require(Shared:WaitForChild("Simulation"):WaitForChild("Shurikens"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local VillageData = require(Shared:WaitForChild("VillageData"))
@@ -27,6 +28,7 @@ if not Numbers.On then
 	return
 end
 local player = Players.LocalPlayer
+local display = Display.of(player) :: Folder
 
 local SIZE = 1.15
 local BELOW = -10 -- studs from the height of the start to where it stands: between the houses, with its head above them
@@ -305,7 +307,7 @@ RunService.PreRender:Connect(function(deltaTime)
 	local start = VillageData.Start
 
 	-- Whom it chases.
-	local at = player:GetAttribute("BossAt")
+	local at = display:GetAttribute("BossAt")
 	local prey: Vector3? = nil -- X from the middle, height, and along
 	local target: number? = nil
 	local isChasing = type(at) == "number" and root ~= nil and middle ~= nil
@@ -363,6 +365,6 @@ RunService.PreRender:Connect(function(deltaTime)
 	now.setFaded(math.clamp((CAMERA_ROOM + 6 - near) / 10, 0, 0.8))
 end)
 
-player:GetAttributeChangedSignal("BossBite"):Connect(function()
+display:GetAttributeChangedSignal("BossBite"):Connect(function()
 	task.spawn(bite)
 end)

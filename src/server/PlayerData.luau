@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Daily = require(ReplicatedStorage.Shared.Daily)
+local Display = require(ReplicatedStorage.Shared.Display)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Levels = require(ReplicatedStorage.Shared.Levels)
@@ -164,11 +165,12 @@ local function show(visit: Visit)
 	-- Before Yen, because the player's screen takes Yen as the sign that the save has loaded.
 	local music = readMusic(data.Music)
 	if music then
-		player:SetAttribute("MusicChoice", music.Choice)
-		player:SetAttribute("MusicVolume", music.Volume)
-		player:SetAttribute("MusicLobby", music.Lobby)
-		player:SetAttribute("MusicRun", music.Run)
+		Display.set(player, "MusicChoice", music.Choice)
+		Display.set(player, "MusicVolume", music.Volume)
+		Display.set(player, "MusicLobby", music.Lobby)
+		Display.set(player, "MusicRun", music.Run)
 	end
+	Display.set(player, "Loaded", true) -- after the music, for Client/MusicSave
 	player:SetAttribute("AutoSell", listAutoSell(data))
 	player:SetAttribute("Legacy", data.Legacy)
 	player:SetAttribute("Yen", data.Yen)

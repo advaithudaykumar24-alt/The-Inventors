@@ -607,7 +607,6 @@ function SquadService.rescue(player: Player, wants: unknown)
 		log(player, "SquadRescueEnd", count, if count > 0 then "Result - Saved" else "Result - Lost")
 		send(player, { Kind = if count > 0 then "Saved" else "Lost", Boxes = count })
 	end
-	player:SetAttribute("RescueBoxes", fallen.Boxes) -- for StackClient
 	if CarryService.startRescue(player, roof, held, seconds, onEnd) then
 		-- From here on the boxes are only in the player's hands. Leaving loses them.
 		saved.Fallen = nil
