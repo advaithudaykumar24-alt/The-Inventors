@@ -405,6 +405,10 @@ GOES[DO.Fly] = function(player: Player, humanoid: Humanoid, root: BasePart, age:
 			lift = numbers.Up
 		end
 	end
+	local floor = Workspace:Raycast(root.Position, -UP * (Places.Feet + numbers.Hover), Probe.getParams(root))
+	if floor then
+		lift = math.max(lift, (Places.Feet + numbers.Hover - floor.Distance) * numbers.Float)
+	end
 	local wanted = humanoid.MoveDirection * OVER * numbers.Speed + UP * lift
 	now = now:Lerp(wanted, 1 - math.exp(-deltaTime * numbers.Quick))
 	if root.Position.Y > start.Y + numbers.High and now.Y > 0 then

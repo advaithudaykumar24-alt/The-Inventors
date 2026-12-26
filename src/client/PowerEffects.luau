@@ -1130,30 +1130,26 @@ EFFECTS.PerfectSusanoo = function(character: Model, root: BasePart, isOn: () -> 
 		end
 		local home = CFrame.new(place + UP * (0.3 * math.sin(now * 1.5) + 0.4 + (big - 1) * 15)) * turn * CFrame.new(0, 0, 0.8 + (big - 1) * 7) * CFrame.Angles(-lean.X * 0.24, 0, lean.Z * 0.24)
 
-		-- In the cutscene: a roar, its stance, and the blade. After that, one slow, heavy hit after the other.
+		-- In the cutscene: a roar, its stance, and the blade. That flows into one slow, heavy hit after the other.
 		local flying = now - free - 0.25
-		local strike: PowerGuardian.Strike, isLeft, count = PowerGuardian.getStrike(flying)
+		local strike: PowerGuardian.Strike, isLeft, count = PowerGuardian.getStrike(math.max(flying, 0))
 		local beat = flying - count * PowerGuardian.Beat
-		local raised = 0
-		if scene > 0 and flying <= 0 then
-			if now < struck - 0.7 then
-				local open = math.clamp((now - 0.25) / 0.35, 0, 1)
-				strike = { Kind = "Roar", Wind = 1 - (1 - open) ^ 3, Hit = 0, Weight = 1 - math.clamp((now - struck + 1.1) / 0.4, 0, 1) }
-			else
-				local back = math.clamp((now - struck + 0.7) / 0.62, 0, 1)
-				strike = { Kind = "Blade", Wind = 1 - (1 - back) ^ 2.6, Hit = math.clamp((now - struck) / 0.24, 0, 1) ^ 2, Weight = 1 - math.clamp((now - free + 0.45) / 0.65, 0, 1) }
-				raised = math.min(back * 3, 1) * strike.Weight
+		local raised = 0 -- how much of its blade there is
+		if scene > 0 and flying < 0.75 then
+			strike = PowerGuardian.join(PowerGuardian.getScene(now, struck), strike, (flying + 0.25) / 0.95)
+			raised = math.clamp((now - struck + 0.7) / 0.2, 0, 1) * (1 - math.clamp((now - free + 0.45) / 0.65, 0, 1))
+			if flying <= 0 then
+				isLeft = false
 			end
-			isLeft = false
-		elseif flying <= 0 then
-			strike.Wind = 0
+		elseif scene == 0 and now < 0.9 then
+			strike = PowerGuardian.join(PowerGuardian.getScene(now, 1.6), strike, (now - 0.3) / 0.6)
 		end
-		local fallen = if raised > 0 then strike.Hit else 0
+		local fallen = if raised > 0 and strike.Kind == "Blade" then strike.Hit else 0
 		local joints = PowerGuardian.getJoints({
 			Home = home, Big = big, Now = now, Lean = lean,
 			Look = math.clamp(speed.X / 48, -1, 1) * -0.4,
 			Strike = strike,
-		}, isLeft)
+		})
 		-- For its own player, what is in the middle of the view is the clearest, and the edges stay bright.
 		local camera = Workspace.CurrentCamera
 		local eye, look = Vector3.zero, Vector3.zAxis
@@ -1219,7 +1215,7 @@ EFFECTS.PerfectSusanoo = function(character: Model, root: BasePart, isOn: () -> 
 		tip.CFrame = joints.RightHand
 		far.Position, near.Position = Vector3.new(0, 1, -28) * big, Vector3.new(0, -2.6, -9) * big
 		trail.Enabled = raised > 0.5 and fallen > 0
-		local isSwinging = flying > 0 and strike.Hit > 0.04 and strike.Weight >= 1 and not leaving
+		local isSwinging = flying > 0 and strike.Hit > 0.04 and not leaving
 		for _, claw in claws do
 			claw.Part.CFrame = joints[claw.Joint]
 			claw.Trail.Enabled = isSwinging and (strike.Kind == "Slam" or (claw.Joint == "LeftTip") == isLeft)
@@ -1284,7 +1280,12 @@ EFFECTS.PerfectSusanoo = function(character: Model, root: BasePart, isOn: () -> 
 			lines(front, ahead, if isOwn then 34 else 9, GUARD, 12, 70)
 			sparks(facing(front, ahead), GLARE, if isOwn then 60 else 16, 70, Vector2.new(60, 60))
 			local along = CFrame.lookAlong(root.Position + UP * 2, ahead)
-			if isSlam then
+			if strike.Kind == "Rise" then -- up out of the ground
+				for claw = -1, 1 do
+					crescent(along * CFrame.new(claw * 4.6, -6, 0) * CFrame.Angles(0, 0, math.rad(-90 + side * claw * 7)), 27 - math.abs(claw) * 3, if claw == 0 then 4.6 else 2.8, if claw == 0 then GLARE else GUARD, 0.8, CFrame.new(0, 30, -62), 78)
+				end
+				lines(front, UP, if isOwn then 26 else 7, GLARE, 13, 66)
+			elseif isSlam then
 				for _, tilt in { 90, 74, 106 } do
 					crescent(along * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, math.rad(tilt)), if tilt == 90 then 28 else 24, if tilt == 90 then 5 else 2.4, if tilt == 90 then GLARE else GUARD, 0.75, CFrame.new(0, 0, -80), 70)
 				end

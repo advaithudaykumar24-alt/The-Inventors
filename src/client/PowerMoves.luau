@@ -3,12 +3,12 @@
 -- which explains how a move works. PlayerAnimator starts them. PowerEffects adds the light, smoke and giants.
 
 local PlayerMoves = require(script.Parent:WaitForChild("PlayerMoves"))
+local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
 local PowerGuardian = require(script.Parent:WaitForChild("PowerGuardian"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
 local smooth = R15Pose.smooth
-local getPose = PlayerMoves.getPose
 
 type Pose = R15Pose.Pose
 
@@ -245,20 +245,6 @@ local STRIKE: Pose = {
 	LeftUpperArm = limb(-1, -60, 44), LeftLowerArm = bend(40), LeftHand = bend(0),
 }
 
-type Key = { At: number, Pose: Pose }
-local RUSH: { Key } = { { At = 0, Pose = SPRINTER }, { At = 0.24, Pose = SPRINTER }, { At = 0.36, Pose = SKID }, { At = 0.62, Pose = SKID } }
-local PUNCH: { Key } = { { At = 0, Pose = FIST_BACK }, { At = 0.08, Pose = FIST_BACK }, { At = 0.14, Pose = FIST_OUT }, { At = 0.24, Pose = FIST_THROUGH }, { At = 0.62, Pose = FIST_THROUGH } }
-local BOOST: { Key } = { { At = 0, Pose = STEP }, { At = 0.08, Pose = STEP }, { At = 0.16, Pose = DRILL }, { At = 0.46, Pose = DRILL }, { At = 0.6, Pose = STAR }, { At = 0.95, Pose = STAR } }
-local EYES: { Key } = { { At = 0, Pose = CROSSED }, { At = 0.16, Pose = CROSSED }, { At = 0.26, Pose = WIDE_EYED }, { At = 0.6, Pose = WIDE_EYED }, { At = 0.82, Pose = SEE }, { At = 1.2, Pose = SEE } }
-local WIRE: { Key } = { { At = 0, Pose = WHIP }, { At = 0.06, Pose = WHIP }, { At = 0.16, Pose = DRAGGED } }
-local STOMP: { Key } = { { At = 0, Pose = STEP }, { At = 0.08, Pose = HEEL_UP }, { At = 0.2, Pose = HEEL_UP }, { At = 0.27, Pose = HEEL_DOWN } }
-local LAUNCH: { Key } = { { At = 0, Pose = HEEL_DOWN }, { At = 0.08, Pose = HEEL_DOWN }, { At = 0.18, Pose = DRILL }, { At = 0.6, Pose = DRILL }, { At = 0.76, Pose = STAR }, { At = 1, Pose = STAR }, { At = 1.2, Pose = FLOATS_UP } }
-local EMERGE: { Key } = { { At = 0, Pose = RAISED }, { At = 0.18, Pose = RAISED }, { At = 0.28, Pose = PALMS }, { At = 0.6, Pose = PALMS }, { At = 0.8, Pose = LIFT }, { At = 1.1, Pose = LIFT } }
-local BREAK_OUT: { Key } = { { At = 0, Pose = CURL }, { At = 0.16, Pose = CURL }, { At = 0.26, Pose = GREAT_ROAR }, { At = 0.8, Pose = GREAT_ROAR } }
-local APPEAR: { Key } = { { At = 0, Pose = HERO }, { At = 0.3, Pose = HERO }, { At = 0.55, Pose = LOOSE } }
--- For the cutscenes. Their moments are in the Numbers of Simulation/Powers.
-local FOX_SCENE: { Key } = { { At = 0, Pose = LOOSE }, { At = 0.18, Pose = CURL }, { At = 0.54, Pose = CURL }, { At = 0.64, Pose = GREAT_ROAR }, { At = 1.45, Pose = ROAR }, { At = 1.7, Pose = BEAST }, { At = 2.3, Pose = BEAST } }
-local FOREST_SCENE: { Key } = { { At = 0, Pose = SIGN }, { At = 0.3, Pose = SIGN }, { At = 0.44, Pose = RAISED }, { At = 0.54, Pose = RAISED }, { At = 0.62, Pose = PALMS }, { At = 1.05, Pose = PALMS }, { At = 1.3, Pose = LIFT }, { At = 2, Pose = LIFT }, { At = 2.4, Pose = LOOSE } }
 -- Low, coiled, one hand in front and the other pulled back: ready to strike.
 local ON_GUARD: Pose = {
 	LowerTorso = body(14, -26, 0, 0, -0.45), UpperTorso = body(16, -24), Head = body(-22, 46),
@@ -275,23 +261,117 @@ local SLAMMED: Pose = {
 	LeftUpperArm = limb(-1, 58, 8, 14), LeftLowerArm = bend(4), LeftHand = bend(20),
 }
 
--- The same pose with left and right swapped.
-local function mirror(pose: Pose): Pose
-	local result: Pose = {}
-	for name, place in pose do
-		local x, y, z, a, b, c, d, e, f, g, h, i = place:GetComponents()
-		local other = if name:sub(1, 5) == "Right" then "Left" .. name:sub(6) elseif name:sub(1, 4) == "Left" then "Right" .. name:sub(5) else name
-		result[other] = CFrame.new(-x, y, z, a, -b, -c, -d, e, f, -g, h, i)
+-- The same pose with some parts in another place.
+local function with(pose: Pose, changes: Pose): Pose
+	local result = table.clone(pose)
+	for name, place in changes do
+		result[name] = place
 	end
 	return result
 end
-
-local GUARDIAN_SCENE: { Key } = { { At = 0, Pose = BOWED }, { At = 0.6, Pose = BOWED }, { At = 0.8, Pose = RISEN }, { At = 1.6, Pose = RISEN }, { At = 1.95, Pose = ON_GUARD }, { At = 2.1, Pose = ON_GUARD }, { At = 2.5, Pose = COMMAND }, { At = 2.7, Pose = COMMAND }, { At = 2.9, Pose = STRIKE }, { At = 3.45, Pose = STRIKE }, { At = 4, Pose = ON_GUARD }, { At = 4.4, Pose = ON_GUARD } }
--- What they do during each hit of the guardian.
-local function getHits(back: Pose, through: Pose): { Key }
-	return { { At = 0, Pose = ON_GUARD }, { At = 0.55, Pose = back }, { At = 0.95, Pose = back }, { At = 1.16, Pose = through }, { At = 1.62, Pose = through }, { At = PowerGuardian.Beat, Pose = ON_GUARD } }
+-- The same pose, with the chest and head turned further.
+local function twist(pose: Pose, turn: number, tip: number): Pose
+	return with(pose, {
+		LowerTorso = pose.LowerTorso * body(tip * 0.3, turn * 0.4),
+		UpperTorso = pose.UpperTorso * body(tip, turn * 0.6),
+		Head = pose.Head * body(-tip * 0.5, turn * 0.7),
+	})
 end
-local HITS = { Right = getHits(FIST_BACK, FIST_OUT), Left = getHits(mirror(FIST_BACK), mirror(FIST_OUT)), Slam = getHits(RAISED, SLAMMED) }
+
+local ROAR_LEFT, ROAR_RIGHT = twist(GREAT_ROAR, 26, 6), twist(GREAT_ROAR, -24, -4)
+local DRAGGED_ON = with(DRAGGED, { -- the legs swim after them
+	LowerTorso = body(32, 6, 6), LeftUpperArm = limb(-1, -20, 74),
+	RightUpperLeg = limb(1, 22, 12), RightLowerLeg = knee(82), RightFoot = bend(-44),
+	LeftUpperLeg = limb(-1, -36, 8), LeftLowerLeg = knee(34), LeftFoot = bend(-50),
+})
+local HEEL_DIVE = with(HEEL_DOWN, { -- falls behind the heel, with the arms torn up by the wind
+	UpperTorso = body(20), Head = body(-22),
+	RightUpperArm = limb(1, -52, 96), RightLowerArm = bend(30), LeftUpperArm = limb(-1, -44, 104), LeftLowerArm = bend(26),
+	RightUpperLeg = limb(1, 96, 8), RightLowerLeg = knee(48),
+})
+local SIGN_ON = with(SIGN, { -- the hands change their sign
+	UpperTorso = body(16, 8), RightUpperArm = limb(1, 74, -4, 34), RightLowerArm = bend(76), RightHand = bend(-10),
+	LeftUpperArm = limb(-1, 50, 0, 32), LeftLowerArm = bend(110), LeftHand = bend(40),
+})
+local LIFT_HIGH = with(LIFT, { -- up on the toes, with the whole forest above the head
+	LowerTorso = body(-14, 0, 0, 0, -0.05), UpperTorso = body(-34), Head = body(-22),
+	RightUpperArm = limb(1, 156, 36), RightLowerArm = bend(14), RightHand = bend(-70),
+	LeftUpperArm = limb(-1, 156, 36), LeftLowerArm = bend(14), LeftHand = bend(-70),
+	RightUpperLeg = limb(1, 26, 20), RightLowerLeg = knee(34), RightFoot = bend(-14),
+	LeftUpperLeg = limb(-1, 0, 20), LeftLowerLeg = knee(24), LeftFoot = bend(-18),
+})
+local BEAST_LOW = with(BEAST, { -- the weight goes back, before the leap
+	LowerTorso = body(40, 0, 0, 0, -1.2, 0.7), UpperTorso = body(20), RightUpperArm = limb(1, 124, 26), LeftUpperArm = limb(-1, 134, 22),
+})
+local STRIKE_ON = twist(STRIKE, 24, 14)
+-- An uppercut: from far below, up, and on until both fists are over the head.
+local DIP: Pose = {
+	LowerTorso = body(32, -34, -10, 0, -0.9), UpperTorso = body(30, -36), Head = body(-46, 60),
+	RightUpperLeg = limb(1, 30, 16), RightLowerLeg = knee(96), RightFoot = bend(-24),
+	LeftUpperLeg = limb(-1, 104, 16), LeftLowerLeg = knee(104), LeftFoot = bend(8),
+	RightUpperArm = limb(1, -40, 24), RightLowerArm = bend(60), RightHand = bend(10),
+	LeftUpperArm = limb(-1, 94, 8, 18), LeftLowerArm = bend(80), LeftHand = bend(-20),
+}
+local UPPER: Pose = {
+	LowerTorso = body(-6, 22, 6, 0, -0.1), UpperTorso = body(-12, 32), Head = body(-4, -44),
+	RightUpperLeg = limb(1, -34, 10), RightLowerLeg = knee(14), RightFoot = bend(-46),
+	LeftUpperLeg = limb(-1, 88, 10), LeftLowerLeg = knee(100), LeftFoot = bend(-16),
+	RightUpperArm = limb(1, 142, 4, 14), RightLowerArm = bend(30), RightHand = bend(0),
+	LeftUpperArm = limb(-1, -40, 36), LeftLowerArm = bend(96), LeftHand = bend(10),
+}
+local UPPER_ON: Pose = {
+	LowerTorso = body(-20, 10, 4), UpperTorso = body(-30, 14), Head = body(-6, -18),
+	RightUpperLeg = limb(1, -40, 10), RightLowerLeg = knee(40), RightFoot = bend(-56),
+	LeftUpperLeg = limb(-1, 50, 10), LeftLowerLeg = knee(92), LeftFoot = bend(-34),
+	RightUpperArm = limb(1, 184, 10), RightLowerArm = bend(12), RightHand = bend(0),
+	LeftUpperArm = limb(-1, 96, 40), LeftLowerArm = bend(70), LeftHand = bend(10),
+}
+local SLAMMED_ON = with(SLAMMED, { -- follows the fists all the way down, and tears them apart
+	LowerTorso = body(52, -10, 0, 0, -0.95, -0.1), UpperTorso = body(54, -8), Head = body(-60, 10),
+	RightUpperArm = limb(1, 10, 40), RightLowerArm = bend(30), LeftUpperArm = limb(-1, 34, 34), LeftLowerArm = bend(26),
+})
+local OPENED = with(DIP, { -- both arms on their way round, from the uppercut to over the head
+	LowerTorso = body(16, 8, 4, 0, -0.5), UpperTorso = body(4, 10), Head = body(-22, -12),
+	RightUpperArm = limb(1, -30, 98), RightLowerArm = bend(18), LeftUpperArm = limb(-1, -36, 84), LeftLowerArm = bend(24),
+})
+
+type Key = PoseFlow.Key
+-- PoseFlow runs a curve through these. The same pose twice doesn't stop: there the body coils deeper, or follows through.
+local RUSH: { Key } = { { At = 0, Pose = SPRINTER }, { At = 0.26, Pose = SPRINTER }, { At = 0.42, Pose = SKID }, { At = 0.56, Pose = SKID }, { At = 0.92, Pose = LOOSE } }
+local PUNCH: { Key } = { { At = 0, Pose = FIST_BACK }, { At = 0.08, Pose = FIST_BACK }, { At = 0.15, Pose = FIST_OUT }, { At = 0.27, Pose = FIST_THROUGH }, { At = 0.5, Pose = FIST_THROUGH }, { At = 1, Pose = ON_GUARD } }
+local BOOST: { Key } = { { At = 0, Pose = STEP }, { At = 0.08, Pose = STEP }, { At = 0.18, Pose = DRILL }, { At = 0.42, Pose = DRILL }, { At = 0.62, Pose = STAR }, { At = 0.82, Pose = STAR }, { At = 1.25, Pose = FLOATS_UP } }
+local EYES: { Key } = { { At = 0, Pose = CROSSED }, { At = 0.16, Pose = CROSSED }, { At = 0.27, Pose = WIDE_EYED }, { At = 0.54, Pose = WIDE_EYED }, { At = 0.84, Pose = SEE }, { At = 1.5, Pose = SEE } }
+local WIRE: { Key } = { { At = 0, Pose = WHIP }, { At = 0.06, Pose = WHIP }, { At = 0.18, Pose = DRAGGED }, { At = 0.46, Pose = DRAGGED_ON }, { At = 0.8, Pose = DRAGGED }, { At = 1.2, Pose = DRAGGED_ON } }
+local STOMP: { Key } = { { At = 0, Pose = STEP }, { At = 0.09, Pose = HEEL_UP }, { At = 0.2, Pose = HEEL_UP }, { At = 0.28, Pose = HEEL_DOWN }, { At = 0.62, Pose = HEEL_DIVE }, { At = 1.05, Pose = HEEL_DOWN }, { At = 1.6, Pose = HEEL_DIVE } }
+local LAUNCH: { Key } = { { At = 0, Pose = HEEL_DOWN }, { At = 0.08, Pose = HEEL_DOWN }, { At = 0.2, Pose = DRILL }, { At = 0.54, Pose = DRILL }, { At = 0.76, Pose = STAR }, { At = 0.94, Pose = STAR }, { At = 1.3, Pose = FLOATS_UP }, { At = 1.7, Pose = FLOATS_UP } }
+local EMERGE: { Key } = { { At = 0, Pose = RAISED }, { At = 0.18, Pose = RAISED }, { At = 0.29, Pose = PALMS }, { At = 0.56, Pose = PALMS }, { At = 0.84, Pose = LIFT }, { At = 1.15, Pose = LIFT_HIGH }, { At = 1.6, Pose = LOOSE } }
+local BREAK_OUT: { Key } = { { At = 0, Pose = CURL }, { At = 0.16, Pose = CURL }, { At = 0.27, Pose = GREAT_ROAR }, { At = 0.5, Pose = ROAR_LEFT }, { At = 0.76, Pose = ROAR_RIGHT }, { At = 1.05, Pose = SPRINTER } }
+local APPEAR: { Key } = { { At = 0, Pose = HERO }, { At = 0.22, Pose = HERO }, { At = 0.55, Pose = ON_GUARD }, { At = 1, Pose = LOOSE } }
+-- For the cutscenes. Their moments are in the Numbers of Simulation/Powers.
+local FOX_SCENE: { Key } = {
+	{ At = 0, Pose = LOOSE }, { At = 0.2, Pose = CURL }, { At = 0.54, Pose = CURL }, { At = 0.65, Pose = GREAT_ROAR }, { At = 0.92, Pose = ROAR_LEFT }, { At = 1.22, Pose = ROAR_RIGHT },
+	{ At = 1.46, Pose = ROAR }, { At = 1.72, Pose = BEAST }, { At = 2.02, Pose = BEAST_LOW }, { At = 2.4, Pose = SPRINTER },
+}
+local FOREST_SCENE: { Key } = {
+	{ At = 0, Pose = SIGN }, { At = 0.16, Pose = SIGN_ON }, { At = 0.31, Pose = SIGN }, { At = 0.45, Pose = RAISED }, { At = 0.54, Pose = RAISED }, { At = 0.63, Pose = PALMS }, { At = 1, Pose = PALMS },
+	{ At = 1.32, Pose = LIFT }, { At = 1.8, Pose = LIFT_HIGH }, { At = 2.6, Pose = LOOSE },
+}
+local GUARDIAN_SCENE: { Key } = {
+	{ At = 0, Pose = BOWED }, { At = 0.56, Pose = BOWED }, { At = 0.84, Pose = RISEN }, { At = 1.3, Pose = twist(RISEN, 22, -8) }, { At = 1.8, Pose = ON_GUARD }, { At = 2.56, Pose = COMMAND },
+	{ At = 2.7, Pose = COMMAND }, { At = 2.9, Pose = STRIKE }, { At = 3.3, Pose = STRIKE_ON }, { At = 4.1, Pose = ON_GUARD }, { At = 5, Pose = FIST_BACK },
+}
+-- The same chain of hits as the guardian, at the same moments: one flows into the next.
+local CHAIN: { Key } = {}
+do
+	local HITS: { [string]: { Pose } } = { Claw = { FIST_BACK, FIST_OUT, FIST_THROUGH }, Rise = { DIP, UPPER, UPPER_ON }, Slam = { OPENED, RAISED, SLAMMED, SLAMMED_ON } }
+	local moments, slam = { PowerGuardian.Winds, PowerGuardian.Lands, PowerGuardian.Passes }, { PowerGuardian.Opens, PowerGuardian.Opened, PowerGuardian.Lands, PowerGuardian.Passes }
+	for number, hit in PowerGuardian.Chain do
+		for index, pose in HITS[hit.Kind] do
+			table.insert(CHAIN, { At = (number - 1) * PowerGuardian.Beat + (if hit.Kind == "Slam" then slam else moments)[index], Pose = if hit.IsLeft then R15Pose.mirror(pose) else pose })
+		end
+	end
+end
+local ROUND = PowerGuardian.Beat * #PowerGuardian.Chain
 
 -- spin: how they turn as a whole at a moment.
 local function add(name: string, time: number, fadeIn: number, fadeOut: number, keys: { Key }, spin: ((number) -> CFrame)?)
@@ -300,52 +380,50 @@ local function add(name: string, time: number, fadeIn: number, fadeOut: number, 
 		FadeIn = fadeIn,
 		FadeOut = fadeOut,
 		Look = function(now)
-			return { Pose = getPose(keys, now), Spin = if spin then spin(now) else nil }
+			local pose = PoseFlow.get(keys, now)
+			PoseFlow.liven(pose, now, 0.7)
+			return { Pose = pose, Spin = if spin then spin(now) else nil }
 		end,
 	})
 end
 local FULL = 2 * math.pi
 
-add("RescueRush", 0.74, 0.03, 0.2, RUSH)
+add("RescueRush", 0.92, 0.06, 0.36, RUSH)
 -- A whole turn into the punch.
-add("ChakraPunch", 0.86, 0.03, 0.26, PUNCH, function(now)
-	return CFrame.Angles(0, FULL * smooth(now / 0.15), 0)
+add("ChakraPunch", 1, 0.06, 0.4, PUNCH, function(now)
+	return CFrame.Angles(0, FULL * smooth(now / 0.19), 0)
 end)
 -- Three turns around their own length, and then wide open.
-add("CloneBoost", 1.05, 0.03, 0.3, BOOST, function(now)
+add("CloneBoost", 1.25, 0.06, 0.4, BOOST, function(now)
 	return CFrame.Angles(0, -3 * FULL * smooth((now - 0.08) / 0.5), 0)
 end)
-add("ByakuganFocus", 1.3, 0.06, 0.3, EYES)
+add("ByakuganFocus", 1.5, 0.08, 0.45, EYES)
 -- The wire swings them around it once.
-add("WireShuriken", 1.2, 0.03, 0.16, WIRE, function(now)
+add("WireShuriken", 1.2, 0.06, 0.26, WIRE, function(now)
 	return CFrame.Angles(0, 0, FULL * smooth((now - 0.12) / 0.34))
 end)
 -- A somersault, and the heel comes down with it.
-add("HeavenlyStomp", 1.6, 0.03, 0.06, STOMP, function(now)
+add("HeavenlyStomp", 1.6, 0.06, 0.1, STOMP, function(now)
 	return CFrame.Angles(-FULL * smooth(now / 0.2), 0, 0)
 end)
-add("StompLaunch", 1.5, 0.02, 0.3, LAUNCH, function(now)
+add("StompLaunch", 1.7, 0.04, 0.45, LAUNCH, function(now)
 	return CFrame.Angles(0, -4 * FULL * smooth((now - 0.1) / 0.62), 0)
 end)
-add("DeepForest", 1.3, 0.05, 0.28, EMERGE)
-add("NineTailsRampage", 0.95, 0.05, 0.26, BREAK_OUT)
-add("CrowsBack", 0.75, 0.01, 0.26, APPEAR)
-add("NineTailsRampageScene", 2.3, 0.08, 0.2, FOX_SCENE)
-add("DeepForestScene", 2.45, 0.08, 0.28, FOREST_SCENE)
-add("PerfectSusanooScene", 4.4, 0.12, 0.3, GUARDIAN_SCENE)
+add("DeepForest", 1.55, 0.08, 0.42, EMERGE)
+add("NineTailsRampage", 1.05, 0.08, 0.3, BREAK_OUT)
+add("CrowsBack", 0.95, 0.01, 0.4, APPEAR)
+add("NineTailsRampageScene", 2.4, 0.12, 0.28, FOX_SCENE)
+add("DeepForestScene", 2.6, 0.12, 0.45, FOREST_SCENE)
+add("PerfectSusanooScene", 4.7, 0.14, 0.5, GUARDIAN_SCENE)
 -- In the heart of the guardian: they fight in the air, and it does the same.
 PlayerMoves.add("PerfectSusanoo", {
 	Time = 60, -- until PlayerAnimator stops it
-	FadeIn = 0.25,
-	FadeOut = 0.35,
+	FadeIn = 0.45,
+	FadeOut = 0.45,
 	Look = function(now)
-		local flying = now - 0.25 -- as in PowerEffects
-		local strike, isLeft, count = PowerGuardian.getStrike(flying)
-		local keys = if strike.Kind == "Slam" then HITS.Slam elseif isLeft then HITS.Left else HITS.Right
-		return {
-			Pose = getPose(keys, math.max(flying - count * PowerGuardian.Beat, 0)),
-			Spin = CFrame.Angles(math.rad(3) * math.sin(now * 2.2), math.rad(4) * math.sin(now * 1.7), 0),
-		}
+		local pose = PoseFlow.get(CHAIN, now - 0.25, 0.09, ROUND) -- 0.25 as in PowerEffects
+		PoseFlow.liven(pose, now, 0.6)
+		return { Pose = pose, Spin = CFrame.Angles(math.rad(3) * math.sin(now * 2.2), math.rad(4) * math.sin(now * 1.7), 0) }
 	end,
 })
 

@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Parkour = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
+local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
@@ -21,8 +22,7 @@ type Key = { At: number, Pose: Pose }
 local MIDDLE = CFrame.new(0, 0.95, 0) -- of the body, above the joint of the hips. Spins turn around it.
 local CENTER = CFrame.new(0, 1.3, 0) -- of the box that bumps into things. A swing turns around it.
 local GRIP = CENTER * CFrame.new(0, 2.75, 0) -- where a hand holds a line
-local FADE_IN, FADE_OUT = 0.07, 0.17 -- seconds
-local LATE = 0.03 -- seconds that hands and feet come after the rest
+local FADE_IN, FADE_OUT = 0.1, 0.22 -- seconds
 local LANDS_FROM = 5 -- studs. Coming down from this high makes dust.
 
 ----------------------------------------------------------------------
@@ -289,31 +289,8 @@ export type Info = {
 }
 type Look = { Pose: Pose, Spin: CFrame? }
 
-local SLOW = { RightLowerArm = true, RightHand = true, LeftLowerArm = true, LeftHand = true, RightFoot = true, LeftFoot = true }
-
-local function find(keys: { Key }, now: number): (Pose, Pose, number)
-	local index = 1
-	while index < #keys - 1 and now >= keys[index + 1].At do
-		index += 1
-	end
-	local from, to = keys[index], keys[index + 1]
-	return from.Pose, to.Pose, smooth((now - from.At) / (to.At - from.At))
-end
-
--- The pose between two keys. Hands and feet follow a little later.
-local function getPose(keys: { Key }, now: number, late: number?): Pose
-	local from, to, share = find(keys, now)
-	local lateFrom, lateTo, lateShare = find(keys, now - (late or LATE))
-	local pose: Pose = {}
-	for name, place in to do
-		if SLOW[name] then
-			pose[name] = lateFrom[name]:Lerp(lateTo[name], lateShare)
-		else
-			pose[name] = from[name]:Lerp(place, share)
-		end
-	end
-	return pose
-end
+-- The pose at a moment, on a curve that never stops: PoseFlow.
+local getPose = PoseFlow.get
 
 -- Turns slowly at first, fast in the middle, and slows down as the body opens. In radians.
 local function getTurn(now: number, time: number, turns: number?): number
@@ -578,6 +555,7 @@ local SHOWS: { [number]: Show } = {
 			local shake = math.sin(info.Clock * 38) * 1.4
 			local pose = table.clone(SLIDE)
 			pose.UpperTorso *= body(shake, 3 * math.sin(info.Clock * 7))
+			PoseFlow.liven(pose, info.Clock * 1.4, 1.2)
 			pose.LeftUpperArm *= bend(6 * math.sin(info.Clock * 7 - 0.6))
 			return { Pose = pose }
 		end,
@@ -647,6 +625,7 @@ local SHOWS: { [number]: Show } = {
 				pose[name] = from[name]:Lerp(place, share)
 			end
 			local shake = math.min(0.5 + info.Along * 0.35, 2.2)
+			PoseFlow.liven(pose, info.Clock, 1.3)
 			pose.UpperTorso *= body(shake * math.sin(info.Clock * 47), 0, shake * 0.6 * math.sin(info.Clock * 61))
 			return { Pose = pose }
 		end,

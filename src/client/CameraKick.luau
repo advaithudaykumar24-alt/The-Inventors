@@ -36,7 +36,7 @@ local KICKS: { [string]: Kick } = {
 	NineTailsRampage = { View = 24, Back = 2, Lean = 0, Shake = 0.6, In = 0.12, Out = 1.1 },
 	DeepForest = { View = 14, Back = 1.6, Down = 0.8, Lean = 0, Shake = 0.6, In = 0.2, Out = 0.9 },
 	PerfectSusanoo = { View = 26, Back = 2.6, Lean = 0, Shake = 0.7, In = 0.12, Out = 1.3 },
-	GuardianWind = { View = -9, Back = 1.4, Lean = -3, In = 0.9, Out = 0.3 }, -- it pulls back,
+	GuardianWind = { View = -9, Back = 1.4, Lean = -3, In = 0.62, Out = 0.42 }, -- it pulls back,
 	GuardianHit = { View = 15, Back = -1.6, Down = 0.8, Lean = 5, Shake = 1.1, In = 0.05, Out = 0.75 }, -- and hits
 	-- Parkour
 	Vault = { View = 3, Back = 0.2, Down = 0.3, Lean = 1.6, In = 0.08, Out = 0.26 },

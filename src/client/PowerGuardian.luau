@@ -40,10 +40,10 @@ export type Pose = {
 	Strike: Strike,
 }
 export type Strike = {
-	Kind: string, -- one of STRIKES
-	Wind: number, -- 0 to 1: how far it has pulled back
-	Hit: number, -- 0 to 1: how far it has swung through
-	Weight: number, -- 1 until it goes back to its fighting stance
+	Kind: string, -- Claw, Rise, Slam, Blade or Roar
+	Hit: number, -- 0 to 1: how far it has swung through. 0 again when it pulls back for the next one
+	Body: { number }, -- its stance at this moment: see getRow
+	Late: number, -- how far its body was turned a moment ago. The robe is still there
 }
 
 -- An arm: Turn is out to the side below 0 and across the chest above it, Lift 0 hangs down, 90 points ahead and 180 up,
@@ -52,72 +52,242 @@ type Arm = { Turn: number, Lift: number, Out: number, Bend: number, Curl: number
 -- The whole body: Turn to its left, Tip back, Roll to its left, and Ahead and Up in studs. Lead is the arm that hits.
 type Stance = { Turn: number, Tip: number, Roll: number, Ahead: number, Up: number, Lead: Arm, Other: Arm }
 
--- Between two hits it stands low like a fighter, one claw in front and the other pulled back.
+-- Low like a fighter, one claw in front and the other pulled back.
 local READY: Stance = {
 	Turn = -20, Tip = -13, Roll = -3, Ahead = 0, Up = -0.4,
 	Lead = { Turn = -72, Lift = 44, Out = 34, Bend = 88, Curl = 42 }, Other = { Turn = 8, Lift = 66, Out = 24, Bend = 58, Curl = 30 },
 }
--- Every hit: first pulled back, and then all the way through. An arm goes along when the body tips, so after a hit it
--- is lifted higher than it looks. For a hit with the left arm everything is mirrored.
-local STRIKES: { [string]: { Wind: Stance, Hit: Stance } } = {
-	Claw = {
-		Wind = {
-			Turn = -56, Tip = 14, Roll = -15, Ahead = -2.2, Up = 1.4,
-			Lead = { Turn = -58, Lift = 132, Out = 16, Bend = 84, Curl = 60 }, Other = { Turn = 24, Lift = 92, Out = 8, Bend = 10, Curl = 10 },
-		},
-		Hit = {
-			Turn = 66, Tip = -34, Roll = 16, Ahead = 3.4, Up = -1.6,
-			Lead = { Turn = 24, Lift = 114, Out = 0, Bend = 6, Curl = 26 }, Other = { Turn = -104, Lift = 46, Out = 34, Bend = 84, Curl = 72 },
-		},
+-- Every hit: pulled back, and all the way through. An arm goes along when the body tips, so after a hit it is lifted
+-- higher than it looks. Mirrored for a hit with the left arm.
+local CLAW: { [string]: Stance } = {
+	Wind = {
+		Turn = -58, Tip = 13, Roll = -16, Ahead = -2.2, Up = 1.2,
+		Lead = { Turn = -60, Lift = 134, Out = 18, Bend = 86, Curl = 62 }, Other = { Turn = 24, Lift = 92, Out = 8, Bend = 10, Curl = 10 },
 	},
-	Slam = { -- both fists from above
-		Wind = {
-			Turn = 0, Tip = 22, Roll = 0, Ahead = -2, Up = 3,
-			Lead = { Turn = 14, Lift = 166, Out = 10, Bend = 40, Curl = 78 }, Other = { Turn = 14, Lift = 166, Out = 10, Bend = 40, Curl = 78 },
-		},
-		Hit = {
-			Turn = 0, Tip = -48, Roll = 0, Ahead = 3.6, Up = -2.8,
-			Lead = { Turn = 14, Lift = 104, Out = 4, Bend = 4, Curl = 82 }, Other = { Turn = 14, Lift = 104, Out = 4, Bend = 4, Curl = 82 },
-		},
+	Hit = {
+		Turn = 44, Tip = -34, Roll = 14, Ahead = 3.4, Up = -1.5,
+		Lead = { Turn = 10, Lift = 118, Out = 2, Bend = 4, Curl = 22 }, Other = { Turn = -90, Lift = 52, Out = 32, Bend = 74, Curl = 66 },
 	},
-	Blade = { -- in the cutscene
-		Wind = {
-			Turn = -46, Tip = 24, Roll = -12, Ahead = -3, Up = 2,
-			Lead = { Turn = -14, Lift = 160, Out = 12, Bend = 40, Curl = 84 }, Other = { Turn = 34, Lift = 86, Out = 6, Bend = 24, Curl = 12 },
-		},
-		Hit = {
-			Turn = 30, Tip = -38, Roll = 14, Ahead = 5, Up = -2.6,
-			Lead = { Turn = 6, Lift = 84, Out = 0, Bend = 6, Curl = 84 }, Other = { Turn = -106, Lift = 42, Out = 40, Bend = 70, Curl = 60 },
-		},
-	},
-	Roar = { -- its arms burst open when it appears
-		Wind = {
-			Turn = 0, Tip = 20, Roll = 0, Ahead = 0, Up = 1,
-			Lead = { Turn = -82, Lift = 74, Out = 30, Bend = 44, Curl = 6 }, Other = { Turn = -82, Lift = 74, Out = 30, Bend = 44, Curl = 6 },
-		},
-		Hit = READY,
+	Past = { -- the claw goes on across its chest, and pulls the other arm back: that is already the next hit
+		Turn = 78, Tip = -20, Roll = 20, Ahead = 2, Up = -1.2,
+		Lead = { Turn = 58, Lift = 88, Out = 4, Bend = 34, Curl = 40 }, Other = { Turn = -98, Lift = 84, Out = 32, Bend = 98, Curl = 72 },
 	},
 }
--- The seconds of one hit while the player flies: slowly back, through, stay there, and slowly back to the stance.
-local BACK, THROUGH, STAY, REST = 0.95, 0.32, 0.36, 0.67
-PowerGuardian.Beat = BACK + THROUGH + STAY + REST
-PowerGuardian.Lands = BACK + THROUGH * 0.62 -- into a beat, when it hits
-local ORDER = { "Right", "Left", "Slam" }
+local RISE: { [string]: Stance } = { -- one claw tears up from below
+	Wind = {
+		Turn = -50, Tip = -40, Roll = -22, Ahead = 0.6, Up = -3.4,
+		Lead = { Turn = -58, Lift = 16, Out = 26, Bend = 40, Curl = 66 }, Other = { Turn = 30, Lift = 104, Out = 12, Bend = 64, Curl = 24 },
+	},
+	Hit = {
+		Turn = 34, Tip = 8, Roll = 12, Ahead = 3, Up = 1.4,
+		Lead = { Turn = 14, Lift = 122, Out = 4, Bend = 20, Curl = 30 }, Other = { Turn = -84, Lift = 52, Out = 38, Bend = 66, Curl = 50 },
+	},
+	Past = { -- far up, and the other fist follows it: now both are above its head
+		Turn = 16, Tip = 24, Roll = 6, Ahead = 0, Up = 3.4,
+		Lead = { Turn = 10, Lift = 178, Out = 12, Bend = 18, Curl = 56 }, Other = { Turn = -30, Lift = 122, Out = 30, Bend = 58, Curl = 74 },
+	},
+}
+local SLAM: { [string]: Stance } = { -- both fists from above, after a wide circle with both arms
+	Open = {
+		Turn = 14, Tip = -16, Roll = 8, Ahead = 1.6, Up = -2.2,
+		Lead = { Turn = -78, Lift = 88, Out = 34, Bend = 14, Curl = 10 }, Other = { Turn = -84, Lift = 62, Out = 40, Bend = 20, Curl = 16 },
+	},
+	Wind = {
+		Turn = -4, Tip = 27, Roll = 0, Ahead = -2.4, Up = 3.6,
+		Lead = { Turn = 14, Lift = 170, Out = 10, Bend = 48, Curl = 80 }, Other = { Turn = 14, Lift = 166, Out = 10, Bend = 44, Curl = 80 },
+	},
+	Hit = {
+		Turn = 0, Tip = -42, Roll = 0, Ahead = 3.6, Up = -2.4,
+		Lead = { Turn = 14, Lift = 108, Out = 4, Bend = 4, Curl = 82 }, Other = { Turn = 14, Lift = 108, Out = 4, Bend = 4, Curl = 82 },
+	},
+	Past = { -- it follows the fists down, and tears them apart as it comes up again
+		Turn = -12, Tip = -50, Roll = -6, Ahead = 3, Up = -3.6,
+		Lead = { Turn = -16, Lift = 62, Out = 22, Bend = 22, Curl = 60 }, Other = { Turn = 0, Lift = 80, Out = 18, Bend = 20, Curl = 50 },
+	},
+}
+local BLADE: { [string]: Stance } = { -- in the cutscene
+	Wind = {
+		Turn = -50, Tip = 25, Roll = -13, Ahead = -3, Up = 2,
+		Lead = { Turn = -16, Lift = 164, Out = 12, Bend = 44, Curl = 84 }, Other = { Turn = 34, Lift = 86, Out = 6, Bend = 24, Curl = 12 },
+	},
+	Hit = {
+		Turn = 24, Tip = -34, Roll = 12, Ahead = 5, Up = -2.2,
+		Lead = { Turn = 4, Lift = 92, Out = 0, Bend = 4, Curl = 84 }, Other = { Turn = -98, Lift = 46, Out = 38, Bend = 66, Curl = 58 },
+	},
+	Past = {
+		Turn = 46, Tip = -40, Roll = 18, Ahead = 4, Up = -3,
+		Lead = { Turn = 26, Lift = 62, Out = 4, Bend = 16, Curl = 84 }, Other = { Turn = -106, Lift = 44, Out = 42, Bend = 78, Curl = 64 },
+	},
+}
+local COILED: Stance = { -- before it breaks out
+	Turn = 0, Tip = -44, Roll = 0, Ahead = 0.6, Up = -3,
+	Lead = { Turn = 38, Lift = 74, Out = 0, Bend = 104, Curl = 70 }, Other = { Turn = 38, Lift = 66, Out = 0, Bend = 104, Curl = 70 },
+}
+local CROUCHED: Stance = {
+	Turn = 0, Tip = -28, Roll = 0, Ahead = 0, Up = -1.4,
+	Lead = { Turn = 20, Lift = 60, Out = 14, Bend = 86, Curl = 46 }, Other = { Turn = 20, Lift = 54, Out = 14, Bend = 86, Curl = 46 },
+}
+local ROAR: { [string]: Stance } = { -- its arms burst open, and it throws its chest from one side to the other
+	Hit = {
+		Turn = -10, Tip = 18, Roll = 4, Ahead = 0, Up = 1.2,
+		Lead = { Turn = -84, Lift = 78, Out = 34, Bend = 38, Curl = 4 }, Other = { Turn = -78, Lift = 68, Out = 28, Bend = 48, Curl = 10 },
+	},
+	Past = {
+		Turn = 14, Tip = 25, Roll = -6, Ahead = -0.6, Up = 1.8,
+		Lead = { Turn = -92, Lift = 62, Out = 40, Bend = 54, Curl = 26 }, Other = { Turn = -90, Lift = 84, Out = 38, Bend = 36, Curl = 0 },
+	},
+}
 
--- What it does after some seconds of flight: the strike, whether its left arm leads, and which one it is.
+local function mirror(stance: Stance): Stance
+	return {
+		Turn = -stance.Turn, Tip = stance.Tip, Roll = -stance.Roll, Ahead = stance.Ahead, Up = stance.Up,
+		Lead = stance.Other, Other = stance.Lead,
+	}
+end
+-- All numbers of a stance in a row: the body, its right arm, and its left arm.
+local function getRow(stance: Stance): { number }
+	local a, b = stance.Lead, stance.Other
+	return { stance.Turn, stance.Tip, stance.Roll, stance.Ahead, stance.Up, a.Turn, a.Lift, a.Out, a.Bend, a.Curl, b.Turn, b.Lift, b.Out, b.Bend, b.Curl }
+end
+-- The arms come after the body, and the elbows and claws after the arms: a whip as big as a house. In seconds.
+local ARM, ELBOW, CLAWS = 0.06, 0.13, 0.2
+local LATE = { 0, 0.02, 0.03, 0, 0, ARM, ARM, ARM, ELBOW, CLAWS, ARM, ARM, ARM, ELBOW, CLAWS }
+local ROBE = 0.24
+local BRAKE = 2.2 -- how much faster than the slower side of a key it may go through it
+
+type Row = { At: number, Row: { number } }
+
+-- Where a curve through all the keys is at this moment. It never stops at a key.
+local function follow(keys: { Row }, now: number, column: number, loop: number?): number
+	local count = #keys
+	local function at(index: number): (number, number)
+		if loop then
+			local round = (index - 1) // count
+			local key = keys[(index - 1) % count + 1]
+			return key.At + round * loop, key.Row[column]
+		end
+		local key = keys[math.clamp(index, 1, count)]
+		return key.At, key.Row[column]
+	end
+	local index = 0
+	if loop then
+		now %= loop
+		while (at(index + 1)) <= now do
+			index += 1
+		end
+	else
+		if now <= keys[1].At then
+			return keys[1].Row[column]
+		elseif now >= keys[count].At then
+			return keys[count].Row[column]
+		end
+		index = 1
+		while keys[index + 1].At <= now do
+			index += 1
+		end
+	end
+	local function slope(place: number): number
+		local t0, v0 = at(place - 1)
+		local t1, v1 = at(place)
+		local t2, v2 = at(place + 1)
+		local a, b = t1 - t0, t2 - t1
+		if a <= 0 then
+			return (v2 - v1) / b * 0.6
+		elseif b <= 0 then
+			return (v1 - v0) / a * 0.5
+		end
+		local before, after = (v1 - v0) / a, (v2 - v1) / b
+		local most = BRAKE * math.min(math.abs(before), math.abs(after))
+		return math.clamp((before * b + after * a) / (a + b), -most, most)
+	end
+	local t1, v1 = at(index)
+	local t2, v2 = at(index + 1)
+	local long = t2 - t1
+	local u = (now - t1) / long
+	local u2, u3 = u * u, u * u * u
+	return v1 * (2 * u3 - 3 * u2 + 1) + slope(index) * long * (u3 - 2 * u2 + u) + v2 * (3 * u2 - 2 * u3) + slope(index + 1) * long * (u3 - u2)
+end
+local function followAll(keys: { Row }, now: number, loop: number?): { number }
+	local row = table.create(#LATE, 0)
+	for column, late in LATE do
+		row[column] = follow(keys, now - late, column, loop)
+	end
+	return row
+end
+
+-- The chain while the player flies: right claw, left claw, a claw from below, and both fists from above. The end of each
+-- hit is the start of the next one. Seconds into one hit: pulled back the farthest, the hit, and as far as it swings.
+local WINDS, HITS, PASSES = 0.62, 1.04, 1.42
+local OPENS, OPENED = 0.12, 0.76 -- a hit with Open begins with that, and pulls back later
+PowerGuardian.Beat = 1.95
+PowerGuardian.Lands = HITS -- into a beat
+PowerGuardian.Winds, PowerGuardian.Passes, PowerGuardian.Opens, PowerGuardian.Opened = WINDS, PASSES, OPENS, OPENED
+local CHAIN: { { Kind: string, IsLeft: boolean, Keys: { [string]: Stance } } } = {
+	{ Kind = "Claw", IsLeft = false, Keys = CLAW },
+	{ Kind = "Claw", IsLeft = true, Keys = CLAW },
+	{ Kind = "Rise", IsLeft = false, Keys = RISE },
+	{ Kind = "Slam", IsLeft = false, Keys = SLAM },
+}
+PowerGuardian.Chain = CHAIN -- PowerMoves makes the player do the same
+local ROUND = PowerGuardian.Beat * #CHAIN
+local chain: { Row } = {}
+for index, hit in CHAIN do
+	for _, key in { { "Open", OPENS }, { "Wind", if hit.Keys.Open then OPENED else WINDS }, { "Hit", HITS }, { "Past", PASSES } } :: { { any } } do
+		local stance = hit.Keys[key[1]]
+		if not stance then
+			continue
+		end
+		table.insert(chain, { At = (index - 1) * PowerGuardian.Beat + key[2], Row = getRow(if hit.IsLeft then mirror(stance) else stance) })
+	end
+end
+
+-- What it does after some seconds of flight: the hit, whether its left arm leads, and which one it is.
 function PowerGuardian.getStrike(seconds: number): (Strike, boolean, number)
 	local count = math.max(math.floor(seconds / PowerGuardian.Beat), 0)
-	local now = math.max(seconds - count * PowerGuardian.Beat, 0)
-	local kind = ORDER[count % #ORDER + 1]
-	local back = math.min(now / BACK, 1)
-	local through = math.clamp((now - BACK) / THROUGH, 0, 1)
-	local rest = math.clamp((now - BACK - THROUGH - STAY) / REST, 0, 1)
+	local now = seconds - count * PowerGuardian.Beat
+	local hit = CHAIN[count % #CHAIN + 1]
 	return {
-		Kind = if kind == "Slam" then "Slam" else "Claw",
-		Wind = 1 - (1 - back) ^ 2.6,
-		Hit = through ^ 2.2 * (1 + 0.1 * math.sin(math.clamp((now - BACK - THROUGH) / STAY, 0, 1) * math.pi)), -- a little too far, because it is so heavy
-		Weight = 1 - rest * rest * (3 - 2 * rest),
-	}, kind == "Left", count
+		Kind = hit.Kind,
+		Hit = if now < PASSES then math.clamp((now - WINDS - 0.1) / (HITS - WINDS), 0, 1) else 0,
+		Body = followAll(chain, seconds, ROUND),
+		Late = follow(chain, seconds - ROBE, 1, ROUND),
+	}, hit.IsLeft, count
+end
+
+-- And in the cutscene, some seconds after it appears: it uncoils, roars, and cuts with its blade at the moment struck.
+local scenes: { [number]: { Row } } = {}
+function PowerGuardian.getScene(now: number, struck: number): Strike
+	local keys = scenes[struck]
+	if not keys then
+		keys = {
+			{ At = 0, Row = getRow(CROUCHED) }, { At = 0.26, Row = getRow(COILED) }, { At = 0.6, Row = getRow(ROAR.Hit) }, { At = struck - 0.85, Row = getRow(ROAR.Past) },
+			{ At = struck - 0.5, Row = getRow(READY) }, { At = struck - 0.08, Row = getRow(BLADE.Wind) }, { At = struck + 0.2, Row = getRow(BLADE.Hit) },
+			{ At = struck + 0.5, Row = getRow(BLADE.Past) }, { At = struck + 0.95, Row = getRow(ROAR.Hit) }, { At = struck + 1.4, Row = getRow(ROAR.Past) }, { At = struck + 2.1, Row = getRow(CLAW.Wind) },
+		}
+		scenes[struck] = keys
+	end
+	local isBlade = now > struck - 0.7
+	return {
+		Kind = if isBlade then "Blade" else "Roar",
+		Hit = if isBlade then math.clamp((now - struck) / 0.24, 0, 1) else 0,
+		Body = followAll(keys, now),
+		Late = follow(keys, now - ROBE, 1),
+	}
+end
+
+-- From one movement into another, while both go on.
+function PowerGuardian.join(from: Strike, to: Strike, share: number): Strike
+	if share <= 0 then
+		return from
+	elseif share >= 1 then
+		return to
+	end
+	local part = share * share * (3 - 2 * share)
+	local row = table.create(#from.Body, 0)
+	for column, value in from.Body do
+		row[column] = value + (to.Body[column] - value) * part
+	end
+	return { Kind = if part < 0.5 then from.Kind else to.Kind, Hit = if part < 0.5 then from.Hit else to.Hit, Body = row, Late = from.Late + (to.Late - from.Late) * part }
 end
 
 local INK, DARK = Color3.fromRGB(7, 4, 22), Color3.fromRGB(20, 12, 54)
@@ -571,80 +741,52 @@ function PowerGuardian.build(): Guardian
 	return { Model = model :: Model, Bones = bones, Fires = fires, Eyes = eyes }
 end
 
-local function mix(from: number, to: number, share: number): number
-	return from + (to - from) * share
-end
-
-local function mixArm(from: Arm, to: Arm, share: number): Arm
-	return {
-		Turn = mix(from.Turn, to.Turn, share), Lift = mix(from.Lift, to.Lift, share), Out = mix(from.Out, to.Out, share),
-		Bend = mix(from.Bend, to.Bend, share), Curl = mix(from.Curl, to.Curl, share),
-	}
-end
-
-local function mixStance(from: Stance, to: Stance, share: number): Stance
-	return {
-		Turn = mix(from.Turn, to.Turn, share), Tip = mix(from.Tip, to.Tip, share), Roll = mix(from.Roll, to.Roll, share),
-		Ahead = mix(from.Ahead, to.Ahead, share), Up = mix(from.Up, to.Up, share),
-		Lead = mixArm(from.Lead, to.Lead, share), Other = mixArm(from.Other, to.Other, share),
-	}
-end
-
-local function mirror(stance: Stance): Stance
-	return {
-		Turn = -stance.Turn, Tip = stance.Tip, Roll = -stance.Roll, Ahead = stance.Ahead, Up = stance.Up,
-		Lead = stance.Other, Other = stance.Lead,
-	}
-end
-
 -- Where every joint is. Its whole body goes into every hit, and what hangs loose follows a little later.
-function PowerGuardian.getJoints(pose: Pose, isLeft: boolean): { [string]: CFrame }
+function PowerGuardian.getJoints(pose: Pose): { [string]: CFrame }
 	local big, now, lean, strike = pose.Big, pose.Now, pose.Lean, pose.Strike
 	local function at(x: number, y: number, z: number): CFrame
 		return CFrame.new(x * big, y * big, z * big)
 	end
-	local both = STRIKES[strike.Kind]
-	local target = mixStance(both.Wind, both.Hit, strike.Hit)
-	if isLeft then
-		target = mirror(target)
-	end
-	local stance = mixStance(READY, target, strike.Wind * strike.Weight)
-	local calm = 1 - strike.Wind * strike.Weight
-	-- At the end of the wind-up it shakes with strength.
-	local tense = strike.Wind ^ 6 * (1 - math.min(strike.Hit * 4, 1)) * strike.Weight
-	local shake = math.rad(0.7) * tense * math.sin(now * 58)
+	local row = strike.Body
+	local turned, tipped, rolled, ahead, up = row[1], row[2], row[3], row[4], row[5]
+	local arms: { Arm } = {
+		{ Turn = row[6], Lift = row[7], Out = row[8], Bend = row[9], Curl = row[10] },
+		{ Turn = row[11], Lift = row[12], Out = row[13], Bend = row[14], Curl = row[15] },
+	}
+	local calm = 0.5 -- how much it breathes in the middle of a fight
 	local breath = math.sin(now * 2)
 
 	local function getHome(share: number): CFrame
 		return pose.Home
-			* at(math.sin(now * 1.3) * 0.35 * calm, stance.Up + 0.3 * breath * calm, -stance.Ahead)
-			* CFrame.Angles(0, math.rad(stance.Turn) * share + shake, 0)
-			* CFrame.Angles(math.rad(stance.Tip + 2.4 * breath * calm) * share, 0, math.rad(stance.Roll) * share + shake)
+			* at(math.sin(now * 1.3) * 0.35 * calm, up + 0.3 * breath * calm, -ahead)
+			* CFrame.Angles(0, math.rad(turned) * share, 0)
+			* CFrame.Angles(math.rad(tipped + 2.4 * breath * calm) * share, 0, math.rad(rolled) * share)
 	end
 	local home = getHome(1)
 	local hips = getHome(0.36) -- the hips turn less than the chest, so its body twists
 	local joints: { [string]: CFrame } = { Body = home }
 	-- Its eyes stay on what is ahead, however far the chest turns.
-	joints.Head = home * at(0, 4.7, -0.5) * CFrame.Angles(0, math.rad(-0.72 * stance.Turn) + pose.Look, 0)
-		* CFrame.Angles(math.rad(-0.62 * stance.Tip - 7 + 2.5 * math.sin(now * 2 - 0.7)) + lean.X * 0.26, 0, math.rad(-0.5 * stance.Roll))
+	joints.Head = home * at(0, 4.7, -0.5) * CFrame.Angles(0, math.rad(-0.72 * turned) + pose.Look, 0)
+		* CFrame.Angles(math.rad(-0.62 * tipped - 7 + 2.5 * math.sin(now * 2 - 0.7)) + lean.X * 0.26, 0, math.rad(-0.5 * rolled))
+	local behind = math.rad(math.clamp(strike.Late - turned, -70, 70)) * 0.5
+	local thrown = math.min(math.abs(strike.Late - turned) / 70, 1)
 	for panel = 1, PANELS do
 		local angle = (panel - 1) / PANELS * 2 * math.pi + math.pi / PANELS -- the split is in the front
 		local out = Vector3.new(math.sin(angle), 0, -math.cos(angle))
 		local wave = math.sin(now * 2.2 + panel * 1.7)
-		-- The robe streams behind while it flies, and is thrown out by a swing.
-		local thrown = math.sin(math.min(strike.Hit, 1) * math.pi * 0.8) * strike.Weight
-		local lift = math.rad(19 + 4 * wave + 26 * thrown) + lean.X * 0.5 * out.Z + lean.Z * 0.4 * -out.X
-		local spin = math.rad(stance.Turn) * -0.3
+		-- The robe streams behind while it flies. It comes after the body, so every swing throws it out.
+		local lift = math.rad(19 + 4 * wave + 30 * thrown) + lean.X * 0.5 * out.Z + lean.Z * 0.4 * -out.X
+		local spin = behind
 		joints[`Panel{panel}`] = hips * CFrame.Angles(lean.X * -0.42, 0, lean.Z * 0.3) * at(0, -6.1, 0) * CFrame.Angles(0, spin - angle, 0) * at(0, 0, -3.1) * CFrame.Angles(lift, 0, math.rad(2.5) * math.sin(now * 1.7 + panel) + spin * 0.5)
 	end
 	for _, side in { -1, 1 } do
 		local name = if side > 0 then "Right" else "Left"
-		local arm = if side > 0 then stance.Lead else stance.Other
+		local arm = arms[if side > 0 then 1 else 2]
 		local heave = math.sin(now * 2 - 0.4) * calm -- its shoulders rise and fall
 		-- The shoulder goes along with a high or far arm.
 		local high = math.clamp((arm.Lift - 60) / 130, 0, 1)
 		local shoulder = home * at(side * (7.4 - 0.9 * high), 2.7 + 0.2 * heave + 1.1 * high, -1.4 * math.clamp(arm.Turn / 60, -1, 1))
-		local upper = shoulder * CFrame.Angles(0, side * math.rad(arm.Turn), 0) * CFrame.Angles(math.rad(arm.Lift + 3 * heave), 0, side * math.rad(arm.Out)) * CFrame.Angles(shake * 2, 0, 0)
+		local upper = shoulder * CFrame.Angles(0, side * math.rad(arm.Turn), 0) * CFrame.Angles(math.rad(arm.Lift + 3 * heave), 0, side * math.rad(arm.Out))
 		joints[name .. "Guard"] = shoulder * CFrame.Angles(0, side * math.rad(arm.Turn * 0.3), 0) * CFrame.Angles(math.rad(arm.Lift * 0.16), 0, side * math.rad(4 + 26 * high + 4 * heave))
 		joints[name .. "Arm"] = upper
 		local fore = upper * at(0, -6.6, 0) * CFrame.Angles(math.rad(arm.Bend), 0, side * math.rad(-8))

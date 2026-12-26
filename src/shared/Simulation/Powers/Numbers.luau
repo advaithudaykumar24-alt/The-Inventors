@@ -39,6 +39,7 @@ return {
 		Quick = 5, -- how fast the speed changes
 		High = 48, -- above where it began
 		Sees = 16, -- studs ahead: it rises over a wall that is this close
+		Hover = 5, Float = 7, -- studs from the feet to a roof below, and how fast it gets back up there. Trap doors catch who is lower than 3
 		Reach = 34, Sweep = 0.3, -- the arms clear the way ahead, this often
 		Cancel = 0.7, -- pressing it again after this ends it
 	},
