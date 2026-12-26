@@ -671,7 +671,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `clic
 
 #### Lightning moves
 
-Asked for by AsianPo, built by AsianPo's Claude (`lightning-moves`, on top of `facing-walls`). **In the live place since 2026-12-26 (version 294), not published yet.** Where it differs from older notes, this is newer.
+Asked for by AsianPo, built by AsianPo's Claude (`lightning-moves`, #126, on top of `facing-walls`). **In the live place since 2026-12-26 (version 294), not published yet.** Where it differs from older notes, this is newer.
 
 - **Thunder Dash replaces High Jump** for every hero with the class `Ninja`, in all worlds. Nobody lost a hero or a slot. The player bursts up and forward, lying flat in the air and spinning around their own length, with lightning around them.
   - With a strength of x1.5 it went 23 to 31 studs far and about 9 high in the tests. It has a cooldown of 6 seconds. The numbers are in `Config.Abilities.Ninja`. `Simulation/BasicMoves` does it on the server and the device, `PlayerMoves` has the spin, and `AbilityEffects` the lightning.
