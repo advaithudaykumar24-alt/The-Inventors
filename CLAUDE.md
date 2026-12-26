@@ -178,7 +178,7 @@ Requested by SenzTenBoi after the team test. Tested by Claude in a separate test
 - The portal on each island is a deep gateway with round columns (10.8 studs wide, 14.4 high, 5.4 deep), built in `Town/IslandPortal`. The one in town is a much bigger temple with a swirl on all four sides, built in `Town/GrandPortal`. Any side takes you home.
 - Every swirl is an invisible part tagged `PortalSurface`. `Client.Portals` paints a dark hole with a swirling purple tunnel on it, on each device, and speeds it up while the prompt is held. It is a flat `SurfaceGui` with 32 smooth circles, placed by where the camera is so that they look deep. At home the picture is on the side the camera sees, and hides when the portal is between the camera and the player. `PortalWorlds` adds the decorations and the colours (`Shade1` to `Shade6` attributes). If you change a portal's size, change the numbers at the top of `PortalWorlds` too. Going through takes a hold of `PORTAL_HOLD` seconds in `Town`.
 - A shop's prompt has a `Menu` attribute, and `ShopMenus` opens that menu on the player's device. It closes when they walk away.
-- `Menus` holds every pop-up menu and keeps only one open. **`Client/Dock` holds the buttons on the left:** the wide Heroes button, four small tiles (`Dock.addTile`: Items, Index, Worlds, Music) and a gear for Settings. It also has the Yen counter, above the hotbar. `HousePanel` makes the Heroes, Items and Index buttons. The Heroes menu is still called `House` in the code.
+- `Menus` holds every pop-up menu and keeps only one open. **`Client/Dock` holds the buttons on the left:** the wide Heroes button, four small tiles (`Dock.addTile`: Items, Index, Worlds, Music) and a gear for Settings. It also has the big Squad button above the hotbar (`Dock.addBig`) and the Yen counter: above that button on a computer, and to its right on a phone. `HousePanel` makes the Heroes, Items and Index buttons. The Heroes menu is still called `House` in the code.
 - **Anime Index:** `IndexPage` has a tab for each world, with its heroes in a grid, five to a row, sorted by rarity and then name, so any number of heroes fits. It opens at the world the player is in. A hero's `Title`, if it has one, shows there and in the House menu.
 - **Hero pictures:** `HeroCards` puts a model in a picture the first time it is on screen, so a long list doesn't copy every hero at once.
   - Heroes do their idle instead of bouncing and turning (AsianPo's request). Only the heroes with an idle move. See **How hero idles work**, and **Fuller, brighter hero cards** for how they are shown.
@@ -220,7 +220,7 @@ Asked for by SenzTenBoi, after pictures of another game's menus. Built by SenzTe
 - **`Client/HeroDetails`** is the right side of the Heroes menu. The heart makes a hero follow the player, the tag sells it, and the button beside the search field shows all heroes, only those in the house, or only the others.
 - **To move something in a menu,** use `Menus.animate`. It only runs while that menu is open, and holds still in low graphics and with reduced motion.
 - **`UiStyle.icon`** uses a font inside Roblox (`BuilderIcons`), where the word `star` becomes a star. Roblox doesn't promise that it stays, so if it is gone, Japanese signs come instead.
-- **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
+- **The menu buttons are on the left**, in the middle of a computer screen and a bit higher on a phone, above the thumbstick. Keep new things on the left clear of `Dock.Width`. Yen is with the big Squad button above the hotbar. Menus cover it, so the ones in `SHOWS_YEN` show it at the bottom.
 - **Measured in Roblox:** half of a `UIShadow`'s `Spread` goes to each side, and a `UIScale` doesn't scale a `Path2D`.
 - **The Sprint button** (`SprintButton`, #78, Mokeesan's) gets the same look (SenzTenBoi's request): blue, and green while sprinting. `Dock.createFace` draws it. Its script isn't on this branch: the new one is only in the live place, and still has to go into #78. Tested by Claude in the test copy with one player: holding Shift, tapping on and off, and an iPhone 7 size.
   - Since players are R15, `Client/Locomotion` shows the sprint, with an animation of its own. Mokeesan's `SprintPose` was made for R6, so it is in `ServerStorage.OldPlayerAnimations` now. How sprinting works hasn't changed.
@@ -331,7 +331,7 @@ Requested by AsianPo. Merged (#39), and in the live place.
   - `CarryPose` still decides where the heroes are. The figure needs R6 joints: `FighterModels` leaves its limbs loose for this and welds everything else.
   - The mystery model has meshes inside its limbs, which `CarryPose` doesn't see. So the legs of the fifth hero stuck through the roof of the box. `CarriedIdles` hides them now.
   - Tested by Claude in the live place with one player: all five by eye, falling, dying and running out of time while carrying, a real delivery of two heroes, and low graphics through the menu (all heroes rest, and move again afterwards). Not tested: two or more players, reduced motion, and a real phone.
-- **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. Starting a new run puts the cards away.
+- **The reveal:** after a delivery the server fires `Shared.Reveal` with a list of `Id`, `Modifier` and `New` (never owned before). `Client/HeroReveal` shows one card per hero and flips them one by one. The heroes are already saved, so nothing is lost if a player leaves. The cards stay until the player puts them away: see **Cards stay until a click**.
 - **The cards look like the hotbar** (AsianPo's request, in the live place since 2026-12-23): an outline, the hero standing out of the box, the name along the bottom and the rarity below it. On a small phone the row moves right, so it stays clear of the menu buttons.
   - Tested by Claude in the live place with one player: two cards after a real delivery. With made-up deliveries: five cards by eye on a computer and on a simulated iPhone 7, where they stay clear of the goal, the buttons and the hotbar, and the layout of a single card.
   - Not tested: a real phone, and how a card turns white before a cutscene. On a small phone, the green message about the delivery covers the middle of the cards for 2.5 seconds. The old cards had that too.
@@ -339,7 +339,7 @@ Requested by AsianPo. Merged (#39), and in the live place.
 - **The Raging Fox always gets its cutscene** (AsianPo's request), through `ALWAYS` in `Client/HeroReveal`. Its id is still `GearGuardian`. In the live place and published, not merged yet.
   - `Client/FoxScene` is the scene: 9 seconds with a giant eye behind bars, then the fox at a shrine. `Client/RevealSounds` has its sounds, and turns the game's songs down while it plays.
   - **The fox's card** (AsianPo's request): `Client/FoxCard` is the burning frame, and `Client/FoxEye` the eye that darts around in it instead of a model. `Client/Drawing` has the shapes they share. The eye watches the pointer. Hovering over the card, or using any ability (also Heavy Lifter, at a pickup), shows impact frames. There is at least a second between two of those, so the flashes stay safe. Low graphics and reduced motion have none.
-  - **It stays until the player puts it away** with a click, a tap or B. Then it hops and drops out of the screen. The next delivery drops it too, and an open menu hides it for a while. Other cards still leave by themselves.
+  - **It stays until the player puts it away** with a click, a tap or B. Then it hops and drops out of the screen. Since 2026-12-26 all cards work like this: see **Cards stay until a click**.
   - The ScreenGui `HeroReveal` needs the `ZIndexBehavior` `Sibling`. Without it, the eye spills out of its card.
   - The fox is one mesh with bones, so its idle is in `Shared/BeastIdles` instead of `HeroIdles`.
   - Tested by Claude in the live place with one player, with deliveries that were only shown: the whole scene, skipping it, and no script errors. Afterwards the camera, walking, abilities and prompts work again, and nothing stays behind. The card on video: hovering, Double Jump, Glide, clicking and dropping. Also Heavy Lifter (by changing `StackCount` on the device), a menu, a new delivery, a Golden fox between two other heroes, low graphics, and the layout and a tap on a simulated iPhone 7. In town in Studio it ran at 31 frames per second with the card and 37 without. Drawing the card took 1.8 ms of a frame.
@@ -668,7 +668,6 @@ Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `roofto
 - **Good to know:** fallen boxes wait while the player is on a run, in town, or on another stage or world. Sending a new squad gives them up, and so does leaving during a rescue. A player without any heroes gets three Rare ones, once. There are no new sounds.
 - **Analytics:** the events `SquadSent` (first or again), `SquadRescue` (accepted or ignored) and `SquadRescueEnd` (saved or lost).
 - **The live versions differ from this branch,** because the live place also has changes from other open pull requests. So don't copy whole scripts from here into it.
-  - Because of the Shop button, `Dock` shows the Squad button on a phone as a small icon below the gear.
   - `HeroRolls.fighter` takes a third value there. The squad uses it, so that 2x Luck doesn't change its boxes.
 - **Tested by Claude in a separate copy with one player:**
   - Sending, opening and saving boxes, also with many quick requests at once and with made-up ones: nothing paid twice. A new player, an old save, rejoining in the middle of a trip, a trip that ended while away, and a full inventory (the box stays closed, with a message).
@@ -786,6 +785,23 @@ Asked for by AsianPo, built by AsianPo's Claude (`squad-legacy`, on top of `squa
   - The Lantern Maw on the real course: the chase, the bar, a bite after standing still in an alley (about 11 seconds), and an escape. That delivery of two heroes paid double Yen and a golden box. The test moved the player along the roofs. 58 frames per second during the chase.
 - **Fixed after that test:** the Push or Bank question covered the tabs of the Squad menu, so a tap on a tab could answer it. With a menu open it is below the menu now, and it ignores taps in its first half second. On a small phone it is at the bottom of the screen (`longer-walls`).
 - **Not tested:** starting a Legacy (the save was left alone), training with Yen, the squad chased on Stage 10, whether a person running normally can escape, low graphics, reduced motion, a controller, two or more players, a real phone, the published game, and the sounds of the evolving scene by ear.
+
+### Cards stay until a click, and the big Squad button
+
+Asked for by AsianPo, built by AsianPo's Claude (`click-anywhere-cards`, on top of `big-leaps`). **In the live place since 2026-12-26 (version 290), not published yet.** Where it differs from older notes, this is newer. `Dock` and `HeroReveal` are partly SenzTenBoi's.
+
+- **Every card stays, with or without a cutscene,** until the player clicks or taps anywhere, or presses B. One click puts all of them away. A line below the cards says so.
+  - A click while the cards are still turning makes them turn faster. It never skips a cutscene by itself.
+  - On a phone, taps on buttons such as Jump don't count, so walking doesn't put the cards away. A tap on a card always counts. Opening a menu puts finished cards away too.
+- **No new heroes while cards are up:** opening boxes, the golden box and picking up a hero are refused with "Put your cards away first!". `Server/Reveals` decides it. **Everything that shows hero cards has to use `Reveals.show`,** never `Shared.Reveal` itself.
+  - The device says when it can show cards (`0`), and later the number of the cards that were put away. So a broken `HeroReveal` never locks anyone out.
+- **For sounds:** the new moment `Away` on the ScreenGui `HeroReveal` is when the cards leave.
+- **The Squad button** is big and above the hotbar. It hides while a menu is open and during a run, because the course needs that place. On a phone, it and the Yen also hide while cards are up.
+- **Tested by Claude in the live place with one player and the real Studio save,** without script errors:
+  - With real clicks: the button, and opening five boxes twice. The cards stayed, and one click in empty space or on the Squad button put all of them away. While they were up, opening boxes and a pickup were refused, and both worked afterwards.
+  - The Raging Fox's cutscene and card (only shown), also put away with a click elsewhere.
+  - On a simulated iPhone 7: the button, five cards, a tap in empty space, on a card that covers the Trick button, and on the Dash button (ignored).
+- **Not tested:** a click while the cards are still turning, the golden box while cards are up (it has the same check), cards after a real delivery, a controller, reduced motion, two or more players, a real phone, and the published game. On a small phone, the fifth card covers the Trick button until it is put away.
 
 ### Auto-sell, and coming back to the same stage
 

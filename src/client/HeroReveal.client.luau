@@ -359,13 +359,20 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 -- Walking and looking around are touches too, so on a phone only taps count, and not those on a button such as Jump.
+-- A card can lie over a button, and a tap on a card always counts.
 UserInputService.TouchTap:Connect(function(places: { Vector2 })
+	local isOnButton = false
 	for _, item in (cardsGui.Parent :: PlayerGui):GetGuiObjectsAtPosition(places[1].X, places[1].Y) do
-		if item:IsA("GuiButton") then
-			return
+		if item:IsDescendantOf(cardsGui) and string.find(item.Name, "^Card%d") then
+			isOnButton = false
+			break
+		elseif item:IsA("GuiButton") then
+			isOnButton = true
 		end
 	end
-	click()
+	if not isOnButton then
+		click()
+	end
 end)
 Menus.onChanged(function(open)
 	local now = row
