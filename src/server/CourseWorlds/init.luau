@@ -27,6 +27,7 @@ local WHITE = Color3.new(1, 1, 1)
 
 local SPACING = 21 -- studs between pieces of scenery on each side
 local NEAREST, FARTHEST = 23, 29 -- from the middle of the course
+local WIDER, ARCH_SCALE = 34, 2.6 -- for a course of three routes: how much farther out, and how much bigger the arches
 
 -- One for each level, in order.
 local WORLDS: { World } = { Iwagao, MidnightDunes, Shardmoon, Oddwick, Tidewall }
@@ -92,8 +93,8 @@ local function buildLand(folder: Instance, world: World, middle: Vector3, length
 end
 
 -- middle is the middle of the course where it starts, far is the Z of the end platform's back
--- edge, and rise is how much higher the end is than the start.
-function CourseWorlds.build(parent: Instance, level: number, middle: Vector3, far: number, rise: number)
+-- edge, and rise is how much higher the end is than the start. isWide is for a course of three routes.
+function CourseWorlds.build(parent: Instance, level: number, middle: Vector3, far: number, rise: number, isWide: boolean?)
 	local world = WORLDS[level]
 	local folder = Instance.new("Folder")
 	folder.Name = "World"
@@ -106,7 +107,7 @@ function CourseWorlds.build(parent: Instance, level: number, middle: Vector3, fa
 		local first = random:NextInteger(0, 5)
 		for index = 1, count do
 			local along = 8 + (index - 0.5) * SPACING + random:NextNumber(-2, 2)
-			local place = middle + V(side * random:NextNumber(NEAREST, FARTHEST), rise * along / length, -along)
+			local place = middle + V(side * (random:NextNumber(NEAREST, FARTHEST) + (if isWide then WIDER else 0)), rise * along / length, -along)
 			-- Facing -Z, turned so that it looks at the course.
 			local at = C(place) * A(0, side * PI / 2 + random:NextNumber(-0.12, 0.12), 0)
 			world.Side(Props.tool(folder, at, 0.8, random, false), first + index)
@@ -116,7 +117,7 @@ function CourseWorlds.build(parent: Instance, level: number, middle: Vector3, fa
 	local arches = 4
 	for index = 0, arches - 1 do
 		local along = 2 + index * (length - 44) / arches
-		world.Arch(Props.tool(folder, C(middle + V(0, rise * along / length, -along)), 1, random, false), index)
+		world.Arch(Props.tool(folder, C(middle + V(0, rise * along / length, -along)), if isWide then ARCH_SCALE else 1, random, false), index)
 	end
 	-- What drifts in the air, in three stretches along the course.
 	for stretch = 0, 2 do

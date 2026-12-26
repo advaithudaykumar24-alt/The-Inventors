@@ -17,8 +17,8 @@ local CourseWorlds = require(script.Parent.CourseWorlds)
 local FighterModels = require(script.Parent.FighterModels)
 local HouseLooks = require(script.Parent.HouseLooks)
 local Land = require(script.Parent.Land)
+local ShardParkour = require(script.Parent.ShardParkour)
 local DuneCourse = require(script.Parent.DuneCourse)
-local GroveCourse = require(script.Parent.GroveCourse)
 local VillageCourse = require(script.Parent.VillageCourse)
 local VillageRoofs = require(script.Parent.VillageRoofs)
 local Brush = require(script.Parent.Decorations.Brush)
@@ -223,7 +223,7 @@ local function rememberLand(folder: Instance, ground: BasePart, items: { Instanc
 	}
 end
 
--- special is VillageCourse, DuneCourse or GroveCourse, or nil for a world with floating islands.
+-- special is VillageCourse or DuneCourse, or nil for a world with floating islands.
 local function setFloating(folder: Instance, x: number, special: any)
 	local island = floating[folder]
 	local isFloating = special == nil
@@ -253,10 +253,10 @@ local function setFloating(folder: Instance, x: number, special: any)
 	end
 end
 
--- The worlds with a course of their own, made of models: World 1 has rooftops, World 2 has bones, and World 3 has dome houses.
+-- The worlds with a course of their own, made of models: World 1 has rooftops, and World 2 has bones.
 -- Without its models a world has the old parkour.
 local function getSpecial(level: number): any
-	for _, special in { VillageCourse, DuneCourse, GroveCourse } :: { any } do
+	for _, special in { VillageCourse, DuneCourse } :: { any } do
 		if special.World == level and special.isReady() then
 			return special
 		end
@@ -282,11 +282,18 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 		edge -= along
 		top += up
 	end
+	-- World 3 has a parkour course too, but keeps its island and its own scenery.
+	local isShards = level == ShardParkour.World and ShardParkour.isReady()
+	if isShards then
+		local along, up = ShardParkour.build(folder, Vector3.new(x, GROUND, START_EDGE), stage)
+		edge -= along
+		top += up
+	end
+	parent:SetAttribute("Shards", isShards)
 	parent:SetAttribute("Village", special == VillageCourse)
 	parent:SetAttribute("Dunes", special == DuneCourse)
-	parent:SetAttribute("Domes", special == GroveCourse)
 	setFloating(parent, x, special)
-	for index, step in if special then {} else course.Steps do
+	for index, step in if special or isShards then {} else course.Steps do
 		edge -= step.Gap
 		top += step.Rise
 		local part = Instance.new("Part")
@@ -313,7 +320,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 		end
 		edge -= step.Length
 	end
-	if not special then
+	if not special and not isShards then
 		edge -= course.LastGap
 	end
 
@@ -328,7 +335,7 @@ local function buildCourse(parent: Instance, x: number, level: number, stage: nu
 	safeZone.CanCollide = false
 	if not special then
 		dressEnd(folder, CFrame.new(x, top, edge))
-		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND)
+		CourseWorlds.build(folder, level, Vector3.new(x, GROUND, START_EDGE), edge - 40, top - GROUND, isShards)
 	end
 	folder.Parent = parent
 	return folder, safeZone
