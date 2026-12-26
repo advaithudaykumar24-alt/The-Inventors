@@ -90,7 +90,7 @@ local function simulateThunder(player: Player, humanoid: Humanoid, root: BasePar
 	local power = 1
 	for slot = 1, 5 do
 		if player:GetAttribute(`Ability{slot}`) == "Ninja" then
-			power = math.max(getNumber(player, `AbilityPower{slot}`), 1)
+			power = math.max(getNumber(player, `Pow{slot}`), 1)
 		end
 	end
 	local direction = humanoid.MoveDirection

@@ -2,13 +2,15 @@
 -- For show only: the quick moves of players, such as a dash or a double jump. They cover the steps and jumps
 -- of Locomotion for a moment. PlayerAnimator starts them. AbilityEffects adds the light, lines and dust.
 --
--- To change a move, edit its keys: the seconds since it started, and the pose at that moment. Everything is
+-- To change a move, edit its keys: the seconds since it started, and the pose at that moment. PoseFlow runs one
+-- curve through them, so a move never stops at a key, also not when two keys have the same pose. Everything is
 -- drawn for the right side, and mirrored when a move starts on the left. A Spin turns the whole body around
 -- its middle, and goes on where the pose fades, so it always ends upright.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
@@ -19,7 +21,6 @@ type Key = { At: number, Pose: Pose }
 
 local MIDDLE = CFrame.new(0, 0.95, 0) -- of the body, above the joint of the hips. Spins turn around it.
 local HURRY = 2.6 -- how much faster a spin ends once the player lands or starts another move
-local LATE = 0.03 -- seconds that hands and feet come after the rest
 
 ----------------------------------------------------------------------
 -- Poses
@@ -235,7 +236,7 @@ local HEAVE: Pose = { UpperTorso = body(-12), Head = body(-10) }
 ----------------------------------------------------------------------
 -- What a move looks like at some moment: a pose, a turn of the whole body, and how far the hips sink.
 type Look = { Pose: Pose, Spin: CFrame?, Sink: number? }
-type Move = {
+export type Move = {
 	Time: number, -- seconds, with the fades
 	FadeIn: number,
 	FadeOut: number,
@@ -243,31 +244,7 @@ type Move = {
 	Look: (now: number) -> Look,
 }
 
-local SLOW = { RightLowerArm = true, RightHand = true, LeftLowerArm = true, LeftHand = true, RightFoot = true, LeftFoot = true }
-
-local function find(keys: { Key }, now: number): (Pose, Pose, number)
-	local index = 1
-	while index < #keys - 1 and now >= keys[index + 1].At do
-		index += 1
-	end
-	local from, to = keys[index], keys[index + 1]
-	return from.Pose, to.Pose, smooth((now - from.At) / (to.At - from.At))
-end
-
--- The pose between two keys. Hands and feet follow a little later.
-local function getPose(keys: { Key }, now: number): Pose
-	local from, to, share = find(keys, now)
-	local lateFrom, lateTo, lateShare = find(keys, now - LATE)
-	local pose: Pose = {}
-	for name, place in to do
-		if SLOW[name] then
-			pose[name] = (lateFrom[name] or place):Lerp(lateTo[name] or place, lateShare)
-		else
-			pose[name] = (from[name] or place):Lerp(place, share)
-		end
-	end
-	return pose
-end
+local getPose = PoseFlow.get
 
 -- A turn starts slowly, is fast in the middle, and slows down as the body opens.
 local function getTurn(now: number, time: number): number
@@ -279,11 +256,12 @@ local function flip(pose: Pose): { Key }
 	return { { At = 0, Pose = KICK }, { At = 0.12, Pose = pose }, { At = 0.3, Pose = pose }, { At = FLIP_TIME, Pose = OPEN } }
 end
 local FRONT_FLIP, SIDE_WHEEL, SPIN = flip(TUCK), flip(STAR), flip(DRILL)
-local DASH: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.08, Pose = STRETCH }, { At = 0.22, Pose = STRETCH }, { At = 0.34, Pose = BRAKE } }
+local DASH: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.08, Pose = STRETCH }, { At = 0.22, Pose = STRETCH }, { At = 0.34, Pose = BRAKE }, { At = 0.7, Pose = BRAKE } }
+local DASH_ON: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.1, Pose = STRETCH }, { At = 0.46, Pose = STRETCH } } -- and runs on
 local AIR_DASH: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.07, Pose = ARROW }, { At = 0.26, Pose = ARROW }, { At = 0.4, Pose = OPEN } }
 local THUNDER: { Key } = { { At = 0, Pose = LAUNCH }, { At = 0.07, Pose = SPEAR }, { At = 0.36, Pose = SPEAR }, { At = 0.52, Pose = OPEN } }
-local RUSH: { Key } = { { At = 0, Pose = WIND_UP }, { At = 0.12, Pose = WIND_UP }, { At = 0.24, Pose = THROW_BACK } }
-local LIFT: { Key } = { { At = 0, Pose = BRACE }, { At = 0.2, Pose = BRACE }, { At = 0.46, Pose = HEAVE } }
+local RUSH: { Key } = { { At = 0, Pose = WIND_UP }, { At = 0.12, Pose = WIND_UP }, { At = 0.24, Pose = THROW_BACK }, { At = 0.55, Pose = THROW_BACK } }
+local LIFT: { Key } = { { At = 0, Pose = BRACE }, { At = 0.2, Pose = BRACE }, { At = 0.46, Pose = HEAVE }, { At = 0.95, Pose = HEAVE } }
 
 local MOVES: { [string]: Move } = {
 	-- Three ways to jump again in the air: a tucked flip, a wheel to the side, and a fast spin.
@@ -329,11 +307,11 @@ local MOVES: { [string]: Move } = {
 		end,
 	},
 	Slide = {
-		Time = 0.42,
-		FadeIn = 0.04,
-		FadeOut = 0.2,
+		Time = 0.46,
+		FadeIn = 0.05,
+		FadeOut = 0.26,
 		Look = function(now)
-			return { Pose = getPose(DASH, math.min(now, 0.24)) }
+			return { Pose = getPose(DASH_ON, now) }
 		end,
 	},
 	AirDash = {
@@ -356,19 +334,19 @@ local MOVES: { [string]: Move } = {
 			local drift, late, last = math.sin(now * 3.4), math.sin(now * 3.4 - 0.7), math.sin(now * 3.4 - 1.4)
 			return {
 				Pose = {
-					LowerTorso = body(-6 + 2 * late, 7 * drift, 5 * drift, 0, 0.14 * late),
-					UpperTorso = body(-5 + 3 * last, 6 * late, 4 * late),
+					LowerTorso = body(-6 + 4 * late, 12 * drift, 9 * drift, 0, 0.2 * late),
+					UpperTorso = body(-5 + 5 * last, 10 * late, 7 * late),
 					Head = body(13 - 2 * late, -9 * drift, -5 * last),
-					RightUpperArm = limb(1, 10 + 4 * drift, 46 + 7 * late),
+					RightUpperArm = limb(1, 10 + 9 * drift, 48 + 14 * late),
 					RightLowerArm = bend(22 + 6 * last),
 					RightHand = bend(-24 + 12 * last),
-					LeftUpperArm = limb(-1, 14 - 4 * drift, 42 + 7 * late),
+					LeftUpperArm = limb(-1, 14 - 9 * drift, 46 + 14 * late),
 					LeftLowerArm = bend(26 + 6 * last),
 					LeftHand = bend(-24 + 12 * last),
-					RightUpperLeg = limb(1, 62 + 4 * late, 5),
+					RightUpperLeg = limb(1, 62 + 10 * late, 5),
 					RightLowerLeg = knee(98 + 6 * last),
 					RightFoot = bend(-34),
-					LeftUpperLeg = limb(-1, -4 - 4 * late, 5),
+					LeftUpperLeg = limb(-1, -4 - 10 * late, 5),
 					LeftLowerLeg = knee(20 + 6 * last),
 					LeftFoot = bend(-46),
 				},
@@ -422,6 +400,11 @@ export type Playing = {
 }
 
 local PlayerMoves = {}
+
+-- PowerMoves adds its moves with this.
+function PlayerMoves.add(name: string, move: Move)
+	MOVES[name] = move
+end
 
 -- Which double jump, and to which side. It goes by the moment, so everyone sees the same one.
 function PlayerMoves.pickJump(at: number): (string, number)

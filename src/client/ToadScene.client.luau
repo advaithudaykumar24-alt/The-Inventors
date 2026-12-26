@@ -454,8 +454,10 @@ local function drawGiant(giant: Giant, now: number, character: Model?, root: Bas
 		emit(giant, 110)
 	end
 
-	-- It stays until it has spat the player out.
-	local isShown = caught ~= nil or (age > 0.1 and age < Toad.LEAVES)
+	-- An ability of this player has blown it away. It stays until it has spat a player out.
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local isScared = humanoid ~= nil and Toad.isScared(humanoid, spotNow.Visit)
+	local isShown = caught ~= nil or (age > 0.1 and age < Toad.LEAVES and not isScared)
 	if isShown ~= giant.IsShown then
 		giant.IsShown = isShown
 		giant.Folder.Parent = if isShown then home else nil

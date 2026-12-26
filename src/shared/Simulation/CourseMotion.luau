@@ -37,7 +37,9 @@ function group.Simulate()
 			part.CFrame = home + Vector3.new(math.sin(turn) * distance, 0, 0)
 			part.AssemblyLinearVelocity = Vector3.new(math.cos(turn) * distance * rate, 0, 0)
 		elseif motion == "Spin" then
-			part.CFrame = home * CFrame.Angles(0, turn, 0)
+			-- Away: an ability has blown it off, until then. See Simulation/Powers.
+			local away = part:GetAttribute("Away")
+			part.CFrame = (if type(away) == "number" and time() < away then home - AWAY else home) * CFrame.Angles(0, turn, 0)
 			part.AssemblyAngularVelocity = Vector3.new(0, rate, 0)
 		elseif motion == "Vanish" then
 			part.CFrame = if phase < SOLID_SHARE then home else home - AWAY

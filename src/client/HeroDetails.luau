@@ -33,9 +33,9 @@ local WIDEST, NARROWEST = 250, 190 -- pixels, of the big picture
 
 local HeroDetails = {}
 
-local function getClass(id: string): string
+local function getAbility(id: string): string
 	local design = Fighters[id]
-	return if design then design.Class else "Ninja"
+	return if design then design.Ability else "Ninja"
 end
 
 local function getRole(id: string): string
@@ -214,7 +214,7 @@ function HeroDetails.create(column: Column.Column, actions: Actions): (Frame, (f
 		showRelics(fighter)
 		follow.BackgroundColor3 = if fighter.Pet then PINK else Colors.Grey
 
-		local class = getClass(fighter.Id)
+		local class = getAbility(fighter.Id)
 		local role = getRole(fighter.Id)
 		local look = HeroCards.Roles[role]
 		showRole(role, look.Icon, look.Sign, look.Color)

@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PoseFlow = require(script.Parent:WaitForChild("PoseFlow"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
 
 local limb, body, bend, knee = R15Pose.limb, R15Pose.body, R15Pose.bend, R15Pose.knee
@@ -143,9 +144,48 @@ for index, key in LEAP do
 	LEAP_LEFT[index] = { Rise = key.Rise, Pose = R15Pose.mirror(key.Pose) }
 end
 
+-- Standing still: low, one leg back and both fists up, ready to attack. The legs stay where they are, or the feet
+-- would slide. The chest, head and arms roll through these poses without a stop.
+local function getReady(chest: Pose): Pose
+	local pose: Pose = {
+		LowerTorso = body(5, -26, 0, 0, -0.2),
+		RightUpperLeg = limb(1, -12, 12), RightLowerLeg = knee(41), RightFoot = bend(37),
+		LeftUpperLeg = limb(-1, 50, 10), LeftLowerLeg = knee(56), LeftFoot = bend(11),
+	}
+	for name, place in chest do
+		pose[name] = place
+	end
+	return pose
+end
+local READY: { PoseFlow.Key } = {
+	{ At = 0, Pose = getReady({ -- the front hand feels for the distance
+		UpperTorso = body(13, -14), Head = body(-15, 38),
+		RightUpperArm = limb(1, -6, 24), RightLowerArm = bend(112), RightHand = bend(-10),
+		LeftUpperArm = limb(-1, 66, 10, 10), LeftLowerArm = bend(62), LeftHand = bend(-22),
+	}) },
+	{ At = 1.15, Pose = getReady({ -- sinks, and pulls both fists in
+		UpperTorso = body(20, -6, 3), Head = body(-22, 31),
+		RightUpperArm = limb(1, 16, 20), RightLowerArm = bend(118), RightHand = bend(4),
+		LeftUpperArm = limb(-1, 48, 14, 8), LeftLowerArm = bend(88), LeftHand = bend(-6),
+	}) },
+	{ At = 2.1, Pose = getReady({ -- rolls the back shoulder
+		UpperTorso = body(10, -24, -4), Head = body(-12, 47),
+		RightUpperArm = limb(1, -26, 32), RightLowerArm = bend(104), RightHand = bend(-16),
+		LeftUpperArm = limb(-1, 74, 4, 14), LeftLowerArm = bend(54), LeftHand = bend(-30),
+	}) },
+	{ At = 3.3, Pose = getReady({ -- the head leans out to the side, eyes ahead
+		UpperTorso = body(17, -10, 6), Head = body(-19, 34, -7),
+		RightUpperArm = limb(1, 6, 18), RightLowerArm = bend(120), RightHand = bend(-2),
+		LeftUpperArm = limb(-1, 60, 18, 4), LeftLowerArm = bend(76), LeftHand = bend(-14),
+	}) },
+}
+local READY_TIME = 4.4 -- seconds for all of them
+local READY_IN, READY_OUT = 0.17, 0.07 -- seconds to get into it, and out of it
+local ROCK, ROCK_SPEED = 0.035, 4.3 -- studs that the knees give, all the time
+
 -- What a player does right now. Rise is how fast they go up, and Velocity how they move over the ground, all in
--- studs a second. Rush goes from 0 to 1.
-export type Senses = { Velocity: Vector3, Facing: CFrame, InAir: boolean, Rise: number, Rush: number }
+-- studs a second. Rush goes from 0 to 1. Calm players stand without a fighting stance, such as with heroes in their arms.
+export type Senses = { Velocity: Vector3, Facing: CFrame, InAir: boolean, Rise: number, Rush: number, Calm: boolean? }
 export type Walker = {
 	Time: number, -- standing still
 	Phase: number, -- of the steps, from 0 to 1. The right foot comes down at 0 and the left one at 0.5.
@@ -164,6 +204,8 @@ export type Walker = {
 	Landed: number, -- seconds since coming down
 	Planted: number, -- how much a foot has to stand on the ground because of that, from 0 to 1
 	Impact: number, -- how hard: 1 is a normal jump
+	Ready: number, -- how much of the fighting stance shows, from 0 to 1
+	Clock: number, -- seconds, for that stance
 }
 
 local Locomotion = {}
@@ -341,6 +383,8 @@ function Locomotion.create(): Walker
 		Landed = math.huge,
 		Planted = 0,
 		Impact = 0,
+		Ready = 0,
+		Clock = math.random() * READY_TIME,
 	}
 end
 
@@ -459,6 +503,16 @@ function Locomotion.step(walker: Walker, senses: Senses, deltaTime: number): Pos
 
 	local pose = getSteps(walker, if senses.InAir then 0 else deltaTime)
 
+	-- Standing still, ready to attack.
+	local isReady = speed == 0 and not senses.InAir and not senses.Calm
+	walker.Clock += deltaTime
+	walker.Ready = mix(walker.Ready, if isReady then 1 else 0, getCloser(if isReady then READY_IN else READY_OUT, deltaTime))
+	if walker.Ready > 0.01 then
+		local ready = PoseFlow.get(READY, walker.Clock, 0.14, READY_TIME)
+		R15Pose.crouch(ready, ROCK * (1.2 + math.sin(walker.Clock * ROCK_SPEED)))
+		R15Pose.blend(pose, ready, walker.Ready)
+	end
+
 	-- A Speed Rush: low and forward, with the arms trailing behind.
 	local rush = senses.Rush * math.clamp((walker.Speed - RUSH_FROM) / 6, 0, 1)
 	if rush > 0 then
@@ -496,6 +550,7 @@ function Locomotion.step(walker: Walker, senses: Senses, deltaTime: number): Pos
 
 	-- Bent legs would leave the feet in the air.
 	walker.Planted = if senses.InAir or walker.Impact == 0 then 0 else 1 - smooth((walker.Landed - LAND_TIME) / 0.12)
+	walker.Planted = math.max(walker.Planted, if senses.InAir then 0 else walker.Ready)
 
 	-- In the air.
 	walker.Air = math.clamp(walker.Air + (if senses.InAir then deltaTime / AIR_IN else -deltaTime / AIR_OUT), 0, 1)

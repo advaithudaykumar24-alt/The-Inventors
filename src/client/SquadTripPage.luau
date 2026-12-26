@@ -223,7 +223,7 @@ function SquadTripPage.create(content: Frame, request: RemoteEvent): { update: (
 				end
 				slot.Button.Text = if hero then "" else "+"
 			end
-			slot.Skill.Text = if design then (Config.Abilities :: any)[design.Class].Name else ""
+			slot.Skill.Text = if design then (Config.Squad.SkillNames :: any)[design.Class] else ""
 			-- The same skill twice doesn't do more.
 			local isNew = design ~= nil and not seen[design.Class]
 			slot.Skill.TextColor3 = if not isNew then Colors.Grey elseif hero and hero.Evolved then Colors.Yellow else Colors.Soft

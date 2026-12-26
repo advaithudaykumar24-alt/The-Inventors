@@ -17,9 +17,11 @@ local Workspace = game:GetService("Workspace")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
+local PowerState = require(script.Parent.PowerState)
 
 local group = {}
 
+group.ON = false -- AsianPo wants no shurikens for now. With true they are back, and so should their tip be in ReplicatedFirst
 group.FIRST = 1.5 -- seconds from stepping onto the course to the first smoke
 -- Seconds from one smoke to the next, by stage. During a run it is always the same. Keep them above
 -- WARNING + REACH / SPEED, because only one flies at a time.
@@ -102,7 +104,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local start = getNumber(root, "ShurikenStart")
 	local middle = group.getMiddle(player)
 	local along = VillageData.Start.Z - root.Position.Z
-	if not middle or along <= 0 or along > VillageSize.Finish.Along then
+	if not group.ON or not middle or along <= 0 or along > VillageSize.Finish.Along then
 		if start ~= 0 then
 			root:SetAttribute("ShurikenStart", 0)
 			root:SetAttribute("ShurikenCount", 0)
@@ -137,6 +139,11 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		local passed = offset.X * way
 		if passed > flown - step - HIT.X and passed < flown + HIT.X and math.abs(offset.Y) < HIT.Y and math.abs(offset.Z) < HIT.Z then
 			root:SetAttribute("ShurikenHit", count)
+			if PowerState.isGuarded(humanoid) then
+				root:SetAttribute("ShurikenWay", 0) -- it bounces off their ability. 0 means that it was no hit
+				PowerState.bounce(humanoid)
+				return
+			end
 			root:SetAttribute("ShurikenPush", now + PUSH_TIME)
 			local velocity = root.AssemblyLinearVelocity
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, LIFT), velocity.Z)

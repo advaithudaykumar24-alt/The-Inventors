@@ -69,7 +69,7 @@ function IndexPage.create(content: Frame): ({ [string]: boolean }) -> ()
 		card = catalog.addCard(world, fighter.Id, order, "???", function()
 			local isFound = found[fighter.Id] == true
 			local isSecret = rarity.Name == SECRET and not isFound
-			local ability = (Config.Abilities :: any)[fighter.Class]
+			local ability = (Config.Abilities :: any)[fighter.Ability]
 			catalog.Column.setColor(NeonBox.getColor(rarity.Name, false), if isFound then Column.Vibrant else nil)
 			catalog.Column.Name.Text = if isFound then Widgets.getFullName(fighter.Id) else "???"
 			catalog.Column.Kind.Text = rarity.Name

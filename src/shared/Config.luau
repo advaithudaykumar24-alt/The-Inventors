@@ -74,6 +74,19 @@ return {
 		Swordsman = { Name = "Speed Rush", Sign = "速", Hint = "Run much faster for 5 seconds", Strength = 0.35, Time = 5, Cooldown = 12 }, -- how much faster
 		Sorcerer = { Name = "Glide", Sign = "風", Hint = "Float down slowly", Strength = 14, Time = 1.6, Cooldown = 6 }, -- fastest fall, studs per second
 		Robot = { Name = "Heavy Lifter", Sign = "力", Hint = "Stacks slow you less", Strength = 0.4, Time = 0, Cooldown = 0 }, -- share of the slowdown removed
+
+		-- The ten heroes of the Ninja Village have one of their own (AsianPo's list), named by Ability in Fighters.
+		-- Simulation/Powers makes them, and has the other numbers. Time is what it lasts for that hero without relics.
+		RescueRush = { Power = true, Rarity = "Rare", Name = "Rescue Rush", Sign = "救", Hint = "A short dash over small gaps and past hazards", Time = 0.28, Cooldown = 5 },
+		ChakraPunch = { Power = true, Rarity = "Rare", Name = "Chakra Punch", Sign = "拳", Hint = "Punches hazards out of your way", Time = 0.45, Cooldown = 7 },
+		CloneBoost = { Power = true, Rarity = "Rare", Name = "Clone Boost", Sign = "影", Hint = "A shadow clone throws you up, even in the air", Time = 0.4, Cooldown = 7 },
+		ByakuganFocus = { Power = true, Rarity = "Epic", Name = "Byakugan Focus", Sign = "白", Hint = "Shows where you land and what is coming", Time = 5, Cooldown = 12 },
+		WireShuriken = { Power = true, Rarity = "Epic", Name = "Wire Shuriken", Sign = "糸", Hint = "Pulls you to a ledge nearby, also after a missed jump", Time = 0.5, Cooldown = 9 },
+		HeavenlyStomp = { Power = true, Rarity = "Legendary", Name = "Heavenly Stomp", Sign = "天", Hint = "Blasts hazards away and throws you high up", Time = 0.8, Cooldown = 15 },
+		CrowSubstitution = { Power = true, Rarity = "Legendary", Name = "Crow Substitution", Sign = "鴉", Hint = "Takes you back to your last safe place", Time = 0.62, Cooldown = 20 },
+		NineTailsRampage = { Power = true, Rarity = "Ascendant", Name = "Nine-Tails Rampage", Sign = "尾", Hint = "Run three times as fast and jump twice as high", Time = 8, Cooldown = 30 },
+		DeepForest = { Power = true, Rarity = "Ascendant", Name = "Deep Forest Emergence", Sign = "森", Hint = "Roots grow into a path to the next big roof", Time = 10, Cooldown = 30 },
+		PerfectSusanoo = { Power = true, Rarity = "Arcane", Name = "Perfect Susanoo", Sign = "須", Hint = "Fly in a giant guardian. Jump goes up, slide goes down", Time = 10, Cooldown = 45 },
 	},
 	AbilityPower = { Rare = 1, Epic = 1.1, Legendary = 1.2, Ascendant = 1.35, Arcane = 1.5 },
 
@@ -118,6 +131,7 @@ return {
 		Copies = { Rare = 10, Epic = 8, Legendary = 5, Ascendant = 3, Arcane = 2 },
 		-- What each Class in Fighters does for the whole squad. The second one comes on top once the hero has
 		-- evolved. Two heroes with the same skill count once, so a mixed squad is better.
+		SkillNames = { Ninja = "Trailblazer", Swordsman = "Quick March", Sorcerer = "Safe Landing", Robot = "Heavy Lifter" },
 		Skills = {
 			Ninja = { "Later stages are easier", "Saves the squad from one fall" },
 			Swordsman = { "Trips are 15% shorter", "Sometimes brings boxes from a free trip" },

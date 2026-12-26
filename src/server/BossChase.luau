@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PowerState = require(ReplicatedStorage.Shared.Simulation.PowerState)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
 local Toad = require(ReplicatedStorage.Shared.Simulation.Toad)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
@@ -19,7 +20,7 @@ local SHOW_TIME = 0.2 -- seconds between two updates for the screen
 local LONGEST_STEP = 0.5 -- seconds. A server that stops for a moment doesn't make it jump
 local FIRST = 6 -- studs along the course where it wakes up
 
-type Chase = { At: number, Clock: number, ShownAt: number }
+type Chase = { At: number, Clock: number, ShownAt: number, Blast: number }
 
 local BossChase = {}
 
@@ -56,12 +57,23 @@ function BossChase.step(player: Player, root: BasePart, level: number, stage: nu
 		if along < FIRST then
 			return false
 		end
-		chase = { At = along - Numbers.Behind, Clock = now, ShownAt = 0 }
+		chase = { At = along - Numbers.Behind, Clock = now, ShownAt = 0, Blast = 0 }
 		chases[player] = chase
 	end
-	local passed = math.min(now - chase.Clock, LONGEST_STEP)
+	local isScene = humanoid ~= nil and PowerState.getScene(humanoid) > 0 -- the clock of the run stands still then too
+	local passed = if isScene then 0 else math.min(now - chase.Clock, LONGEST_STEP)
 	chase.Clock = now
 	chase.At = math.min(math.max(chase.At + Numbers.Speed * passed, along - Numbers.Behind), VillageSize.Finish.Along - Numbers.StopBefore)
+	if humanoid then
+		-- An ability that blows things away pushes it back as well, and it can't bite through a guard.
+		local blast = PowerState.getNumber(humanoid, "PwBlast")
+		if blast > chase.Blast then
+			chase.Blast = blast
+			chase.At = math.min(chase.At, along - Numbers.Behind)
+		elseif PowerState.isGuarded(humanoid) then
+			chase.At = math.min(chase.At, along - Numbers.Reach - 2)
+		end
+	end
 	if along - chase.At < Numbers.Reach then
 		BossChase.clear(player)
 		player:SetAttribute("BossBite", Workspace:GetServerTimeNow())

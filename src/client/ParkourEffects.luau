@@ -618,4 +618,7 @@ function ParkourEffects.steerCamera(humanoid: Humanoid)
 	CameraKick.hold(WIDER_VIEW * math.clamp((flow - 35) / 65, 0, 1), lean)
 end
 
+-- For the crows in PowerEffects.
+ParkourEffects.hide = hide
+
 return ParkourEffects

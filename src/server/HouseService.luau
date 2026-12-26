@@ -113,8 +113,8 @@ local function refresh(player: Player)
 	-- Simulation/PlayerMovement and CarryService use these too.
 	for slot = 1, Config.AbilitySlots do
 		local hero = abilities[slot]
-		player:SetAttribute(`AbilityPower{slot}`, if hero then Economy.getAbilityPower(hero) else nil)
-		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then Fighters[hero.Id].Class else nil)
+		player:SetAttribute(`Pow{slot}`, if hero then Economy.getAbilityPower(hero) else nil)
+		player:SetAttribute(`Ability{slot}`, if hero and Fighters[hero.Id] then Fighters[hero.Id].Ability else nil)
 	end
 	player:SetAttribute("CanEquip", #owned > 0 and next(abilities) == nil)
 	player:SetAttribute("CanPlace", waitingCount > 0 and placedCount < Economy.getHouseSpots(houseSize))

@@ -23,7 +23,7 @@ return {
 	"In the Ninja Village, run at a low wall and you jump over it by yourself.",
 	"Ninja Village: jump beside a long wall to run along it.",
 	"Glowing boards in the Ninja Village are seals. Press all keys in time and you turn into lightning!",
-	"You can kick a shuriken away. Press the Trick key as the ring closes.",
+	"Every hero from the Ninja Village has an ability of its own. Try them all!",
 	"Falling far in the Ninja Village? Roll just before you land, or you drop heroes.",
 	"In the Ninja Village, stylish moves pay more Yen for your delivery.",
 	"Some heroes let you burst up like lightning, run faster or glide. Pick up to three!",

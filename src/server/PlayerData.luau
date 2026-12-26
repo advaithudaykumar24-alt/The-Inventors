@@ -262,11 +262,11 @@ local function prepare(data: SaveStore.Data)
 	local usedSlots: { [any]: boolean } = {}
 	local pets = 0
 	for key, fighter in data.Fighters do
-		-- One hero for each hotbar slot, and one slot for each class.
+		-- One hero for each hotbar slot, and one slot for each kind of ability.
 		local slot, design = fighter.Ability, Fighters[fighter.Id]
 		if slot ~= nil then
-			if design and table.find(ABILITY_SLOTS, slot) and not usedSlots[slot] and not usedSlots[design.Class] then
-				usedSlots[slot], usedSlots[design.Class] = true, true
+			if design and table.find(ABILITY_SLOTS, slot) and not usedSlots[slot] and not usedSlots[design.Ability] then
+				usedSlots[slot], usedSlots[design.Ability] = true, true
 			else
 				fighter.Ability = nil
 			end
@@ -691,7 +691,7 @@ function PlayerData.setAbility(player: Player, key: string, slot: number?): bool
 		end
 		for _, fighter in data.Fighters do
 			local other = Fighters[fighter.Id]
-			if fighter.Ability == slot or (fighter.Ability and other and other.Class == design.Class) then
+			if fighter.Ability == slot or (fighter.Ability and other and other.Ability == design.Ability) then
 				fighter.Ability = nil
 			end
 		end
