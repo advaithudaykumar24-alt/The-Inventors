@@ -489,6 +489,7 @@ function SquadService.claim(player: Player, id: unknown)
 	end
 	today.Claimed[mission.Id] = true
 	addBoxes(saved, getHighest(player), Numbers.MissionBoxes)
+	PlayerData.countDaily(player, "Mission", 1) -- for XP
 	log(player, "SquadMission", 1, `Mission - {mission.Id}`)
 	send(player, { Kind = "Mission", Boxes = Numbers.MissionBoxes })
 end

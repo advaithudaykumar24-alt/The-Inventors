@@ -41,7 +41,7 @@ local AIM = 1.6 -- studs above the middle of the player, where the normal camera
 local MOST_AIM = 6 -- studs. When it looks farther away than this from the player, AIM counts
 local GROUND = 2.3 -- studs below the middle of the player, as low as the camera goes when it is over
 -- What is away during the film. The buttons of a phone stay, or a thumb on the stick would lose it.
-local HUD = { "Dock", "Hotbar", "Dash", "Moves", "Sprint", "ParkourHud", "EventBanner", "FoodTiles", "LuckTimer" }
+local HUD = { "Dock", "Hotbar", "Dash", "Moves", "Sprint", "ParkourHud", "EventBanner", "FoodTiles", "LuckTimer", "FriendLuck", "Tutorial" }
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")

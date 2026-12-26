@@ -14,7 +14,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Daily = require(ReplicatedStorage.Shared.Daily)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
+local Levels = require(ReplicatedStorage.Shared.Levels)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local Weekly = require(ReplicatedStorage.Shared.Weekly)
 local SaveStore = require(script.Parent.SaveStore)
 
@@ -33,6 +35,7 @@ export type OwnedFighter = {
 	Ability: number?, -- the hotbar slot its ability is in, or nil
 	Evolved: boolean?, -- other copies have merged into it
 	Training: number?, -- levels of training for the hero squad, or nil without any
+	Stats: Economy.Stats?, -- its Money and Power, or nil if they were never rerolled
 }
 
 export type Music = {
@@ -85,6 +88,7 @@ type Visit = {
 	CanSave: boolean,
 	Closed: boolean, -- the player has left
 	Away: number, -- seconds since they last played, until the squad has used it
+	Deliveries: number, -- in this visit
 }
 
 local AUTOSAVE_TIME = 60
@@ -104,7 +108,7 @@ local MOST_SOLD = 500 -- fighters in one request. More than an inventory holds.
 
 local PlayerData = {}
 
-local random = Random.new() -- for the chests
+local random = Random.new() -- for the chests and the stats of heroes
 
 local visits: { [Player]: Visit } = {}
 local listeners: { (Player) -> () } = {}
@@ -140,6 +144,16 @@ local function listAutoSell(data: SaveStore.Data): string
 	return table.concat(list, ",")
 end
 
+-- Sets a number or text that the player's screen reads. These aren't attributes, because all of a player's
+-- attributes together have to fit in 1,024 bytes.
+local function setValue(player: Player, folder: string, name: string, value: number | string)
+	local values = player:FindFirstChild(folder)
+	local item = values and values:FindFirstChild(name)
+	if item then
+		(item :: any).Value = value
+	end
+end
+
 local function show(visit: Visit)
 	local data = visit.Data
 	if not data then
@@ -160,11 +174,9 @@ local function show(visit: Visit)
 	for _, item in Economy.Shop do
 		player:SetAttribute(item.Attribute, getOwnedLevel(data, item.Id))
 	end
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local yen = leaderstats and leaderstats:FindFirstChild("Yen")
-	if yen and yen:IsA("IntValue") then
-		yen.Value = data.Yen
-	end
+	setValue(player, "leaderstats", "Yen", data.Yen)
+	setValue(player, "leaderstats", "Level", data.PlayerLevel)
+	setValue(player, "Progress", "XP", data.XP)
 end
 
 local function announceChange(player: Player)
@@ -178,6 +190,19 @@ local function wholeNumber(value: any, minimum: number): number
 		return minimum
 	end
 	return math.max(math.floor(value), minimum)
+end
+
+-- The stats of a fighter in a save, if they could be right.
+local function readStats(value: any): Economy.Stats?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local highest = #Config.Stats.Grades
+	return {
+		Yen = math.min(wholeNumber(value.Yen, 1), highest),
+		Power = math.min(wholeNumber(value.Power, 1), highest),
+		Rolls = wholeNumber(value.Rolls, 1),
+	}
 end
 
 -- Repairs the squad in a save. With the feature off nothing is touched, so it is all still there afterwards.
@@ -282,6 +307,7 @@ local function prepare(data: SaveStore.Data)
 		fighter.Evolved = if fighter.Evolved == true then true else nil
 		local training = math.min(wholeNumber(fighter.Training, 0), Squad.MostTraining)
 		fighter.Training = if training > 0 then training else nil
+		fighter.Stats = readStats(fighter.Stats)
 		local worn: { string } = {}
 		for _, id in if type(fighter.Relics) == "table" then fighter.Relics else {} do
 			if Economy.getRelic(id) and #worn < Config.RelicsPerFighter then
@@ -309,6 +335,12 @@ local function prepare(data: SaveStore.Data)
 	-- Saves from before there were stages start at the first one of their highest world.
 	data.HighestStage = math.min(wholeNumber(data.HighestStage, 1), Economy.StagesPerWorld)
 	data.Legacy = math.min(wholeNumber(data.Legacy, 0), Config.Legacy.Most)
+	data.PlayerLevel = math.min(wholeNumber(data.PlayerLevel, 1), Config.PlayerLevels.Most)
+	data.XP = wholeNumber(data.XP, 0) -- since that level
+	-- The step of the tutorial they are at. Saves from before it existed have already played.
+	if type(data.Tutorial) ~= "string" then
+		data.Tutorial = if next(data.Index) then Tutorial.Done else Tutorial.Steps[1].Id
+	end
 	-- The stage they were playing, by its place in Economy.Stages. Empty in saves from before this existed.
 	data.LastStage = if type(data.LastStage) == "number" then wholeNumber(data.LastStage, 1) else nil
 	-- Rarities whose new heroes are sold straight away: { Rare = true }
@@ -344,7 +376,7 @@ local function payOffline(data: SaveStore.Data): (number, number)
 			income += Economy.getIncome(fighter)
 		end
 	end
-	income *= 1 + Config.Legacy.Yen * data.Legacy
+	income *= (1 + Config.Legacy.Yen * data.Legacy) * Levels.getYen(data.PlayerLevel)
 	local away = math.clamp(os.time() - lastSeen, 0, Config.OfflineHours * 3600)
 	local earned = math.floor(income * away * Config.OfflineShare)
 	data.Yen += earned
@@ -448,6 +480,7 @@ local function onPlayerAdded(player: Player)
 		CanSave = false,
 		Closed = false,
 		Away = 0,
+		Deliveries = 0,
 	}
 	visits[player] = visit
 
@@ -456,7 +489,20 @@ local function onPlayerAdded(player: Player)
 	local yen = Instance.new("IntValue")
 	yen.Name = "Yen"
 	yen.Parent = leaderstats
+	local level = Instance.new("IntValue")
+	level.Name = "Level"
+	level.Value = 1
+	level.Parent = leaderstats
 	leaderstats.Parent = player
+	local progress = Instance.new("Folder")
+	progress.Name = "Progress"
+	local xp = Instance.new("IntValue")
+	xp.Name = "XP"
+	xp.Parent = progress
+	local tutorial = Instance.new("StringValue") -- TutorialService sets it
+	tutorial.Name = "Tutorial"
+	tutorial.Parent = progress
+	progress.Parent = player
 
 	unfinished += 1
 	task.spawn(function()
@@ -503,6 +549,22 @@ function PlayerData.isLoaded(player: Player): boolean
 	return getData(player) ~= nil
 end
 
+-- Gives XP. Every new level pays a bit more Yen for good, and some a golden box.
+function PlayerData.addXP(player: Player, amount: number)
+	local visit = visits[player]
+	local data = visit and visit.Data
+	if not visit or not data or amount <= 0 then
+		return
+	end
+	local before = data.PlayerLevel
+	data.PlayerLevel, data.XP = Levels.add(before, data.XP, amount)
+	show(visit)
+	if data.PlayerLevel > before then
+		PlayerData.addGolden(player, Levels.countGolden(before, data.PlayerLevel))
+		announceChange(player) -- the heroes in the house earn more now
+	end
+end
+
 -- Whether the inventory has room for this many more fighters. Placed ones don't count.
 function PlayerData.canHold(player: Player, count: number): boolean
 	local data = getData(player)
@@ -536,7 +598,11 @@ function PlayerData.addFighters(player: Player, fighters: { NewFighter }): (bool
 		end
 	end
 
+	local xp = 0
 	for place, fighter in fighters do
+		if not data.Index[fighter.Id] then
+			xp += (Config.PlayerLevels.NewHero :: any)[Fighters[fighter.Id].Rarity]
+		end
 		if data.Index[fighter.Id] and data.AutoSell[Fighters[fighter.Id].Rarity] then
 			sold[place] = Economy.getSellPrice({ Id = fighter.Id, Modifier = fighter.Modifier })
 			data.Yen += sold[place]
@@ -549,6 +615,7 @@ function PlayerData.addFighters(player: Player, fighters: { NewFighter }): (bool
 	if next(sold) then
 		show(visit)
 	end
+	PlayerData.addXP(player, xp)
 	announceChange(player)
 	return true, sold
 end
@@ -610,6 +677,7 @@ function PlayerData.getFighters(player: Player): { OwnedFighter }
 				Ability = fighter.Ability,
 				Evolved = fighter.Evolved,
 				Training = fighter.Training,
+				Stats = if fighter.Stats then table.clone(fighter.Stats) else nil,
 			})
 		end
 		table.sort(owned, function(a, b)
@@ -744,8 +812,9 @@ function PlayerData.getWeek(player: Player): Weekly.Progress?
 	return squad.Week
 end
 
--- Counts something for today's missions.
+-- Counts something for today's missions. Some of it gives XP too.
 function PlayerData.countDaily(player: Player, kind: string, count: number)
+	PlayerData.addXP(player, ((Config.PlayerLevels.XP :: any)[kind] or 0) * count)
 	local progress = PlayerData.getDaily(player)
 	if progress then
 		progress.Counts[kind] = (progress.Counts[kind] or 0) + count
@@ -760,6 +829,11 @@ end
 
 -- Call it once for every delivery, after its Yen has been worked out.
 function PlayerData.countDelivery(player: Player, heroes: number)
+	local visit = visits[player]
+	if visit then
+		visit.Deliveries += 1
+	end
+	PlayerData.addXP(player, Config.PlayerLevels.XP.Run + Config.PlayerLevels.XP.Hero * heroes)
 	local progress = PlayerData.getDaily(player)
 	if progress then
 		progress.Deliveries += 1
@@ -768,6 +842,25 @@ function PlayerData.countDelivery(player: Player, heroes: number)
 		if heroes >= 2 then
 			PlayerData.countDaily(player, "Pairs", 1)
 		end
+	end
+end
+
+-- How many deliveries they have made in this visit.
+function PlayerData.getDeliveries(player: Player): number
+	local visit = visits[player]
+	return if visit then visit.Deliveries else 0
+end
+
+-- The step of the tutorial in the save: an Id in Shared/Tutorial, or Tutorial.Done. TutorialService sets it.
+function PlayerData.getTutorial(player: Player): string?
+	local data = getData(player)
+	return if data then data.Tutorial else nil
+end
+
+function PlayerData.setTutorial(player: Player, id: string)
+	local data = getData(player)
+	if data then
+		data.Tutorial = id
 	end
 end
 
@@ -818,6 +911,28 @@ function PlayerData.trainFighter(player: Player, key: string): boolean
 	end
 	data.Yen -= price
 	chosen.Training = (chosen.Training or 0) + 1
+	show(visit)
+	announceChange(player)
+	return true
+end
+
+-- Rerolls one stat of a hero for Yen. It can get better or worse. Works for every hero that the player owns.
+function PlayerData.rollStat(player: Player, key: string, stat: Economy.Stat): boolean
+	local visit = visits[player]
+	local data = visit and visit.Data
+	local chosen = data and data.Fighters[key]
+	if not visit or not data or not chosen or not Fighters[chosen.Id] then
+		return false
+	end
+	local price = Economy.getRollPrice(chosen.Id)
+	if data.Yen < price then
+		return false
+	end
+	data.Yen -= price
+	local stats: Economy.Stats = chosen.Stats or { Yen = 1, Power = 1, Rolls = 0 };
+	(stats :: any)[stat] = Economy.pickGrade(random:NextNumber())
+	stats.Rolls += 1
+	chosen.Stats = stats
 	show(visit)
 	announceChange(player)
 	return true

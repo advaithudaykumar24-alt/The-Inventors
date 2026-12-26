@@ -16,6 +16,7 @@ local QuickActions = require(script.QuickActions)
 local Requests = require(script.Requests)
 local SquadService = require(script.SquadService)
 local Town = require(script.Town)
+local TutorialService = require(script.TutorialService)
 
 Models.prepare() -- everything below is built with them
 local map = MapBuilder.build(Fighters.RookieNinja)
@@ -27,6 +28,7 @@ IslandService.start(townSpawn) -- also spawns everyone, so town has to be there
 CarryService.start(map)
 QuickActions.start(map)
 SquadService.start()
+TutorialService.start()
 Requests.start()
 EventService.start()
 Simulation.Start()

@@ -115,7 +115,7 @@ local CLOSEST = 5.5 -- studs from the player to the camera at least, also when s
 local SPRING, DAMPING = 520, 30
 local LAST_GAP, OPEN = 0.86, 2.3 -- while the camera goes back, and when no bar can be seen, however far it is turned
 -- What is away during the film, as in LeapScene.
-local HUD = { "Dock", "Hotbar", "Dash", "Moves", "Sprint", "ParkourHud", "EventBanner", "FoodTiles", "LuckTimer", "BossBar", "BossHud" }
+local HUD = { "Dock", "Hotbar", "Dash", "Moves", "Sprint", "ParkourHud", "EventBanner", "FoodTiles", "LuckTimer", "BossBar", "BossHud", "FriendLuck", "Tutorial" }
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
