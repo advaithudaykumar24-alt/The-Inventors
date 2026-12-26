@@ -463,7 +463,7 @@ Asked for by AsianPo, built by AsianPo's Claude (#99, on top of `hero-roles`). *
 **Animations and effects,** for show only, on every device
 
 - **`Client/PlayerAnimator` is the only script that moves players' joints.** Two of them would fight. It puts these on top of each other: `Locomotion` (standing, walking, running, sprinting, jumping, falling, landing), `PlayerMoves` (double jump, dash, glide, the two boosts, lifting a hero with a Robot) and `CarryPose` (carried heroes).
-- **To change a move,** edit its keys in `PlayerMoves`: the seconds since it started, and the pose at that moment. `R15Pose` explains the angles. There are three different double jumps, and a dash looks different standing, running and in the air.
+- **To change a move,** edit its keys in `PlayerMoves`: the seconds since it started, and the pose at that moment. `R15Pose` explains the angles, and `PoseFlow` runs the curve through the keys: see **Moves that never stop**. There are three different double jumps, and a dash looks different standing, running and in the air.
 - **`ReplicatedStorage.PlayerClips`** holds the clips for standing, walking, running, sprinting and jumping, from AsianPo's asset pack. **It is only in the live place. Don't delete or rename it, and never copy it or its numbers into this repo:** the pack may be used in our games but not shared, and this repo is public. Without it, players move with Roblox's own animations.
 - Roblox's own animations also show for emotes, swimming, sitting, and players more than 200 studs away.
 - A pose is only there while a frame is drawn, and comes off before the physics. So it never changes a jump or what a player bumps into.
@@ -725,9 +725,9 @@ Asked for by AsianPo with a list of all ten, built by AsianPo's Claude (`hero-ab
 - **Cutscenes** for Ascendant and Arcane (`Client/PowerScene`): 2 to 4 seconds, only for the player who uses the ability. The black bars swing to new places with every shot: `Gap` is how far they are from the middle, and `Tilt` how they are turned. "Ability cutscenes" in Settings switches the scenes off.
   - **The run timer and the Lantern Maw stand still meanwhile,** and the scene doesn't count for the best time.
   - A new screen on the game's HUD has to go in the list `HUD` there, or it shows on top of the scene.
-- **The guardian** (`Client/PowerGuardian`) hits with its whole body: slowly back, through, and back into its fighting stance. The stances are in `STRIKES`, and the times below them. The player inside does the same.
+- **The guardian** (`Client/PowerGuardian`) hits with its whole body, in a chain without a stop: right claw, left claw, one claw from below, and both fists from above. The end of each hit is the start of the next. The stances are in `CLAW`, `RISE` and `SLAM`, and the order and times in `CHAIN`. The player inside does the same.
   - `ReplicatedStorage.GuardianModel` is its armour, made from about 1,000 small parts and only in the live place. **Don't delete or rename it.** To change the armour, change `sculpt`, run `bake()` in Edit mode, and look at it in the game. Without the model it is built from the small parts, which is slower.
-  - It rises over walls by itself while the player flies straight ahead.
+  - It rises over walls by itself while the player flies straight ahead. It also stays about 5 studs above every roof (`Hover`), because trap doors caught players who flew lower.
 - **How animations should look** (AsianPo's rule, for every animation): over-exaggerated, clean, and always looking ready to attack.
 - **The squad** still goes by the class of a hero. Its skills have their own names now, because not every ninja has Thunder Dash any more: Trailblazer, Quick March, Safe Landing and Heavy Lifter.
 - **Tested by Claude in the live place with one player and the real Studio save,** without script errors. The test put the abilities in the slots by itself:
@@ -765,6 +765,22 @@ Asked for by AsianPo, built by AsianPo's Claude (`lightning-moves`, #126, on top
   - Thunder Dash standing, running and in the air, and with the real key 1. It and the seals on video, frame by frame.
   - Low graphics, at 60 frames per second. The `HumanoidRootPart` had about 830 of its 1,024 bytes in use.
 - **Not tested:** the sounds by ear, a wrong key in the air, the seals with real keys or taps, the other stages with seals, whole runs, Thunder Dash in other worlds, reduced motion, a controller, two or more players, a real phone, and the published game.
+
+#### Moves that never stop
+
+Asked for by AsianPo, built by AsianPo's Claude (`hero-abilities`, #130). **In the live place since 2026-12-26 (version 314), not published yet.** AsianPo doesn't want any animation to stop or look stiff, so keep it that way in new ones.
+
+- **`Client/PoseFlow`** turns a list of poses into one movement. Before, a move braked at every pose, and often held one. `PlayerMoves`, `PowerMoves` and `ParkourPoses` all use it.
+  - The same pose in two keys isn't a stop: the body coils a bit deeper, or follows through. The hips lead, and the chest, arms and hands come after them.
+  - With a loop, the last key flows into the first. `liven` adds breathing on top.
+- **Players stand in a fighting stance** that never holds still (`READY` in `Client/Locomotion`), everywhere and for everyone, but not with heroes in their arms.
+- Speeds, jumps and what players bump into haven't changed.
+- The live `PlayerAnimator` has one change that isn't in this branch (`MaxAbilitySlots`), so don't copy it from here.
+- **Measured by calculation:** the abilities stood still for 40 to 87% of their time before, and 0 to 2% now. Tricks went from about 44% to 0. The Robot's lift (34%), the quick leap without the film (16%) and the glide (16%) still have calm moments.
+- **Tested by Claude in the live place with one player,** without script errors:
+  - All ten abilities with real keys, on video. The guardian's whole chain, and a full flight of 10 seconds over the trap doors of Stage 10 with one hero, who was still there at the end of it.
+  - Double jump, dash, Speed Rush, slide, a trick and Thunder Dash on video. The stance into running, jumping, landing and dashing, and picking up a hero. In the stance both feet stay within 0.05 studs of the floor, at 59 frames per second.
+- **Not tested:** the other parkour moves by eye (only by calculation), the stance with other avatars, on slopes and on moving platforms, several players, low graphics, reduced motion, a real phone, and the published game.
 
 ### The hero squad
 

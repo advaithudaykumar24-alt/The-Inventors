@@ -334,6 +334,7 @@ local function animate(owner: Player, someone: Someone, deltaTime: number, isNea
 		PlayerMoves.clear(moves)
 	end
 	local senses = sense(someone, deltaTime)
+	senses.Calm = CarryPose.isCarrying(someone.Character)
 	local usesOwn = hasClips and isNear and not isBusy(someone)
 	someone.Own = math.clamp(someone.Own + (if usesOwn then deltaTime else -deltaTime) / OWN_TIME, 0, 1)
 	if someone.Own == 0 and #moves == 0 and not CarryPose.isCarrying(someone.Character) then
