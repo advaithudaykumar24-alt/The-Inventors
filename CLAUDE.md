@@ -661,7 +661,7 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `clic
 - **Never two walls in a row on the same side.** A wall run is one long wall, or two that face each other, so players have to jump across. Only "Zigzag" has two. They overlap by about 13 studs now instead of 5.
 - **A jump off a wall goes far to the side,** away from the wall: about 12 studs (`WallJump.RunOut` in `Numbers`). With a wall across, players still land on that one.
 - **The roofs after a wall** stand 2 or 3 studs farther from it, and are wide enough for both ways to leave a wall: jumping off, or running off its end. If a drum comes next, there are two side by side (`verbs.bounce` with `true`). Do the same for new sections, or players who jump come down beside the drum.
-- World 2 hasn't changed: its walls already take turns.
+- World 2 has the same since version 292: see **Long walls in the bone desert**.
 - **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs:
   - Every wall of Stages 1, 7 and 10 by running off its end, and Zigzag of Stage 5.
   - Jumping off 0.5 to 5 studs before the end, onto the next roof and over the drums: Banners, Poles and Crane on Stage 1 or 7, and Stairs on Stages 7 and 10. The falls that were left came from a shuriken, which the robot doesn't dodge, or from where the test put it.
@@ -880,6 +880,18 @@ Designed by Crisp1237, built by Crisp1237's Claude (#106, `bone-dunes`, on top o
 - **Tested by Claude in the live place with one player:** Stages 1, 6, 9 and 10 by eye, beams that hit a player who stands still, a step that crumbles and comes back, a fall with the sand sound, Worlds 1 and 3 and back, 43 to 46 frames per second in Studio, and no script errors. A temporary script switched the stages, to leave the save alone.
 - **Not tested:** a whole run and a delivery in the live place, big stacks, low graphics, reduced motion, the way home through the town portal, two or more players, a real phone, the published game, and people dodging the beams.
 - **The 109 models** were made in Blender and uploaded with Crisp1237's account. They are in `ReplicatedStorage.BoneDunesModels`, only in the live place and not in this repo. **Don't delete or rename them.** A model that has to glow needs its `TextureID` empty before it is in the world (`GLOWS` in `BoneDunes`).
+
+#### Long walls in the bone desert
+
+Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, #125). **In the live place since 2026-12-26 (version 292), not published yet.** `DuneCourse` is Crisp1237's, who was told on #2.
+
+- **Every row of three or four short walls is now two long ones that face each other,** next to each other for 13 studs. `DuneCourse.getSteps` makes them from `DuneData`, which hasn't changed. So use `getSteps`, not `DuneData.Stages`, to know where the steps are.
+- **Single walls** are 4 to 7 studs shorter, and most platforms after them stand 3 studs farther on. Before, whoever ran to the end flew past the platform.
+- **The platform after a wall** stands 3 studs farther from it, so a jump off the wall goes about 6 to 7 studs to the side. Not where the next step is another wall or pegs (one platform each in Stages 4 and 10): about 4 there. The jump after it is about as wide as before, or easier.
+- **Jumps off a wall are aimed at that platform** (`WallAim` and `aimFromWall` in `Simulation/Parkour`). They aim 2 studs past its middle now (`Beyond`), and find platforms up to 15 studs to the side (`Wide`). **This part is only in the live place:** `WallAim` isn't in any branch yet.
+- The live `DuneCourse` was newer than every branch, so its older changes, probably Crisp1237's, are in #125 too.
+- **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs but no double jump: all 33 places with walls on all ten stages. It ran off the end, and jumped off 1 and 5 studs before it. Every way worked, except running off the end at two places in Stage 10 and one late jump in Stage 7, where the robot's start failed and it never reached the wall. By eye: Stage 10. No script errors.
+- **Not tested:** those three, whole runs, several heroes, World 1 after this change (the changed lines only work in World 2), low graphics, two or more players, a real phone, and the published game.
 
 ### Midnight Bellfall Dunes (Level 2)
 
