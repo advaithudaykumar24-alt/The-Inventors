@@ -23,13 +23,13 @@ local STARTS: { [string]: { { any } } } = {
 	HeavenlyStomp = { { "PowerRush", 0.9, 0 } },
 	CrowSubstitution = { { "PowerCrow", 1, 0 }, { "PowerWings", 1.4, 0 } },
 	NineTailsRampage = { { "PowerGrowl", 0.95, 0 }, { "PowerBoom", 1.3, 0.18 } },
-	DeepForest = { { "PowerRoots", 0.8, 0.2 }, { "PowerBoom", 1.5, 0.28 } },
+	DeepForest = { { "PowerRush", 1.1, 0.36 }, { "PowerPunch", 0.6, 1.46 }, { "PowerBoom", 1.05, 1.46 }, { "PowerRoots", 0.8, 1.52 } },
 	PerfectSusanoo = { { "PowerBoom", 0.8, 0 }, { "PowerFocus", 0.45, 0 } },
 }
 -- The same for those that begin with a cutscene. Client/PowerScene and PowerEffects have the same moments.
 local SCENES: { [string]: { { any } } } = {
 	NineTailsRampage = { { "PowerFocus", 0.5, 0 }, { "PowerBoom", 0.9, 0.6 }, { "PowerGrowl", 0.75, 0.66 }, { "PowerRush", 0.9, 1.6 } },
-	DeepForest = { { "PowerFocus", 0.7, 0 }, { "PowerPunch", 0.6, 0.62 }, { "PowerBoom", 1.05, 0.62 }, { "PowerRoots", 0.7, 0.7 }, { "PowerRush", 0.8, 1.8 } },
+	DeepForest = { { "PowerFocus", 0.7, 0 }, { "PowerRush", 0.75, 1 }, { "PowerPunch", 0.6, 2.6 }, { "PowerBoom", 1.05, 2.6 }, { "PowerRoots", 0.7, 2.68 }, { "PowerRush", 0.8, 3.5 } },
 	PerfectSusanoo = { { "PowerFocus", 0.4, 0 }, { "PowerBoom", 0.7, 0.75 }, { "PowerFocus", 0.9, 1.68 }, { "PowerRush", 0.55, 2.15 }, { "PowerWire", 0.7, 2.7 }, { "PowerPunch", 0.55, 2.84 }, { "PowerRush", 0.8, 3.6 } },
 }
 

@@ -929,24 +929,68 @@ local function growTree(foot: Vector3, top: Vector3, thick: number, isOn: () -> 
 	end
 end
 
--- Both palms on the ground, and the forest answers. The path itself is in PowerRoots.
+-- A backflip, and a fist into the ground: the forest answers. PowerMoves has the same moments, from Flips. The path
+-- itself is in PowerRoots.
 EFFECTS.DeepForest = function(character: Model, root: BasePart, isOn: () -> boolean, isOwn: boolean)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local scene = if humanoid then PowerState.getScene(humanoid) else 0
-	local charge = if scene > 0 then Numbers.Bursts.DeepForest else 0.28
+	local flip = if scene > 0 then Numbers.Flips.Scene else Numbers.Flips.Plain
 	local clock = os.clock()
-	flash(root, LEAF, 0.7)
-	gather(root, LEAF, charge - 0.05, isOwn)
-	pause(math.max(charge - (os.clock() - clock) - 0.02, 0))
-	local floor = getFeet(root)
+	local function waitFor(moment: number)
+		pause(math.max(moment - (os.clock() - clock) - 0.02, 0))
+	end
 	local EARTH = Color3.fromRGB(112, 84, 60)
+	local floor = getFeet(root)
+	-- He pushes off, and ribbons of leaves follow his hands and feet through the air.
+	waitFor(flip.Leaves)
+	puff(floor, if isOwn then 14 else 6, 16, Vector2.new(80, 80))
+	ring(floor, 12, 0.4, WHITE, 0.4)
+	for _, name in { "RightHand", "LeftHand", "RightFoot", "LeftFoot" } do
+		local part = getLimb(character, name)
+		if part and isOwn then
+			local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+			top.Position, bottom.Position = Vector3.new(0.22, 0, 0), Vector3.new(-0.22, 0, 0)
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = top, bottom
+			trail.Color = ColorSequence.new(LEAF:Lerp(WHITE, 0.4), LEAF)
+			trail.Transparency = NumberSequence.new(0.35, 1)
+			trail.WidthScale = NumberSequence.new(1, 0)
+			trail.Lifetime, trail.MinLength = 0.3, 0.05
+			trail.LightEmission, trail.LightInfluence = 0.5, 0
+			trail.FaceCamera = true
+			top.Parent, bottom.Parent, trail.Parent = part, part, part
+			task.delay(flip.Fist - flip.Leaves, function()
+				trail.Enabled = false
+				task.wait(0.4)
+				trail:Destroy()
+				top:Destroy()
+				bottom:Destroy()
+			end)
+		end
+	end
+	-- The landing: heavy, but the big one is still to come.
+	waitFor(flip.Lands)
+	puff(floor, if isOwn then 18 else 8, 20, Vector2.new(86, 86))
+	ring(floor, 15, 0.4, WHITE, 0.35)
+	cracks(floor.Position, 7, if isOwn then 5 else 3, EARTH)
+	local fist = getLimb(character, "RightHand")
+	if fist then
+		flash(fist, LEAF, flip.Fist - flip.Lands)
+	end
+	task.spawn(gather, root, LEAF, flip.Fist - flip.Lands - 0.1, isOwn)
+	waitFor(flip.Fist)
+	floor = getFeet(root) * CFrame.new(0, 0, -2.5) -- where the fist is
+	if isOwn and scene == 0 then
+		CameraKick.play("ForestFist", 0)
+	end
 	if isOwn then
 		PowerScreen.impact()
 		PowerScreen.rush(0.6, LEAF, 0.8)
 	end
 	dome(floor.Position, 44, LEAF, 0.6)
-	pillar(floor.Position, 9, 90, LEAF, 0.7)
-	crater(floor.Position, 7, if isOwn then 12 else 6, EARTH, 1.3)
+	-- Behind him, seen from the camera, so the fist can be seen: the film looks at him from the front.
+	pillar((getFeet(root) * CFrame.new(0, 0, if scene > 0 then 5 else -9)).Position, 6, 90, LEAF, 0.7)
+	crater(floor.Position, 8, if isOwn then 12 else 6, EARTH, 1.3)
 	ring(floor, 70, 0.7, LEAF, 1.1)
 	ring(floor, 38, 0.55, WHITE, 0.6)
 	cracks(floor.Position, 28, if isOwn then 14 else 6, LEAF)
@@ -956,7 +1000,7 @@ EFFECTS.DeepForest = function(character: Model, root: BasePart, isOn: () -> bool
 	end
 	task.spawn(rocks, floor.Position, 8, if isOwn then 22 else 8, EARTH)
 	-- Roots claw out of the floor all around them, only for a moment.
-	local claws = during(if scene > 0 then scene - charge - 0.3 else 0.5)
+	local claws = during(if scene > 0 then scene - flip.Fist - 0.3 else 0.5)
 	for index = 1, if isOwn then 6 else 3 do
 		local out = CFrame.Angles(0, index * math.pi / 3 + 0.5, 0).LookVector
 		task.spawn(growTree, floor.Position + out * 9 - UP * 3, floor.Position + out * 4 + UP * random:NextNumber(8, 12), 2, claws, true)
