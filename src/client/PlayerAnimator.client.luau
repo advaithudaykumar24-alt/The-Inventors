@@ -30,7 +30,10 @@ local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local ParkourEffects = require(script.Parent:WaitForChild("ParkourEffects"))
 local ParkourPoses = require(script.Parent:WaitForChild("ParkourPoses"))
 local PlayerMoves = require(script.Parent:WaitForChild("PlayerMoves"))
+local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local R15Pose = require(script.Parent:WaitForChild("R15Pose"))
+require(script.Parent:WaitForChild("PowerMoves")) -- these two add the ten hero abilities to PlayerMoves and AbilityEffects
+require(script.Parent:WaitForChild("PowerEffects"))
 
 local DRAW_DISTANCE = 200 -- studs
 local LONGEST_FRAME = 1 / 20 -- a slow frame moves a pose this many seconds at most
@@ -60,6 +63,9 @@ type Someone = {
 	Parkour: ParkourPoses.Showing,
 	Flows: boolean, -- has a lot of flow
 	Seen: { [string]: number }, -- the signals
+	Powers: { [string]: number }, -- when they used each of the hero abilities last
+	Does: number, -- which of those moved them in the last frame: PowerState.Does
+	Bounced: number, -- when something bounced off them last
 	Stack: number, -- heroes they carry
 	Side: number, -- of the next dash
 	Own: number, -- how much of these animations shows instead of Roblox's, from 0 to 1
@@ -97,6 +103,12 @@ local function meet(owner: Player, character: Model): Someone?
 	for name in SIGNALS do
 		seen[name] = getNumber(root, name)
 	end
+	local powers: { [string]: number } = {}
+	for id, ability in Config.Abilities :: any do
+		if ability.Power then
+			powers[id] = PowerState.get(humanoid, id)
+		end
+	end
 	return {
 		Character = character,
 		Root = root,
@@ -107,6 +119,9 @@ local function meet(owner: Player, character: Model): Someone?
 		Parkour = ParkourPoses.create(),
 		Flows = false,
 		Seen = seen,
+		Powers = powers,
+		Does = PowerState.getDo(humanoid),
+		Bounced = getNumber(humanoid, "PwHit"),
 		Stack = getNumber(owner, "StackCount"),
 		Side = 1,
 		Own = if hasClips then 1 else 0,
@@ -150,6 +165,66 @@ local function start(someone: Someone, move: string, effect: string, side: numbe
 	AbilityEffects.play(effect, someone.Character, someone.Root, isOn or function()
 		return not playing.Over and not playing.Stopped
 	end)
+end
+
+-- The hero abilities of Simulation/Powers. Their moves, effects and camera kicks have the same names.
+local function listenPowers(owner: Player, someone: Someone, isShown: boolean)
+	local humanoid, root = someone.Humanoid, someone.Root
+	local function begin(name: string, isOn: (() -> boolean)?)
+		start(someone, name, name, nil, isOn)
+		if owner == player then
+			CameraKick.play(name, 0)
+		end
+	end
+	for id, before in someone.Powers do
+		local used, ends = PowerState.get(humanoid, id)
+		if used == before then
+			continue
+		end
+		someone.Powers[id] = used
+		if used < before + 0.1 or not isShown then -- the server can correct a time a little
+			continue
+		end
+		if id == "NineTailsRampage" then
+			someone.RushUntil = os.clock() + ends - time() -- they run low and fast
+		end
+		local function isOn(): boolean
+			if id == "HeavenlyStomp" then
+				return PowerState.getDo(humanoid) == PowerState.Does.Stomp
+			end
+			return humanoid.Health > 0 and root.Parent ~= nil and PowerState.isOn(humanoid, id)
+		end
+		if PowerState.getScene(humanoid) > 0 then -- the strongest ones begin with a cutscene: PowerScene
+			start(someone, id .. "Scene", id, nil, isOn)
+		else
+			begin(id, isOn)
+		end
+	end
+	local doing = PowerState.getDo(humanoid)
+	if doing ~= someone.Does then
+		if someone.Does == PowerState.Does.Stomp and isShown then
+			begin("StompLaunch")
+		elseif someone.Does == PowerState.Does.Crows and isShown then
+			PlayerMoves.start(someone.Moves, "CrowsBack")
+		elseif someone.Does == PowerState.Does.Wire then
+			PlayerMoves.stop(someone.Moves, "WireShuriken")
+		elseif someone.Does == PowerState.Does.Fly then
+			PlayerMoves.stop(someone.Moves, "PerfectSusanoo")
+		elseif doing == PowerState.Does.Fly and isShown then
+			PlayerMoves.start(someone.Moves, "PerfectSusanoo") -- after its cutscene
+		end
+		someone.Does = doing
+	end
+	if someone.RushUntil > os.clock() and someone.Powers.NineTailsRampage > 0 and not PowerState.isOn(humanoid, "NineTailsRampage") and time() - someone.Powers.NineTailsRampage < 20 then
+		someone.RushUntil = 0 -- it ended early
+	end
+	local bounced = getNumber(humanoid, "PwHit")
+	if bounced > someone.Bounced + 0.1 and isShown then
+		AbilityEffects.play("Bounced", someone.Character, root, function()
+			return false
+		end)
+	end
+	someone.Bounced = bounced
 end
 
 -- How far to the left someone goes, in degrees, seen from where they look.
@@ -254,6 +329,7 @@ end
 local function animate(owner: Player, someone: Someone, deltaTime: number, isNear: boolean, isShown: boolean)
 	local root, body, moves = someone.Root, someone.Body, someone.Moves
 	listen(owner, someone, isShown)
+	listenPowers(owner, someone, isShown)
 	if not isShown then
 		PlayerMoves.clear(moves)
 	end

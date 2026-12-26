@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local VillageRoutes = require(ReplicatedStorage.Shared.VillageRoutes)
 local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
+local PowerState = require(script.Parent.PowerState)
 local Shurikens = require(script.Parent.Shurikens)
 
 local group = {}
@@ -131,6 +132,11 @@ function group.getCaught(humanoid: Humanoid): number
 	return if type(at) == "number" then at else 0
 end
 
+-- Whether an ability has blown this visit's toads away. PwToad on the Humanoid is the number of that visit.
+function group.isScared(humanoid: Humanoid, visit: number): boolean
+	return humanoid:GetAttribute("PwToad") == visit
+end
+
 -- Where a caught player stands when it is over: at the start of their own course.
 function group.getLanding(middle: number): Vector3
 	return Vector3.new(middle, VillageData.Start.Y + VillageRoutes.Feet, VillageData.Start.Z) + HOME
@@ -167,13 +173,18 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	end
 	for index = 1, group.getCount(stage) do
 		local spot, visitAge = group.getSpot(stage, index, now)
-		if math.abs(along - spot.Along) > WIDE then
+		if math.abs(along - spot.Along) > WIDE or group.isScared(humanoid, spot.Visit) then
 			continue
 		end
 		local high = root.Position.Y - VillageRoutes.Feet - VillageData.Start.Y - spot.Up
 		local reach = group.getReach(visitAge)
 		local x = (root.Position.X - middle) * spot.Side -- from its own side of the roof to the other
 		if reach > 0 and high > DEEP and high < HIGH and math.abs(x) < group.HALF + 2 and x > group.HALF - 2 * group.HALF * reach - 1 then
+			if PowerState.isGuarded(humanoid) then
+				humanoid:SetAttribute("PwToad", spot.Visit) -- it pulls its tongue back and leaves
+				PowerState.bounce(humanoid)
+				return
+			end
 			humanoid:SetAttribute("ToadAt", now)
 			humanoid:SetAttribute("ToadFrom", root.Position)
 			root.AssemblyLinearVelocity = Vector3.zero

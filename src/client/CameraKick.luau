@@ -22,6 +22,18 @@ local KICKS: { [string]: Kick } = {
 	Bolt = { View = 10, Back = 1, Lean = 0, Shake = 0.3, In = 0.05, Out = 0.6 }, -- lightning through the seals
 	Struck = { View = -6, Back = -0.4, Down = 0.7, Lean = 0, Shake = 0.35, In = 0.03, Out = 0.4 }, -- and where it ends
 	DoubleJump = { View = 4, Back = 0.3, Lean = 0, In = 0.06, Out = 0.26 },
+	-- The hero abilities of Simulation/Powers
+	RescueRush = { View = 20, Back = 1.6, Lean = 0, Shake = 0.25, In = 0.05, Out = 0.5 },
+	ChakraPunch = { View = 17, Back = -0.9, Lean = 5, Shake = 0.7, In = 0.12, Out = 0.6 },
+	CloneBoost = { View = 17, Back = 1.6, Down = 1.2, Lean = 0, Shake = 0.2, In = 0.07, Out = 0.6 },
+	ByakuganFocus = { View = -16, Back = -1.4, Lean = 0, In = 0.12, Out = 0.8 },
+	WireShuriken = { View = 19, Back = 1.6, Lean = 6, Shake = 0.2, In = 0.08, Out = 0.6 },
+	HeavenlyStomp = { View = -10, Back = -0.8, Lean = 0, In = 0.14, Out = 0.16 },
+	StompLaunch = { View = 26, Back = 2.4, Down = 1.6, Lean = 0, Shake = 1, In = 0.05, Out = 1 },
+	CrowSubstitution = { View = 12, Back = 1.6, Lean = 0, Shake = 0.2, In = 0.08, Out = 0.7 },
+	NineTailsRampage = { View = 24, Back = 2, Lean = 0, Shake = 0.6, In = 0.12, Out = 1.1 },
+	DeepForest = { View = 14, Back = 1.6, Down = 0.8, Lean = 0, Shake = 0.6, In = 0.2, Out = 0.9 },
+	PerfectSusanoo = { View = 26, Back = 2.6, Lean = 0, Shake = 0.7, In = 0.12, Out = 1.3 },
 	-- Parkour
 	Vault = { View = 3, Back = 0.2, Down = 0.3, Lean = 1.6, In = 0.08, Out = 0.26 },
 	WallJump = { View = 6, Back = 0.5, Lean = 3, In = 0.06, Out = 0.32 },

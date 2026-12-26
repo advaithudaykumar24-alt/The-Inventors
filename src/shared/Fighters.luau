@@ -10,7 +10,8 @@ export type Fighter = {
 	World: boolean, -- made for its level's world
 	Retired: boolean, -- no longer appears. Players who own one keep it.
 	Role: string, -- Offensive or Defensive. Players see this one.
-	Class: string, -- Ninja, Swordsman, Sorcerer or Robot: which ability of Config.Abilities it has. Never shown.
+	Class: string, -- Ninja, Swordsman, Sorcerer or Robot: its skill in a squad, and its ability if it has none of its own. Never shown.
+	Ability: string, -- which ability of Config.Abilities it has
 	Rarity: string, -- a name in Config.Rarities
 	Level: number, -- the parkour level it appears on
 	BaseIncome: number, -- Yen per second before rarity, level and modifier
@@ -24,6 +25,20 @@ local Fighters: { [string]: Fighter } = {}
 
 local RETIRED = { LeafShadow = true }
 
+-- Heroes with an ability of their own. All others have the one of their class.
+local ABILITIES: { [string]: string } = {
+	MossScout = "RescueRush",
+	PaperFox = "ChakraPunch",
+	RookieNinja = "CloneBoost",
+	BambooBlade = "ByakuganFocus",
+	BeetleGuard = "WireShuriken",
+	InkWitch = "HeavenlyStomp",
+	NightOwl = "CrowSubstitution",
+	GearGuardian = "NineTailsRampage",
+	RootQueen = "DeepForest",
+	MoonlitMaster = "PerfectSusanoo",
+}
+
 local function add(level: number, rarity: string, role: string, class: string, id: string, name: string, main: Color3, accent: Color3, title: string?, world: boolean?)
 	Fighters[id] = {
 		Id = id,
@@ -33,6 +48,7 @@ local function add(level: number, rarity: string, role: string, class: string, i
 		Retired = RETIRED[id] == true,
 		Role = role,
 		Class = class,
+		Ability = ABILITIES[id] or class,
 		Rarity = rarity,
 		Level = level,
 		BaseIncome = 1,

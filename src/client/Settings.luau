@@ -11,6 +11,7 @@ Settings.List = {
 	{ Key = "LowGraphics", Name = "Low graphics", About = "Fewer effects and less scenery, for smoother play", Default = false },
 	{ Key = "EasyParkour", Name = "Easy parkour", About = "Vaults, wall runs and swings start by themselves", Default = true, Group = "General" },
 	{ Key = "LeapScenes", Name = "Leap cutscenes", About = "The slow motion and spins of a big leap", Default = true, Group = "General" },
+	{ Key = "PowerScenes", Name = "Ability cutscenes", About = "The short scenes of Ascendant and Arcane abilities", Default = true, Group = "General" },
 } :: { Setting }
 
 local values: { [string]: boolean } = {}

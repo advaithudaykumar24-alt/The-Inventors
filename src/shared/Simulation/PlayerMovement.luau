@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config)
 local Parkour = require(script.Parent.Parkour)
+local Powers = require(script.Parent.Powers)
 
 local group = {}
 
@@ -126,6 +127,12 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 		if ability then
 			powers[class] = getNumber(player, `AbilityPower{slot}`, 1)
 		end
+		if ability and ability.Power then
+			if pressed then -- an ability of its own: Simulation/Powers does everything
+				Powers.use(player, humanoid, root, class, getNumber(player, `AbilityPower{slot}`, 1), inAir)
+			end
+			continue
+		end
 		if not pressed or not ability or ability.Cooldown <= 0 or now < getNumber(root, `{class}Ready`, 0) then
 			continue
 		end
@@ -153,7 +160,7 @@ local function simulateAbilities(player: Player, humanoid: Humanoid, root: BaseP
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, fall, velocity.Z)
 		end
 	end
-	boost(humanoid, root, "WalkSpeed", "Rush", getFactor(root, "Swordsman", powers.Swordsman) * Parkour.getSpeed(humanoid))
+	boost(humanoid, root, "WalkSpeed", "Rush", math.max(getFactor(root, "Swordsman", powers.Swordsman) * Parkour.getSpeed(humanoid), Powers.getSpeed(humanoid)))
 
 	root:SetAttribute("SlotsHeld", holds)
 	root:SetAttribute("GlideEnds", glideEnds)

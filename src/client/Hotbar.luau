@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Fighters = require(Shared:WaitForChild("Fighters"))
+local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local HeroCards = require(script.Parent:WaitForChild("HeroCards"))
 local HeroesPage = require(script.Parent:WaitForChild("HeroesPage"))
@@ -128,8 +129,15 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		for _, slot in slots do
 			local class = slot.Class
-			local ready = if root and class then root:GetAttribute(`{class}Ready`) else nil
-			local left = if type(ready) == "number" then ready - time() else 0
+			local left = if root and class then PowerState.getReady(character, class) - time() else 0
+			-- While a long ability is on, the seconds that are left of it are green.
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local on = if humanoid and class then select(2, PowerState.get(humanoid, class)) - time() else 0
+			local isOn = on > 0 and (Config.Abilities :: any)[class].Time > 2
+			slot.Seconds.TextColor3 = if isOn then Colors.Green else Colors.White
+			if isOn then
+				left = on
+			end
 			if left > 0 then
 				slot.Waiting = true
 				-- Rounded up, so it never says 0.0 while the ability can't be used yet.
@@ -155,9 +163,9 @@ function Hotbar.create(onEmpty: () -> ()): ({ HeroesPage.OwnedFighter }) -> ()
 		for index, slot in slots do
 			local hero = heroes[index]
 			local design = if hero then Fighters[hero.Id] else nil
-			slot.Class = if design then design.Class else nil
+			slot.Class = if design then design.Ability else nil
 			slot.Plus.Visible = design == nil
-			slot.Name.Text = if design then (Config.Abilities :: any)[design.Class].Name else "Empty"
+			slot.Name.Text = if design then (Config.Abilities :: any)[design.Ability].Name else "Empty"
 			slot.Name.TextColor3 = if design then Colors.White else Colors.Soft
 			local wanted = if hero then Economy.getPicture(hero :: Economy.Owned) else ""
 			if wanted ~= slot.Shown then

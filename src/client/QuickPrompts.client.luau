@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Parkour = require(Shared:WaitForChild("Simulation"):WaitForChild("Parkour")) :: any
+local PowerState = require(Shared:WaitForChild("Simulation"):WaitForChild("PowerState"))
 local Shelter = require(Shared:WaitForChild("Simulation"):WaitForChild("Shelter"))
 local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
@@ -255,11 +256,11 @@ local function getPrompt(character: Model, humanoid: Humanoid, root: BasePart, s
 	end
 	local parry = Numbers.Parry
 	local left = Parkour.getShuriken(player, root, now)
-	if left and left < SHOWS_SHURIKEN then
+	if left and left < SHOWS_SHURIKEN and now + left > PowerState.getNumber(humanoid, "PwGuard") then -- an ability would block it
 		local isDone = state.Quick.Y > Results.Parry and now - state.Quick.X < parry.Early + 0.05
 		return { Key = "Trick", Title = "Kick it away!", Color = RED, Left = left, From = SHOWS_SHURIKEN, Good = parry.Early, Perfect = parry.Perfect, IsDone = isDone }
 	end
-	if state.Air.X > 0 and (state.Move == Moves.None or state.Move == Moves.Launch) and root.AssemblyLinearVelocity.Y < 0 then
+	if state.Air.X > 0 and not PowerState.isSoft(humanoid) and PowerState.getDo(humanoid) == 0 and (state.Move == Moves.None or state.Move == Moves.Launch) and root.AssemblyLinearVelocity.Y < 0 then
 		local drop, time = getLanding(character, root, state.Air.Y)
 		if drop >= Numbers.Landing.HardDrop - 1 and time < SHOWS_LANDING then
 			local isDone = state.Air.Z > 0 and now - state.Air.Z + time <= Numbers.Roll.Early

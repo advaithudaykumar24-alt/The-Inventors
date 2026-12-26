@@ -30,6 +30,7 @@ local VillageSize = require(script.Parent.Parent.VillageSize)
 local DuneData = require(script.Parent.Parent.DuneData)
 local GiantBeams = require(script.Parent.GiantBeams)
 local Shurikens = require(script.Parent.Shurikens)
+local PowerState = require(script.Parent.PowerState)
 local Toad = require(script.Parent.Toad)
 local Numbers = require(script.Numbers)
 local Parry = require(script.Parry)
@@ -123,6 +124,7 @@ group.Actions = {
 	{ Name = "AutoParkourAction", Keys = {} }, -- Client/ParkourHud switches it on, from the settings
 	{ Name = "QuickAction", Keys = {} }, -- a tap on the prompt of Client/QuickPrompts
 	{ Name = "PlainLeapAction", Keys = {} }, -- Client/LeapScene switches it on for players who don't want the film
+	{ Name = "PlainPowerAction", Keys = {} }, -- and Client/PowerScene for the cutscenes of the strongest abilities
 }
 
 local function has(state: State.State, flag: number): boolean
@@ -1063,6 +1065,8 @@ local function land(me: Me, drop: number)
 		local way = if me.Fast > 2 then me.Over.Unit else flat(me.Root.CFrame.LookVector).Unit
 		enter(me, MOVES.Roll, way * math.max(me.Fast, Numbers.Roll.Speed * me.Pace))
 		Style.add(state, me.Now, if early <= Numbers.Roll.Perfect then 13 else MOVES.Roll)
+	elseif PowerState.isSoft(me.Humanoid) then
+		return -- an ability carried them, so they land well from any height
 	elseif drop >= numbers.BailDrop then
 		enter(me, MOVES.Bail, if me.Fast > 1 then me.Over.Unit * math.min(me.Fast, 18) else me.Root.CFrame.LookVector * 4)
 		Style.fail(state)
@@ -1260,7 +1264,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		InAir = isOwn or humanoid.FloorMaterial == Enum.Material.Air,
 	}
 
-	if humanoid.Health <= 0 or humanoid.Sit or root.Anchored or isHeldElsewhere(humanoid, root, now) then
+	if humanoid.Health <= 0 or humanoid.Sit or root.Anchored or PowerState.isHeld(humanoid) or isHeldElsewhere(humanoid, root, now) then
 		if state.Move ~= MOVES.None then
 			enter(me, MOVES.None)
 		end
@@ -1300,13 +1304,22 @@ function group.isAllowed(player: Player): boolean
 	return root ~= nil and root:IsA("BasePart") and isOnCourse(player, root.Position)
 end
 
+-- Whether something else holds the player, such as a toad. Then no ability works.
+function group.isHeld(humanoid: Humanoid, root: BasePart): boolean
+	return isHeldElsewhere(humanoid, root, time())
+end
+
 -- Ends whatever the player is doing. Call this on the server after moving a player somewhere else, such as home, or
 -- the move goes on there: a bar pulls them back, and a fall leaves them on the floor. Points and flow stay.
 function group.reset(humanoid: Humanoid)
-	if humanoid:GetAttribute("PkMove") == nil then
-		return -- not on a course with these moves
-	end
 	local wasOwn = group.isBusy(humanoid)
+	PowerState.stop(humanoid)
+	if humanoid:GetAttribute("PkMove") == nil then -- not on a course with these moves
+		if wasOwn then
+			humanoid.EvaluateStateMachine = true
+		end
+		return
+	end
 	humanoid:SetAttribute("PkMove", MOVES.None)
 	humanoid:SetAttribute("PkAt", 0)
 	for _, name in { "PkA", "PkB", "PkC", "PkD", "PkAir", "PkWall", "PkTrick" } do
@@ -1320,6 +1333,9 @@ end
 
 -- Whether a move steers the player, so a dash has to wait.
 function group.isBusy(humanoid: Humanoid): boolean
+	if PowerState.isHeld(humanoid) then
+		return true -- an ability of Simulation/Powers does
+	end
 	local move = humanoid:GetAttribute("PkMove")
 	return type(move) == "number" and move ~= MOVES.None and move ~= MOVES.Launch
 end

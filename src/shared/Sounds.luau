@@ -90,6 +90,67 @@ Sounds.List = {
 		Volume = 0.8,
 		Creator = "ProSoundEffects",
 	},
+	-- For Client/PowerSounds: the ten hero abilities. Some play faster or slower than they were recorded.
+	PowerRush = {
+		Title = "Whoosh Fast Swish By 1 (SFX)",
+		Asset = "rbxassetid://9120718279",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	PowerPunch = {
+		Title = "Heavy Punch Impact SFX (CC0)",
+		Asset = "rbxassetid://91731770085593",
+		Volume = 0.7,
+		Creator = "sfxmint",
+	},
+	PowerFocus = {
+		Title = "Sparkle Bell Tree Wind Chimes 1 (SFX)",
+		Asset = "rbxassetid://9119447936",
+		Volume = 0.35,
+		Creator = "ProSoundEffects",
+	},
+	PowerWire = {
+		Title = "Shrapnel Whiz 4 (SFX)",
+		Asset = "rbxassetid://9119122925",
+		Volume = 0.55,
+		Creator = "ProSoundEffects",
+	},
+	PowerBoom = {
+		Title = "Deep Gaia Rolling Impact 1",
+		Asset = "rbxassetid://1841354529",
+		Volume = 0.7,
+		Creator = "APMOfficial",
+	},
+	PowerCrow = {
+		Title = "Raven 13 (SFX)",
+		Asset = "rbxassetid://9118067220",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	PowerWings = {
+		Title = "Wing Flaps 2 (SFX)",
+		Asset = "rbxassetid://9120769674",
+		Volume = 0.7,
+		Creator = "ProSoundEffects",
+	},
+	PowerGrowl = {
+		Title = "Rumbly Growls Descending Short Bursts Rumbly (SFX)",
+		Asset = "rbxassetid://9125889693",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	PowerRoots = {
+		Title = "Wood Splinter 1 (SFX)",
+		Asset = "rbxassetid://9120963881",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
+	PowerBlock = {
+		Title = "Key Dings Metal Clinking 9 (SFX)",
+		Asset = "rbxassetid://9116163448",
+		Volume = 0.6,
+		Creator = "ProSoundEffects",
+	},
 	-- For Client/PortalSounds.
 	PortalShimmer = {
 		Title = "Portal Shimmer",

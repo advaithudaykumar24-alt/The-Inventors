@@ -10,7 +10,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Fighters = require(ReplicatedStorage.Shared.Fighters)
 local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
+local Powers = require(ReplicatedStorage.Shared.Simulation.Powers.Numbers)
 local SquadBox = require(ReplicatedStorage.Shared.SquadBox)
+local PowerState = require(ReplicatedStorage.Shared.Simulation.PowerState)
 local BossChase = require(script.Parent.BossChase)
 local EventService = require(script.Parent.EventService)
 local FighterModels = require(script.Parent.FighterModels)
@@ -113,9 +115,23 @@ local function getReward(player: Player, delivery: Delivery): number
 	return math.floor(total * Config.StackMultipliers[#delivery.Stack] * multiplier)
 end
 
+-- The fastest that the abilities in the hotbar can carry a player who walks this fast, in studs per second.
+local function getPowerSpeed(player: Player, speed: number): number
+	local fastest = 0
+	for slot = 1, 5 do
+		local ability = player:GetAttribute(`Ability{slot}`)
+		if ability == "NineTailsRampage" then
+			fastest = math.max(fastest, speed * Powers.NineTailsRampage.Speed * 1.3)
+		elseif ability == "PerfectSusanoo" then
+			fastest = math.max(fastest, Powers.PerfectSusanoo.Speed * 1.1)
+		end
+	end
+	return fastest
+end
+
 -- The soonest that an honest run from here can arrive.
-local function getEarliest(plot: MapBuilder.Plot, root: BasePart, speed: number): number
-	return os.clock() + distanceTo(plot.SafeZone, root.Position) / math.max(speed * FASTEST + DASH_ROOM, TOP_SPEED)
+local function getEarliest(player: Player, plot: MapBuilder.Plot, root: BasePart, speed: number): number
+	return os.clock() + distanceTo(plot.SafeZone, root.Position) / math.max(speed * FASTEST + DASH_ROOM, TOP_SPEED, getPowerSpeed(player, speed))
 end
 
 -- Walking speed with the player's speed boost, before any slowdown from carrying.
@@ -249,7 +265,7 @@ local function knockAway(player: Player, delivery: Delivery, humanoid: Humanoid,
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
 	-- They are faster now, so they can honestly arrive sooner.
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot, root, speed))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(player, plot, root, speed))
 	showStack(player, delivery)
 	notify:FireClient(player, "Fail", `{what} knocked a {getWord(delivery, 1)} away! {left} left.`)
 end
@@ -305,7 +321,7 @@ local function drop(player: Player, delivery: Delivery, humanoid: Humanoid, root
 	delivery.TrippedAt = os.clock()
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
-	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(plot, root, speed))
+	delivery.EarliestFinish = math.min(delivery.EarliestFinish, getEarliest(player, plot, root, speed))
 	showStack(player, delivery)
 end
 
@@ -391,7 +407,7 @@ local function pickUpDropped(player: Player, delivery: Delivery, humanoid: Human
 			addToStack(delivery, root, dropped.Fighter)
 			local speed = getCarrySpeed(player, delivery)
 			humanoid.WalkSpeed = speed
-			delivery.EarliestFinish = getEarliest(plot, root, speed)
+			delivery.EarliestFinish = getEarliest(player, plot, root, speed)
 			showStack(player, delivery)
 			return
 		end
@@ -471,7 +487,7 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 
 	-- Reaching the zone faster than an honest run from here earns nothing until enough
 	-- time has passed. This leaves room for lag, dashing, a Speed Rush, flow and ziplines.
-	current.EarliestFinish = getEarliest(plot, root, speed)
+	current.EarliestFinish = getEarliest(player, plot, root, speed)
 	showStack(player, current)
 	IslandService.nextFighter(plot)
 end
@@ -510,7 +526,7 @@ function CarryService.startRescue(player: Player, roof: Vector3, boxes: number, 
 	deliveries[player] = delivery
 	local speed = getCarrySpeed(player, delivery)
 	humanoid.WalkSpeed = speed
-	delivery.EarliestFinish = getEarliest(plot, root, speed)
+	delivery.EarliestFinish = getEarliest(player, plot, root, speed)
 	showStack(player, delivery)
 	return true
 end
@@ -537,6 +553,9 @@ local function checkPlayer(player: Player)
 		return
 	end
 
+	if PowerState.getDo(humanoid) == PowerState.Does.Crows then
+		return -- the crows are bringing them back up
+	end
 	if root.Position.Y < Config.FallHeight or Trips.isGone(root) or MapBuilder.isBesideCourse(root.Position) then
 		fail(player)
 		IslandService.sendHome(player)

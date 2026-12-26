@@ -235,7 +235,7 @@ local HEAVE: Pose = { UpperTorso = body(-12), Head = body(-10) }
 ----------------------------------------------------------------------
 -- What a move looks like at some moment: a pose, a turn of the whole body, and how far the hips sink.
 type Look = { Pose: Pose, Spin: CFrame?, Sink: number? }
-type Move = {
+export type Move = {
 	Time: number, -- seconds, with the fades
 	FadeIn: number,
 	FadeOut: number,
@@ -422,6 +422,12 @@ export type Playing = {
 }
 
 local PlayerMoves = {}
+
+-- PowerMoves adds its moves with these.
+PlayerMoves.getPose = getPose
+function PlayerMoves.add(name: string, move: Move)
+	MOVES[name] = move
+end
 
 -- Which double jump, and to which side. It goes by the moment, so everyone sees the same one.
 function PlayerMoves.pickJump(at: number): (string, number)

@@ -173,7 +173,7 @@ function SquadTrainPage.create(content: Frame, request: RemoteEvent): { update: 
 			local skills = (Numbers.Skills :: { [string]: { string } })[design.Class]
 			local level = hero.Training or 0
 			name.Text = Widgets.describe(hero :: Squad.Hero)
-			skillName.Text = (Config.Abilities :: any)[design.Class].Name
+			skillName.Text = (Config.Squad.SkillNames :: any)[design.Class]
 			share.Text = `+{math.round(Squad.getShare(hero :: Squad.Hero) * 1000) / 10}% chance`
 			training.Text = if level < Squad.MostTraining then `Training {level}/{Squad.MostTraining}   +{Numbers.TrainingChance * 100}% each` else `Training {level}/{Squad.MostTraining}`
 			setTraining(Squad.MostTraining, level, Colors.Green)

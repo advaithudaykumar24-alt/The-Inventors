@@ -560,7 +560,13 @@ AbilityEffects.Tools = {
 	pause = pause,
 	getAhead = getAhead,
 	getFeet = getFeet,
+	tween = tween,
 }
+
+-- PowerEffects adds its effects with this.
+function AbilityEffects.add(name: string, effect: Effect)
+	EFFECTS[name] = effect
+end
 
 -- isOn says if what started this is still going on.
 function AbilityEffects.play(name: string, character: Model, root: BasePart, isOn: () -> boolean)

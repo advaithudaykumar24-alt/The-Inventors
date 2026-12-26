@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 local VillageSize = require(ReplicatedStorage.Shared.VillageSize)
+local PowerState = require(script.Parent.PowerState)
 
 local group = {}
 
@@ -137,6 +138,11 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		local passed = offset.X * way
 		if passed > flown - step - HIT.X and passed < flown + HIT.X and math.abs(offset.Y) < HIT.Y and math.abs(offset.Z) < HIT.Z then
 			root:SetAttribute("ShurikenHit", count)
+			if PowerState.isGuarded(humanoid) then
+				root:SetAttribute("ShurikenWay", 0) -- it bounces off their ability. 0 means that it was no hit
+				PowerState.bounce(humanoid)
+				return
+			end
 			root:SetAttribute("ShurikenPush", now + PUSH_TIME)
 			local velocity = root.AssemblyLinearVelocity
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, LIFT), velocity.Z)

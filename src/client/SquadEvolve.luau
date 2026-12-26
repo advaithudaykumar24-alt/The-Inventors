@@ -194,7 +194,7 @@ function SquadEvolve.play(hero: Squad.Hero)
 	end
 	addLine("Title", 0, 40, 36, Colors.Yellow, "Evolved!")
 	addLine("HeroName", 322, 34, 29, Colors.White, `★ {design.Name}`)
-	addLine("SkillName", 364, 20, 16, Colors.Soft, `Better {(Config.Abilities :: any)[design.Class].Name} for the squad:`)
+	addLine("SkillName", 364, 20, 16, Colors.Soft, `Better {(Config.Squad.SkillNames :: any)[design.Class]} for the squad:`)
 	addLine("Skill", 387, 26, 21, Colors.Yellow, (Config.Squad.Skills :: { [string]: { string } })[design.Class][2])
 
 	local function place()
