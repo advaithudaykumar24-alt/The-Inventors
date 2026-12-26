@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Parkour = require(ReplicatedStorage.Shared.Simulation.Parkour)
 local Characters = require(script.Parent.Characters)
 local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
@@ -36,6 +37,10 @@ function IslandService.sendHome(player: Player)
 	if plot and character and root and root:IsA("BasePart") then
 		character:PivotTo(plot.Spawn.CFrame + Vector3.new(0, 4, 0))
 		root.AssemblyLinearVelocity = Vector3.zero
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			Parkour.reset(humanoid) -- or a bar that they hold pulls them back
+		end
 	end
 end
 

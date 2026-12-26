@@ -1215,6 +1215,21 @@ local function isOnCourse(player: Player, place: Vector3): boolean
 	return isInVillage(player, place) or isInDunes(player, place)
 end
 
+-- Whether something moved the player far away from the bar or line that they hold. Without this, it would pull them
+-- back to it from anywhere.
+local TORN = 14 -- studs
+local function isTornAway(me: Me): boolean
+	local state = me.State
+	if state.Move == MOVES.Swing then
+		return (me.Place - state.A).Magnitude > TORN
+	elseif state.Move == MOVES.Zip then
+		local line, offset = state.B - state.A, me.Place - state.A
+		local gone = math.clamp(offset:Dot(line.Unit), 0, line.Magnitude)
+		return (offset - line.Unit * gone).Magnitude > TORN
+	end
+	return false
+end
+
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, deltaTime: number)
 	if not isOnCourse(player, root.Position) then
 		if State.clear(humanoid) then
@@ -1260,6 +1275,9 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		else
 			watchAir(me)
 		end
+		if isTornAway(me) then
+			leave(me, me.Speed)
+		end
 		local goes = GOES[state.Move]
 		if goes then
 			goes(me)
@@ -1280,6 +1298,24 @@ function group.isAllowed(player: Player): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	return root ~= nil and root:IsA("BasePart") and isOnCourse(player, root.Position)
+end
+
+-- Ends whatever the player is doing. Call this on the server after moving a player somewhere else, such as home, or
+-- the move goes on there: a bar pulls them back, and a fall leaves them on the floor. Points and flow stay.
+function group.reset(humanoid: Humanoid)
+	if humanoid:GetAttribute("PkMove") == nil then
+		return -- not on a course with these moves
+	end
+	local wasOwn = group.isBusy(humanoid)
+	humanoid:SetAttribute("PkMove", MOVES.None)
+	humanoid:SetAttribute("PkAt", 0)
+	for _, name in { "PkA", "PkB", "PkC", "PkD", "PkAir", "PkWall", "PkTrick" } do
+		humanoid:SetAttribute(name, Vector3.zero)
+	end
+	humanoid.EvaluateStateMachine = true
+	if wasOwn and humanoid.Health > 0 then
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	end
 end
 
 -- Whether a move steers the player, so a dash has to wait.

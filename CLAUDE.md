@@ -697,6 +697,16 @@ Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `clic
   - Zigzag by eye. All ten stages by calculation: no houses in the way, and as long as before.
 - **Not tested:** people playing it, whole runs, several heroes, the squad on the new walls, the other stages with a robot, two or more players, a real phone, and the published game.
 
+#### Going home ends every move
+
+AsianPo reported that falling didn't reset the player. Fixed by AsianPo's Claude (`fix-fall-reset`, #PRNUM). **In the live place since 2026-12-26 (version 300), not published yet.**
+
+- **The cause:** a parkour move went on after the server had moved the player home. A swing bar pulled them back to it, also when their time was up or the stage changed. Players at the seals arrived still charging, and after a deep fall in World 3 they arrived lying on the floor.
+- **After moving a player with a script, call `Parkour.reset(humanoid)` on the server.** `IslandService.sendHome` and `CarryService.startRescue` do it.
+- Bars and ropes also let go by themselves once the player is more than 14 studs away (`TORN` in `Simulation/Parkour`).
+- **Tested by Claude in the live place with one player,** without script errors: being sent home from a bar in World 2 by a stage change and by running out of time with a hero, three deep falls in World 3, jumping off a bar, and a rope in World 1. Before the fix, falls beside the courses of all five worlds led home, so only these moves were broken.
+- **Not tested:** going home from the seals after the fix, a rescue, two or more players, a real phone, and the published game.
+
 #### Lightning moves
 
 Asked for by AsianPo, built by AsianPo's Claude (`lightning-moves`, #126, on top of `facing-walls`). **In the live place since 2026-12-26 (version 294), not published yet.** Where it differs from older notes, this is newer.
