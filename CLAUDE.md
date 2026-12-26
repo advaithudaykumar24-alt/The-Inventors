@@ -654,6 +654,20 @@ Asked for by AsianPo, built by AsianPo's Claude (`big-leaps`, #118, on top of `a
   - Missing the key with three heroes (all kept), one golden box that was found and paid out, the switch in Settings with a real click, and World 2 and back.
 - **Not tested:** people playing it, so nobody knows yet how hard it feels. Stages 2, 3, 4, 6, 8 and 9 (only by calculation), the squad on this course by eye, reduced motion, the film in low graphics, two or more players, a real phone, and the published game.
 
+#### One long wall, or two that face each other
+
+Asked for by AsianPo, built by AsianPo's Claude (`facing-walls`, on top of `click-anywhere-cards`). **In the live place since 2026-12-26 (version 290), not published yet.** Where it differs from the notes above, this is newer.
+
+- **Never two walls in a row on the same side.** A wall run is one long wall, or two that face each other, so players have to jump across. Only "Zigzag" has two. They overlap by about 13 studs now instead of 5.
+- **A jump off a wall goes far to the side,** away from the wall: about 12 studs (`WallJump.RunOut` in `Numbers`). With a wall across, players still land on that one.
+- **The roofs after a wall** stand 2 or 3 studs farther from it, and are wide enough for both ways to leave a wall: jumping off, or running off its end. If a drum comes next, there are two side by side (`verbs.bounce` with `true`). Do the same for new sections, or players who jump come down beside the drum.
+- World 2 hasn't changed: its walls already take turns.
+- **Tested by Claude in the live place with one player and no heroes,** with a robot that uses real inputs:
+  - Every wall of Stages 1, 7 and 10 by running off its end, and Zigzag of Stage 5.
+  - Jumping off 0.5 to 5 studs before the end, onto the next roof and over the drums: Banners, Poles and Crane on Stage 1 or 7, and Stairs on Stages 7 and 10. The falls that were left came from a shuriken, which the robot doesn't dodge, or from where the test put it.
+  - Zigzag by eye. All ten stages by calculation: no houses in the way, and as long as before.
+- **Not tested:** people playing it, whole runs, several heroes, the squad on the new walls, the other stages with a robot, two or more players, a real phone, and the published game.
+
 ### The hero squad
 
 Asked for by AsianPo, built by AsianPo's Claude (`hero-squad`, on top of `rooftop-parkour`). **In the live place since 2026-12-25 (version 252), not published yet.** AsianPo decided to put it live without waiting for the others' answers. This is step 1 of a bigger idea: heroes run the parkour for you, and playing it yourself is a bonus.

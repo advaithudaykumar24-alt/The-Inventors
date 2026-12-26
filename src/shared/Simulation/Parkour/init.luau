@@ -228,6 +228,7 @@ local function isLastWall(me: Me, normal: Vector3): boolean
 end
 
 -- wasRunning: from a wall run they fly level to a wall on the other side. Fast players would jump over it otherwise.
+-- Without a wall there, they jump farther to that side.
 local function wallJump(me: Me, normal: Vector3, over: Vector3, wasRunning: boolean?)
 	local numbers = Numbers.WallJump
 	local along = over - normal * over:Dot(normal)
@@ -237,6 +238,8 @@ local function wallJump(me: Me, normal: Vector3, over: Vector3, wasRunning: bool
 	if across then
 		local seconds = math.max(across.Distance - Numbers.WallRun.Reach, 1) / out
 		up = math.min(up, numbers.Arrive / seconds + Workspace.Gravity * seconds / 2)
+	elseif wasRunning then
+		out = numbers.RunOut * me.Pace
 	end
 	touchWall(me, normal)
 	set(me.State, TOOK_JUMP, true)

@@ -59,9 +59,10 @@ return {
 		After = 0.07, -- seconds in the air before it can start
 		Clear = 1.5, Soon = 0.12, -- not this close above a roof, or this many seconds before landing on it
 	},
+	-- RunOut is for a jump off a wall run with nothing on the other side: far away from the wall.
 	-- Across and Arrive: from a wall run to a wall that is this close on the other side, they fly level and get there this
 	-- much higher.
-	WallJump = { Out = 20, Up = 50, Along = 0.9, Reach = 1.95, Across = 14, Arrive = -1 },
+	WallJump = { Out = 20, RunOut = 26, Up = 50, Along = 0.9, Reach = 1.95, Across = 14, Arrive = -1 },
 	Launch = { Time = 1.1, Control = 30, Free = 0.1 }, -- after a wall jump or a swing the player steers only slowly
 
 	Slide = {

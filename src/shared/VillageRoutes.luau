@@ -77,6 +77,9 @@ type Runner = {
 local BAR_ABOVE, BAR_AHEAD, BAR_SPACE = 7, 10, 15 -- studs from the roof, from its edge, and between two poles
 local LINE_ABOVE = 7
 local PANEL_LOW, PANEL_HIGH = 14, 21 -- how far a wall goes below and above the roofs
+-- A jump off a wall goes far to the side, so the roof after it stands this much farther from the wall, and is this wide.
+local AFTER_WALL, AFTER_WALLS = 3, 2 -- after one wall, and after two
+local WALL_BRIDGE, WALLS_DECK = 15, 17
 local PAD = 7 -- studs wide
 local SHORTEST = 7.5 -- studs of a roof
 local AFTER_DROP = 20 -- and of one that players drop onto: a jump into an alley goes 14 studs far, and they need some time after it
@@ -170,8 +173,8 @@ end
 function verbs.deck(r: Runner, long: number, wide: number?)
 	roof(r, "Deck", long, wide)
 end
-function verbs.bridge(r: Runner, long: number)
-	roof(r, "Bridge", long, BRIDGE)
+function verbs.bridge(r: Runner, long: number, wide: number?)
+	roof(r, "Bridge", long, wide or BRIDGE)
 end
 function verbs.plank(r: Runner, long: number, wide: number)
 	roof(r, "Plank", long, wide)
@@ -205,20 +208,23 @@ function verbs.wall(r: Runner, gap: number, side: number, rise: number?)
 	mark(r)
 	local out = math.min(r.Wide, BRIDGE - 1.2) / 2 + 0.8
 	add(r, { Kind = "Panel", X = r.X + side * out, Along = r.Along - 2, Up = r.Up + PANEL_HIGH, Wide = 1.6, Long = gap + 3, High = PANEL_LOW + PANEL_HIGH, Side = side })
+	r.X -= side * AFTER_WALL
 	r.Along += gap
 	r.Up += rise or 0
 end
 
--- Two walls: a run along the first, a jump to the second, and a run along that one.
+-- Two walls that face each other: a run along the first, a jump across to the second, and a run along that one.
+-- Neither is long enough alone.
 function verbs.zigzag(r: Runner, long: number, side: number)
 	local way = begin(r, "Zigzag")
 	way.Side = side
 	mark(r)
 	local out = 6.3 -- close enough for a jump from one to the other
-	local first, second = long * 0.5, long * 0.62
+	local first, second = long * 0.6, long * 0.72
 	add(r, { Kind = "Panel", X = r.X + side * out, Along = r.Along - 2, Up = r.Up + PANEL_HIGH, Wide = 1.6, Long = first + 2, High = PANEL_LOW + PANEL_HIGH, Side = side })
 	add(r, { Kind = "Panel", X = r.X - side * out, Along = r.Along + long - second, Up = r.Up + PANEL_HIGH, Wide = 1.6, Long = second + 1, High = PANEL_LOW + PANEL_HIGH, Side = -side })
-	way.Spots = { getSpot(r, side * out, first * 0.8, 0) }
+	way.Spots = { getSpot(r, side * out, first * 0.7, 0) }
+	r.X += side * AFTER_WALLS
 	r.Along += long
 end
 
@@ -247,11 +253,15 @@ function verbs.line(r: Runner, gap: number, fall: number)
 	r.Up -= fall
 end
 
--- A drum at the end of the last roof throws players up to the next.
-function verbs.bounce(r: Runner, gap: number, rise: number)
+-- A drum at the end of the last roof throws players up to the next. After a wall there are two next to each other:
+-- players who jump off the wall come down on one side, and those who run off its end on the other.
+function verbs.bounce(r: Runner, gap: number, rise: number, isDouble: boolean?)
 	local way = begin(r, "Bounce")
-	add(r, { Kind = "Pad", X = r.X, Along = r.Along - PAD / 2, Up = r.Up + 0.7, Wide = PAD, Long = PAD })
-	way.Spots = { getSpot(r, 0, -PAD / 2, 0.7) }
+	local out = if isDouble then PAD / 2 + 0.1 else 0
+	for side = -1, (if isDouble then 1 else -1), 2 do
+		add(r, { Kind = "Pad", X = r.X + side * out, Along = r.Along - PAD / 2, Up = r.Up + 0.7, Wide = PAD, Long = PAD })
+	end
+	way.Spots = { getSpot(r, -out, -PAD / 2, 0.7) }
 	r.Along += gap
 	r.Up += rise
 end
@@ -359,8 +369,8 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.jump(high, 4); v.deck(high, 11); s.trap(high, 0.35, 0, true)
 		v.bars(high, 2, s.get(14, 15.5)); v.tiles(high, 13)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 10); v.wall(alley, s.get(31, 36), -1); v.bridge(alley, 14); s.wet(alley, 0.35, 2.4)
-		v.bounce(alley, 4, 8); v.tiles(alley, 9)
+		v.dive(alley, 10); v.wall(alley, s.get(31, 36), -1); v.bridge(alley, 14, WALL_BRIDGE); s.wet(alley, 0.35, 2.4)
+		v.bounce(alley, 4, 8, true); v.deck(alley, 9, WALL_BRIDGE + 2)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, -1.5); v.tiles(roofs, 13)
 		v.jump(roofs, 4, 0, 1.5); v.plank(roofs, 14, s.get(4.6, 3.4))
@@ -394,7 +404,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 8.5); s.wet(high, 0.6, 0, true)
 		v.wall(high, s.get(33, 39), -1); v.deck(high, 14)
-		v.bounce(high, 4, 11); v.tiles(high, 8.5)
+		v.bounce(high, 4, 11, true); v.tiles(high, 8.5, WALL_BRIDGE + 2)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5), 3, 1.5); v.tiles(roofs, 10)
 		v.jump(roofs, s.get(3.5, 5), 2.5, -3); v.deck(roofs, 10); s.trap(roofs, 0.5, 2.5)
@@ -440,7 +450,7 @@ local SECTIONS: { [string]: (Section) -> () } = {
 	Zigzag = function(s)
 		local high = s.lane("High", s.Side, 15)
 		v.jump(high, 4); v.deck(high, 9)
-		v.zigzag(high, s.get(41, 46), 1); v.deck(high, 14)
+		v.zigzag(high, s.get(41, 46), 1); v.deck(high, 14, WALLS_DECK)
 		local alley = s.lane("Alley", 0, 10)
 		v.dive(alley, 12); v.pads(alley, 2, s.get(13, 14.5)); v.bridge(alley, 12)
 		v.bounce(alley, 4, 8); v.deck(alley, 10); s.trap(alley, 0.5, -2.4)
@@ -474,8 +484,8 @@ local SECTIONS: { [string]: (Section) -> () } = {
 		v.bounce(high, s.get(3, 4.5), 10); v.deck(high, 9, 10)
 		v.bars(high, 1, nil, -10); v.deck(high, 13, 16); s.trap(high, 0.7, 2.6, true)
 		local alley = s.lane("Alley", 0, 10)
-		v.dive(alley, 9); v.wall(alley, s.get(31, 36), 1); v.bridge(alley, 13)
-		v.bounce(alley, 4, 8); v.deck(alley, 9); s.wet(alley, 0.5, 0, true)
+		v.dive(alley, 9); v.wall(alley, s.get(31, 36), 1); v.bridge(alley, 13, WALL_BRIDGE)
+		v.bounce(alley, 4, 8, true); v.deck(alley, 9, WALL_BRIDGE + 2); s.wet(alley, 0.5, 0, true)
 		local roofs = s.lane("Roofs", -s.Side, 18)
 		v.jump(roofs, s.get(3.5, 5.5), 0, 1.5); v.deck(roofs, 14); v.fence(roofs, 0.45)
 		v.climb(roofs, 7); v.deck(roofs, 12); s.trap(roofs, 0.5, 2.5)
