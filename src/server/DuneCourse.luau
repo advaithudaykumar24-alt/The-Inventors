@@ -39,6 +39,22 @@ local BAR = V(12.4, 0.5, 0.5)
 local BAR_UP = 7 -- above the way
 local ROPE, ROPE_COLOR = 0.35, Color3.fromRGB(150, 34, 38)
 
+-- Everything to stand on is wider and longer than its model, so there is room to run. How many times wider, and longer.
+-- Round ones have the same number twice. Walls, pegs and gates stay as they are, because the moves need their distances.
+local GROW: { [string]: { number } } = {
+	Capital = { 1.3, 1.3 }, Drums = { 1.3, 1.3 }, StumpA = { 1.3, 1.3 }, OldStump = { 1.4, 1.4 }, OldDrums = { 1.4, 1.4 },
+	Vertebra = { 1.4, 1.4 }, Pillar = { 1.25, 1.25 }, Broken = { 1.3, 1.3 }, BrokenRed = { 1.3, 1.3 }, Hand = { 1.4, 1.4 },
+	Blade = { 1.25, 1.25 }, Slab = { 1.25, 1.25 }, Hip = { 1.15, 1.15 },
+	Toppled = { 1.65, 1.15 }, OldToppled = { 1.65, 1.15 }, Femur = { 1.75, 1.1 }, OldFemur = { 1.75, 1.1 },
+	StepDrums = { 1.2, 1.2 }, Spine = { 1.65, 1.15 }, Beam = { 1.6, 1 }, Hump = { 1.25, 1 }, SpineSlide = { 1.25, 1 },
+}
+local LATE, LATE_GROW = 8, 1.15 -- from this stage on they are even bigger, because the giants shoot at the players there
+-- The walls to run along, and how many times taller than their models they are. A double jump gets players 17 studs up,
+-- and they shouldn't end up on top of a wall by accident.
+local WALLS: { [string]: number } = { RunPillar = 1.35, RunBlade = 1.3, RunLong = 1.45 }
+local LEAST_GAP, LEAST_WALL_GAP, LEAST_END_GAP = 3.5, 2, 1 -- studs that stay open to jump over, unless there were fewer already
+local CLIMB = 4.5 -- with this much between their heights, two of them are a climb and no gap
+
 local DuneCourse = {}
 
 DuneCourse.World = 2
@@ -58,7 +74,9 @@ function DuneCourse.isReady(): boolean
 end
 
 -- What players see, with its comic outline. frame is where the model stands and which way it looks.
-local function show(parent: Instance, model: string, name: string, frame: CFrame, scale: number): { BasePart }
+-- grown makes it wider (X) and longer (Z).
+local function show(parent: Instance, model: string, name: string, frame: CFrame, scale: number, grown: Vector3?): { BasePart }
+	local sizes = (grown or Vector3.one) * scale
 	local parts: { BasePart } = {}
 	for _, which in { model, `{model}Ink` } do
 		local info = DuneData.Models[which]
@@ -68,8 +86,8 @@ local function show(parent: Instance, model: string, name: string, frame: CFrame
 		local part = (ReplicatedStorage :: any).BoneDunesModels[which]:Clone() :: MeshPart
 		part.Name = name
 		part.Anchored = true
-		part.Size = info.Size * scale
-		part.CFrame = frame * CFrame.new(info.Middle * scale) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
+		part.Size = info.Size * sizes
+		part.CFrame = frame * CFrame.new(info.Middle * sizes) * CFrame.Angles(0, math.pi, 0) -- Roblox turned the models half around when they were uploaded
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		if which ~= model then
 			part.CastShadow = false
@@ -102,13 +120,99 @@ local function block(parent: Instance, name: string, size: Vector3, at: CFrame, 
 	return part
 end
 
-local function solids(parent: Instance, model: string, frame: CFrame, scale: number): { Part }
+-- The size and the place of one solid of a model.
+local function fit(solid: any, frame: CFrame, scale: number, grown: Vector3): (Vector3, CFrame)
+	local at = solid[3] :: CFrame
+	local longer = V((at.XVector * grown).Magnitude, (at.YVector * grown).Magnitude, (at.ZVector * grown).Magnitude)
+	return solid[2] * scale * longer, frame * (at.Rotation + at.Position * scale * grown)
+end
+
+local function solids(parent: Instance, model: string, frame: CFrame, scale: number, grown: Vector3?): { Part }
 	local parts: { Part } = {}
 	for _, solid in DuneData.Solids[model] do
-		local at = solid[3] :: CFrame
-		table.insert(parts, block(parent, "Bone", solid[2] * scale, frame * (at.Rotation + at.Position * scale), solid[1]))
+		local size, at = fit(solid, frame, scale, grown or Vector3.one)
+		table.insert(parts, block(parent, "Bone", size, at, solid[1]))
 	end
 	return parts
+end
+
+-- Where a step stands, seen from the start.
+local function getFrame(step: any): CFrame
+	return CFrame.new(step.X, step.Up, -step.Along) * CFrame.Angles(0, step.Turn, 0) * CFrame.Angles(step.Pitch or 0, 0, 0) * CFrame.Angles(0, 0, -(step.Roll or 0))
+end
+
+-- The ground that a step takes up, from above: its smallest and its biggest X and Z.
+type Area = { number }
+local function getArea(step: any, grown: Vector3): Area
+	local area = { math.huge, math.huge, -math.huge, -math.huge }
+	for _, solid in DuneData.Solids[step.Model] do
+		local size, at = fit(solid, getFrame(step), step.Scale, grown)
+		local x, z = at.XVector * size.X / 2, at.ZVector * size.Z / 2
+		local wide = if solid[1] == "Block" then math.abs(x.X) + math.abs(z.X) else size.X / 2
+		local long = if solid[1] == "Block" then math.abs(x.Z) + math.abs(z.Z) else size.Z / 2
+		area[1], area[2] = math.min(area[1], at.X - wide), math.min(area[2], at.Z - long)
+		area[3], area[4] = math.max(area[3], at.X + wide), math.max(area[4], at.Z + long)
+	end
+	return area
+end
+
+local function getGap(a: Area, b: Area): number
+	local x, z = math.max(a[1] - b[3], b[1] - a[3]), math.max(a[2] - b[4], b[2] - a[4])
+	return if x > 0 and z > 0 then math.sqrt(x * x + z * z) else math.max(x, z)
+end
+
+-- How much wider and longer each step of a stage gets. All of them grow as far as the gaps between them allow.
+function DuneCourse.getGrown(stage: number): { Vector3 }
+	local steps = DuneData.Stages[stage]
+	local more = if stage >= LATE then LATE_GROW else 1
+	local shares: { number }, before: { Area } = {}, {}
+	for index, step in steps do
+		shares[index], before[index] = 1, getArea(step, Vector3.one)
+	end
+	local function get(index: number): Vector3
+		local grow = GROW[steps[index].Model]
+		if not grow then
+			return V(1, WALLS[steps[index].Model] or 1, 1)
+		end
+		local isRound = grow[1] == grow[2]
+		local wide = grow[1] * more - 1
+		local long = if grow[2] == 1 then 0 else grow[2] * more - 1
+		return V(1 + wide * (if isRound then shares[index] else 1), 1, 1 + long * shares[index])
+	end
+	local finish = DuneData.Finish
+	local ends: { Area } = { { -WALL_X, 0, WALL_X, 100 }, { -WALL_X, -finish.Along - 100, WALL_X, -finish.Along } }
+	for _ = 1, 20 do
+		local now: { Area }, tooClose: { [number]: boolean } = {}, {}
+		for index, step in steps do
+			now[index] = getArea(step, get(index))
+		end
+		for index, step in steps do
+			for _, area in ends do
+				if getGap(now[index], area) < math.min(getGap(before[index], area), LEAST_END_GAP) - 0.01 then
+					tooClose[index] = true
+				end
+			end
+			for other = index + 1, #steps do
+				local least = if WALLS[step.Model] or WALLS[steps[other].Model] then LEAST_WALL_GAP else LEAST_GAP
+				local was = getGap(before[index], before[other])
+				local isBeside = least == LEAST_WALL_GAP and was < 1 -- players run along the wall onto it
+				if not isBeside and math.abs(step.Up - steps[other].Up) < CLIMB and getGap(now[index], now[other]) < math.min(was, least) - 0.01 then
+					tooClose[index], tooClose[other] = true, true
+				end
+			end
+		end
+		if next(tooClose) == nil then
+			break
+		end
+		for index in tooClose do
+			shares[index] = math.max(shares[index] - 0.1, 0)
+		end
+	end
+	local grown: { Vector3 } = {}
+	for index in steps do
+		grown[index] = get(index)
+	end
+	return grown
 end
 
 -- A bar or a rope. Its tag is what makes players hold on to it.
@@ -128,13 +232,14 @@ end
 -- much higher it is. MapBuilder adds the end platform and the safe zone there.
 function DuneCourse.build(folder: Instance, start: Vector3, stage: number): (number, number)
 	local share = (stage - 1) / (#DuneData.Stages - 1)
+	local grown = DuneCourse.getGrown(stage)
 	for index, step in DuneData.Stages[stage] do
-		local frame = CFrame.new(start + V(step.X, step.Up, -step.Along)) * CFrame.Angles(0, step.Turn, 0) * CFrame.Angles(step.Pitch or 0, 0, 0) * CFrame.Angles(0, 0, -(step.Roll or 0))
+		local frame = CFrame.new(start) * getFrame(step)
 		local falls = DuneData.Falls[step.Model]
-		for _, look in show(folder, step.Model, `Step{index}`, frame, step.Scale) do
+		for _, look in show(folder, step.Model, `Step{index}`, frame, step.Scale, grown[index]) do
 			look:SetAttribute("LookOf", if falls then index else nil) -- Client/BoneDunes moves what players see
 		end
-		for _, bone in solids(folder, step.Model, frame, step.Scale) do
+		for _, bone in solids(folder, step.Model, frame, step.Scale, grown[index]) do
 			if falls then
 				bone:SetAttribute("Step", index)
 				bone:SetAttribute("Falls", falls)
