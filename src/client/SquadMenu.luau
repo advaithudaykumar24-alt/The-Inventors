@@ -2,6 +2,7 @@
 -- The Squad button and its menu, with a tab for each page. Every page is a module of its own. What they show
 -- comes from SquadService, and everything that they send is only a wish.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -47,7 +48,7 @@ local function show(index: number)
 end
 
 function SquadMenu.start(request: RemoteEvent)
-	local button, line = Dock.addLow("Squad", "person-running", "隊", UiStyle.Themes.Violet)
+	local button, setLine = Dock.addBig("Squad", "person-running", "隊", UiStyle.Themes.Violet)
 	local content = Menus.create("Squad", "Squad", SIZE)
 	button.Activated:Connect(function()
 		Menus.toggle("Squad")
@@ -87,11 +88,19 @@ function SquadMenu.start(request: RemoteEvent)
 	end
 	show(1)
 
+	-- Away while a menu is open, like the hotbar, and during a run, because it would cover where players land.
+	local player = Players.LocalPlayer
+	local function showButton()
+		Dock.showBig(Menus.getOpen() == nil and not player:GetAttribute("Carrying"))
+	end
+	player:GetAttributeChangedSignal("Carrying"):Connect(showButton)
 	Menus.onChanged(function(name)
+		showButton()
 		if name == "Squad" then
 			show(current)
 		end
 	end)
+	showButton()
 	task.spawn(function()
 		while true do
 			local first: string? = nil
@@ -101,7 +110,7 @@ function SquadMenu.start(request: RemoteEvent)
 				first = first or alert
 			end
 			Dock.setAlert(button, first ~= nil)
-			line.Text = first or SquadTripPage.getLine()
+			setLine(first or SquadTripPage.getLine())
 			task.wait(0.25)
 		end
 	end)

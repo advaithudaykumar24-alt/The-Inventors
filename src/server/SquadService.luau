@@ -26,11 +26,11 @@ local HeroRolls = require(script.Parent.HeroRolls)
 local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local PlayerData = require(script.Parent.PlayerData)
+local Reveals = require(script.Parent.Reveals)
 local SquadBoard = require(script.Parent.SquadBoard)
 local VillageCourse = require(script.Parent.VillageCourse)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
-local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent
 local stateEvent = ReplicatedStorage.Shared:WaitForChild("SquadState") :: RemoteEvent
 
 local Numbers = Config.Squad
@@ -416,6 +416,9 @@ local function countOpening(player: Player, wanted: number): number
 	if player:GetAttribute("Carrying") then
 		notify:FireClient(player, "Fail", "Finish your run before you open a box.")
 		return 0
+	elseif Reveals.isUp(player) then
+		notify:FireClient(player, "Fail", "Put your cards away first!")
+		return 0
 	end
 	local count = math.min(wanted, Numbers.OpenAtOnce)
 	while count > 0 and not PlayerData.canHold(player, count) do
@@ -473,7 +476,7 @@ function SquadService.openGolden(player: Player)
 	end
 	PlayerData.countDaily(player, "Opened", 1)
 	log(player, "SquadGolden", 1, `Rarity - {fighter.Rarity}`)
-	reveal:FireClient(player, { { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = getHighest(player), Sold = sold[1] } })
+	Reveals.show(player, { { Id = fighter.Id, New = not index[fighter.Id], Level = Numbers.Level, Stage = getHighest(player), Sold = sold[1] } })
 	send(player)
 end
 
@@ -503,7 +506,7 @@ function SquadService.open(player: Player)
 
 	local index = PlayerData.getIndex(player)
 	local heroes: { PlayerData.NewFighter } = {}
-	local shown: { { Id: string, New: boolean, Level: number, Stage: number, Sold: number? } } = {}
+	local shown: { Reveals.Hero } = {}
 	local before, since = table.clone(saved.Boxes), saved.SinceArcane
 	local stage = Economy.StagesPerWorld
 	for _ = 1, count do
@@ -525,7 +528,7 @@ function SquadService.open(player: Player)
 			shown[place].Sold = price
 		end
 		PlayerData.countDaily(player, "Opened", count)
-		reveal:FireClient(player, shown)
+		Reveals.show(player, shown)
 	else
 		saved.Boxes, saved.SinceArcane = before, since
 	end

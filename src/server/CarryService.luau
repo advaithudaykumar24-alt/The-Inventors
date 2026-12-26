@@ -19,13 +19,13 @@ local HouseService = require(script.Parent.HouseService)
 local IslandService = require(script.Parent.IslandService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlayerData = require(script.Parent.PlayerData)
+local Reveals = require(script.Parent.Reveals)
 local Shurikens = require(ReplicatedStorage.Shared.Simulation.Shurikens)
 local GiantBeams = require(ReplicatedStorage.Shared.Simulation.GiantBeams)
 local Trips = require(ReplicatedStorage.Shared.Simulation.Trips)
 local VillageData = require(ReplicatedStorage.Shared.VillageData)
 
 local notify = ReplicatedStorage.Shared:WaitForChild("Notify") :: RemoteEvent
-local reveal = ReplicatedStorage.Shared:WaitForChild("Reveal") :: RemoteEvent -- Client/HeroReveal shows it
 
 type Delivery = {
 	Stack: { Fighters.Fighter },
@@ -424,6 +424,11 @@ local function pickUp(player: Player, plot: MapBuilder.Plot)
 		return
 	end
 
+	if Reveals.isUp(player) then
+		notify:FireClient(player, "Fail", "Put your cards away first!")
+		return
+	end
+
 	-- Checked before every pickup, so a delivery always fits in the inventory.
 	if not PlayerData.isLoaded(player) then
 		notify:FireClient(player, "Fail", "Your save is still loading. Try again in a moment.")
@@ -593,7 +598,7 @@ local function checkPlayer(player: Player)
 		local reward = math.floor(getReward(player, delivery) * (1 + style.Bonus))
 		local delivered: { PlayerData.NewFighter } = {}
 		local luck = getLuck(delivery)
-		local shown: { { Id: string, Modifier: string?, New: boolean, Level: number, Stage: number, Sold: number? } } = {}
+		local shown: { Reveals.Hero } = {}
 		local index = PlayerData.getIndex(player)
 		for _, fighter in delivery.Stack do
 			local modifier = HeroRolls.modifier(luck)
@@ -617,7 +622,7 @@ local function checkPlayer(player: Player)
 				for place, price in sold do
 					shown[place].Sold = price
 				end
-				reveal:FireClient(player, shown)
+				Reveals.show(player, shown)
 			else
 				warn(`Paid {player.UserId}, but the delivered fighters could not be added`)
 			end
